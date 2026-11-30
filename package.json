@@ -1,0 +1,68 @@
+{
+    "name": "@fromstan/pokie-studio",
+    "version": "2.0.0",
+    "description": "POKIE Studio: local authoring server and web UI.",
+    "type": "module",
+    "exports": {
+        ".": {
+            "types": "./dist/server/index.d.ts",
+            "import": "./dist/server/index.js",
+            "default": "./dist/server/index.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "main": "./dist/server/index.js",
+    "types": "./dist/server/index.d.ts",
+    "files": [
+        "dist/",
+        "README.md",
+        "LICENSE"
+    ],
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/sta-ger/pokie-studio.git"
+    },
+    "homepage": "https://github.com/sta-ger/pokie-studio",
+    "license": "ISC",
+    "engines": {
+        "node": ">=22.12.0"
+    },
+    "scripts": {
+        "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p client/tsconfig.json",
+        "build:server": "tsc -p tsconfig.json",
+        "build:client": "vite build --config client/vite.config.ts",
+        "build": "npm run build:server && npm run build:client",
+        "test": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand",
+        "prepack": "npm run build"
+    },
+    "dependencies": {
+        "@fromstan/pokie-core": "2.0.0"
+    },
+    "devDependencies": {
+        "@mantine/core": "^9.4.1",
+        "@mantine/form": "^9.4.1",
+        "@mantine/hooks": "^9.4.1",
+        "@mantine/modals": "^9.4.1",
+        "@mantine/notifications": "^9.4.1",
+        "@tabler/icons-react": "^3.44.0",
+        "@types/jest": "^30.0.0",
+        "@types/node": "^26.1.1",
+        "@types/react": "^19.2.17",
+        "@types/react-dom": "^19.2.3",
+        "@vitejs/plugin-react": "^5.2.0",
+        "jest": "^30.5.2",
+        "jest-environment-jsdom": "^30.5.2",
+        "postcss": "^8.5.33",
+        "postcss-preset-mantine": "^1.18.0",
+        "postcss-simple-vars": "^7.0.1",
+        "react": "^19.2.7",
+        "react-dom": "^19.2.7",
+        "react-router-dom": "^7.18.5",
+        "ts-jest": "^29.4.15",
+        "typescript": "^5.0.4",
+        "vite": "^8.3.8"
+    },
+    "publishConfig": {
+        "access": "public"
+    }
+}
