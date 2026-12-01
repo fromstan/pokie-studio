@@ -416,7 +416,14 @@ test("closing a project with an active job does not reopen it", async ({page, re
             const dialog = page.getByRole("dialog");
             const appeared = await dialog.waitFor({state: "visible", timeout: 5_000}).then(() => true).catch(() => false);
             if (!appeared) break;
-            await dialog.getByRole("button", {name: "Confirm", exact: true}).click();
+            // Mantine's confirm modal animates open for a moment. A pointer click can land on the
+            // moving backdrop and be lost; activate the already-visible control directly so this
+            // test exercises the close transition rather than the animation timing.
+            await page.waitForTimeout(300);
+            const confirm = dialog.getByRole("button", {name: "Confirm", exact: true});
+            await expect(confirm).toBeVisible();
+            await confirm.evaluate((element: HTMLButtonElement) => element.click());
+            await page.waitForTimeout(500);
         }
 
         await expect(page).toHaveURL(/#\/home\/projects/, {timeout: 30_000});
