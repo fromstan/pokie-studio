@@ -20,8 +20,8 @@ Releases happen only on an explicit request, never on every push.
 2. On `develop`, bump the Studio version with `npm version <patch|minor|major> --no-git-tag-version` and
    bump the exact core dependency to match.
 3. Commit the bump.
-4. Merge `develop` into `main` and run the full checks there.
-5. Create the annotated `vX.Y.Z` tag on the `main` merge commit, not on `develop`.
+4. Merge `develop` into `master` and run the full checks there.
+5. Create the annotated `vX.Y.Z` tag on the `master` merge commit, not on `develop`.
 6. Publish after core, then verify the registry.
 7. Never commit npm tokens; check `npm whoami` before publishing.
 
