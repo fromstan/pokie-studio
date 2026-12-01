@@ -520,7 +520,11 @@ test("an external source edit is surfaced before the guided Save can silently do
 
         const changed = JSON.parse(fs.readFileSync(projectPath, "utf8")) as {info: {name: string}};
         changed.info.name = "Changed Outside Studio";
-        fs.writeFileSync(projectPath, JSON.stringify(changed, null, 2));
+        // Write the way an external editor saves a completed document, rather than exposing the
+        // background source check to a half-written JSON file and testing that unrelated race.
+        const changedPath = `${projectPath}.tmp`;
+        fs.writeFileSync(changedPath, JSON.stringify(changed, null, 2));
+        fs.renameSync(changedPath, projectPath);
 
         const drift = page.locator('[data-pokie-source-drift="true"]');
         await expect(drift).toBeVisible({timeout: 20_000});
