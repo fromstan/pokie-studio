@@ -475,6 +475,8 @@ export class StudioServer implements StudioServerHandling {
         this.certificationService = options.certificationService ?? new StudioCertificationService(this.pokieVersion);
         this.fairnessService = options.fairnessService ?? new StudioFairnessService();
         this.projectRegistrationService = options.projectRegistrationService ?? createDefaultStudioProjectRegistrationService();
+        const buildCheckWorkerEntry = options.buildCheckWorkerEntry
+            ?? path.join(this.studioRoot, "..", "server", "build", "buildCheckWorkerEntry.js");
         this.artifactBuildService =
             options.artifactBuildService ??
             new StudioBuildService(
@@ -502,7 +504,7 @@ export class StudioServer implements StudioServerHandling {
                 }, undefined, (projectRoot) => this.projectRegistrationService.remove(projectRoot)),
                 options.pokiePackageRoot,
                 (projectRoot) => this.projectRegistrationService.remove(projectRoot),
-                options.pokiePackageRoot === undefined ? undefined : new StudioBuildCheckWorker(this.pokieVersion, options.pokiePackageRoot),
+                options.pokiePackageRoot === undefined ? undefined : new StudioBuildCheckWorker(this.pokieVersion, options.pokiePackageRoot, buildCheckWorkerEntry),
             );
         this.artifactBuildService.attachJobService(this.jobService);
         this.stakeEngineExportService =

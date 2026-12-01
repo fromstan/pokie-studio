@@ -3,7 +3,7 @@ import {useEffect, useMemo, useState} from "react";
 import {Link, useParams} from "react-router-dom";
 import {renderMarkdownToHtml} from "../../domain/markdown";
 
-const sources = import.meta.glob("../../../../../docs/*.md", {query: "?raw", import: "default"}) as Record<string, () => Promise<string>>;
+const sources = import.meta.glob("../../../../docs/*.md", {query: "?raw", import: "default"}) as Record<string, () => Promise<string>>;
 
 function slugOf(filePath: string): string {
     return filePath.split("/").pop()?.replace(/\.md$/i, "") ?? "README";

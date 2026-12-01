@@ -9,3 +9,5 @@ playwright-report
 *.tgz
 *.log
 *.tsbuildinfo
+
+docs

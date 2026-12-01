@@ -30,20 +30,25 @@
     "scripts": {
         "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p client/tsconfig.json",
         "build:server": "tsc -p tsconfig.json",
-        "build:client": "vite build --config client/vite.config.ts",
+        "build:client": "npm run copy-core-docs && vite build --config client/vite.config.ts",
         "build": "npm run build:server && npm run build:client",
         "test": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand",
-        "prepack": "npm run build"
+        "prepack": "npm run build",
+        "test:e2e": "npm run build && playwright test",
+        "test:e2e:install": "playwright install chromium",
+        "copy-core-docs": "node scripts/copy-core-docs.mjs"
     },
     "dependencies": {
         "@fromstan/pokie-core": "2.0.1"
     },
     "devDependencies": {
+        "@fromstan/pokie-cli": "2.0.1",
         "@mantine/core": "^9.4.1",
         "@mantine/form": "^9.4.1",
         "@mantine/hooks": "^9.4.1",
         "@mantine/modals": "^9.4.1",
         "@mantine/notifications": "^9.4.1",
+        "@playwright/test": "^1.65.1",
         "@tabler/icons-react": "^3.44.0",
         "@types/jest": "^30.0.0",
         "@types/node": "^26.1.1",

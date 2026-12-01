@@ -21,6 +21,13 @@ code:
 npm install ../pokie-core
 ```
 
+The browser suite starts the locally built Studio server and drives the real UI:
+
+```bash
+npm run test:e2e:install   # once, installs Chromium
+npm run test:e2e
+```
+
 The build writes the server to `dist/server` and the web UI to `dist/client`.
 
 ## License

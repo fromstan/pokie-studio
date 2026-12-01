@@ -47,6 +47,10 @@ export type StudioServerOptions = {
     // Where the compiled cli/studio-client assets live (dist/cli/studio-client at runtime) — same
     // "computed once by cli/pokie.ts, passed in" pattern as PokieClientServer's clientRoot.
     studioRoot: string;
+    // Compiled worker that prepares build-target previews. Defaults to
+    // "../server/build/buildCheckWorkerEntry.js" relative to studioRoot, so the worker stays inside
+    // this Studio package rather than the separate core installation.
+    buildCheckWorkerEntry?: string;
     initialContext?: StudioContext;
     /** Server-owned durable lifecycle store; tests may inject an isolated store. */
     jobService?: StudioJobService;
