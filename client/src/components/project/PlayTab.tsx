@@ -101,7 +101,9 @@ function PlaySessionSetup({
     return (
         <div>
             <Text size="sm" c="dimmed" mb="sm">
-                No round played yet — choose a bet and press Spin. Your bet is charged when the round starts.
+                {availableBets.length === 0
+                    ? "No round played yet — press Spin to draw the next real outcome from this table."
+                    : "No round played yet — choose a bet and press Spin. Your bet is charged when the round starts."}
             </Text>
             <Group gap="lg" align="flex-start">
                 <div>
@@ -640,11 +642,16 @@ export function PlayTab({
 
             <PageSection legend="Scenarios">
                 <Text size="sm" c="dimmed" mb="sm">
-                    Scenario searches play real paid spins at the selected bet until they find a match, up to 2,000
-                    spins. Every paid spin is charged to Play credits; free spins are not. At the selected bet of{" "}
-                    {bet.toLocaleString("en-US")}, a full search charges at most{" "}
-                    {(bet * 2_000).toLocaleString("en-US")} Play credits, so keep enough credits for the round you
-                    want to inspect. The final round stays in this Play session.
+                    {bet === undefined ? (
+                        <>Scenario searches play real paid rounds from this outcome table's fixed stake until they find
+                        a match, up to 2,000 spins. The final round stays in this Play session.</>
+                    ) : (
+                        <>Scenario searches play real paid spins at the selected bet until they find a match, up to 2,000
+                        spins. Every paid spin is charged to Play credits; free spins are not. At the selected bet of{" "}
+                        {bet.toLocaleString("en-US")}, a full search charges at most{" "}
+                        {(bet * 2_000).toLocaleString("en-US")} Play credits, so keep enough credits for the round you
+                        want to inspect. The final round stays in this Play session.</>
+                    )}
                 </Text>
                 {scenarioSummary && (() => {
                     const summary = describeScenarioSummary(scenarioSummary);
@@ -734,8 +741,8 @@ export function PlayTab({
                     findSymbolWinReason !== undefined ||
                     findFreeGamesReason !== undefined) && (
                     <Text size="sm" c="dimmed" mt="sm">
-                        {[findAnyWinReason, findSymbolWinReason, findFreeGamesReason]
-                            .filter((reason): reason is string => reason !== undefined)
+                        {[...new Set([findAnyWinReason, findSymbolWinReason, findFreeGamesReason]
+                            .filter((reason): reason is string => reason !== undefined))]
                             .join(" ")}
                     </Text>
                 )}

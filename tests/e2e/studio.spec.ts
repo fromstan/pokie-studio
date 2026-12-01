@@ -480,6 +480,29 @@ test("closing a project with unsaved design changes asks once and stays closed",
     }
 });
 
+test("an outcome-table Play session can start and spin without inventing a bet", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const root = path.join(process.cwd(), "tests/e2e/fixtures/outcomelibrary");
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: root}})).ok()).toBe(true);
+        await page.goto(`/#/project/${encodeURIComponent(root)}/play`);
+        await page.getByRole("button", {name: "Play", exact: true}).waitFor({timeout: 60_000});
+        await page.getByRole("button", {name: "Start playing"}).click();
+
+        // The table reports no selectable bet until its first real outcome supplies one. The UI used to
+        // call toLocaleString() on that missing bet and crash as soon as the session started.
+        await expect(page.getByText(/press Spin to draw the next real outcome/)).toBeVisible({timeout: 30_000});
+        await page.getByRole("button", {name: /^Spin/}).first().click();
+        await expect(page.getByText(/Paid round complete|paid round is complete/i)).toBeVisible({timeout: 30_000});
+        const credits = page.getByText("Credits", {exact: true}).locator("..").getByText(/^-?[\d,.]+$/);
+        await expect(credits).toBeVisible();
+        expect(await credits.innerText()).not.toMatch(/^-/);
+        await expect(page.getByText("Unexpected Application Error!")).toHaveCount(0);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+    }
+});
+
 test("Build/Export keeps the PAR sheet primary and collapses technical outputs", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");

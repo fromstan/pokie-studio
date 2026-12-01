@@ -971,7 +971,10 @@ export class StudioPlayService {
             info: bundleGame,
             outcomeSource: new OutcomeLibraryFolderOutcomeSource(project.rootPath, resolvedModeName),
             roundsPlayed: 0,
-            credits: startingCredits ?? 0,
+            // An outcome library has no authored wallet, so use the same preview balance as an ordinary
+            // Play session unless the author explicitly chose one. Starting at zero made the first real
+            // draw charge a stake the session never had and displayed negative credits.
+            credits: startingCredits ?? 1000,
             projectRoot: project.rootPath,
             seed,
             modeName: resolvedModeName,
@@ -1017,6 +1020,13 @@ export class StudioPlayService {
                     artifact: roundRecord,
                     timestamp: startedAt,
                     durationMs: Date.now() - startedAt,
+                };
+            }
+            if (active.credits < roundRecord.stake) {
+                return {
+                    status: "blocked",
+                    code: "insufficient-credits",
+                    error: `This round costs ${roundRecord.stake} credits, but the Play session has ${active.credits}. Reset Play with enough starting credits and retry.`,
                 };
             }
             // Studio serializes one Play request at a time; Object.assign keeps this post-await
