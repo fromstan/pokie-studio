@@ -7,9 +7,9 @@
 POKIE Studio is the local authoring server and web UI for POKIE. Design a game, check exact math, run
 simulations, play rounds, inspect replays and build outputs from the browser.
 
-Part of POKIE: [meta](https://github.com/sta-ger/pokie) ·
-[core](https://github.com/sta-ger/pokie-core) · [CLI](https://github.com/sta-ger/pokie-cli) ·
-**Studio** · [examples](https://github.com/sta-ger/pokie-examples)
+Part of POKIE: [meta](https://github.com/fromstan/pokie) ·
+[core](https://github.com/fromstan/pokie-core) · [CLI](https://github.com/fromstan/pokie-cli) ·
+**Studio** · [examples](https://github.com/fromstan/pokie-examples)
 
 ## What it does
 
@@ -44,13 +44,13 @@ separate binary.
 
 ## Screenshot
 
-![POKIE Studio](https://raw.githubusercontent.com/sta-ger/pokie/master/docs/assets/studio-home.png)
+![POKIE Studio](https://raw.githubusercontent.com/fromstan/pokie/master/docs/assets/studio-home.png)
 
 ## Documentation
 
-- [CLI reference](https://github.com/sta-ger/pokie-cli/blob/master/docs/cli.md) — Studio workflows and
+- [CLI reference](https://github.com/fromstan/pokie-cli/blob/master/docs/cli.md) — Studio workflows and
   every command flag.
-- [Core documentation](https://github.com/sta-ger/pokie-core/tree/master/docs) — the library, exact
+- [Core documentation](https://github.com/fromstan/pokie-core/tree/master/docs) — the library, exact
   math, simulation and game packages.
 
 ## Requirements

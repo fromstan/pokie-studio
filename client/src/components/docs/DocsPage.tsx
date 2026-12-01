@@ -64,7 +64,7 @@ export function DocsPage() {
                     </List.Item>
                 ))}
                 <List.Item>
-                    <Anchor href="https://github.com/sta-ger/pokie-examples" target="_blank" rel="noreferrer">
+                    <Anchor href="https://github.com/fromstan/pokie-examples" target="_blank" rel="noreferrer">
                         Example games
                     </Anchor>
                 </List.Item>

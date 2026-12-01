@@ -1,7 +1,7 @@
 import {Anchor, List, Title} from "@mantine/core";
 import {Link} from "react-router-dom";
 
-const EXAMPLES = "https://github.com/sta-ger/pokie-examples";
+const EXAMPLES = "https://github.com/fromstan/pokie-examples";
 
 // Always visible below the Home tabs, regardless of which tab is active. The guides are bundled from
 // this installation and open inside Studio; only the separate examples repository is external.
