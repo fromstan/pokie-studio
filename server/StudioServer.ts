@@ -143,7 +143,7 @@ import {validatePlaySessionRequest, PlaySessionRequestInput} from "./runtime/val
 import {validatePlaySpinRequest, PlaySpinRequestInput} from "./runtime/validatePlaySpinRequest.js";
 import {validatePlayFindSymbolWinRequest, PlayFindSymbolWinRequestInput} from "./runtime/validatePlayFindSymbolWinRequest.js";
 import {validatePlayScenarioRequest, PlayScenarioRequestInput} from "./runtime/validatePlayScenarioRequest.js";
-import {buildSimulationReportDownload, isReportDownloadFormat} from "./simulation/buildSimulationReportDownload.js";
+import {buildSimulationReportDownload, isReportDownloadFormat} from "@fromstan/pokie-core";
 import {StudioSimulationService} from "./simulation/StudioSimulationService.js";
 import type {StudioSimulationReportDetail} from "./simulation/StudioSimulationJobView.js";
 import type {StudioSimulationStatus} from "./simulation/StudioSimulationStatus.js";
