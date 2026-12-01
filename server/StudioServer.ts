@@ -75,6 +75,7 @@ import {StudioBuildService} from "./build/StudioBuildService.js";
 import {matchArtifactBuildJobRoute} from "./build/artifactBuildJobRoute.js";
 import {validateBuildRequest, BuildRequestInput} from "./build/validateBuildRequest.js";
 import {buildProjectGameModel} from "./blueprint/buildProjectGameModel.js";
+import {duplicateProjectName} from "./blueprint/duplicateProjectName.js";
 import {StudioBlueprintService} from "./blueprint/StudioBlueprintService.js";
 import {validateBlueprintBuildRequest, BlueprintBuildRequestInput} from "./blueprint/validateBlueprintBuildRequest.js";
 import {validateBlueprintValidationRequest, BlueprintValidationRequestInput} from "./blueprint/validateBlueprintValidationRequest.js";
@@ -1945,9 +1946,9 @@ export class StudioServer implements StudioServerHandling {
             ? info.id.trim()
             : "game-design";
         let candidateId = `${sourceId}-copy`;
-        let copyName = `${sourceName} copy`;
 
         for (let attempt = 0; attempt < 50; attempt++) {
+            const copyName = duplicateProjectName(sourceName, sourceId, candidateId);
             const copy = structuredClone(sourceBlueprint);
             copy.info = {...info, id: candidateId, name: copyName};
             const result = await Promise.resolve(this.blueprintService.saveManaged(copy));
@@ -1970,7 +1971,6 @@ export class StudioServer implements StudioServerHandling {
             }
             if (result.status === "unavailable" && result.suggestedGameId !== undefined) {
                 candidateId = result.suggestedGameId;
-                copyName = `${sourceName} copy ${attempt + 2}`;
                 continue;
             }
             this.sendJson(res, 400, {error: result.error});
