@@ -4,6 +4,7 @@ import {deriveAvailableBetModeIds, deriveAvailableBets, deriveBetModeId} from "@
 import type {PlayScenarioSummary} from "../../api/apiClient";
 import {describeRuntimeActionError} from "../../domain/runtimeActionError";
 import {formatCount} from "../../domain/formatCount";
+import {parseWasmCheckpoint} from "../../domain/parseWasmCheckpoint";
 import {useConfirm} from "../../hooks/useConfirm";
 import type {PlaySessionView} from "../../hooks/usePlaySession";
 import {EmptyState} from "../common/EmptyState";
@@ -590,15 +591,13 @@ export function PlayTab({
                     <Button
                         disabled={loading || !checkpoint.trim()}
                         onClick={() => {
-                            try {
-                                const state: unknown = JSON.parse(checkpoint);
-                                setCheckpointError(undefined);
-                                onRestore(state);
-                            } catch {
-                                setCheckpointError(
-                                    "Supply valid checkpoint JSON. The current session is preserved after a rejected restore.",
-                                );
+                            const parsed = parseWasmCheckpoint(checkpoint);
+                            if (parsed.status === "error") {
+                                setCheckpointError(parsed.message);
+                                return;
                             }
+                            setCheckpointError(undefined);
+                            onRestore(parsed.value);
                         }}
                     >
                         Restore checkpoint

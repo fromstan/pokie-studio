@@ -177,7 +177,14 @@ export class StudioWasmBrowserService {
         } else {
             if (value.request.action !== "new" && value.request.action !== "spin" && value.request.action !== "restore") throw new Error("Unavailable WASM Play action.");
             if (value.request.action === "new") validatePlaySessionRequest(value.request);
-            if (value.request.action === "restore" && (!artifact.manifest.capabilities.includes("runtime.serialize") || !record(value.request.state))) throw new Error("This WASM artifact cannot restore state. Supply a compatible JSON checkpoint and rebuild with runtime.serialize.");
+            if (value.request.action === "restore") {
+                if (!artifact.manifest.capabilities.includes("runtime.serialize")) {
+                    throw new Error("This WASM artifact does not declare runtime.serialize, so checkpoints cannot be restored. Rebuild with runtime.serialize.");
+                }
+                if (!record(value.request.state)) {
+                    throw new Error('"state" must be a JSON object checkpoint from this WASM build (null and arrays are not valid checkpoints).');
+                }
+            }
             if (value.request.action === "spin") validatePlaySpinRequest(value.request.command as Record<string, unknown> ?? {});
             request = {...value.request};
         }
