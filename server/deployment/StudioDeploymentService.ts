@@ -26,8 +26,12 @@ import type {StudioDeploymentModeInput} from "./StudioDeploymentModeInput.js";
 import {StudioFormatConversionPlanning, StudioFormatConversionPlanningService} from "../build/StudioFormatConversionPlanningService.js";
 import {describePreparedBuildPlanDrift} from "../build/describePreparedBuildPlanDrift.js";
 import {createExternalOutcomeLibraryPlan} from "../build/createExternalFormatConversionPlan.js";
+import {
+    DEPLOYMENT_OUTPUT_DIRNAME,
+    LOCAL_JSON_TARGET_DIRNAME,
+    resolveDeploymentOutputDirectory,
+} from "./resolveDeploymentOutputDirectory.js";
 
-const DEPLOYMENT_OUTPUT_DIRNAME = "deployment";
 const NO_SERVER_SELECTED_MODES: StudioDeploymentModeResolving = () => Promise.resolve([]);
 
 export type StudioDeploymentProgressReporting = (
@@ -233,7 +237,13 @@ export class StudioDeploymentService {
         const plan = await this.prepareForSelectedBundles(projectRoot, selectedModes);
         onProgress?.("Validating deployment", "pipeline stages", 1, 5, "Checking the prepared build plan and target.");
         if (signal?.aborted) return {status: "cancelled", deliveryOutcome: "not-delivered", plan};
-        const registry = this.buildRegistry(projectRoot);
+        // The local JSON target writes beneath a fixed project-owned directory. Resolve that destination
+        // once, before any delivery, so a checked-in symlink cannot redirect a publish outside the project.
+        const outputDirectory = resolveDeploymentOutputDirectory(projectRoot, this.realpath);
+        if (outputDirectory.status === "error") {
+            return {status: "load-error", error: `Deployment output is unavailable: ${outputDirectory.message}`, plan};
+        }
+        const registry = this.buildRegistry(projectRoot, outputDirectory.resolvedPath);
         const target = registry.get(request.targetId);
         if (target === undefined) {
             return {status: "target-not-found", plan};
@@ -385,9 +395,12 @@ export class StudioDeploymentService {
         }
     }
 
-    private buildRegistry(projectRoot: string): ExternalExportTargetRegistry {
+    private buildRegistry(
+        projectRoot: string,
+        outputDirectory = path.join(projectRoot, DEPLOYMENT_OUTPUT_DIRNAME, LOCAL_JSON_TARGET_DIRNAME),
+    ): ExternalExportTargetRegistry {
         const registry = new ExternalExportTargetRegistry();
-        registry.register(this.createLocalTarget(path.join(projectRoot, DEPLOYMENT_OUTPUT_DIRNAME, "local-json-example")));
+        registry.register(this.createLocalTarget(outputDirectory));
         return registry;
     }
 
