@@ -7,6 +7,7 @@ import {errorMessage} from "../../domain/errorMessage";
 import {useProjectJobs} from "../../hooks/useProjectJobs";
 import {useOpenProject} from "../../hooks/useOpenProject";
 import {useDoubleSubmitGuard} from "../../hooks/useDoubleSubmitGuard";
+import {PROJECT_CONTEXT_CHANGED_EVENT} from "../../domain/projectContextEvents";
 import {JobCard} from "../common/JobCard";
 import {JobObservationNotice} from "../common/JobObservationNotice";
 
@@ -30,6 +31,11 @@ export function HomeProjectJobs() {
             controller.abort();
         };
     }, [fetchImpl, generation]);
+    useEffect(() => {
+        const refresh = (): void => setGeneration((value) => value + 1);
+        window.addEventListener(PROJECT_CONTEXT_CHANGED_EVENT, refresh);
+        return () => window.removeEventListener(PROJECT_CONTEXT_CHANGED_EVENT, refresh);
+    }, []);
 
     return (
         <>

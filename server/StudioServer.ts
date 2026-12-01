@@ -2030,7 +2030,26 @@ export class StudioServer implements StudioServerHandling {
             return;
         }
 
-        this.sendJson(res, 200, await this.projectRegistrationService.relocate(validated.location, validated.newLocation));
+        const currentProjectRoot = this.currentContext.mode === "project" ? this.currentContext.projectRoot : undefined;
+        const relocatingActiveProject = currentProjectRoot !== undefined &&
+            this.canonicalPathIdentity(currentProjectRoot) === this.canonicalPathIdentity(validated.location);
+        if (relocatingActiveProject && currentProjectRoot !== undefined) {
+            const activeJobs = this.jobService
+                .list(this.canonicalPathIdentity(currentProjectRoot))
+                .filter((job) => job.status === "queued" || job.status === "running" || job.status === "cancelling");
+            if (activeJobs.length > 0) {
+                this.sendJson(res, 409, {error: "Finish or cancel active work before relocating the open project."});
+                return;
+            }
+        }
+        const result = await this.projectRegistrationService.relocate(validated.location, validated.newLocation);
+        if (result.status === "ok" && relocatingActiveProject) {
+            // Registry relocation changes which file this Project now means. Keep the open workspace
+            // pointed at the new source instead of leaving Home's "Return to project" on a stale path.
+            this.currentContext = {mode: "project", projectRoot: result.entry.location};
+            this.startProjectDashboardLoad(result.entry.location, true);
+        }
+        this.sendJson(res, 200, result);
     }
 
     private async handleHomeOpenProject(req: IncomingMessage, res: ServerResponse): Promise<void> {

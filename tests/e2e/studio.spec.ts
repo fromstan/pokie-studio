@@ -503,6 +503,40 @@ test("an outcome-table Play session can start and spin without inventing a bet",
     }
 });
 
+test("relocating the open missing project moves the active project to the new path", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-relocate-active-"));
+    const original = path.join(dir, "a.blueprint.json");
+    const moved = path.join(dir, "b.blueprint.json");
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), original);
+    fs.copyFileSync(original, moved);
+    try {
+        expect((await request.post("/api/home/projects/registry/register", {data: {location: original}})).ok()).toBe(true);
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: original}})).ok()).toBe(true);
+        fs.rmSync(original);
+
+        await page.goto("/#/home/projects");
+        await page.getByRole("button", {name: /Review unavailable projects/}).click();
+        const row = page.getByRole("row", {name: /a\.blueprint\.json/});
+        await expect(row).toBeVisible({timeout: 30_000});
+        await row.getByRole("button", {name: "Relocate", exact: true}).click();
+        await page.getByLabel("New location").fill(moved);
+        await page.getByRole("button", {name: "Relocate", exact: true}).last().click();
+
+        // The Home Project-operations card must observe the new server-owned root, not the stale
+        // missing path whose "Return to project" used to open an unreadable dashboard.
+        await expect(page.getByText(moved, {exact: true}).first()).toBeVisible({timeout: 30_000});
+        await page.getByRole("button", {name: "Return to project"}).click();
+        await expect.poll(() => page.url()).toContain(encodeURIComponent(moved));
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 60_000});
+        await expect(page.getByText(/We couldn't open this game/)).toHaveCount(0);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: moved}}).catch(() => undefined);
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 test("Build/Export keeps the PAR sheet primary and collapses technical outputs", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");

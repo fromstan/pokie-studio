@@ -18,6 +18,7 @@ import {useStudioApi} from "../../context/StudioApiProvider";
 import {useGuardedAction} from "../../context/DesignNavigationGuardContext";
 import {errorMessage} from "../../domain/errorMessage";
 import {formatTimestamp} from "../../domain/formatTimestamp";
+import {PROJECT_CONTEXT_CHANGED_EVENT} from "../../domain/projectContextEvents";
 import {describeProjectActionError} from "../../domain/projectActionError";
 import {describeWasmProjectPathError, describeWasmProjectRegistrationError} from "../../domain/wasmProjectActionError";
 import {describeProjectType, PROJECT_TYPE_LABEL} from "../../domain/interpret/ProjectDashboard";
@@ -372,6 +373,8 @@ export function ProjectsPanel({
                 setRelocatingEntry(undefined);
                 setRelocationLocation("");
                 relocationLocationRef.current = "";
+                // Relocating the currently open Project also moves the server-owned current root.
+                window.dispatchEvent(new Event(PROJECT_CONTEXT_CHANGED_EVENT));
             })
             .catch((error: unknown) => {
                 relocateGuard.end();
