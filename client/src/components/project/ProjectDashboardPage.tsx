@@ -1720,6 +1720,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                             {activeTab === "simulation" && (
                                 <SimulationTab
                                     key={projectKey ?? "no-project"}
+                                    singleWorker={header.status === "loaded" && header.type === "wasm"}
                                     progress={simulation.progress}
                                     error={simulation.error}
                                     restorationMessage={simulationRestorationMessage}

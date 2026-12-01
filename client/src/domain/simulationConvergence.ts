@@ -37,6 +37,30 @@ export function buildSimulationConvergence(
     };
 }
 
+/**
+ * The single decision point for a Run request's worker count and adaptive policy. A WASM browser
+ * artifact executes in one Worker and cannot use adaptive stopping; target-precision runs also use one
+ * Worker so their checked interval is the combined sample. Every other run keeps the author's workers
+ * and any captured policy.
+ */
+export function resolveSimulationExecution(input: {
+    readonly singleWorker: boolean;
+    readonly targetPpHalfWidth: number | undefined;
+    readonly rounds: number;
+    readonly capturedConvergence: SimulationConvergenceOptions | undefined;
+    readonly requestedWorkers: number;
+}): {readonly workers: number; readonly convergence: SimulationConvergenceOptions | undefined} {
+    if (input.singleWorker) {
+        return {workers: 1, convergence: undefined};
+    }
+    return {
+        workers: input.targetPpHalfWidth !== undefined ? 1 : input.requestedWorkers,
+        convergence: input.targetPpHalfWidth === undefined
+            ? input.capturedConvergence
+            : buildSimulationConvergence(input.rounds, input.targetPpHalfWidth),
+    };
+}
+
 type CapturedSimulationConvergence = {
     readonly minRounds?: unknown;
     readonly rtpTolerance?: unknown;

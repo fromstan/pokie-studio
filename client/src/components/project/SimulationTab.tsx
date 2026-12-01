@@ -11,7 +11,7 @@ import {formatConfidenceInterval} from "../../domain/interpret/formatConfidenceI
 import {simulationScopeSuffix, type SimulationProgressView, type SimulationReportView, type SingleSimulationReportView} from "../../domain/interpret/Simulation";
 import {describeProjectActionError} from "../../domain/projectActionError";
 import {getSimulationRoundsError, MAX_STUDIO_SIMULATION_ROUNDS} from "../../domain/simulationRounds";
-import {buildSimulationConvergence, getSimulationPrecisionError} from "../../domain/simulationConvergence";
+import {getSimulationPrecisionError, resolveSimulationExecution} from "../../domain/simulationConvergence";
 import {formatRoundsEstimate, paidRoundsForRtpHalfWidthFromSigma} from "../../domain/simulationRecommendations";
 import {generateSimulationSeed} from "../../domain/simulationSeed";
 import {useConfirm} from "../../hooks/useConfirm";
@@ -409,6 +409,7 @@ export function SimulationTab({
     modeDiscoveryError,
     recoveryRequest,
     onDismissRecovery,
+    singleWorker = false,
 }: {
     progress: SimulationProgressView | undefined;
     error: string | undefined;
@@ -446,6 +447,8 @@ export function SimulationTab({
     recoveryRequest?: Readonly<Record<string, unknown>>;
     /** Forget one server-confirmed interrupted record after the author has reviewed it. */
     onDismissRecovery?: (id: string) => void;
+    /** A WASM browser artifact supports one Worker and a fixed budget, not adaptive stopping. */
+    singleWorker?: boolean;
 }) {
     const confirm = useConfirm();
     const [capturedConvergence, setCapturedConvergence] = useState<StudioSimulationReportListEntry["convergence"]>();
@@ -460,7 +463,7 @@ export function SimulationTab({
     const [initialSeed] = useState(() => generateSimulationSeed());
     const form = useForm<FormValues>({
         mode: "uncontrolled",
-        initialValues: {rounds: DEFAULT_ROUNDS, seed: initialSeed, workers: defaultWorkers(), modeName: ""},
+        initialValues: {rounds: DEFAULT_ROUNDS, seed: initialSeed, workers: singleWorker ? 1 : defaultWorkers(), modeName: ""},
         validate: {rounds: getSimulationRoundsError},
         validateInputOnChange: ["rounds"],
         validateInputOnBlur: ["rounds"],
@@ -752,14 +755,14 @@ export function SimulationTab({
                     data-pokie-lifecycle-form="simulation"
                     onSubmit={form.onSubmit((values) => {
                         if (restorationMessage !== undefined || precisionError !== undefined) return;
-                        const convergence = targetPrecisionNumber === undefined
-                            ? capturedConvergence
-                            : buildSimulationConvergence(values.rounds, targetPrecisionNumber);
-                        // The engine evaluates adaptive checks independently per worker. A target-precision
-                        // run uses one worker so the checked interval is the combined sample the reader
-                        // sees, not one worker's 1/N share.
-                        const workers = targetPrecisionNumber !== undefined ? 1 : values.workers;
-                        onRun(values.rounds, values.seed.trim() || undefined, workers, values.modeName || undefined, convergence);
+                        const execution = resolveSimulationExecution({
+                            singleWorker,
+                            targetPpHalfWidth: targetPrecisionNumber,
+                            rounds: values.rounds,
+                            capturedConvergence,
+                            requestedWorkers: values.workers,
+                        });
+                        onRun(values.rounds, values.seed.trim() || undefined, execution.workers, values.modeName || undefined, execution.convergence);
                     })}
                 >
                     {recoveryRequest !== undefined && (
@@ -826,14 +829,17 @@ export function SimulationTab({
                     </QuickActions>
                     <NumberInput
                         label="Target precision (± pp, optional)"
-                        description="Stop when the 95% RTP interval half-width is at or below this value for three consecutive checks. The spin budget remains the maximum."
-                        placeholder="e.g. 1"
+                        description={singleWorker
+                            ? "WASM browser simulation uses one Worker and a fixed spin budget; target precision is unavailable for this artifact."
+                            : "Stop when the 95% RTP interval half-width is at or below this value for three consecutive checks. The spin budget remains the maximum."}
+                        placeholder={singleWorker ? "Unavailable for WASM" : "e.g. 1"}
                         min={0.01}
                         max={20}
                         step={0.1}
                         decimalScale={2}
                         allowDecimal
-                        value={targetPrecisionPp}
+                        disabled={singleWorker}
+                        value={singleWorker ? "" : targetPrecisionPp}
                         onChange={(value) => {
                             setTargetPrecisionPp(value);
                             if (value !== "" && value !== undefined) setCapturedConvergence(undefined);
@@ -859,8 +865,9 @@ export function SimulationTab({
                     )}
                     {targetPrecisionNumber === undefined && !(exactMathView?.status === "ok" && exactMathView.freeGamesRtp?.status === "available") && (
                         <Text size="xs" c="dimmed" mt="sm" data-pokie-first-look-budget="true">
-                            Fixed spin budget — no target precision. The run stops at {currentRounds.toLocaleString("en-US")} spins;
-                            this is a first look, not a sign-off. Set Target precision above for a stable 95% interval.
+                            {singleWorker
+                                ? <>Fixed spin budget — WASM browser simulation cannot use target precision. The run stops at {currentRounds.toLocaleString("en-US")} spins; this is a first look, not a sign-off.</>
+                                : <>Fixed spin budget — no target precision. The run stops at {currentRounds.toLocaleString("en-US")} spins; this is a first look, not a sign-off. Set Target precision above for a stable 95% interval.</>}
                         </Text>
                     )}
                     {longEstimatedRun && (
@@ -881,15 +888,17 @@ export function SimulationTab({
                             key={form.key("modeName")}
                         />
                     )}
-                    {capturedConvergence && targetPrecisionNumber === undefined && <Text size="sm">Captured adaptive stopping: minimum {capturedConvergence?.minRounds} paid rounds before each check; tolerance {capturedConvergence === undefined ? "" : (capturedConvergence.rtpTolerance * 100).toFixed(2)} pp; check every {capturedConvergence?.checkIntervalRounds} spins; stable checks {capturedConvergence?.stableChecks ?? 3}. These settings will be saved for retry. <Button variant="subtle" size="xs" onClick={() => setCapturedConvergence(undefined)}>Use fixed limit</Button></Text>}
+                    {capturedConvergence && targetPrecisionNumber === undefined && !singleWorker && <Text size="sm">Captured adaptive stopping: minimum {capturedConvergence?.minRounds} paid rounds before each check; tolerance {capturedConvergence === undefined ? "" : (capturedConvergence.rtpTolerance * 100).toFixed(2)} pp; check every {capturedConvergence?.checkIntervalRounds} spins; stable checks {capturedConvergence?.stableChecks ?? 3}. These settings will be saved for retry. <Button variant="subtle" size="xs" onClick={() => setCapturedConvergence(undefined)}>Use fixed limit</Button></Text>}
                     <AdvancedDisclosure detail="workers">
                         <QuickActions>
                             <NumberInput
                                 label="Parallel workers"
-                                description={targetPrecisionNumber === undefined
-                                    ? "Defaults to up to 4, based on this browser's CPU count. A multi-worker run is reproducible as a whole for the same seed and worker count; use one worker to replay an individual round."
-                                    : "Target-precision runs use one worker so the checked interval is the combined sample. Remove the target to use parallel workers."}
-                                disabled={targetPrecisionNumber !== undefined}
+                                description={singleWorker
+                                    ? "WASM browser simulation is fixed to one Worker."
+                                    : targetPrecisionNumber === undefined
+                                        ? "Defaults to up to 4, based on this browser's CPU count. A multi-worker run is reproducible as a whole for the same seed and worker count; use one worker to replay an individual round."
+                                        : "Target-precision runs use one worker so the checked interval is the combined sample. Remove the target to use parallel workers."}
+                                disabled={singleWorker || targetPrecisionNumber !== undefined}
                                 min={1}
                                 step={1}
                                 required
