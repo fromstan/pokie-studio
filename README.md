@@ -7,16 +7,19 @@ library (`@fromstan/pokie-core`) and is launched by the `pokie` CLI.
 
 ## Development
 
-During the migration, link the sibling core checkout once:
-
 ```bash
-npm install ../pokie-core
+npm install
 npm run typecheck
 npm test
 npm run build
 ```
 
-After `@fromstan/pokie-core@2.0.0` is published, a plain `npm install` works.
+During local package development, link the sibling core checkout so Studio exercises uncommitted core
+code:
+
+```bash
+npm install ../pokie-core
+```
 
 The build writes the server to `dist/server` and the web UI to `dist/client`.
 
