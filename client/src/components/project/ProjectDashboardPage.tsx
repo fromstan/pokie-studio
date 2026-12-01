@@ -1420,7 +1420,9 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
             gameModelDirty ? "unsaved game-design changes" : undefined,
             playPending ? "an in-progress Play round" : undefined,
         ].filter((reason): reason is string => reason !== undefined);
-        confirm(`This project has ${reasons.join(" and ")}. Close the project anyway?`, closeProjectAndReturnToProjects);
+        // This confirmation already names the active operations. Carry that consent into the server
+        // request instead of asking a second time when the same guard rejects the unconfirmed close.
+        confirm(`This project has ${reasons.join(" and ")}. Close the project anyway?`, () => closeProjectAndReturnToProjects(hasActiveOperation));
     };
     // Visiting Home leaves server-owned work running. GameModelTab's router
     // blocker still guards unsaved edits; only explicit Close drains the project.
