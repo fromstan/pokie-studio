@@ -36,7 +36,16 @@ export type ProjectContextRefresh = {
     renderedTerminal?: {generation: number; header: ProjectHeaderView; outcome: "completed" | "failed"};
 };
 
-export function useProjectContext(requestedProjectRoot?: string, refreshGeneration = 0): ProjectContextRefresh {
+const alwaysAllowProjectOpen = (): boolean => true;
+
+export function useProjectContext(
+    requestedProjectRoot?: string,
+    refreshGeneration = 0,
+    // A deliberate Close must win over the dashboard's own "restore this historical project
+    // route" fallback. Without this gate, a poll that settles after the server has already
+    // switched to Home sees an empty context and immediately reopens the project being closed.
+    allowRequestedProjectOpen: () => boolean = alwaysAllowProjectOpen,
+): ProjectContextRefresh {
     const fetchImpl = useStudioApi();
     const openWithConfirmation = useConfirmedProjectOpen();
     const [refreshError, setRefreshError] = useState<string>();
@@ -201,6 +210,9 @@ export function useProjectContext(requestedProjectRoot?: string, refreshGenerati
                         }
                         return;
                     }
+                    if (!allowRequestedProjectOpen()) {
+                        return;
+                    }
                     // A user-owned permission dialog and project opening are
                     // separate operations; the context-read budget must not
                     // expire while the user decides whether to switch.
@@ -242,7 +254,7 @@ export function useProjectContext(requestedProjectRoot?: string, refreshGenerati
             clearTimeout(timeoutId);
             clearTimeout(deadline);
         };
-    }, [fetchImpl, openWithConfirmation, refreshGeneration, requestedProjectRoot]);
+    }, [allowRequestedProjectOpen, fetchImpl, openWithConfirmation, refreshGeneration, requestedProjectRoot]);
 
     return {header, refreshError, completedRefreshGeneration, failedRefreshGeneration, renderedTerminal};
 }

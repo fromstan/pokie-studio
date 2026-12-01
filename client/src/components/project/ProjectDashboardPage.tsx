@@ -387,7 +387,11 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     const [contextRefreshGeneration, setContextRefreshGeneration] = useState(0);
     const contextRefreshGenerationRef = useRef(0);
     const [pendingNavigation, setPendingNavigation] = useState<{requestId: number; tab: ProjectTab; refreshGeneration: number} | undefined>();
-    const {header, refreshError, completedRefreshGeneration, failedRefreshGeneration, renderedTerminal} = useProjectContext(requestedProjectRoot, contextRefreshGeneration);
+    // Close is a deliberate project transition. Once it starts, a late dashboard poll must not
+    // interpret the resulting Home context as a historical route to reopen.
+    const allowProjectOpenRef = useRef(true);
+    const allowRequestedProjectOpen = useCallback(() => allowProjectOpenRef.current, []);
+    const {header, refreshError, completedRefreshGeneration, failedRefreshGeneration, renderedTerminal} = useProjectContext(requestedProjectRoot, contextRefreshGeneration, allowRequestedProjectOpen);
     // The active tab lives in the URL (`/project/:tab`, see routes.tsx) so refresh/back-forward/direct
     // links land on the right section; every existing call site below still just calls `setActiveTab(x)`,
     // now implemented as a navigation instead of local state.
@@ -1382,6 +1386,9 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
             return;
         }
         setCloseError(undefined);
+        // Keep the dashboard's own historical-route fallback from reopening the project after the
+        // server has already switched to Home but before this component unmounts.
+        allowProjectOpenRef.current = false;
         closeProject(fetchImpl, confirmActiveJobs)
             .then(() => {
                 // Closing a workspace returns to the list it came from, where the user can reopen it
@@ -1392,6 +1399,8 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                 navigate("/home/projects");
             })
             .catch((error: unknown) => {
+                // A failed close leaves this dashboard live, so normal route restoration resumes.
+                allowProjectOpenRef.current = true;
                 if (error instanceof ProjectTransitionConflict && !confirmActiveJobs) {
                     const operations = error.operations.length > 0 ? error.operations : activeOperationNames;
                     confirm(`Active operations: ${operations.join(", ")}. Close the project and cancel them after cleanup?`, () => closeProjectAndReturnToProjects(true));

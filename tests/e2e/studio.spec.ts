@@ -400,6 +400,38 @@ test("Overview exact math refuses an unsafe one-click enumeration and points to 
     }
 });
 
+test("closing a project with an active job does not reopen it", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const file = writeExactMathProject("close-race", 5, 5, 4);
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file}})).ok()).toBe(true);
+        await page.goto(`/#/project/${encodeURIComponent(file)}/overview`);
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+
+        // Start work after the dashboard is live, so its own job poll may not know about it yet and
+        // the close has to settle the server conflict and cancel the job.
+        expect((await request.post("/api/project/simulations", {data: {rounds: 10_000_000, seed: "close-race"}})).ok()).toBe(true);
+        await page.getByRole("button", {name: "Close project"}).click();
+        for (let attempt = 0; attempt < 3; attempt++) {
+            const dialog = page.getByRole("dialog");
+            const appeared = await dialog.waitFor({state: "visible", timeout: 5_000}).then(() => true).catch(() => false);
+            if (!appeared) break;
+            await dialog.getByRole("button", {name: "Confirm", exact: true}).click();
+        }
+
+        await expect(page).toHaveURL(/#\/home\/projects/, {timeout: 30_000});
+        // A late dashboard poll used to see Home and immediately reopen the just-closed project.
+        await expect.poll(async () => (await (await request.get("/api/context")).json() as {mode?: string}).mode).toBe("home");
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        try {
+            fs.rmSync(path.dirname(file), {recursive: true, force: true});
+        } catch {
+            // The disposable e2e HOME is cleaned next run if Studio still holds the project briefly.
+        }
+    }
+});
+
 test("Build/Export keeps the PAR sheet primary and collapses technical outputs", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");
