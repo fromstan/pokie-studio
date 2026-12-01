@@ -5,6 +5,7 @@ import {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {getExactMath, getGameModel} from "../../api/apiClient";
 import type {GameModelProjection, StudioExactMathView, StudioSimulationReportListEntry} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
+import {formatAnalysisNumber} from "../../domain/formatAnalysisNumber.js";
 import {describeDesignCompatibility, describeReportListEntry, describeRunDesignState, shortSourceRevision, type ReportListView} from "../../domain/interpret/Reports";
 import {formatConfidenceInterval} from "../../domain/interpret/formatConfidenceInterval";
 import {simulationScopeSuffix, type SimulationProgressView, type SimulationReportView, type SingleSimulationReportView} from "../../domain/interpret/Simulation";
@@ -151,7 +152,7 @@ function ExactReferencePanel({reference}: {reference: ExactReferenceView}) {
                         Exact whole-round: hit frequency{" "}
                         <strong>{(total.wholeRound.hitFrequency * 100).toFixed(4)}%</strong> vs sample{" "}
                         <strong>{(reference.report.hitFrequency * 100).toFixed(2)}%</strong>; volatility{" "}
-                        <strong>{total.wholeRound.standardDeviation.toFixed(4)}</strong> vs sample{" "}
+                        <strong>{formatAnalysisNumber(total.wholeRound.standardDeviation, 4)}</strong> vs sample{" "}
                         <strong>{reference.report.volatility === undefined ? "unavailable" : reference.report.volatility.toFixed(2)}</strong>.
                     </Text>
                 )}
@@ -165,7 +166,7 @@ function ExactReferencePanel({reference}: {reference: ExactReferenceView}) {
                 </Text>
                 <Text size="xs" c="dimmed" mt={4}>
                     {total.wholeRound === undefined
-                        ? `Exact volatility is paid-spin only (${reference.analysis.standardDeviation.toFixed(4)}). The sample's volatility and largest observed win are whole paid rounds, including free games, so they can be larger.`
+                        ? `Exact volatility is paid-spin only (${formatAnalysisNumber(reference.analysis.standardDeviation, 4)}). The sample's volatility and largest observed win are whole paid rounds, including free games, so they can be larger.`
                         : "Whole-round hit frequency and volatility are exact under the same capped additive free-games model; the sample remains a behavioural estimate, and its largest observed win is a sample maximum."}
                 </Text>
             </Alert>

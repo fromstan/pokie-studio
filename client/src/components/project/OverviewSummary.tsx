@@ -398,7 +398,7 @@ export function OverviewSummary({
                                     />
                                     <OverviewMetric
                                         label="Volatility (σ, whole round, exact)"
-                                        value={exact.wholeRoundMetrics.standardDeviation.toFixed(4)}
+                                        value={formatAnalysisNumber(exact.wholeRoundMetrics.standardDeviation, 4)}
                                     />
                                 </>
                             )}

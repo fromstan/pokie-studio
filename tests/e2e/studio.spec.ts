@@ -260,6 +260,23 @@ test("a transient exact-math preview failure retries once", async ({page}) => {
     expect(failedOnce).toBe(true);
 });
 
+test("an exact metric that overflows the number range is shown as unavailable instead of crashing", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("tab", {name: /Paytable/}).click();
+    const payout = page.getByRole("textbox", {name: "A, 3 symbols payout"});
+    await payout.fill("1e308");
+    await payout.press("Tab");
+    await page.getByRole("button", {name: "Preview exact math"}).click();
+
+    await expect(page.getByText("Exact RTP", {exact: true})).toBeVisible({timeout: 60_000});
+    // Variance overflows to Infinity for this extreme payout; the JSON transport carries it as null.
+    // The preview must stay usable and report that one metric as unavailable.
+    const volatility = page.getByText("Volatility (std. deviation, bet units)", {exact: true}).locator("..");
+    await expect(volatility).toContainText("—");
+    await expect(page.getByText("Unexpected Application Error!")).toHaveCount(0);
+});
+
 test("Create game design carries a draft exact-math preview into the saved project", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
