@@ -120,6 +120,7 @@ import {
     validateOutcomeSourceSampleRequest,
     OutcomeSourceSampleRequestInput,
 } from "./outcomeSource/validateOutcomeSourceSampleRequest.js";
+import {describeOutcomeSourceSampleError} from "./outcomeSource/describeOutcomeSourceSampleError.js";
 import type {StudioDiagnosticsView} from "./StudioDiagnosticsView.js";
 import {validateOpenProjectRequest, OpenProjectRequestInput} from "./home/validateOpenProjectRequest.js";
 import {loadProjectDashboardContext, type ProjectLocationDescribing} from "./loadProjectDashboardContext.js";
@@ -1991,6 +1992,13 @@ export class StudioServer implements StudioServerHandling {
             copy.info = {...info, id: candidateId, name: copyName};
             const result = await Promise.resolve(this.blueprintService.saveManaged(copy));
             if (result.status === "ok") {
+                try {
+                    this.blueprintService.copySymbolArtworkFrom(source.location, result.path, copy);
+                } catch {
+                    this.blueprintService.discardManagedSave(result.path);
+                    this.sendJson(res, 500, {error: `Could not copy the duplicated game's artwork into "${path.dirname(result.path)}".`});
+                    return;
+                }
                 let registration;
                 try {
                     registration = await this.registerManagedProject(result.path, copyName, undefined);
@@ -3646,7 +3654,15 @@ export class StudioServer implements StudioServerHandling {
             validated.seed !== undefined
                 ? new SeededWeightedOutcomeRandomSource(deriveDeterministicSeed(validated.seed, 1))
                 : new SecureWeightedOutcomeRandomSource();
-        const result = await sampleOutcomeSourceProject(project, validated.modeName, randomSource);
+        let result: Awaited<ReturnType<typeof sampleOutcomeSourceProject<string>>>;
+        try {
+            result = await sampleOutcomeSourceProject(project, validated.modeName, randomSource);
+        } catch (error) {
+            // A removed mode or a source rewritten mid-session is a stale-input conflict, not a server
+            // failure. Keep the diagnostic actionable instead of surfacing the raw filesystem error.
+            this.sendJson(res, 409, {error: describeOutcomeSourceSampleError(validated.modeName, error)});
+            return;
+        }
         let replay: PreGeneratedRoundReplayDescriptor | undefined;
         let replayId: string | undefined;
         if (result.supported) {

@@ -747,6 +747,37 @@ export class StudioBlueprintService {
         }
     }
 
+    // Duplicating an already-saved design carries its published artwork, not only the JSON references.
+    // Unlike materializeSymbolArtwork (which publishes this session's staged imports), this copies
+    // sibling files that the source project already saved. Missing or non-PNG sources are skipped so a
+    // design with one broken reference still duplicates; a destination write failure propagates to the
+    // caller, which rolls the whole duplicate back rather than leaving a silently incomplete copy.
+    public copySymbolArtworkFrom(sourceBlueprintPath: string, destinationBlueprintPath: string, blueprint: unknown): string[] {
+        const sourceDirectory = path.dirname(path.resolve(sourceBlueprintPath));
+        const destinationDirectory = path.dirname(path.resolve(destinationBlueprintPath));
+        const copied: string[] = [];
+        for (const reference of symbolArtworkReferences(blueprint)) {
+            if (!isSafeSymbolArtworkReference(reference)) continue;
+            const source = path.resolve(sourceDirectory, reference);
+            if (!isPathWithin(sourceDirectory, source)) continue;
+            let image: Buffer;
+            try {
+                const stat = fs.statSync(source);
+                if (!stat.isFile() || stat.size > MAX_SYMBOL_ARTWORK_BYTES) continue;
+                image = fs.readFileSync(source);
+            } catch {
+                continue;
+            }
+            if (!image.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) continue;
+            const destination = path.resolve(destinationDirectory, reference);
+            if (!isPathWithin(destinationDirectory, destination)) continue;
+            fs.mkdirSync(path.dirname(destination), {recursive: true});
+            fs.writeFileSync(destination, image);
+            copied.push(destination);
+        }
+        return copied;
+    }
+
     // The image route exposes references only from the active Blueprint document, never a generally
     // browsable project asset directory.  A missing/unreadable source is deliberately represented by
     // an empty map so every Studio surface can retain its symbol-id fallback.

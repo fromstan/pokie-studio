@@ -503,6 +503,25 @@ test("an outcome-table Play session can start and spin without inventing a bet",
     }
 });
 
+test("a removed outcome mode is reported as a stale choice, not a server error", async ({request}) => {
+    test.setTimeout(120_000);
+    const root = path.join(process.cwd(), "tests/e2e/fixtures/outcomelibrary");
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: root}})).ok()).toBe(true);
+        const missing = await request.post("/api/project/outcome-source/sample", {data: {modeName: "mode-that-was-removed", seed: "stale"}});
+        expect(missing.status()).toBe(409);
+        expect(await missing.json()).toEqual({
+            error: 'Mode "mode-that-was-removed" is no longer available in this outcome library. Reopen the project to refresh its available modes.',
+        });
+
+        const valid = await request.post("/api/project/outcome-source/sample", {data: {modeName: "base", seed: "stale"}});
+        expect(valid.status()).toBe(200);
+        expect(await valid.json()).toMatchObject({supported: true});
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+    }
+});
+
 test("relocating the open missing project moves the active project to the new path", async ({page, request}) => {
     test.setTimeout(120_000);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-relocate-active-"));
@@ -2326,6 +2345,44 @@ test("a saved game design can be duplicated from Projects with a fresh identity"
     await expect(page.getByText("Saved design is ready to update", {exact: true})).toBeVisible({timeout: 60_000});
     await page.getByRole("button", {name: /Show advanced options/}).click();
     await expect(page.getByText("PAR Sheet Import", {exact: true})).toBeVisible({timeout: 30_000});
+});
+
+test("duplicating a saved design carries its imported symbol artwork", async ({request}) => {
+    test.setTimeout(120_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-duplicate-artwork-"));
+    const source = path.join(dir, "source.blueprint.json");
+    const artworkPath = path.join(dir, "assets", "symbols", "ace.png");
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+    fs.mkdirSync(path.dirname(artworkPath), {recursive: true});
+    const blueprint = JSON.parse(fs.readFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), "utf8")) as Record<string, unknown>;
+    blueprint.info = {...(blueprint.info as Record<string, unknown>), id: "duplicate-artwork-e2e", name: "Duplicate Artwork E2E"};
+    blueprint.symbolArtwork = {A: "assets/symbols/ace.png"};
+    fs.writeFileSync(source, JSON.stringify(blueprint));
+    fs.writeFileSync(artworkPath, png);
+    let duplicatePath: string | undefined;
+    try {
+        expect((await request.post("/api/home/projects/registry/register", {data: {location: source}})).ok()).toBe(true);
+        const response = await request.post("/api/home/projects/registry/duplicate", {data: {location: source}});
+        expect(response.status()).toBe(201);
+        const result = await response.json() as {path?: string};
+        if (result.path === undefined) throw new Error("Duplicate did not return its managed path.");
+        duplicatePath = result.path;
+
+        // The copy must carry the published PNG beside its JSON, not merely retain a dangling reference.
+        expect(fs.readFileSync(path.join(path.dirname(duplicatePath), "assets", "symbols", "ace.png"))).toEqual(png);
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: duplicatePath}})).ok()).toBe(true);
+        const image = await request.get(`/api/project/symbol-artwork?path=${encodeURIComponent("assets/symbols/ace.png")}`);
+        expect(image.status()).toBe(200);
+        expect((await image.body()).subarray(0, 8)).toEqual(png.subarray(0, 8));
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: source}}).catch(() => undefined);
+        if (duplicatePath !== undefined) {
+            await request.post("/api/home/projects/registry/remove", {data: {location: duplicatePath}}).catch(() => undefined);
+            fs.rmSync(path.dirname(duplicatePath), {recursive: true, force: true});
+        }
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
 });
 
 test("Play describes its math preview without promising a stakeholder demo", async ({page}) => {
