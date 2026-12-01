@@ -1,7 +1,7 @@
 import {Alert, Button, Group, NumberInput, Progress, Select, SimpleGrid, Table, Text, Title} from "@mantine/core";
 import {useEffect, useRef, useState} from "react";
 import {formatAnalysisNumber} from "../../domain/formatAnalysisNumber.js";
-import {describeRtpSanityWarning} from "@fromstan/pokie-core/studio-client";
+import {describeRtpSanityWarning} from "@fromstan/pokie-core/browser";
 import {previewBlueprintMath} from "../../api/apiClient";
 import type {StudioBlueprintMathPreviewView} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";

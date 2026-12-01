@@ -1,5 +1,5 @@
-import {describeSimulationDiagnostics} from "@fromstan/pokie-core/studio-client";
-import {describeRtpSanityWarning} from "@fromstan/pokie-core/studio-client";
+import {describeSimulationDiagnostics} from "@fromstan/pokie-core/browser";
+import {describeRtpSanityWarning} from "@fromstan/pokie-core/browser";
 import {Alert, Badge, Group, SimpleGrid, Table, Text} from "@mantine/core";
 import {EmptyState} from "./EmptyState";
 import {ErrorState} from "./ErrorState";

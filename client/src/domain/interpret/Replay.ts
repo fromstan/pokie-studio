@@ -1,6 +1,6 @@
 import type {RoundRecord as CanonicalRoundRecord} from "@fromstan/pokie-core";
-import {toCanonicalJson} from "@fromstan/pokie-core/studio-client";
-import {PublicRoundRecordProjector} from "@fromstan/pokie-core/studio-client";
+import {toCanonicalJson} from "@fromstan/pokie-core/browser";
+import {PublicRoundRecordProjector} from "@fromstan/pokie-core/browser";
 import type {
     OutcomeSourceReplayDescriptorView,
     ReplayDescriptor,

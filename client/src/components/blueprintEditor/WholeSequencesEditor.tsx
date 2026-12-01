@@ -1,9 +1,9 @@
 import {retainWholeSequenceDraft} from "../../domain/blueprintFormOps";
 import {Alert, Button, Group, Select, Table, Text, Textarea, TextInput} from "@mantine/core";
 import {useEffect, useRef, useState} from "react";
-import {WeightedSymbolsSequence} from "@fromstan/pokie-core/studio-client";
+import {WeightedSymbolsSequence} from "@fromstan/pokie-core/browser";
 import type {WeightedSequenceVariant} from "@fromstan/pokie-core";
-import {validateBlueprintReelSequences} from "@fromstan/pokie-core/studio-client";
+import {validateBlueprintReelSequences} from "@fromstan/pokie-core/browser";
 import {previewGameModel, validateBlueprint} from "../../api/apiClient";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import type {BlueprintMutate, ReelGenerationModeDraftsRef} from "../../hooks/useBlueprintEditor";

@@ -1,7 +1,7 @@
 import {ActionIcon, Button, NumberInput, Select, Table, Text} from "@mantine/core";
 import {IconTrash} from "@tabler/icons-react";
 import {useEffect, useState} from "react";
-import {GameBlueprintValidator} from "@fromstan/pokie-core/studio-client";
+import {GameBlueprintValidator} from "@fromstan/pokie-core/browser";
 import {asStringList} from "../../domain/asStringList";
 import {removeSymbolWeight, setSymbolWeight} from "../../domain/blueprintFormOps";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";

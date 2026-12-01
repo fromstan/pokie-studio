@@ -2,7 +2,7 @@ import {Alert, Badge, Button, Checkbox, Group, NumberInput, Select, Table, Text}
 import {useState} from "react";
 import type {ValidationIssue} from "../../api/types";
 import {asStringList} from "../../domain/asStringList";
-import {MAX_FREE_GAMES_CAP} from "@fromstan/pokie-core/studio-client";
+import {MAX_FREE_GAMES_CAP} from "@fromstan/pokie-core/browser";
 import {addFreeGames, readFreeGames, removeFreeGames, removeFreeGamesAward, setFreeGamesAward, setFreeGamesMaxFreeGames, setFreeGamesScatterSymbol} from "../../domain/blueprintFormOps";
 import {maximumVisibleScatters} from "../../domain/freeGamesScatterLimit";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";

@@ -38,7 +38,7 @@ import {CANDIDATE_ROUNDING_OPTIONS, suggestTunableCandidates, type CandidateRoun
 import {suggestNextTunableValue} from "../../domain/optimizationSuggestion";
 import type {useProjectJobs} from "../../hooks/useProjectJobs";
 import {useConfirm} from "../../hooks/useConfirm";
-import {validateOptimizationRequest} from "@fromstan/pokie-core/studio-client";
+import {validateOptimizationRequest} from "@fromstan/pokie-core/browser";
 import {
     buildDefaultOptimizationRequest,
     defaultTargetForMetric,

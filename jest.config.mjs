@@ -6,8 +6,6 @@ const coreRoot = path.resolve(configDir, "../pokie-core");
 
 const moduleNameMapper = {
     "^@fromstan/pokie-core$": path.join(coreRoot, "src/index.ts"),
-    "^@fromstan/pokie-core/studio$": path.join(coreRoot, "src/studio.ts"),
-    "^@fromstan/pokie-core/studio-client$": path.join(coreRoot, "src/studio-client.ts"),
     "^@fromstan/pokie-core/wasm$": path.join(coreRoot, "src/wasm/browser.ts"),
     "^@fromstan/pokie-core/browser$": path.join(coreRoot, "src/browser.ts"),
     "^@fromstan/pokie-core/client/player$": path.join(coreRoot, "src/client/player/index.ts"),

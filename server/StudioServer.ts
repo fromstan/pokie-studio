@@ -63,8 +63,8 @@ import {StudioAdvancedValidationWorker} from "./validation/StudioAdvancedValidat
 import {compareMathDefinitions} from "@fromstan/pokie-core";
 import type {MathDefinitionDiff} from "@fromstan/pokie-core";
 
-import {deriveDeterministicSeed} from "@fromstan/pokie-core/studio";
-import {projectRevision} from "@fromstan/pokie-core/studio";
+import {deriveDeterministicSeed} from "@fromstan/pokie-core";
+import {projectRevision} from "@fromstan/pokie-core";
 import crypto from "crypto";
 import fs from "fs";
 import http, {IncomingMessage, ServerResponse} from "http";

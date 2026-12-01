@@ -11,9 +11,9 @@ import {
     OptimizationInputError,
     validateOptimizationRequest,
 } from "@fromstan/pokie-core";
-import {digest, jsonHash, projectRevision} from "@fromstan/pokie-core/studio";
-import {applyAuthoredFiles} from "@fromstan/pokie-core/studio";
-import {writeOptimizationBackup, type OptimizationBackup} from "@fromstan/pokie-core/studio";
+import {digest, jsonHash, projectRevision} from "@fromstan/pokie-core";
+import {applyAuthoredFiles} from "@fromstan/pokie-core";
+import {writeOptimizationBackup, type OptimizationBackup} from "@fromstan/pokie-core";
 import {ProjectTargetResolver} from "@fromstan/pokie-core";
 import {randomUUID} from "crypto";
 import fs from "fs";

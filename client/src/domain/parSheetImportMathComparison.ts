@@ -1,5 +1,5 @@
 import {formatAnalysisNumber} from "./formatAnalysisNumber.js";
-import {describeRtpSanityWarning} from "@fromstan/pokie-core/studio-client";
+import {describeRtpSanityWarning} from "@fromstan/pokie-core/browser";
 import type {StudioBlueprintMathPreviewView} from "../api/types";
 
 export type ParSheetImportMathComparisonRow = {

@@ -1,4 +1,4 @@
-import {validateAuthoredMechanics} from "@fromstan/pokie-core/studio-client";
+import {validateAuthoredMechanics} from "@fromstan/pokie-core/browser";
 import {ExistingMechanicsFieldset} from "../blueprintEditor/ExistingMechanicsFieldset";
 import {PackageExtractionDiagnostics} from "./PackageExtractionDiagnostics";
 import {Badge, Button, Group, NativeSelect, NumberInput, Table, Tabs, Text} from "@mantine/core";

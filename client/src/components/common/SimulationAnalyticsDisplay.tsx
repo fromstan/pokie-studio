@@ -1,6 +1,6 @@
 import {Table, Text} from "@mantine/core";
 import type {ReactNode} from "react";
-import {FEATURE_NAMES, type AnalyticsRatio, type FeatureAnalytics} from "@fromstan/pokie-core/studio-client";
+import {FEATURE_NAMES, type AnalyticsRatio, type FeatureAnalytics} from "@fromstan/pokie-core/browser";
 import {formatAnalysisNumber} from "../../domain/formatAnalysisNumber.js";
 import {AdvancedDisclosure} from "./AdvancedDisclosure";
 import {PageSection} from "./PageSection";

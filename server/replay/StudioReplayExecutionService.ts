@@ -1,7 +1,7 @@
 import {projectPokieWasmRoundRecord} from "@fromstan/pokie-core";
 import {collectPokieWasmReplay} from "@fromstan/pokie-core";
 import type {SessionCommandResult} from "@fromstan/pokie-core";
-import {deepFreeze} from "@fromstan/pokie-core/studio";
+import {deepFreeze} from "../internal/deepFreeze.js";
 import {
     ReplayRecorder, computeAuditRoundHash, validateAuditReplayDescriptor, toCanonicalJson,
     buildLogicalRoundRecord, type LogicalRound, type CascadeResultProviding,
@@ -36,7 +36,7 @@ import {
     VideoSlotSessionHandling,
     WeightedOutcomeRandomSource,
 } from "@fromstan/pokie-core";
-import {deriveDeterministicSeed} from "@fromstan/pokie-core/studio";
+import {deriveDeterministicSeed} from "@fromstan/pokie-core";
 import {canonicalStudioProjectIdentity} from "../jobs/canonicalStudioProjectIdentity.js";
 import crypto from "crypto";
 import {InMemoryStudioReplayRepository} from "./InMemoryStudioReplayRepository.js";

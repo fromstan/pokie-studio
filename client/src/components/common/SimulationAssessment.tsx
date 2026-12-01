@@ -1,6 +1,6 @@
 import {Alert, List, Table, Text} from "@mantine/core";
 import {IconAlertTriangle} from "@tabler/icons-react";
-import {describeSimulationDiagnostics, describeSimulationPrecision} from "@fromstan/pokie-core/studio-client";
+import {describeSimulationDiagnostics, describeSimulationPrecision} from "@fromstan/pokie-core/browser";
 import type {SingleSimulationReportView} from "../../domain/interpret/Simulation";
 import {formatConfidenceInterval} from "../../domain/interpret/formatConfidenceInterval";
 import {describeStudioSimulationRecommendation, formatRoundsEstimate, requestedPlaysForRtpHalfWidth, roundsForRtpHalfWidth} from "../../domain/simulationRecommendations";

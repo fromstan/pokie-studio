@@ -1,7 +1,7 @@
-import {describeSimulationDiagnostics, describeSimulationPrecision, describeSimulationStopReason} from "@fromstan/pokie-core/studio-client";
-import {payoutHistogramRows} from "@fromstan/pokie-core/studio-client";
-import {describeWeightedBonusCoverage} from "@fromstan/pokie-core/studio-client";
-import {describeSequenceVariantCoverage} from "@fromstan/pokie-core/studio-client";
+import {describeSimulationDiagnostics, describeSimulationPrecision, describeSimulationStopReason} from "@fromstan/pokie-core/browser";
+import {payoutHistogramRows} from "@fromstan/pokie-core/browser";
+import {describeWeightedBonusCoverage} from "@fromstan/pokie-core/browser";
+import {describeSequenceVariantCoverage} from "@fromstan/pokie-core/browser";
 import {Table, Text} from "@mantine/core";
 import {formatSimulationRtp, simulationScopeSuffix, type SimulationReportView} from "../../domain/interpret/Simulation";
 import {AdvancedDisclosure} from "./AdvancedDisclosure";

@@ -1,5 +1,5 @@
 import {Progress, Text} from "@mantine/core";
-import {payoutHistogramRows} from "@fromstan/pokie-core/studio-client";
+import {payoutHistogramRows} from "@fromstan/pokie-core/browser";
 
 // The one human-facing chart the simulation report was missing: payout buckets, not a raw JSON
 // histogram buried in advanced details. It is a presentation-only view over the report's own counts

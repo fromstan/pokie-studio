@@ -1,6 +1,6 @@
 import path from "path";
-import {certificationSourceHash, packHash} from "@fromstan/pokie-core/studio";
-import {resolveSafeCertificationPackFilePath} from "@fromstan/pokie-core/studio";
+import {certificationSourceHash, packHash} from "@fromstan/pokie-core";
+import {resolveSafeCertificationPackFilePath} from "@fromstan/pokie-core";
 import {
     CERTIFICATION_PREPARATION_NOTICE,
     CertificationPackVerifier,

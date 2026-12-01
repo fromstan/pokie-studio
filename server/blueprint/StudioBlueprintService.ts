@@ -1,4 +1,4 @@
-import {projectRevision} from "@fromstan/pokie-core/studio";
+import {projectRevision} from "@fromstan/pokie-core";
 import {AdvancedModelSourceValidator} from "@fromstan/pokie-core";
 import {
     FormatConversionPlanner,

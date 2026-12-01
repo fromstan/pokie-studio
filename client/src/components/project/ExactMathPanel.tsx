@@ -5,7 +5,7 @@ import type {AdvancedModelValidationReport} from "@fromstan/pokie-core";
 import {orderContributionEntries} from "../../domain/contributionTableOrder";
 import {describeFeatureEventLabel} from "../../domain/featureEventLabels";
 import {formatOneIn} from "../../domain/formatOneIn";
-import {describeRtpSanityWarning} from "@fromstan/pokie-core/studio-client";
+import {describeRtpSanityWarning} from "@fromstan/pokie-core/browser";
 import type {FreeGamesWholeRoundMetrics} from "@fromstan/pokie-core";
 import {describeExactMathScope, freeGamesAreUncapped, type ExactMathScope} from "../../domain/exactMathScope";
 import type {ExactMathSummary} from "../../domain/exactMathSummary";

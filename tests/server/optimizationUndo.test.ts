@@ -1,7 +1,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import {digest} from "@fromstan/pokie-core/studio";
+import {digest} from "@fromstan/pokie-core";
 import type {OptimizationCandidate, OptimizationResult} from "@fromstan/pokie-core";
 import type {ProjectOptimizationService} from "@fromstan/pokie-core";
 import {optimizationBlueprint, optimizationRequest} from "../contracts/fixtures/OptimizationFixture.js";

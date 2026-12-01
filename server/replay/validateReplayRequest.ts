@@ -1,5 +1,5 @@
 import {POKIE_WASM_SIMULATION_CREDITS} from "@fromstan/pokie-core";
-import {deepFreeze} from "@fromstan/pokie-core/studio";
+import {deepFreeze} from "../internal/deepFreeze.js";
 import {validateAuditReplayDescriptor, validateSessionCommand, type ReplayDescriptor, type SessionCommand, toCanonicalJson} from "@fromstan/pokie-core";
 import {MAX_STUDIO_REPLAY_ROUND} from "./StudioReplayLimits.js";
 import type {SimulationReport} from "@fromstan/pokie-core";

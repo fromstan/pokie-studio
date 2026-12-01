@@ -1,7 +1,7 @@
 import {WeightedBonusFieldset} from "./WeightedBonusFieldset";
 import {FeatureChainsFieldset} from "./FeatureChainsFieldset";
 import {WildModifiersFieldset} from "./WildModifiersFieldset";
-import {validateAuthoredMechanics} from "@fromstan/pokie-core/studio-client";
+import {validateAuthoredMechanics} from "@fromstan/pokie-core/browser";
 import {IssueList} from "../common/IssueList";
 import {Button, Checkbox, NumberInput, Select, Stack, Text, TextInput} from "@mantine/core";
 import {useState} from "react";
