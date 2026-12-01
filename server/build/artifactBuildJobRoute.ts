@@ -10,7 +10,7 @@ export type ArtifactBuildJobRoute = {
 };
 
 export function matchArtifactBuildJobRoute(pathname: string): ArtifactBuildJobRoute | undefined {
-    const match = (/^\/api\/project\/(?:build\/build|artifacts\/build)\/([^/]+)(?:\/(cancel|activate|download))?$/).exec(pathname);
+    const match = (/^\/api\/project\/(?:build\/build|artifacts\/build)\/([A-Za-z0-9_-]+)(?:\/(cancel|activate|download))?$/).exec(pathname);
     if (match === null) {
         return undefined;
     }

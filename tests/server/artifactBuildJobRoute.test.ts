@@ -46,4 +46,10 @@ describe("Studio artifact build job route", () => {
         expect(matchArtifactBuildJobRoute("/api/project/artifacts/build")).toBeUndefined();
         expect(matchArtifactBuildJobRoute("/api/project/build/build/job-1/other")).toBeUndefined();
     });
+
+    it("does not route malformed or traversal-shaped job ids to the repository", () => {
+        expect(matchArtifactBuildJobRoute("/api/project/build/build/%00")).toBeUndefined();
+        expect(matchArtifactBuildJobRoute("/api/project/build/build/..%2F..%2Fetc")).toBeUndefined();
+        expect(matchArtifactBuildJobRoute("/api/project/build/build/%E0%A4%A")).toBeUndefined();
+    });
 });
