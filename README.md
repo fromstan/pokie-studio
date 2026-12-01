@@ -1,9 +1,62 @@
 # POKIE Studio
 
-POKIE Studio is the local authoring server and web UI for POKIE.
+[![npm version](https://img.shields.io/npm/v/@fromstan/pokie-studio?label=npm)](https://www.npmjs.com/package/@fromstan/pokie-studio)
+[![license](https://img.shields.io/npm/l/@fromstan/pokie-studio.svg)](LICENSE)
+[![node](https://img.shields.io/node/v/@fromstan/pokie-studio)](https://www.npmjs.com/package/@fromstan/pokie-studio)
 
-This package owns the Studio HTTP server and the compiled React UI. It depends on the POKIE core
-library (`@fromstan/pokie-core`) and is launched by the `pokie` CLI.
+POKIE Studio is the local authoring server and web UI for POKIE. Design a game, check exact math, run
+simulations, play rounds, inspect replays and build outputs from the browser.
+
+Part of POKIE: [meta](https://github.com/sta-ger/pokie) ·
+[core](https://github.com/sta-ger/pokie-core) · [CLI](https://github.com/sta-ger/pokie-cli) ·
+**Studio** · [examples](https://github.com/sta-ger/pokie-examples)
+
+## What it does
+
+- Guided game design for line, ways and cluster win models.
+- Mechanics: free games, weighted bonuses, cascades, respins, collection, wild modifiers, Lock & Spin
+  and jackpots.
+- Exact-math previews and whole-round or paid-spin RTP targets.
+- Simulations with human-readable precision and stop reasons.
+- Play, round inspection and replay.
+- Build/export: TypeScript package, WASM, Stake Engine, PAR workbook, outcome library and
+  certification evidence.
+
+Studio is a local development tool, not a hosted service or production RGS.
+
+## Launch
+
+Studio is launched by the `pokie` CLI. Install the meta package or the CLI:
+
+```bash
+npm install @fromstan/pokie
+npx pokie
+```
+
+```bash
+pokie        # Studio Home
+pokie .      # open the current project
+pokie <path> # open a specific project
+```
+
+Installing `@fromstan/pokie-studio` alone provides the server and compiled UI; it does not add a
+separate binary.
+
+## Screenshot
+
+![POKIE Studio](https://raw.githubusercontent.com/sta-ger/pokie/master/docs/assets/studio-home.png)
+
+## Documentation
+
+- [CLI reference](https://github.com/sta-ger/pokie-cli/blob/master/docs/cli.md) — Studio workflows and
+  every command flag.
+- [Core documentation](https://github.com/sta-ger/pokie-core/tree/master/docs) — the library, exact
+  math, simulation and game packages.
+
+## Requirements
+
+POKIE requires Node `>=22.12.0`. Studio runs against the published `@fromstan/pokie-core` package; no
+sibling checkout is required.
 
 ## Development
 
@@ -13,9 +66,6 @@ npm run typecheck
 npm test
 npm run build
 ```
-
-During local package development the tests and build use the exact published
-`@fromstan/pokie-core` version declared in `package.json`; no sibling checkout is required.
 
 The browser suite starts the locally built Studio server and drives the real UI:
 
