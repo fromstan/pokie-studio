@@ -537,6 +537,35 @@ test("relocating the open missing project moves the active project to the new pa
     }
 });
 
+test("removing the open missing project closes the stale workspace", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-remove-active-"));
+    const file = path.join(dir, "missing.blueprint.json");
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), file);
+    try {
+        expect((await request.post("/api/home/projects/registry/register", {data: {location: file}})).ok()).toBe(true);
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file}})).ok()).toBe(true);
+        fs.rmSync(file);
+
+        await page.goto("/#/home/projects");
+        await page.getByRole("button", {name: /Review unavailable projects/}).click();
+        const row = page.getByRole("row", {name: /missing\.blueprint\.json/});
+        await expect(row).toBeVisible({timeout: 30_000});
+        await row.getByRole("button", {name: "Remove", exact: true}).click();
+        const dialog = page.getByRole("dialog");
+        await dialog.waitFor({state: "visible", timeout: 10_000});
+        await dialog.getByRole("button", {name: "Confirm", exact: true}).evaluate((element: HTMLButtonElement) => element.click());
+
+        // The removed missing file cannot remain the active project; the Home card must disappear.
+        await expect.poll(async () => (await (await request.get("/api/context")).json() as {mode?: string}).mode).toBe("home");
+        await expect(page.getByRole("button", {name: "Return to project"})).toHaveCount(0);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 test("Build/Export keeps the PAR sheet primary and collapses technical outputs", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");

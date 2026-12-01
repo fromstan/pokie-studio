@@ -677,6 +677,22 @@ export class StudioServer implements StudioServerHandling {
         return this.jobService.list(projectId).filter((job) => job.status === "queued" || job.status === "running" || job.status === "cancelling");
     }
 
+    // A missing source cannot keep a Project workspace open. Registry removal/Relocate cleanup calls
+    // this after the durable registry change, when no active work remains to protect.
+    private async closeActiveProjectWithMissingSource(): Promise<void> {
+        if (this.currentContext.mode !== "project" || fs.existsSync(this.currentContext.projectRoot)) return;
+        this.validationTransitions++;
+        try {
+            this.cancelRuntimePreparation();
+            await this.playService.reset();
+            await Promise.all([...this.playPreparations]);
+            this.currentContext = {mode: "home"};
+            this.projectDashboard = undefined;
+        } finally {
+            this.validationTransitions--;
+        }
+    }
+
     private activeCommonJobs(sourcePath?: string): readonly StudioJobView[] {
         const identities = new Set<string>();
         if (this.currentContext.mode === "project") identities.add(this.canonicalPathIdentity(this.currentContext.projectRoot));
@@ -2011,12 +2027,28 @@ export class StudioServer implements StudioServerHandling {
             return;
         }
 
+        const currentProjectRoot = this.currentContext.mode === "project" ? this.currentContext.projectRoot : undefined;
+        const removingOpenMissingProject = currentProjectRoot !== undefined &&
+            this.canonicalPathIdentity(currentProjectRoot) === this.canonicalPathIdentity(validated.location) &&
+            !fs.existsSync(currentProjectRoot);
+        if (removingOpenMissingProject && this.activeJobsForIdentity(this.canonicalPathIdentity(currentProjectRoot)).length > 0) {
+            this.sendJson(res, 409, {error: "Finish or cancel active work before removing the open project."});
+            return;
+        }
         await this.projectRegistrationService.remove(validated.location);
+        if (removingOpenMissingProject) await this.closeActiveProjectWithMissingSource();
         this.sendJson(res, 200, {status: "ok"});
     }
 
     private async handleHomeProjectRegistryRemoveMissing(res: ServerResponse): Promise<void> {
+        const currentProjectRoot = this.currentContext.mode === "project" ? this.currentContext.projectRoot : undefined;
+        const removingOpenMissingProject = currentProjectRoot !== undefined && !fs.existsSync(currentProjectRoot);
+        if (removingOpenMissingProject && this.activeJobsForIdentity(this.canonicalPathIdentity(currentProjectRoot)).length > 0) {
+            this.sendJson(res, 409, {error: "Finish or cancel active work before removing the open project."});
+            return;
+        }
         const removed = await this.projectRegistrationService.removeMissing();
+        if (removingOpenMissingProject) await this.closeActiveProjectWithMissingSource();
         this.sendJson(res, 200, {status: "ok", removed});
     }
 

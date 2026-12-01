@@ -270,6 +270,7 @@ export function ProjectsPanel({
                 .then(() => {
                     setRemoveError(undefined);
                     removeEntry(entry.location);
+                    window.dispatchEvent(new Event(PROJECT_CONTEXT_CHANGED_EVENT));
                 })
                 .catch((error: unknown) => {
                     // A failed removal must not replace the whole loaded registry with an error screen.
@@ -310,6 +311,7 @@ export function ProjectsPanel({
                                 return entries.length === 0 ? {status: "empty"} : {...previous, entries};
                             });
                             setSelectedLocations((previous) => new Set([...previous].filter((location) => !removedLocations.has(location))));
+                            window.dispatchEvent(new Event(PROJECT_CONTEXT_CHANGED_EVENT));
                         }
                         if (removedLocations.size !== locations.length) {
                             setBulkRemovalError("Some selected projects could not be removed. The remaining selections are still available to retry.");
@@ -341,6 +343,7 @@ export function ProjectsPanel({
                             return entries.length === 0 ? {status: "empty"} : {...previous, entries};
                         });
                         setSelectedLocations((previous) => new Set([...previous].filter((location) => !removedLocations.has(location))));
+                        window.dispatchEvent(new Event(PROJECT_CONTEXT_CHANGED_EVENT));
                     })
                     .catch((error: unknown) => setBulkRemovalError(describeProjectActionError("Removing missing projects", errorMessage(error))))
                     .finally(() => setRemovingAllMissing(false));
