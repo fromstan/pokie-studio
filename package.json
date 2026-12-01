@@ -1,6 +1,6 @@
 {
     "name": "@fromstan/pokie-studio",
-    "version": "2.0.2",
+    "version": "2.0.3",
     "description": "POKIE Studio: local authoring server and web UI.",
     "type": "module",
     "exports": {
@@ -39,7 +39,7 @@
         "copy-core-docs": "node scripts/copy-core-docs.mjs"
     },
     "dependencies": {
-        "@fromstan/pokie-core": "2.0.2"
+        "@fromstan/pokie-core": "2.0.3"
     },
     "devDependencies": {
         "@fromstan/pokie-cli": "2.0.1",
