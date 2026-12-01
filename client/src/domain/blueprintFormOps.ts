@@ -34,8 +34,17 @@ function moveItem<T>(list: T[], fromIndex: number, toIndex: number): T[] {
 
 // ---- Symbols ----
 
-export function addSymbol(blueprint: Record<string, unknown>, id: string): void {
-    blueprint.symbols = [...asStringArray(blueprint.symbols), id];
+export function addSymbol(blueprint: Record<string, unknown>, id: string): string | undefined {
+    const symbols = asStringArray(blueprint.symbols);
+    const trimmedId = id.trim();
+    if (trimmedId.length === 0) {
+        return "A symbol id cannot be empty.";
+    }
+    if (symbols.includes(trimmedId)) {
+        return `Cannot add "${trimmedId}": that symbol id already exists.`;
+    }
+    blueprint.symbols = [...symbols, trimmedId];
+    return undefined;
 }
 
 export function setSymbolAt(blueprint: Record<string, unknown>, index: number, id: string): void {

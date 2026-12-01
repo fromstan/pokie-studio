@@ -306,10 +306,19 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                         variant="default"
                         onClick={() => {
                             const id = newSymbolId.trim();
-                            if (id.length === 0) {
+                            let problem: string | undefined;
+                            mutate((b) => {
+                                problem = addSymbol(b, id);
+                            });
+                            setDiagnostic(problem);
+                            if (problem !== undefined) {
+                                notifications.show({
+                                    color: "red",
+                                    title: "Symbol not added",
+                                    message: problem,
+                                });
                                 return;
                             }
-                            mutate((b) => addSymbol(b, id));
                             setNewSymbolId("");
                         }}
                     >
