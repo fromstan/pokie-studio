@@ -4454,10 +4454,22 @@ export class StudioServer implements StudioServerHandling {
             return;
         }
 
-        const artifactWarnings =
-            record.artifact !== undefined
-                ? new RoundRecordValidator().validate(record.artifact as unknown as Parameters<RoundRecordValidator["validate"]>[0]).map((issue) => issue.message)
-                : [];
+        let artifactWarnings: string[] = [];
+        if (record.artifact !== undefined) {
+            if (typeof record.artifact !== "object" || record.artifact === null || Array.isArray(record.artifact)) {
+                artifactWarnings = ["artifact must be a JSON object."];
+            } else {
+                try {
+                    artifactWarnings = new RoundRecordValidator()
+                        .validate(record.artifact as unknown as Parameters<RoundRecordValidator["validate"]>[0])
+                        .map((issue) => issue.message);
+                } catch {
+                    // A malformed pasted artifact is advisory here: the descriptor's own round/seed can
+                    // still start a fresh reproduction. Never surface an internal TypeError string.
+                    artifactWarnings = ["artifact could not be validated."];
+                }
+            }
+        }
 
         const outcomeSource = record.outcomeSource;
         if (outcomeSource !== undefined) {
