@@ -611,6 +611,90 @@ test("a tab warns when another tab opened a different project", async ({page, co
     }
 });
 
+test("a stale same-project save keeps both tabs' edits and reports the conflict", async ({page, context, request}) => {
+    test.setTimeout(120_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-two-tab-save-"));
+    const file = path.join(dir, "shared.blueprint.json");
+    const blueprint = JSON.parse(fs.readFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), "utf8")) as {info: {id: string; name: string}};
+    blueprint.info.id = `two-tab-save-${Date.now()}`;
+    blueprint.info.name = "Two Tab Save";
+    fs.writeFileSync(file, JSON.stringify(blueprint, null, 2));
+    const other = await context.newPage();
+    try {
+        expect((await request.post("/api/home/projects/registry/register", {data: {location: file}})).ok()).toBe(true);
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file}})).ok()).toBe(true);
+        const url = `/#/project/${encodeURIComponent(file)}/gameModel`;
+        for (const tab of [page, other]) {
+            await tab.goto(url);
+            await tab.getByRole("button", {name: "Game design", exact: true}).waitFor({timeout: 60_000});
+            await tab.waitForTimeout(600);
+            await tab.getByRole("button", {name: "Edit", exact: true}).first().click();
+        }
+        await page.getByLabel("Game name", {exact: true}).fill("Name From First");
+        await other.getByLabel("Game name", {exact: true}).fill("Name From Second");
+
+        await page.getByRole("button", {name: "Save", exact: true}).first().click();
+        await expect(page.getByRole("button", {name: "Edit", exact: true}).first()).toBeVisible({timeout: 30_000});
+        await other.getByRole("button", {name: "Save", exact: true}).first().click();
+
+        // The second save must not silently overwrite the first tab's committed design. Its own
+        // unsaved text stays in the form so the author can decide what to do next.
+        await expect(other.getByText(/changed on disk after you started editing/i)).toBeVisible({timeout: 30_000});
+        await expect(other.getByLabel("Game name", {exact: true})).toHaveValue("Name From Second");
+        const saved = JSON.parse(fs.readFileSync(file, "utf8")) as {info: {name: string}};
+        expect(saved.info.name).toBe("Name From First");
+    } finally {
+        await other.close().catch(() => undefined);
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test("a completed artifact stays downloadable after another tab switches projects", async ({page, context, request}) => {
+    test.setTimeout(180_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-download-switch-"));
+    const first = writeExactMathProject("download-switch-a", 5, 5, 4);
+    const second = writeExactMathProject("download-switch-b", 5, 5, 4);
+    // writeExactMathProject uses its own temp children; keep this test's own directory for the PAR
+    // output and remove both source parents in the cleanup below.
+    const firstParent = path.dirname(first);
+    const secondParent = path.dirname(second);
+    const other = await context.newPage();
+    try {
+        for (const file of [first, second]) {
+            expect((await request.post("/api/home/projects/registry/register", {data: {location: file}})).ok()).toBe(true);
+        }
+        await page.goto(`/#/project/${encodeURIComponent(first)}/build`);
+        await expect(page.getByRole("button", {name: "Build/Export", exact: true})).toBeVisible({timeout: 60_000});
+        const build = page.getByRole("button", {name: "Build PAR sheet", exact: true}).first();
+        await expect(build).toBeEnabled({timeout: 60_000});
+        await build.click();
+        await expect(page.getByText("Build completed", {exact: true})).toBeVisible({timeout: 120_000});
+
+        await other.goto("/#/home/projects");
+        await other.getByRole("row", {name: /download-switch-b\.blueprint\.json/}).getByRole("button", {name: "Open"}).click();
+        await expect(other.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 60_000});
+        await expect.poll(async () => (await (await request.get("/api/context")).json() as {projectRoot?: string}).projectRoot).toBe(second);
+
+        const downloadPromise = page.waitForEvent("download");
+        await page.getByRole("link", {name: /Download PAR sheet/}).click();
+        const download = await downloadPromise;
+        expect(download.suggestedFilename()).toBe("parWorkbook.xlsx");
+        const downloaded = fs.readFileSync(await download.path());
+        expect(downloaded.subarray(0, 2).toString("ascii")).toBe("PK");
+    } finally {
+        await other.close().catch(() => undefined);
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        for (const file of [first, second]) {
+            await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);
+        }
+        fs.rmSync(firstParent, {recursive: true, force: true});
+        fs.rmSync(secondParent, {recursive: true, force: true});
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 test("Build/Export keeps the PAR sheet primary and collapses technical outputs", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");

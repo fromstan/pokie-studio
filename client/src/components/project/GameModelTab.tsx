@@ -492,6 +492,14 @@ export function GameModelTab({
                 // `overwrite: true`: this section's edit started from that exact path's own content (see
                 // handleEdit above), so there's nothing here to confirm overwriting.
                 return saveBlueprint(fetchImpl, projectRoot, blueprintToSave, true, expectedHash).then((saveResult) => {
+                    if (saveResult.status === "conflict") {
+                        setEditState({status: "editing", section, baselineRevision});
+                        setEditError({
+                            message: "This game design changed on disk after you started editing. Your unsaved changes are still here. Cancel this edit, then choose Edit again to load the saved version.",
+                            detail: saveResult.error,
+                        });
+                        return;
+                    }
                     if (saveResult.status !== "ok") {
                         setEditState({status: "editing", section, baselineRevision});
                         setEditError({message: describePathActionError("This game's saved design", saveResult.error), detail: saveResult.error});
