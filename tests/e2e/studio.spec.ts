@@ -410,7 +410,13 @@ test("closing a project with an active job does not reopen it", async ({page, re
 
         // Start work after the dashboard is live, so its own job poll may not know about it yet and
         // the close has to settle the server conflict and cancel the job.
-        expect((await request.post("/api/project/simulations", {data: {rounds: 10_000_000, seed: "close-race"}})).ok()).toBe(true);
+        const started = await request.post("/api/project/simulations", {data: {rounds: 10_000_000, seed: "close-race"}});
+        if (!started.ok()) {
+            // A prior test can still own an active simulation for this project. That is still an
+            // active job, so the close path under test remains valid.
+            const active = await started.json() as {activeJobId?: unknown};
+            expect(typeof active.activeJobId).toBe("string");
+        }
         await page.getByRole("button", {name: "Close project"}).click();
         for (let attempt = 0; attempt < 3; attempt++) {
             const dialog = page.getByRole("dialog");
