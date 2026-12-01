@@ -44,6 +44,7 @@ import {describeReportsList, type ReportListView} from "../../domain/interpret/R
 import {describeRecentSpinsList, type RecentSpinsListView} from "../../domain/interpret/Runtime";
 import {describeSimulationReport, isSimulationActive} from "../../domain/interpret/Simulation";
 import {isProjectTab, legacyProjectRouteMigration, migrationSearch, type ProjectTab} from "../../domain/projectRouteMigration";
+import {shouldPrefetchDeployment} from "../../domain/shouldPrefetchDeployment";
 import {describeReplayActionError} from "../../domain/replayActionError";
 import {isSupersededExactOutcomeLibraryJob} from "../../domain/exactMathRecovery";
 import {getSimulationRoundsError} from "../../domain/simulationRounds";
@@ -1278,8 +1279,6 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
         refreshReplayList();
         refreshRecentSpins();
         deployment.resetForProjectSwitch();
-        deployment.refreshTargets();
-        deployment.refreshProjectModes();
     }, [deployment, projectKey, refreshRecentSpins, refreshReplayList, refreshReports, replay, runValidate, simulation]);
     const resetProjectStateRef = useRef(resetProjectState);
     useEffect(() => {
@@ -1290,6 +1289,15 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     useEffect(() => {
         resetProjectStateRef.current();
     }, [projectKey]);
+    // Deployment discovery is only meaningful when the project can reach Build/Export. Calling it for
+    // a canonical WASM artifact (which the server correctly rejects) adds failed network requests to
+    // every page load for a workflow the tab bar never offers.
+    const deploymentPrefetchAllowed = shouldPrefetchDeployment(header, BUILD_EXPORT_CAPABLE_CAPABILITIES);
+    useEffect(() => {
+        if (!deploymentPrefetchAllowed) return;
+        deployment.refreshTargets();
+        deployment.refreshProjectModes();
+    }, [deployment.refreshProjectModes, deployment.refreshTargets, deploymentPrefetchAllowed, projectKey]);
 
     const hasActiveOperation =
         (simulation.job !== undefined && isSimulationActive(simulation.job)) ||
