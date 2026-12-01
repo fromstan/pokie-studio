@@ -222,6 +222,13 @@ export function useProjectContext(
                         }
                         return;
                     }
+                    if (refreshGeneration > 0) {
+                        // A background capability refresh must never reopen a route's Project after
+                        // another tab has deliberately switched the single server context. Initial
+                        // navigation and a new project-scoped route mount at generation 0 and may
+                        // still open the requested project; later refresh generations only observe.
+                        return;
+                    }
                     if (connectedProjectRootRef.current === requestedProjectRoot) {
                         return;
                     }
