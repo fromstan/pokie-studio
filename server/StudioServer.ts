@@ -4157,11 +4157,7 @@ export class StudioServer implements StudioServerHandling {
     }
 
     private handleArtifactBuildDownload(res: ServerResponse, id: string): void {
-        if (this.currentContext.mode !== "project") {
-            this.sendJson(res, 409, {error: "No active project."});
-            return;
-        }
-        const result = this.artifactBuildService.getDownloadForProject(this.currentContext.projectRoot, id);
+        const result = this.artifactBuildService.getDownload(id);
         if (result.status === "not-found") {
             this.sendJson(res, 404, {error: `Unknown build job "${id}".`});
             return;

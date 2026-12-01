@@ -568,6 +568,24 @@ export class StudioBuildService {
         return {status: "ok", path: job.result.outputPath, filename: path.basename(job.result.outputPath)};
     }
 
+    /**
+     * A completed single-file artifact is immutable and already published. Its download link stays
+     * valid when another Studio tab has since switched the process-wide active project: the job id is
+     * the capability, and the browser tab still displays the project that produced the file. Build
+     * status/cancel/activate remain project-scoped; only the retained read-only output is global.
+     */
+    public getDownload(id: string): ReturnType<StudioBuildService["getDownloadForProject"]> {
+        const record = this.jobs.get(id);
+        if (record !== undefined) return this.downloadFromJobView(this.toJobView(record));
+        const common = this.jobService?.list().find((candidate) => candidate.id === id && candidate.operation === "artifact-build");
+        return common === undefined ? {status: "not-found"} : this.downloadFromJobView(this.projectDurableJob(common));
+    }
+
+    private downloadFromJobView(job: StudioBuildJobView): ReturnType<StudioBuildService["getDownloadForProject"]> {
+        if (job.status !== "completed" || job.result?.status !== "ok" || job.result.outputKind !== "file") return {status: "not-ready"};
+        return {status: "ok", path: job.result.outputPath, filename: path.basename(job.result.outputPath)};
+    }
+
     public cancelForProject(projectRoot: string, id: string): StudioBuildJobView | undefined {
         projectRoot = canonicalStudioProjectIdentity(projectRoot);
         const record = this.jobs.get(id);
