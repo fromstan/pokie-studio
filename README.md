@@ -14,12 +14,8 @@ npm test
 npm run build
 ```
 
-During local package development, link the sibling core checkout so Studio exercises uncommitted core
-code:
-
-```bash
-npm install ../pokie-core
-```
+During local package development the tests and build use the exact published
+`@fromstan/pokie-core` version declared in `package.json`; no sibling checkout is required.
 
 The browser suite starts the locally built Studio server and drives the real UI:
 

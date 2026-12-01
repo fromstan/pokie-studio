@@ -1,14 +1,14 @@
 import path from "node:path";
-import {fileURLToPath} from "node:url";
+import {createRequire} from "node:module";
 
-const configDir = path.dirname(fileURLToPath(import.meta.url));
-const coreRoot = path.resolve(configDir, "../pokie-core");
+const require = createRequire(import.meta.url);
+const coreRoot = path.dirname(require.resolve("@fromstan/pokie-core/package.json"));
 
 const moduleNameMapper = {
-    "^@fromstan/pokie-core$": path.join(coreRoot, "src/index.ts"),
-    "^@fromstan/pokie-core/wasm$": path.join(coreRoot, "src/wasm/browser.ts"),
-    "^@fromstan/pokie-core/browser$": path.join(coreRoot, "src/browser.ts"),
-    "^@fromstan/pokie-core/client/player$": path.join(coreRoot, "src/client/player/index.ts"),
+    "^@fromstan/pokie-core/browser$": path.join(coreRoot, "dist/esm/browser.js"),
+    "^@fromstan/pokie-core/wasm$": path.join(coreRoot, "dist/esm/wasm/browser.js"),
+    "^@fromstan/pokie-core/client/player$": path.join(coreRoot, "dist/esm/client/player/index.js"),
+    "^@fromstan/pokie-core$": path.join(coreRoot, "dist/esm/index.js"),
     "^(\\.{1,2}/.+)\\.js$": "$1",
 };
 
