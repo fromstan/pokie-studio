@@ -566,6 +566,51 @@ test("removing the open missing project closes the stale workspace", async ({pag
     }
 });
 
+test("a tab warns when another tab opened a different project", async ({page, context, request}) => {
+    test.setTimeout(120_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-multitab-"));
+    const first = path.join(dir, "first.blueprint.json");
+    const second = path.join(dir, "second.blueprint.json");
+    for (const [index, file] of [[1, first], [2, second]] as const) {
+        const blueprint = JSON.parse(fs.readFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), "utf8")) as {info: {id: string; name: string}};
+        blueprint.info.id = `multitab-${index}-${Date.now()}`;
+        blueprint.info.name = `Multi Tab ${index}`;
+        fs.writeFileSync(file, JSON.stringify(blueprint, null, 2));
+    }
+    const other = await context.newPage();
+    try {
+        for (const file of [first, second]) {
+            expect((await request.post("/api/home/projects/registry/register", {data: {location: file}})).ok()).toBe(true);
+        }
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: first}})).ok()).toBe(true);
+        await page.goto(`/#/project/${encodeURIComponent(first)}/overview`);
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 60_000});
+
+        await other.goto("/#/home/projects");
+        await other.getByRole("row", {name: /second\.blueprint\.json/}).getByRole("button", {name: "Open"}).click();
+        await expect(other.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 60_000});
+        await expect.poll(async () => (await (await request.get("/api/context")).json() as {projectRoot?: string}).projectRoot).toBe(second);
+
+        // Headless Chromium does not emit a real window focus event when pages are reordered, so send
+        // the same event the browser produces when the user returns to this tab.
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        const conflict = page.locator('[data-pokie-context-conflict="true"]');
+        await expect(conflict).toBeVisible({timeout: 15_000});
+        await expect(conflict).toContainText(/Another Studio tab opened/);
+
+        await page.getByRole("button", {name: "Reload this project"}).click();
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 60_000});
+        await expect.poll(async () => (await (await request.get("/api/context")).json() as {projectRoot?: string}).projectRoot).toBe(first);
+    } finally {
+        await other.close().catch(() => undefined);
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        for (const file of [first, second]) {
+            await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);
+        }
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 test("Build/Export keeps the PAR sheet primary and collapses technical outputs", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");

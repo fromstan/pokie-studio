@@ -7,6 +7,7 @@ import {Link, useLocation, useNavigate, useParams} from "react-router-dom";
 import {
     buildReportDownloadUrl,
     closeProject,
+    getContext,
     getReplay,
     getGameModel,
     getReport,
@@ -1364,6 +1365,43 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
 
     const [closeError, setCloseError] = useState<string>();
     const [copyPathNotice, setCopyPathNotice] = useState<string>();
+    // Studio has one process-wide active Project, while each browser tab keeps its own route. A tab
+    // that has been in the background can therefore become stale after another tab opens a different
+    // Project. Detect that on focus instead of letting the next click silently steal the context back.
+    const [contextConflict, setContextConflict] = useState<string | "home" | undefined>();
+    useEffect(() => {
+        if (projectKey === undefined) {
+            setContextConflict(undefined);
+            return undefined;
+        }
+        let cancelled = false;
+        const check = (): void => {
+            getContext(fetchImpl).then((current) => {
+                if (cancelled) return;
+                if (current.mode !== "project") {
+                    setContextConflict("home");
+                } else if (current.projectRoot !== projectKey) {
+                    setContextConflict(current.projectRoot);
+                } else {
+                    setContextConflict(undefined);
+                }
+            }).catch(() => {
+                // A temporary connection failure must not turn into a false conflict banner.
+            });
+        };
+        check();
+        const onFocus = (): void => check();
+        const onVisibilityChange = (): void => {
+            if (document.visibilityState === "visible") check();
+        };
+        window.addEventListener("focus", onFocus);
+        document.addEventListener("visibilitychange", onVisibilityChange);
+        return () => {
+            cancelled = true;
+            window.removeEventListener("focus", onFocus);
+            document.removeEventListener("visibilitychange", onVisibilityChange);
+        };
+    }, [fetchImpl, projectKey]);
     const playPending = (play.session.status === "ok" && play.session.session.logicalRound?.status === "pending")
         || ("previousSession" in play.session && play.session.previousSession?.logicalRound?.status === "pending");
     const bypassPlayNavigationGuardRef = useRef(false);
@@ -1626,6 +1664,26 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                     {migration?.message !== undefined && migration.destination === activeTab && (
                         <Alert color="blue" variant="light" mb="sm">
                             {migration.message}
+                        </Alert>
+                    )}
+                    {contextConflict !== undefined && (
+                        <Alert
+                            color="yellow"
+                            variant="light"
+                            title="Studio is showing a different project"
+                            mb="sm"
+                            role="alert"
+                            data-pokie-context-conflict="true"
+                        >
+                            <Text size="sm">
+                                {contextConflict === "home"
+                                    ? "Another Studio tab closed the active project. This page's actions would reopen it and switch Studio back."
+                                    : `Another Studio tab opened "${contextConflict}". This page's actions would switch Studio back to this project.`}{" "}
+                                Reloading reconnects this tab and may discard unsaved edits here.
+                            </Text>
+                            <Button variant="default" size="xs" mt="xs" onClick={() => window.location.reload()}>
+                                Reload this project
+                            </Button>
                         </Alert>
                     )}
                     {(refreshError !== undefined || (navigationLifecycle.tab === activeTab && navigationLifecycle.status === "error")) && (
