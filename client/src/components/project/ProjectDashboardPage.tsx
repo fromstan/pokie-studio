@@ -1359,6 +1359,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     const playPending = (play.session.status === "ok" && play.session.session.logicalRound?.status === "pending")
         || ("previousSession" in play.session && play.session.previousSession?.logicalRound?.status === "pending");
     const bypassPlayNavigationGuardRef = useRef(false);
+    const bypassGameModelNavigationGuardRef = useRef(false);
     // This page-level guard covers browser Back/Forward and any in-app navigate() that did not go
     // through the explicit Close/Your-projects confirmations below. Those explicit paths set the
     // bypass immediately before their own navigation, so the user is never prompted twice. If the
@@ -1395,12 +1396,14 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                 // or choose another project.  Starting a new game remains an explicit Home choice.
                 // This path already asked about an in-progress Play round when applicable.
                 bypassPlayNavigationGuardRef.current = true;
+                bypassGameModelNavigationGuardRef.current = true;
                 play.resetForProjectSwitch();
                 navigate("/home/projects");
             })
             .catch((error: unknown) => {
                 // A failed close leaves this dashboard live, so normal route restoration resumes.
                 allowProjectOpenRef.current = true;
+                bypassGameModelNavigationGuardRef.current = false;
                 if (error instanceof ProjectTransitionConflict && !confirmActiveJobs) {
                     const operations = error.operations.length > 0 ? error.operations : activeOperationNames;
                     confirm(`Active operations: ${operations.join(", ")}. Close the project and cancel them after cleanup?`, () => closeProjectAndReturnToProjects(true));
@@ -1690,6 +1693,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                                     onDirtyChange={setGameModelDirty}
                                     onBlueprintSaved={handleBlueprintSaved}
                                     projectActionGuardRef={projectActionGuardRef}
+                                    navigationGuardBypassRef={bypassGameModelNavigationGuardRef}
                                 />
                             )}
                             {activeTab === "play" && (

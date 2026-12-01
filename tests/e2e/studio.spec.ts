@@ -445,6 +445,41 @@ test("closing a project with an active job does not reopen it", async ({page, re
     }
 });
 
+test("closing a project with unsaved design changes asks once and stays closed", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const file = writeExactMathProject("dirty-close", 5, 5, 4);
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file}})).ok()).toBe(true);
+        await page.goto(`/#/project/${encodeURIComponent(file)}/overview`);
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+        await page.getByRole("button", {name: "Game design", exact: true}).click();
+        await page.getByRole("button", {name: "Edit", exact: true}).first().click();
+        const name = page.getByLabel("Game name", {exact: true});
+        await name.fill("Unsaved Close Name");
+        await name.press("Tab");
+
+        await page.getByRole("button", {name: "Close project"}).click();
+        const dialog = page.getByRole("dialog");
+        await dialog.waitFor({state: "visible", timeout: 10_000});
+        await expect(dialog).toContainText(/unsaved/i);
+        await page.waitForTimeout(300);
+        await dialog.getByRole("button", {name: "Confirm", exact: true}).evaluate((element: HTMLButtonElement) => element.click());
+
+        // The Game model tab's own blocker used to ask a second time after the server had already
+        // closed the project; choosing Stay there left the page on a dashboard backed by Home.
+        await expect(page).toHaveURL(/#\/home\/projects/, {timeout: 15_000});
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect.poll(async () => (await (await request.get("/api/context")).json() as {mode?: string}).mode).toBe("home");
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        try {
+            fs.rmSync(path.dirname(file), {recursive: true, force: true});
+        } catch {
+            // The disposable e2e HOME is cleaned next run if Studio still holds the project briefly.
+        }
+    }
+});
+
 test("Build/Export keeps the PAR sheet primary and collapses technical outputs", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");

@@ -85,12 +85,15 @@ export function GameModelTab({
     onDirtyChange,
     onBlueprintSaved,
     projectActionGuardRef,
+    navigationGuardBypassRef,
 }: {
     editable?: boolean;
     projectRoot?: string;
     onDirtyChange?: (dirty: boolean) => void;
     onBlueprintSaved?: (sourceRevision?: string) => void;
     projectActionGuardRef?: MutableRefObject<GuardedAction | undefined>;
+    /** An explicit, already-confirmed project Close owns its own navigation; do not ask again. */
+    navigationGuardBypassRef?: MutableRefObject<boolean>;
 } = {}) {
     const fetchImpl = useStudioApi();
     const confirm = useConfirm();
@@ -319,6 +322,12 @@ export function GameModelTab({
     // the same ownership; a same-path transition does not leave the editor.
     useNavigationBlockerConfirm(
         ({currentLocation, nextLocation}) => {
+            if (navigationGuardBypassRef?.current) {
+                // The close confirmation already named these unsaved edits; leaving the project is
+                // the authorized transition, so discard the tab's in-memory/persisted draft once.
+                leaveGameModel();
+                return false;
+            }
             if (confirmedProjectActionRef.current) {
                 confirmedProjectActionRef.current = false;
                 // Open/Retry has succeeded and is committing its one authorized navigation.
