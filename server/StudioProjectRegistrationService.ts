@@ -413,7 +413,10 @@ export class StudioProjectRegistrationService {
             return path.resolve(await fs.promises.realpath(absoluteLocation));
         } catch (error) {
             const code = (error as NodeJS.ErrnoException).code;
-            if (code === "ENOENT" || code === "ENOTDIR") {
+            // A broken/missing path, a symlink loop, or a permission failure has no stable real path.
+            // Keep its absolute spelling so callers can return the ordinary "unrecognized" preview
+            // instead of turning a user-typed filesystem path into a 500.
+            if (code === "ENOENT" || code === "ENOTDIR" || code === "ELOOP" || code === "EACCES" || code === "EPERM") {
                 return absoluteLocation;
             }
             throw error;
@@ -425,16 +428,24 @@ export class StudioProjectRegistrationService {
         // Registry callers consume recognition metadata only. Conversion provenance
         // loads an executable snapshot and its dependency graph; Check/Add, relocation,
         // recency and identity display must not prepare or execute the user's game.
-        let project = await this.resolveProject.resolve(canonicalLocation, {readConfigurationProvenance: false});
-        if (project === undefined) {
-            // A managed Blueprint Project is a folder containing blueprint.json, not a directory type
-            // the ProjectTargetResolver itself recognizes. Choosing that folder in Import should find
-            // its one authored design the same way choosing the file does; only fall back for an
-            // unambiguous single blueprint so a mixed folder never silently picks one of several.
-            const nestedBlueprint = await this.singleBlueprintInDirectory(canonicalLocation);
-            if (nestedBlueprint !== undefined) {
-                project = await this.resolveProject.resolve(nestedBlueprint, {readConfigurationProvenance: false});
+        let project: PokieProject | undefined;
+        try {
+            project = await this.resolveProject.resolve(canonicalLocation, {readConfigurationProvenance: false});
+            if (project === undefined) {
+                // A managed Blueprint Project is a folder containing blueprint.json, not a directory type
+                // the ProjectTargetResolver itself recognizes. Choosing that folder in Import should find
+                // its one authored design the same way choosing the file does; only fall back for an
+                // unambiguous single blueprint so a mixed folder never silently picks one of several.
+                const nestedBlueprint = await this.singleBlueprintInDirectory(canonicalLocation);
+                if (nestedBlueprint !== undefined) {
+                    project = await this.resolveProject.resolve(nestedBlueprint, {readConfigurationProvenance: false});
+                }
             }
+        } catch {
+            // An unreadable, looping, or otherwise unresolvable user-typed path is an ordinary
+            // "not a project" preview, never a transport failure. Actions that actually open it
+            // keep their own detailed diagnostics.
+            return undefined;
         }
         if (project === undefined) {
             return undefined;
