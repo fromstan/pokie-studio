@@ -1,8 +1,17 @@
-# POKIE Studio
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/fromstan/pokie/master/docs/assets/brand/pokie-logo-dark.png">
+    <img src="https://raw.githubusercontent.com/fromstan/pokie/master/docs/assets/brand/pokie-logo.png" alt="POKIE" width="280">
+  </picture>
+</p>
 
-[![npm version](https://img.shields.io/npm/v/@fromstan/pokie-studio?label=npm)](https://www.npmjs.com/package/@fromstan/pokie-studio)
-[![license](https://img.shields.io/npm/l/@fromstan/pokie-studio.svg)](LICENSE)
-[![node](https://img.shields.io/node/v/@fromstan/pokie-studio)](https://www.npmjs.com/package/@fromstan/pokie-studio)
+<h1 align="center">POKIE Studio</h1>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/@fromstan/pokie-studio"><img src="https://img.shields.io/npm/v/@fromstan/pokie-studio?label=npm" alt="npm version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/npm/l/@fromstan/pokie-studio.svg" alt="license"></a>
+  <a href="https://www.npmjs.com/package/@fromstan/pokie-studio"><img src="https://img.shields.io/node/v/@fromstan/pokie-studio" alt="node"></a>
+</p>
 
 POKIE Studio is the local authoring server and web UI for POKIE. Design a game, check exact math, run
 simulations, play rounds, inspect replays and build outputs from the browser.
