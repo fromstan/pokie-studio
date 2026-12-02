@@ -2107,6 +2107,7 @@ test.describe.serial("managed project labels", () => {
         await expect(autoProgress.or(atAGlance)).toBeVisible({timeout: 120_000});
         if (await autoProgress.isVisible().catch(() => false)) {
             await expect(page.locator('[data-pokie-exact-auto-rebuild="true"]')).toBeVisible();
+            await expect(page.locator('[data-pokie-exact-auto-rebuild="true"]')).toContainText("after the saved design changed");
             await expect(autoProgress.getByRole("button", {name: /Cancel/})).toBeVisible();
         }
         await expect(atAGlance).toBeVisible({timeout: 180_000});
