@@ -1,3 +1,5 @@
+import {assertStudioPathLength} from "./validateStudioPathLength.js";
+
 export type ProjectRegistrationRequestInput = {location?: unknown; name?: unknown};
 
 export type ValidatedProjectRegistrationRequest = {location: string; name?: string};
@@ -10,6 +12,7 @@ export function validateProjectRegistrationRequest(input: ProjectRegistrationReq
     if (typeof location !== "string" || location.trim().length === 0) {
         throw new Error('"location" is required.');
     }
+    assertStudioPathLength(location, "location");
     if (name !== undefined && typeof name !== "string") {
         throw new Error('"name" must be a string.');
     }

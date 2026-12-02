@@ -246,6 +246,7 @@ const CONTENT_TYPES: Record<string, string> = {
     ".html": "text/html; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",
+    ".png": "image/png",
     ".json": "application/json; charset=utf-8",
     ".wasm": "application/wasm",
     ".mjs": "text/javascript; charset=utf-8",
@@ -376,6 +377,9 @@ export class StudioServer implements StudioServerHandling {
 
     constructor(options: StudioServerOptions) {
         this.host = options.host ?? DEFAULT_HOST;
+        if (this.host.trim().length === 0) {
+            throw new Error("Studio host must not be empty. Use 127.0.0.1 for local access, or 0.0.0.0 explicitly to expose all interfaces.");
+        }
         this.port = options.port ?? DEFAULT_PORT;
         const appDataDirectory = new PokiePathResolver().resolveAppDataDirectory();
         const jobDirectory = path.join(appDataDirectory ?? path.join(process.cwd(), ".pokie"), "studio-jobs");
@@ -1218,7 +1222,7 @@ export class StudioServer implements StudioServerHandling {
         }
 
         if (method === "GET" && url.pathname === "/api/home/fs/browse") {
-            this.handleHomeFsBrowse(res, url);
+            this.handleHomeFsBrowse(req, res, url);
             return;
         }
 
@@ -2256,7 +2260,18 @@ export class StudioServer implements StudioServerHandling {
     // request" reasoning as GET /api/project/validate -- a nonexistent/unreadable/non-directory path is
     // an expected outcome of a user typing or navigating anywhere on disk, carried in the DTO's own
     // `status` field (see StudioFsBrowseView) rather than an HTTP error status.
-    private handleHomeFsBrowse(res: ServerResponse, url: URL): void {
+    private handleHomeFsBrowse(req: IncomingMessage, res: ServerResponse, url: URL): void {
+        // Filesystem enumeration is a host-local capability. Remote read-only Studio deliberately
+        // exposes project views and reports, not an unauthenticated directory browser for the server's
+        // whole disk; import/register writes are already blocked for the same caller.
+        if (!this.isLoopbackRequest(req)) {
+            this.sendJson(res, 403, {
+                status: "error",
+                reason: "permission",
+                error: "Filesystem browsing is only available to a Studio session connecting from the same machine running its server.",
+            });
+            return;
+        }
         const requestedPath = url.searchParams.get("path");
         const base = url.searchParams.get("base");
         const kindParam = url.searchParams.get("kind");
@@ -3383,7 +3398,9 @@ export class StudioServer implements StudioServerHandling {
             return;
         }
         const terminalError = result.status === "target-not-found" ? `Unknown deployment target "${validated.targetId}".` : result.error;
-        this.sendJson(res, 200, this.deploymentPlannerTerminalView(result.status, terminalError, result.plan, validated));
+        // An unknown target is a request-shape error the installed CLI contract documents as 404; other
+        // domain-level deployment failures remain a 200 planner result with their actionable recovery.
+        this.sendJson(res, result.status === "target-not-found" ? 404 : 200, this.deploymentPlannerTerminalView(result.status, terminalError, result.plan, validated));
     }
 
     private deploymentCancellationResult(
@@ -4668,8 +4685,12 @@ export class StudioServer implements StudioServerHandling {
         }
 
         if (this.rejectPlayDuringTransition(res)) return;
-        const preparation = this.beginRuntimePreparation();
         const projectRoot = this.currentContext.projectRoot;
+        if (validated.startingCredits !== undefined && this.isWasmPath(projectRoot)) {
+            this.sendJson(res, 400, {error: "A portable WASM Play session keeps the build's own balance; startingCredits is not supported for this project type."});
+            return;
+        }
+        const preparation = this.beginRuntimePreparation();
         const execution = this.playService.newSession(projectRoot, validated.seed, validated.modeName, {
             signal: preparation.controller.signal,
             ...(validated.startingCredits === undefined ? {} : {startingCredits: validated.startingCredits}),

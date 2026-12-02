@@ -1,0 +1,153 @@
+{
+  "info": {
+    "id": "fg-repro",
+    "name": "FG Repro",
+    "version": "0.1.0"
+  },
+  "reels": 5,
+  "rows": 3,
+  "symbols": [
+    "A",
+    "K",
+    "Q",
+    "J",
+    "S"
+  ],
+  "paytable": {
+    "A": {
+      "3": 8,
+      "4": 16,
+      "5": 32
+    },
+    "K": {
+      "3": 6,
+      "4": 12,
+      "5": 32
+    },
+    "Q": {
+      "3": 4,
+      "4": 8,
+      "5": 32
+    },
+    "J": {
+      "3": 1,
+      "4": 2,
+      "5": 6
+    }
+  },
+  "scatters": [
+    "S"
+  ],
+  "reelStrips": [
+    [
+      "A",
+      "K",
+      "Q",
+      "J",
+      "J",
+      "A",
+      "K",
+      "Q",
+      "J",
+      "S"
+    ],
+    [
+      "K",
+      "Q",
+      "A",
+      "J",
+      "J"
+    ],
+    [
+      "Q",
+      "K",
+      "J",
+      "A",
+      "J",
+      "Q",
+      "K",
+      "J",
+      "A",
+      "S"
+    ],
+    [
+      "K",
+      "J",
+      "Q",
+      "A",
+      "J"
+    ],
+    [
+      "J",
+      "Q",
+      "K",
+      "J",
+      "A",
+      "J",
+      "Q",
+      "K",
+      "S",
+      "A"
+    ]
+  ],
+  "paylines": [
+    [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    [
+      2,
+      2,
+      2,
+      2,
+      2
+    ]
+  ],
+  "availableBets": [
+    1,
+    2,
+    5
+  ],
+  "betModes": [
+    {
+      "id": "base",
+      "label": "Base",
+      "isDefault": true,
+      "runtimeType": "base"
+    },
+    {
+      "id": "ante",
+      "label": "Ante",
+      "costMultiplier": 1.25,
+      "runtimeType": "ante"
+    },
+    {
+      "id": "buy",
+      "label": "Buy feature",
+      "costMultiplier": 50,
+      "runtimeType": "buyFeature",
+      "forcedFreeGames": 7
+    }
+  ],
+  "mechanics": {
+    "freeGames": {
+      "scatterSymbol": "S",
+      "awardsByCount": {
+        "3": 7,
+        "4": 10,
+        "5": 13
+      },
+      "maxFreeGames": 50
+    }
+  }
+}

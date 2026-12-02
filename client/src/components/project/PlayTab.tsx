@@ -238,6 +238,10 @@ export function PlayTab({
     const preservedSession = "previousSession" in session ? session.previousSession : undefined;
     const activeSession = session.status === "ok" ? session.session : preservedSession;
     const pendingRound = activeSession?.logicalRound?.status === "pending";
+    // An outcome-library project draws each artifact at its own canonical stake; offering a runtime bet
+    // picker there would imply a selection the draw cannot honour. Its mode list is the one prop that
+    // distinguishes this project shape from an ordinary game-backed Play session.
+    const fixedStake = availableModes !== undefined;
     // Play sessions live in the browser while a feature is in progress. A reload starts a fresh
     // session, so warn before a free-game round silently disappears. Completed rounds remain in
     // Replay -> Session Spin; this guard is only for an unfinished paid round.
@@ -282,6 +286,10 @@ export function PlayTab({
             : availableBetModes[0];
     const mode =
         selectedBetMode !== null && availableBetModes.includes(selectedBetMode) ? selectedBetMode : defaultMode;
+    // Outcome-source actions never submit a bet/mode; their session view reports the actual artifact
+    // stake after each draw. Ordinary runtime actions keep sending the visible selection.
+    const actionBet = fixedStake ? undefined : bet;
+    const actionMode = fixedStake ? undefined : mode;
     const describeScenarioTitle = (unavailableReason: string | undefined, defaultTitle: string): string | undefined => {
         if (pendingRound) return "Finish the current paid round before starting a scenario search.";
         return unavailableReason ?? defaultTitle;
@@ -480,7 +488,7 @@ export function PlayTab({
                 session={playedRound}
                 selectedBet={bet}
                 selectedBetMode={mode}
-                availableBets={availableBets}
+                availableBets={fixedStake ? [] : availableBets}
                 availableModeIds={availableBetModes}
                 onSelectBet={(bet) => setSelectedBet(String(bet))}
                 onSelectBetMode={setSelectedBetMode}
@@ -491,7 +499,7 @@ export function PlayTab({
             visibleScreen.length === 0 ? (
                 <PlaySessionSetup
                     credits={activeSession.credits}
-                    availableBets={availableBets}
+                    availableBets={fixedStake ? [] : availableBets}
                     selectedBet={bet}
                     onSelectBet={(bet) => setSelectedBet(String(bet))}
                     availableModes={availableBetModes}
@@ -512,7 +520,7 @@ export function PlayTab({
                                 : undefined
                         }
                         credits={activeSession.credits}
-                        availableBets={availableBets}
+                        availableBets={fixedStake ? [] : availableBets}
                         currentBet={bet}
                         onSelectBet={(bet) => setSelectedBet(String(bet))}
                         availableModeIds={availableBetModes}
@@ -543,7 +551,7 @@ export function PlayTab({
                         loading={loading}
                         onClick={() => {
                             setPendingAction("spin");
-                            onSpin(bet, mode, delivery);
+                            onSpin(actionBet, actionMode, delivery);
                         }}
                     >
                         {spinButtonLabel}
@@ -554,7 +562,7 @@ export function PlayTab({
                             loading={loading}
                             onClick={() => {
                                 setPendingAction("spin");
-                                onSpin(bet, mode, "composite");
+                                onSpin(actionBet, actionMode, "composite");
                             }}
                         >
                             Finish whole round
@@ -644,6 +652,11 @@ export function PlayTab({
                     {bet === undefined ? (
                         <>Scenario searches play real paid rounds from this outcome table's fixed stake until they find
                         a match, up to 2,000 spins. The final round stays in this Play session.</>
+                    ) : mode !== undefined && mode !== "base" ? (
+                        <>Scenario searches play real paid rounds at the selected bet and “{mode}” mode until they find
+                        a match, up to 2,000 spins. Each attempt is charged at that mode's own entry cost, which can be
+                        higher than the base bet; free spins are not charged. Keep enough Play credits for the round you
+                        want to inspect. The final round stays in this Play session.</>
                     ) : (
                         <>Scenario searches play real paid spins at the selected bet until they find a match, up to 2,000
                         spins. Every paid spin is charged to Play credits; free spins are not. At the selected bet of{" "}
@@ -676,7 +689,7 @@ export function PlayTab({
                         title={describeScenarioTitle(findAnyWinReason, "Plays real spins at the selected bet until a win is found; up to 2,000 spins are charged.")}
                         onClick={() => {
                             setPendingAction("findAnyWin");
-                            onFindAnyWin(bet, mode);
+                            onFindAnyWin(actionBet, actionMode);
                         }}
                     >
                         Find any win
@@ -689,7 +702,7 @@ export function PlayTab({
                         onClick={() => {
                             if (selectedSymbol === null) return;
                             setPendingAction("findSymbolWin");
-                            onFindSymbolWin(selectedSymbol, bet, mode);
+                            onFindSymbolWin(selectedSymbol, actionBet, actionMode);
                         }}
                     >
                         Find symbol win
@@ -701,7 +714,7 @@ export function PlayTab({
                         title={describeScenarioTitle(findFreeGamesReason, "Plays real spins at the selected bet until free games trigger; up to 2,000 spins are charged. The first trigger can settle at 0.00 — use Finish whole round to inspect the feature.")}
                         onClick={() => {
                             setPendingAction("findFreeGames");
-                            onFindFreeGames(bet, mode);
+                            onFindFreeGames(actionBet, actionMode);
                         }}
                     >
                         Find free games
@@ -713,7 +726,7 @@ export function PlayTab({
                         title={describeScenarioTitle(findFreeGamesReason, "Plays real spins at the selected bet until a complete free-games round settles with a win; up to 2,000 spins are charged.")}
                         onClick={() => {
                             setPendingAction("findWinningFreeGames");
-                            onFindWinningFreeGames(bet, mode);
+                            onFindWinningFreeGames(actionBet, actionMode);
                         }}
                     >
                         Find winning free games

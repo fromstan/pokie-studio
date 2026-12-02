@@ -1,5 +1,19 @@
 import {validatePlaySessionRequest} from "../../server/runtime/validatePlaySessionRequest.js";
 
+describe("validatePlaySessionRequest seed", () => {
+    it("accepts finite string and numeric seeds", () => {
+        expect(validatePlaySessionRequest({seed: "seed-1"})).toEqual({seed: "seed-1"});
+        expect(validatePlaySessionRequest({seed: 1})).toEqual({seed: 1});
+        expect(validatePlaySessionRequest({seed: 1e308})).toEqual({seed: 1e308});
+    });
+
+    it("rejects non-finite JSON numbers instead of creating an unusable session", () => {
+        expect(() => validatePlaySessionRequest({seed: Number.POSITIVE_INFINITY})).toThrow(/finite/);
+        expect(() => validatePlaySessionRequest({seed: Number.NEGATIVE_INFINITY})).toThrow(/finite/);
+        expect(() => validatePlaySessionRequest({seed: Number.NaN})).toThrow(/finite/);
+    });
+});
+
 describe("validatePlaySessionRequest starting preview credits", () => {
     it("accepts a finite non-negative starting balance", () => {
         expect(validatePlaySessionRequest({startingCredits: 25000})).toEqual({startingCredits: 25000});

@@ -1,5 +1,5 @@
 import {validateRepositoryCommand, validateSessionCommand, type SessionCommand} from "@fromstan/pokie-core";
-export type PlaySpinRequestInput = {bet?: unknown; mode?: unknown; requestId?: unknown; delivery?: unknown; roundId?: unknown; continuation?: unknown; maxSubrounds?: unknown; expectedVersion?: unknown};
+export type PlaySpinRequestInput = {bet?: unknown; mode?: unknown; requestId?: unknown; delivery?: unknown; roundId?: unknown; continuation?: unknown; maxSubrounds?: unknown; expectedVersion?: unknown; expectedSessionVersion?: unknown};
 
 export type ValidatedPlaySpinRequest = Omit<SessionCommand, "kind"> & {requestId?: string; expectedVersion?: number};
 
@@ -8,6 +8,12 @@ export type ValidatedPlaySpinRequest = Omit<SessionCommand, "kind"> & {requestId
 // supplied value is actually available; this boundary only rejects malformed wire input.
 export function validatePlaySpinRequest(input: PlaySpinRequestInput): ValidatedPlaySpinRequest {
     const {bet, mode} = input;
+    // `expectedSessionVersion` belongs to the stateless HTTP serve API. Studio Play owns one live
+    // in-process session and has no versioned store to compare against, so silently ignoring the
+    // field (or leaking the core's unknown-field execution error) would be worse than rejecting it.
+    if (input.expectedSessionVersion !== undefined) {
+        throw new Error('"expectedSessionVersion" is not supported by Studio Play; omit it.');
+    }
     if (bet !== undefined && (typeof bet !== "number" || !Number.isFinite(bet))) {
         throw new Error('"bet" must be a finite number when given.');
     }

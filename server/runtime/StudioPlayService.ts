@@ -106,6 +106,7 @@ type ActiveRuntimeSession = {
     // newSession() was actually given one, never invented for a session created without one.
     readonly projectRoot: string;
     readonly seed?: string | number;
+    lastResponse?: {requestId: string; binding: string; view: StudioRuntimeSessionView};
 };
 
 type ActiveOutcomeSourceSession = {
@@ -122,6 +123,7 @@ type ActiveOutcomeSourceSession = {
     // newOutcomeSourceSession via resolveOutcomeLibraryModeName) -- stamped onto every round this
     // session produces (see spin()) as that round's own `studioModeName`, the same way `seed` already is.
     readonly modeName: string;
+    lastResponse?: {requestId: string; binding: string; view: StudioRuntimeSessionView};
 };
 
 type ActiveWasmSession = {
@@ -288,7 +290,7 @@ export class StudioPlayService {
             return this.newOutcomeSourceSession(project, seed, modeName, assertCurrent, options.startingCredits);
         }
         if (project?.type === "wasm") {
-            return this.newWasmSession(project, seed, assertCurrent);
+            return this.newWasmSession(project, seed, assertCurrent, options.startingCredits);
         }
         // Blueprint and PAR projects have a planned runtime conversion, so they must reach the shared
         // resolver below instead of being rejected merely because the source artifact itself cannot play.
@@ -391,8 +393,12 @@ export class StudioPlayService {
             if (currentWasmError !== undefined) return {status: "error", error: currentWasmError};
             if (!this.isActiveSession(active, sessionId)) return {status: "not-found"};
         }
-        const requestBinding = active.kind === "wasm" && intent.requestId ? stableSlotMathJson(JSON.parse(JSON.stringify({bet, mode, intent, operation: operation ?? "spin"}))) : "";
-        if (active.kind === "wasm" && intent.requestId && active.lastResponse?.requestId === intent.requestId) {
+        // One idempotency boundary for every Play project type. The runtime package already owns the
+        // canonical command repository, but retrying a completed logical continuation there can be
+        // misclassified as corrupt state; the outcome-source branch has no command store at all. Keep the
+        // last accepted request's identity here so a lost response can be replayed without another draw.
+        const requestBinding = intent.requestId === undefined ? "" : stableSlotMathJson(JSON.parse(JSON.stringify({bet, mode, intent, operation: operation ?? "spin"})));
+        if (intent.requestId !== undefined && active.lastResponse?.requestId === intent.requestId) {
             if (active.lastResponse.binding !== requestBinding) return {status: "error", code: "invalid-command", retryDisposition: "rejected", error: "Play request identity conflicts with its original command."};
             return {status: "ok", session: JSON.parse(JSON.stringify(active.lastResponse.view)) as StudioRuntimeSessionView};
         }
@@ -407,7 +413,16 @@ export class StudioPlayService {
                 const {requestId: _requestId, ...commandIntent} = intent;
                 const defaultIntent = active.session.getInitialData && intent.delivery === undefined && intent.continuation === undefined
                     ? nextPokieWasmPlayCommand(active.lastRound, true) : {};
-                const command = {...defaultIntent, ...(bet === undefined ? {} : {bet}), ...(mode === undefined ? {} : {mode}), ...commandIntent};
+                const commandWithIntent = {...defaultIntent, ...commandIntent};
+                // A continuation carries the paid entry's fixed selection. Supplying a fresh bet/mode with
+                // it is exactly the invalid-command the core reports; strip them whenever the command is a
+                // continuation, including one inferred from the previous pending portable round.
+                const command = commandWithIntent.continuation === undefined
+                    ? {...commandWithIntent, ...(bet === undefined ? {} : {bet}), ...(mode === undefined ? {} : {mode})}
+                    : (() => {
+                        const {bet: _bet, mode: _mode, ...continuation} = commandWithIntent;
+                        return continuation;
+                    })();
                 const round = signal ? await active.session.play(command, {signal}) : await active.session.play(command);
                 if (!this.isActiveSession(active, sessionId)) return {status: "not-found"};
                 active.lastRound = round;
@@ -418,34 +433,66 @@ export class StudioPlayService {
                 // Do not let a concurrent replacement release a newer session, though; an old request
                 // that completed after replacement is simply no longer a session Studio can report on.
                 if (!this.isActiveSession(active, sessionId)) return {status: "not-found"};
+                const message = error instanceof Error ? error.message : String(error);
+                // Preserve the protocol classification across the WASM boundary too: the HTTP route maps
+                // invalid-command to 400, while an unclassified error would look like a successful 200.
+                const code = /(?:^|:\s*)invalid-command\b|Continuation cannot change entry selection|Logical round is pending/.test(message) ? "invalid-command" as const : undefined;
                 if (!active.session.getInitialData || error instanceof WebAssembly.RuntimeError) {
                     this.disposeCapturedWasmSession(active, sessionId);
-                    return {status: "error", error: error instanceof Error ? error.message : String(error)};
+                    return {status: "error", ...(code === undefined ? {} : {code}), error: message};
                 }
                 const prefix = (error as {committedProgress?: {round?: PokieWasmRound}})?.committedProgress?.round;
                 if (prefix?.logicalRound?.status === "pending") {
                     active.lastRound = prefix;
                     const requestId = intent.requestId ?? String(prefix.command.roundId ?? "portable");
-                    result = {status: "error", error: error instanceof Error ? error.message : String(error), retryDisposition: "safe-to-retry",
+                    result = {status: "error", ...(code === undefined ? {} : {code}), error: message, retryDisposition: "safe-to-retry",
                         committedProgress: {roundId: prefix.logicalRound.id, cursor: prefix.logicalRound.deliveryCursor, requestId},
                         session: this.buildWasmSessionView(active, sessionId, prefix, undefined, this.canSerializeWasm(active) ? active.session.serialize() : undefined)};
-                } else return {status: "error", retryDisposition: "rejected", error: error instanceof Error ? error.message : String(error)};
+                } else return {status: "error", ...(code === undefined ? {} : {code}), retryDisposition: "rejected", error: message};
             }
         } else {
             // These are submitted together with a manual Spin or a Play-tab scenario search, so the
-            // canonical SpinCommandHandler applies them immediately before this exact round. Scenario
-            // searches carry the Play tab's current bet/mode for every attempt; omitting them would let
-            // the displayed bet disagree with the settled round's own stake.
-            if (operation !== undefined && operation !== "spin" && intent.delivery === undefined && typeof (active.session as {hasPendingLogicalRound?: () => boolean}).hasPendingLogicalRound === "function") {
-                const round = new SessionRuntime(active.session).getLogicalRound();
+            // canonical SpinCommandHandler applies them immediately before this exact round. Once a
+            // logical round is pending its entry selection is fixed: sending the button's current bet/mode
+            // again would either re-price remaining free spins or be rejected as a continuation change.
+            // Continue the pending feature without a selection, and keep each scenario attempt's own
+            // fresh round identity when nothing is pending.
+            const hasPendingLogicalRound = typeof (active.session as {hasPendingLogicalRound?: () => boolean}).hasPendingLogicalRound === "function"
+                ? (active.session as GameSessionHandling & {hasPendingLogicalRound: () => boolean}).hasPendingLogicalRound()
+                : false;
+            const pendingRound = hasPendingLogicalRound ? new SessionRuntime(active.session).getLogicalRound() : undefined;
+            let effectiveBet = bet;
+            let effectiveMode = mode;
+            if (pendingRound?.status === "pending") {
+                effectiveBet = undefined;
+                effectiveMode = undefined;
+                intent = {
+                    ...intent,
+                    requestId: intent.requestId ?? crypto.randomUUID(),
+                    delivery: intent.delivery ?? "stepwise",
+                    continuation: intent.continuation ?? {roundId: pendingRound.id, cursor: pendingRound.deliveryCursor},
+                };
+            } else if (hasPendingLogicalRound) {
+                // A legacy feature has an executable pending state but no retained logical-round ledger.
+                // The core continues it only from a plain command: adding a delivery or a round identity
+                // would be interpreted as an attempt to enter a new round while the feature is active.
+                const {delivery: _delivery, continuation: _continuation, roundId: _roundId, ...plainIntent} = intent;
+                effectiveBet = undefined;
+                effectiveMode = undefined;
+                intent = {...plainIntent, requestId: intent.requestId ?? crypto.randomUUID()};
+            } else if (operation !== undefined && operation !== "spin" && intent.delivery === undefined) {
                 const requestId = crypto.randomUUID();
-                const domainPending = (active.session as GameSessionHandling & {hasPendingLogicalRound: () => boolean}).hasPendingLogicalRound();
-                // A legacy caller may already be inside a feature with no logical entry ledger.
-                // Preserve that one-play compatibility unit until it ends before selecting a policy.
-                if (round?.status === "pending") intent = {requestId, delivery: "stepwise", continuation: {roundId: round.id, cursor: round.deliveryCursor}};
-                else if (!domainPending) intent = {requestId, roundId: requestId, delivery: "stepwise"};
+                intent = {requestId, roundId: requestId, delivery: "stepwise"};
             }
-            const handled = await active.spinHandler.execute({kind: "spin", sessionId, bet, mode, ...intent, requestId: intent.requestId ?? crypto.randomUUID()}, signal);
+            const {bet: _requestBet, mode: _requestMode, ...intentWithoutSelection} = intent;
+            const handled = await active.spinHandler.execute({
+                kind: "spin",
+                sessionId,
+                ...intentWithoutSelection,
+                ...(effectiveBet === undefined ? {} : {bet: effectiveBet}),
+                ...(effectiveMode === undefined ? {} : {mode: effectiveMode}),
+                requestId: intent.requestId ?? crypto.randomUUID(),
+            }, signal);
             if (handled.status === "not-found") {
                 result = handled.committedProgress ? {status: "error", code: "not-found", error: "Session was removed after its committed prefix.", committedProgress: handled.committedProgress} : {status: "not-found"};
             } else if (handled.status === "blocked") {
@@ -507,7 +554,9 @@ export class StudioPlayService {
             }, intent.continuation === undefined);
         }
         if (!this.isActiveSession(active, sessionId)) return {status: "not-found"};
-        if (active.kind === "wasm" && intent.requestId && result.status === "ok") active.lastResponse = {requestId: intent.requestId, binding: requestBinding, view: JSON.parse(JSON.stringify(result.session)) as StudioRuntimeSessionView};
+        if (intent.requestId !== undefined && result.status === "ok") {
+            active.lastResponse = {requestId: intent.requestId, binding: requestBinding, view: JSON.parse(JSON.stringify(result.session)) as StudioRuntimeSessionView};
+        }
         return result;
     }
 
@@ -789,9 +838,12 @@ export class StudioPlayService {
         }
     }
 
-    private async newWasmSession(project: PokieProject, seed: string | number | undefined, assertCurrent: () => void): Promise<StudioPlaySessionResult> {
+    private async newWasmSession(project: PokieProject, seed: string | number | undefined, assertCurrent: () => void, startingCredits?: number): Promise<StudioPlaySessionResult> {
         const diagnostic = describeUnsupportedProjectOperation(project, PLAY_OPERATION);
         if (diagnostic !== undefined) return {status: "failed", error: diagnostic.message};
+        if (startingCredits !== undefined) {
+            return {status: "failed", error: "A portable WASM Play session keeps the build's own balance; startingCredits is not supported for this project type."};
+        }
         const sessionSeed = String(seed ?? crypto.randomUUID());
         let runtime: PokieWasmRuntime | undefined;
         try {
@@ -912,6 +964,11 @@ export class StudioPlayService {
                 matched = round.session.debug?.artifact !== undefined && matchesArtifact(round.session.debug.artifact);
             }
             if (matched) {
+                // An outcome-source session has no selectable bet/mode: its artifact carries the canonical
+                // stake. Report that actual stake (never the caller's unrelated request value) so the
+                // scenario summary cannot imply a charge that never happened.
+                const scenarioBet = active.kind === "outcomeSource" ? round.session.bet : bet;
+                const scenarioMode = active.kind === "outcomeSource" ? undefined : mode;
                 return {
                     ...round,
                     scenario: {
@@ -920,8 +977,8 @@ export class StudioPlayService {
                         attemptedSpins: attempt + 1,
                         maximumSpins: this.maxFindScenarioSpins,
                         matched: true,
-                        ...(bet === undefined ? {} : {bet}),
-                        ...(mode === undefined ? {} : {mode}),
+                        ...(scenarioBet === undefined ? {} : {bet: scenarioBet}),
+                        ...(scenarioMode === undefined ? {} : {mode: scenarioMode}),
                         ...(round.session.credits === undefined ? {} : {credits: round.session.credits}),
                         ...(round.session.win === undefined ? {} : {win: round.session.win}),
                     },

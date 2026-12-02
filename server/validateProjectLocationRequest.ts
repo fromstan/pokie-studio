@@ -1,3 +1,5 @@
+import {assertStudioPathLength} from "./validateStudioPathLength.js";
+
 export type ProjectLocationRequestInput = {location?: unknown};
 
 export type ValidatedProjectLocationRequest = {location: string};
@@ -10,5 +12,6 @@ export function validateProjectLocationRequest(input: ProjectLocationRequestInpu
     if (typeof location !== "string" || location.trim().length === 0) {
         throw new Error('"location" is required.');
     }
+    assertStudioPathLength(location, "location");
     return {location};
 }

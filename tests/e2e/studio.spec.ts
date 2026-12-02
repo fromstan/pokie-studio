@@ -484,7 +484,7 @@ test("an outcome-table Play session can start and spin without inventing a bet",
     test.setTimeout(120_000);
     const root = path.join(process.cwd(), "tests/e2e/fixtures/outcomelibrary");
     try {
-        expect((await request.post("/api/home/projects/open", {data: {projectRoot: root}})).ok()).toBe(true);
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: root, confirmActiveJobs: true}})).ok()).toBe(true);
         await page.goto(`/#/project/${encodeURIComponent(root)}/play`);
         await page.getByRole("button", {name: "Play", exact: true}).waitFor({timeout: 60_000});
         await page.getByRole("button", {name: "Start playing"}).click();
@@ -503,11 +503,38 @@ test("an outcome-table Play session can start and spin without inventing a bet",
     }
 });
 
+test("outcome-table Play retries idempotently and reports its artifact stake", async ({request}) => {
+    test.setTimeout(120_000);
+    const root = path.join(process.cwd(), "tests/e2e/fixtures/outcomelibrary");
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: root, confirmActiveJobs: true}})).ok()).toBe(true);
+        const created = await request.post("/api/project/play/session", {data: {seed: "os-idem-e2e", startingCredits: 1000}});
+        expect(created.status()).toBe(201);
+        const sessionId = (await created.json() as {session: {sessionId: string}}).session.sessionId;
+
+        const first = await request.post(`/api/project/play/sessions/${sessionId}/spin`, {data: {requestId: "same-e2e"}});
+        const second = await request.post(`/api/project/play/sessions/${sessionId}/spin`, {data: {requestId: "same-e2e"}});
+        expect(first.status()).toBe(200);
+        expect(second.status()).toBe(200);
+        const firstBody = await first.json() as {session: {credits?: number; win?: number; screen?: unknown}};
+        const secondBody = await second.json() as {session: {credits?: number; win?: number; screen?: unknown}};
+        expect(secondBody.session).toEqual(firstBody.session);
+
+        const scenario = await request.post(`/api/project/play/sessions/${sessionId}/find-any-win`, {data: {bet: 5}});
+        expect(scenario.status()).toBe(200);
+        const scenarioBody = await scenario.json() as {session: {bet?: number}; scenario?: {bet?: number}};
+        expect(scenarioBody.scenario?.bet).toBe(scenarioBody.session.bet);
+        expect(scenarioBody.scenario?.bet).not.toBe(5);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+    }
+});
+
 test("a removed outcome mode is reported as a stale choice, not a server error", async ({request}) => {
     test.setTimeout(120_000);
     const root = path.join(process.cwd(), "tests/e2e/fixtures/outcomelibrary");
     try {
-        expect((await request.post("/api/home/projects/open", {data: {projectRoot: root}})).ok()).toBe(true);
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: root, confirmActiveJobs: true}})).ok()).toBe(true);
         const missing = await request.post("/api/project/outcome-source/sample", {data: {modeName: "mode-that-was-removed", seed: "stale"}});
         expect(missing.status()).toBe(409);
         expect(await missing.json()).toEqual({
@@ -1963,6 +1990,109 @@ test.describe.serial("managed project labels", () => {
         await expect(exactHeadline).toContainText("Exact RTP (all configured payouts)");
         await expect(summary.locator('[data-pokie-overview-sample="visible"]')).toContainText("Latest whole-round sample");
     });
+});
+
+test("Play scenario searches complete features and keep the triggering bet", async ({request}) => {
+    test.setTimeout(240_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-play-feature-e2e-"));
+    const blueprint = path.join(dir, "free-games-modes.blueprint.json");
+    const outDir = path.join(dir, "package");
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-modes.json"), blueprint);
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: blueprint, confirmActiveJobs: true}})).ok()).toBe(true);
+        const build = await request.post("/api/project/build/build", {data: {target: "tsPackage", outDir}});
+        expect(build.ok()).toBe(true);
+        const jobId = (await build.json() as {job: {id: string}}).job.id;
+        await expect.poll(async () => {
+            const jobs = await (await request.get("/api/project/jobs")).json() as {jobs: {id: string; status: string}[]};
+            return jobs.jobs.find((job) => job.id === jobId)?.status;
+        }, {timeout: 120_000}).toBe("completed");
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: outDir, confirmActiveJobs: true}})).ok()).toBe(true);
+        const unknownDeployment = await request.post("/api/project/deployment/runs", {data: {targetId: "not-a-target"}});
+        expect(unknownDeployment.status()).toBe(404);
+        expect(await unknownDeployment.json()).toMatchObject({status: "unavailable", error: 'Unknown deployment target "not-a-target".'});
+
+        const scenario = await request.post("/api/project/play/session", {data: {seed: "scenario-fail-1", startingCredits: 1000}});
+        expect(scenario.status()).toBe(201);
+        const scenarioId = (await scenario.json() as {session: {sessionId: string}}).session.sessionId;
+        const found = await request.post(`/api/project/play/sessions/${scenarioId}/find-any-win`, {data: {bet: 1, mode: "base"}});
+        expect(found.status()).toBe(200);
+        const foundBody = await found.json() as {status?: string; session?: {logicalRound?: {status?: string; roundId?: string; cursor?: number}}};
+        expect(foundBody).toMatchObject({status: "ok", scenario: {matched: true}});
+        if (foundBody.session?.logicalRound?.status === "pending") {
+            const continuation = {
+                delivery: "composite" as const,
+                continuation: {roundId: foundBody.session.logicalRound.roundId!, cursor: foundBody.session.logicalRound.cursor!},
+                requestId: "finish-e2e",
+            };
+            const firstFinish = await request.post(`/api/project/play/sessions/${scenarioId}/spin`, {data: continuation});
+            const retryFinish = await request.post(`/api/project/play/sessions/${scenarioId}/spin`, {data: continuation});
+            expect(firstFinish.status()).toBe(200);
+            expect(retryFinish.status()).toBe(200);
+            expect(await retryFinish.json()).toEqual(await firstFinish.json());
+        }
+
+        const feature = await request.post("/api/project/play/session", {data: {seed: "fgwin-1000", startingCredits: 1000}});
+        expect(feature.status()).toBe(201);
+        const featureId = (await feature.json() as {session: {sessionId: string}}).session.sessionId;
+        const featureResult = await request.post(`/api/project/play/sessions/${featureId}/find-free-games-win`, {data: {bet: 1, mode: "buy"}});
+        expect(featureResult.status()).toBe(200);
+        expect(await featureResult.json()).toMatchObject({status: "ok", scenario: {matched: true}});
+
+        const trigger = await request.post("/api/project/play/session", {data: {seed: "fg-serve2", startingCredits: 1000}});
+        expect(trigger.status()).toBe(201);
+        const triggerId = (await trigger.json() as {session: {sessionId: string}}).session.sessionId;
+        for (let spin = 1; spin <= 6; spin++) {
+            expect((await request.post(`/api/project/play/sessions/${triggerId}/spin`, {data: {bet: 1}})).ok()).toBe(true);
+        }
+        const freeSpin = await request.post(`/api/project/play/sessions/${triggerId}/spin`, {data: {bet: 5}});
+        expect(freeSpin.status()).toBe(200);
+        const freeSession = (await freeSpin.json() as {session: {bet?: number; freeGamesSum?: number}}).session;
+        expect(freeSession.bet).toBe(1);
+        expect(freeSession.freeGamesSum).toBeGreaterThan(0);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        for (const location of [blueprint, outDir]) {
+            await request.post("/api/home/projects/registry/remove", {data: {location}}).catch(() => undefined);
+        }
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test("WASM Play rejects starting credits and completes a scenario search", async ({request}) => {
+    test.setTimeout(180_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-wasm-play-e2e-"));
+    const blueprint = path.join(dir, "free-games.blueprint.json");
+    const wasm = path.join(dir, "free-games.wasm");
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-modes.json"), blueprint);
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: blueprint, confirmActiveJobs: true}})).ok()).toBe(true);
+        const build = await request.post("/api/project/build/build", {data: {target: "wasm", outDir: wasm}});
+        expect(build.ok()).toBe(true);
+        const jobId = (await build.json() as {job: {id: string}}).job.id;
+        await expect.poll(async () => {
+            const jobs = await (await request.get("/api/project/jobs")).json() as {jobs: {id: string; status: string}[]};
+            return jobs.jobs.find((job) => job.id === jobId)?.status;
+        }, {timeout: 120_000}).toBe("completed");
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: wasm, confirmActiveJobs: true}})).ok()).toBe(true);
+
+        const unsupported = await request.post("/api/project/play/session", {data: {seed: "wasm-credit", startingCredits: 50}});
+        expect(unsupported.status()).toBe(400);
+        expect((await unsupported.json() as {error?: string}).error).toContain("startingCredits");
+
+        const created = await request.post("/api/project/play/session", {data: {seed: "wasm-fg-2"}});
+        expect(created.status()).toBe(201);
+        const sessionId = (await created.json() as {session: {sessionId: string}}).session.sessionId;
+        const scenario = await request.post(`/api/project/play/sessions/${sessionId}/find-any-win`, {data: {bet: 1}});
+        expect(scenario.status()).toBe(200);
+        expect(await scenario.json()).toMatchObject({status: "ok", scenario: {matched: true}});
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        for (const location of [blueprint, wasm]) {
+            await request.post("/api/home/projects/registry/remove", {data: {location}}).catch(() => undefined);
+        }
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
 });
 
 test("free games exact math includes a total RTP reference", async ({page}) => {
