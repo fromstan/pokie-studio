@@ -1561,6 +1561,31 @@ test.describe.serial("managed project labels", () => {
         await expect(page.getByText(/run stops at 1,000 spins/)).toBeVisible();
     });
 
+    test("a fractional or oversized replay round is rejected before it can be loaded", async ({page}) => {
+        await page.goto("/");
+        await page.getByRole("button", {name: "Replay", exact: true}).click();
+        const round = page.getByLabel("Target round number in a new replay session");
+        const load = page.getByRole("button", {name: "Use these settings"});
+        await expect(round).toHaveValue("1");
+
+        // The old NumberInput accepted 1.5 and the server then rejected the run with a generic 400.
+        await round.fill("1.5");
+        await expect(round).toHaveValue("1.5");
+        await expect(page.getByText("Round must be a whole number between 1 and 100,000.")).toBeVisible();
+        await expect(load).toBeDisabled();
+        await round.fill("100001");
+        await expect(round).toHaveValue("100001");
+        await expect(load).toBeDisabled();
+
+        await round.fill("1e3");
+        await expect(round).toHaveValue("1e3");
+        await expect(load).toBeEnabled();
+        await round.blur();
+        await expect(round).toHaveValue("1,000");
+        await load.click();
+        await expect(page.getByText(/Replay target round 1,000/)).toBeVisible();
+    });
+
     test("simulation comparison shows the shared design and metric deltas", async ({page}) => {
         await page.goto("/");
         await page.getByRole("button", {name: "Simulation", exact: true}).click();
