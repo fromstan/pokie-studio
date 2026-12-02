@@ -721,7 +721,7 @@ export function ProjectsPanel({
                         )}
                         {bulkRemovalError && <ErrorState message={bulkRemovalError} />}
                         {filteredEntries.length === 0 ? (
-                            <EmptyState message={statusFilter === "ok" && missingEntries.length > 0 ? "No available projects. Review the missing entries above, or start a game." : "No projects match these filters."} />
+                            <EmptyState message={statusFilter === "ok" && missingEntries.length > 0 && searchNeedle.length === 0 && typeFilter === "all" ? "No available projects. Review the missing entries above, or start a game." : "No projects match these filters."} />
                         ) : (
                             <Table.ScrollContainer className="project-registry-scroll" minWidth={0}>
                                 <Table className="project-registry" style={{tableLayout: "fixed", width: "100%"}}>

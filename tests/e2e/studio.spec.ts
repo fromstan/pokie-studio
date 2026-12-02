@@ -1352,6 +1352,28 @@ test("Projects can be sorted by name", async ({page}) => {
     expect(names).toEqual(["Alpha", "Bravo", "Charlie"]);
 });
 
+test("a filtered-out project list explains the filter instead of blaming missing entries", async ({page, request}) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-filter-empty-"));
+    const available = path.join(dir, "available.blueprint.json");
+    const missing = path.join(dir, "missing.blueprint.json");
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), available);
+    fs.copyFileSync(available, missing);
+    try {
+        expect((await request.post("/api/home/projects/registry/register", {data: {location: available}})).ok()).toBe(true);
+        expect((await request.post("/api/home/projects/registry/register", {data: {location: missing}})).ok()).toBe(true);
+        fs.rmSync(missing);
+
+        await page.goto("/#/home/projects");
+        await page.getByLabel("Search projects").fill("zzz-no-such-project");
+        await expect(page.getByText("No projects match these filters.")).toBeVisible({timeout: 30_000});
+        await expect(page.getByText(/No available projects\. Review the missing entries above/)).toHaveCount(0);
+    } finally {
+        await request.post("/api/home/projects/registry/remove", {data: {location: available}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: missing}}).catch(() => undefined);
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 test("selected available projects can be removed in bulk", async ({page}) => {
     const entries = ["Bulk Alpha", "Bulk Bravo"].map((name, index) => ({
         location: `/tmp/bulk-${index}.blueprint.json`,
