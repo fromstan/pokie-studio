@@ -351,6 +351,23 @@ export class StudioReplayExecutionService {
         return job.status !== "completed" || descriptor === undefined ? {status: "not-ready", jobStatus: job.status} : {status: "ok", descriptor};
     }
 
+    /**
+     * Move the process-local replay records with a registry relocation. The durable job records are
+     * re-keyed separately by StudioJobService; this keeps the live repository's own list/status lookups
+     * consistent until the next restart.
+     */
+    public reassignProject(oldProjectRoot: string, newProjectRoot: string): void {
+        oldProjectRoot = canonicalStudioProjectIdentity(oldProjectRoot);
+        newProjectRoot = canonicalStudioProjectIdentity(newProjectRoot);
+        if (oldProjectRoot === newProjectRoot) return;
+        if (this.repository.findActiveByProjectRoot(oldProjectRoot) !== undefined) {
+            throw new Error("Cannot move a project with an active replay.");
+        }
+        for (const record of this.repository.listByProjectRoot(oldProjectRoot)) {
+            this.repository.save({...record, projectRoot: newProjectRoot});
+        }
+    }
+
     private toListEntry(record: StudioReplayJobRecord): StudioReplayListEntry {
         const common = this.jobService?.get(record.projectRoot, record.id);
         const completedAt = common?.completedAt ?? record.completedAt;

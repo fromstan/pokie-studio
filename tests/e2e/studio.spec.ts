@@ -556,6 +556,57 @@ test("relocating the open missing project moves the active project to the new pa
     }
 });
 
+test("relocating the open project keeps its retained reports, replays and recorded rounds", async ({request}) => {
+    test.setTimeout(180_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-relocate-history-"));
+    const original = path.join(dir, "history.blueprint.json");
+    const moved = path.join(dir, "history-moved.blueprint.json");
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), original);
+    fs.copyFileSync(original, moved);
+    try {
+        expect((await request.post("/api/home/projects/registry/register", {data: {location: original}})).ok()).toBe(true);
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: original}})).ok()).toBe(true);
+
+        const simulation = await request.post("/api/project/simulations", {data: {rounds: 5, seed: "relocate-history", workers: 1}});
+        expect(simulation.status()).toBe(202);
+        const simulationId = (await simulation.json() as {id: string}).id;
+        await expect.poll(async () => (await (await request.get(`/api/project/simulations/${simulationId}`)).json() as {status?: string}).status, {timeout: 60_000}).toBe("completed");
+
+        const replay = await request.post("/api/project/replays", {data: {round: 1, seed: "relocate-history"}});
+        expect(replay.status()).toBe(202);
+        const replayId = (await replay.json() as {id: string}).id;
+        await expect.poll(async () => (await (await request.get(`/api/project/replays/${replayId}`)).json() as {status?: string}).status, {timeout: 60_000}).toBe("completed");
+
+        const play = await request.post("/api/project/play/session", {data: {seed: "relocate-history", startingCredits: 100}});
+        expect(play.status()).toBe(201);
+        const sessionId = (await play.json() as {session: {sessionId: string}}).session.sessionId;
+        expect((await request.post(`/api/project/play/sessions/${sessionId}/spin`, {data: {bet: 1}})).ok()).toBe(true);
+
+        fs.rmSync(original);
+        const relocation = await request.post("/api/home/projects/registry/relocate", {data: {location: original, newLocation: moved}});
+        expect(relocation.status()).toBe(200);
+        expect(await relocation.json()).toMatchObject({status: "ok", entry: {location: moved}});
+        await expect.poll(async () => (await (await request.get("/api/context")).json() as {projectRoot?: string}).projectRoot).toBe(moved);
+
+        const reports = await (await request.get("/api/project/reports")).json() as {id: string}[];
+        expect(reports.map((report) => report.id)).toContain(simulationId);
+        const replays = await (await request.get("/api/project/replays")).json() as {id: string}[];
+        expect(replays.map((entry) => entry.id)).toContain(replayId);
+        const rounds = await (await request.get("/api/project/rounds")).json() as {studioProjectRoot?: string}[];
+        expect(rounds.length).toBeGreaterThan(0);
+        expect(rounds.every((round) => round.studioProjectRoot === moved)).toBe(true);
+
+        expect((await request.get(`/api/project/reports/${simulationId}/download?format=json`)).status()).toBe(200);
+        expect((await request.get(`/api/project/replays/${replayId}/download`)).status()).toBe(200);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        for (const file of [original, moved]) {
+            await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);
+        }
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 test("removing the open missing project closes the stale workspace", async ({page, request}) => {
     test.setTimeout(120_000);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-remove-active-"));

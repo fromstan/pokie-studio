@@ -1,3 +1,4 @@
+import {canonicalStudioProjectIdentity} from "../jobs/canonicalStudioProjectIdentity.js";
 import type {StudioRuntimeSessionView} from "./StudioRuntimeSessionView.js";
 
 // Every distinct place Studio can produce a genuinely played/drawn round -- the Play tab (a real
@@ -114,6 +115,21 @@ export class StudioRoundRecorder {
     // Spin" find method lists and looks up by requestId against this directly.
     public list(): StudioRuntimeSessionView[] {
         return [...this.records];
+    }
+
+    /** Keep retained round history attached to the same Project when its registry location is repaired. */
+    public reassignProject(oldProjectRoot: string, newProjectRoot: string): void {
+        const oldIdentity = canonicalStudioProjectIdentity(oldProjectRoot);
+        for (const record of this.records) {
+            if (record.studioProjectRoot !== undefined && canonicalStudioProjectIdentity(record.studioProjectRoot) === oldIdentity) {
+                record.studioProjectRoot = newProjectRoot;
+            }
+        }
+        for (const [key, identity] of this.identities) {
+            if (identity.studioProjectRoot !== undefined && canonicalStudioProjectIdentity(identity.studioProjectRoot) === oldIdentity) {
+                this.identities.set(key, {...identity, studioProjectRoot: newProjectRoot});
+            }
+        }
     }
 
     // Used by StudioPlayService when a single request settles a whole multi-screen paid round (the

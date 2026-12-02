@@ -71,6 +71,24 @@ export class StudioJobService {
     }
 
     /**
+     * Re-key this project's retained jobs after the user has explicitly repaired its location in the
+     * registry. History belongs to the Project, not to the old path spelling: without this, every
+     * completed report, replay and build job silently disappears from the reopened dashboard. Only
+     * terminal records may move; relocation must already have rejected active work.
+     */
+    public reassignProject(oldProjectId: string, newProjectId: string): number {
+        if (oldProjectId === newProjectId) return 0;
+        const jobs = this.repository.list(oldProjectId);
+        if (jobs.some((job) => !isStudioJobTerminal(job.status))) {
+            throw new Error("Cannot move a project with active Studio jobs.");
+        }
+        for (const job of jobs) {
+            this.repository.save({...job, projectId: newProjectId});
+        }
+        return jobs.length;
+    }
+
+    /**
      * Remove a terminal job from durable history after the author has reviewed it. Active work is
      * never discarded: it must be cancelled first so its executor can drain safely. Files and build
      * outputs referenced by the job are untouched; this only forgets the Studio job record.

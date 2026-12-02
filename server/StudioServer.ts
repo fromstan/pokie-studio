@@ -2076,23 +2076,37 @@ export class StudioServer implements StudioServerHandling {
         }
 
         const currentProjectRoot = this.currentContext.mode === "project" ? this.currentContext.projectRoot : undefined;
-        const relocatingActiveProject = currentProjectRoot !== undefined &&
-            this.canonicalPathIdentity(currentProjectRoot) === this.canonicalPathIdentity(validated.location);
-        if (relocatingActiveProject && currentProjectRoot !== undefined) {
-            const activeJobs = this.jobService
-                .list(this.canonicalPathIdentity(currentProjectRoot))
-                .filter((job) => job.status === "queued" || job.status === "running" || job.status === "cancelling");
-            if (activeJobs.length > 0) {
-                this.sendJson(res, 409, {error: "Finish or cancel active work before relocating the open project."});
-                return;
-            }
+        const previousLocation = this.canonicalPathIdentity(validated.location);
+        const relocatingActiveProject = currentProjectRoot !== undefined && this.canonicalPathIdentity(currentProjectRoot) === previousLocation;
+        const activeJobs = this.activeJobsForIdentity(previousLocation);
+        if (activeJobs.length > 0) {
+            this.sendJson(res, 409, {error: relocatingActiveProject
+                ? "Finish or cancel active work before relocating the open project."
+                : "Finish or cancel active work before relocating this project."});
+            return;
         }
         const result = await this.projectRegistrationService.relocate(validated.location, validated.newLocation);
-        if (result.status === "ok" && relocatingActiveProject) {
-            // Registry relocation changes which file this Project now means. Keep the open workspace
-            // pointed at the new source instead of leaving Home's "Return to project" on a stale path.
-            this.currentContext = {mode: "project", projectRoot: result.entry.location};
-            this.startProjectDashboardLoad(result.entry.location, true);
+        if (result.status === "ok") {
+            const relocatedLocation = this.canonicalPathIdentity(result.entry.location);
+            // Registry relocation is an explicit "this is the same Project, now here" repair. Retained
+            // reports, replays, recorded rounds and durable jobs are Project history, so move their
+            // project identity too instead of making the reopened dashboard look brand new.
+            try {
+                this.jobService.reassignProject(previousLocation, relocatedLocation);
+                this.simulationService.reassignProject(previousLocation, relocatedLocation);
+                this.replayService.reassignProject(previousLocation, relocatedLocation);
+                this.roundRecorder.reassignProject(previousLocation, relocatedLocation);
+                this.playService.reassignProject(previousLocation, relocatedLocation);
+            } catch (error) {
+                this.sendJson(res, 500, {error: `The project was relocated in the registry, but its retained history could not be moved: ${error instanceof Error ? error.message : String(error)}`});
+                return;
+            }
+            if (relocatingActiveProject) {
+                // Keep the open workspace pointed at the new source instead of leaving Home's
+                // "Return to project" on a stale path.
+                this.currentContext = {mode: "project", projectRoot: result.entry.location};
+                this.startProjectDashboardLoad(result.entry.location, true);
+            }
         }
         this.sendJson(res, 200, result);
     }

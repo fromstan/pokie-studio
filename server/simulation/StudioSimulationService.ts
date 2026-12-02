@@ -375,6 +375,23 @@ export class StudioSimulationService {
         };
     }
 
+    /**
+     * Move the process-local report records with a registry relocation. The durable job records are
+     * re-keyed separately by StudioJobService; this keeps the live repository's own list/status lookups
+     * consistent until the next restart.
+     */
+    public reassignProject(oldProjectRoot: string, newProjectRoot: string): void {
+        oldProjectRoot = canonicalStudioProjectIdentity(oldProjectRoot);
+        newProjectRoot = canonicalStudioProjectIdentity(newProjectRoot);
+        if (oldProjectRoot === newProjectRoot) return;
+        if (this.repository.findActiveByProjectRoot(oldProjectRoot) !== undefined) {
+            throw new Error("Cannot move a project with an active simulation.");
+        }
+        for (const record of this.repository.listTerminalByProjectRoot(oldProjectRoot)) {
+            this.repository.save({...record, projectRoot: newProjectRoot});
+        }
+    }
+
     private toReportListEntry(record: StudioSimulationJobRecord): StudioSimulationReportListEntry | undefined {
         if (record.status !== "completed" || !record.report) {
             return undefined;

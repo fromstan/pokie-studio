@@ -1,6 +1,7 @@
 import {stableSlotMathJson} from "@fromstan/pokie-core";
 import {projectPokieWasmRoundRecord} from "@fromstan/pokie-core";
 import {nextPokieWasmPlayCommand} from "@fromstan/pokie-core";
+import {canonicalStudioProjectIdentity} from "../jobs/canonicalStudioProjectIdentity.js";
 import type {ValidatedPlaySpinRequest} from "./validatePlaySpinRequest.js";
 import {
     ReplayRecorder,
@@ -696,6 +697,16 @@ export class StudioPlayService {
     // just discarding in-memory references, never an async teardown.
     public reset(): Promise<void> {
         return this.releaseActiveRuntime();
+    }
+
+    /**
+     * A registry relocation changes the Project's path spelling, not the already-loaded session. Keep
+     * the active session reachable and ensure rounds it records from now on carry the new identity.
+     */
+    public reassignProject(oldProjectRoot: string, newProjectRoot: string): void {
+        if (this.active === undefined) return;
+        if (canonicalStudioProjectIdentity(this.active.projectRoot) !== canonicalStudioProjectIdentity(oldProjectRoot)) return;
+        this.active = {...this.active, projectRoot: newProjectRoot};
     }
 
     // A Play session is a snapshot of an executable package, not permission
