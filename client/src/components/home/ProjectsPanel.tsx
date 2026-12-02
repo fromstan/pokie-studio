@@ -18,6 +18,7 @@ import {useStudioApi} from "../../context/StudioApiProvider";
 import {useGuardedAction} from "../../context/DesignNavigationGuardContext";
 import {errorMessage} from "../../domain/errorMessage";
 import {formatTimestamp} from "../../domain/formatTimestamp";
+import {PROJECT_CONTEXT_CHANGED_EVENT} from "../../domain/projectContextEvents";
 import {describeProjectActionError} from "../../domain/projectActionError";
 import {describeWasmProjectPathError, describeWasmProjectRegistrationError} from "../../domain/wasmProjectActionError";
 import {describeProjectType, PROJECT_TYPE_LABEL} from "../../domain/interpret/ProjectDashboard";
@@ -269,6 +270,7 @@ export function ProjectsPanel({
                 .then(() => {
                     setRemoveError(undefined);
                     removeEntry(entry.location);
+                    window.dispatchEvent(new Event(PROJECT_CONTEXT_CHANGED_EVENT));
                 })
                 .catch((error: unknown) => {
                     // A failed removal must not replace the whole loaded registry with an error screen.
@@ -309,6 +311,7 @@ export function ProjectsPanel({
                                 return entries.length === 0 ? {status: "empty"} : {...previous, entries};
                             });
                             setSelectedLocations((previous) => new Set([...previous].filter((location) => !removedLocations.has(location))));
+                            window.dispatchEvent(new Event(PROJECT_CONTEXT_CHANGED_EVENT));
                         }
                         if (removedLocations.size !== locations.length) {
                             setBulkRemovalError("Some selected projects could not be removed. The remaining selections are still available to retry.");
@@ -340,6 +343,7 @@ export function ProjectsPanel({
                             return entries.length === 0 ? {status: "empty"} : {...previous, entries};
                         });
                         setSelectedLocations((previous) => new Set([...previous].filter((location) => !removedLocations.has(location))));
+                        window.dispatchEvent(new Event(PROJECT_CONTEXT_CHANGED_EVENT));
                     })
                     .catch((error: unknown) => setBulkRemovalError(describeProjectActionError("Removing missing projects", errorMessage(error))))
                     .finally(() => setRemovingAllMissing(false));
@@ -372,6 +376,8 @@ export function ProjectsPanel({
                 setRelocatingEntry(undefined);
                 setRelocationLocation("");
                 relocationLocationRef.current = "";
+                // Relocating the currently open Project also moves the server-owned current root.
+                window.dispatchEvent(new Event(PROJECT_CONTEXT_CHANGED_EVENT));
             })
             .catch((error: unknown) => {
                 relocateGuard.end();

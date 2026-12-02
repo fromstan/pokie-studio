@@ -1,7 +1,7 @@
-import {MAX_STUDIO_SIMULATION_ROUNDS} from "../../../server/simulation/StudioSimulationLimits.js";
-
-// Use Studio's server-owned ceiling for every browser submission entry point.
-export {MAX_STUDIO_SIMULATION_ROUNDS};
+// Keep this value aligned with @fromstan/pokie-cli/server/simulation/StudioSimulationLimits.
+// The client cannot import the server package into the browser bundle; this is a single
+// numeric contract, not duplicated server behavior.
+export const MAX_STUDIO_SIMULATION_ROUNDS = 10_000_000;
 
 export function getSimulationRoundsError(rounds: unknown): string | null {
     if (typeof rounds === "number" && Number.isInteger(rounds) && rounds >= 1 && rounds <= MAX_STUDIO_SIMULATION_ROUNDS) {

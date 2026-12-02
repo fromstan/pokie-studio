@@ -1,6 +1,17 @@
-import {addFreeGames, applyScatterFreeGamesSetup, deriveSymbolWeightsFromReels, payingScatterSymbols, readFreeGames, repeatSelectedReelStrips, replaceReelStripSymbols, setFreeGamesMaxFreeGames, setReelGenerationMode} from "../../client/src/domain/blueprintFormOps.js";
+import {addFreeGames, addSymbol, applyScatterFreeGamesSetup, deriveSymbolWeightsFromReels, payingScatterSymbols, readFreeGames, repeatSelectedReelStrips, replaceReelStripSymbols, setFreeGamesMaxFreeGames, setReelGenerationMode} from "../../client/src/domain/blueprintFormOps.js";
 
 describe("Studio blueprint form operations", () => {
+    it("adds a trimmed symbol id and refuses empty or duplicate ids", () => {
+        const blueprint: Record<string, unknown> = {symbols: ["A", "K"]};
+
+        expect(addSymbol(blueprint, " S ")).toBeUndefined();
+        expect(blueprint.symbols).toEqual(["A", "K", "S"]);
+
+        expect(addSymbol(blueprint, " ")).toBe("A symbol id cannot be empty.");
+        expect(addSymbol(blueprint, "K")).toBe('Cannot add "K": that symbol id already exists.');
+        expect(blueprint.symbols).toEqual(["A", "K", "S"]);
+    });
+
     it("starts free games with the safe demo awards and a hard cap", () => {
         const blueprint: Record<string, unknown> = {
             scatters: ["S"],

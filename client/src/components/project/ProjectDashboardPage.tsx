@@ -7,6 +7,7 @@ import {Link, useLocation, useNavigate, useParams} from "react-router-dom";
 import {
     buildReportDownloadUrl,
     closeProject,
+    getContext,
     getReplay,
     getGameModel,
     getReport,
@@ -44,6 +45,7 @@ import {describeReportsList, type ReportListView} from "../../domain/interpret/R
 import {describeRecentSpinsList, type RecentSpinsListView} from "../../domain/interpret/Runtime";
 import {describeSimulationReport, isSimulationActive} from "../../domain/interpret/Simulation";
 import {isProjectTab, legacyProjectRouteMigration, migrationSearch, type ProjectTab} from "../../domain/projectRouteMigration";
+import {shouldPrefetchDeployment} from "../../domain/shouldPrefetchDeployment";
 import {describeReplayActionError} from "../../domain/replayActionError";
 import {isSupersededExactOutcomeLibraryJob} from "../../domain/exactMathRecovery";
 import {getSimulationRoundsError} from "../../domain/simulationRounds";
@@ -387,7 +389,11 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     const [contextRefreshGeneration, setContextRefreshGeneration] = useState(0);
     const contextRefreshGenerationRef = useRef(0);
     const [pendingNavigation, setPendingNavigation] = useState<{requestId: number; tab: ProjectTab; refreshGeneration: number} | undefined>();
-    const {header, refreshError, completedRefreshGeneration, failedRefreshGeneration, renderedTerminal} = useProjectContext(requestedProjectRoot, contextRefreshGeneration);
+    // Close is a deliberate project transition. Once it starts, a late dashboard poll must not
+    // interpret the resulting Home context as a historical route to reopen.
+    const allowProjectOpenRef = useRef(true);
+    const allowRequestedProjectOpen = useCallback(() => allowProjectOpenRef.current, []);
+    const {header, refreshError, completedRefreshGeneration, failedRefreshGeneration, renderedTerminal} = useProjectContext(requestedProjectRoot, contextRefreshGeneration, allowRequestedProjectOpen);
     // The active tab lives in the URL (`/project/:tab`, see routes.tsx) so refresh/back-forward/direct
     // links land on the right section; every existing call site below still just calls `setActiveTab(x)`,
     // now implemented as a navigation instead of local state.
@@ -1274,8 +1280,6 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
         refreshReplayList();
         refreshRecentSpins();
         deployment.resetForProjectSwitch();
-        deployment.refreshTargets();
-        deployment.refreshProjectModes();
     }, [deployment, projectKey, refreshRecentSpins, refreshReplayList, refreshReports, replay, runValidate, simulation]);
     const resetProjectStateRef = useRef(resetProjectState);
     useEffect(() => {
@@ -1286,6 +1290,15 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     useEffect(() => {
         resetProjectStateRef.current();
     }, [projectKey]);
+    // Deployment discovery is only meaningful when the project can reach Build/Export. Calling it for
+    // a canonical WASM artifact (which the server correctly rejects) adds failed network requests to
+    // every page load for a workflow the tab bar never offers.
+    const deploymentPrefetchAllowed = shouldPrefetchDeployment(header, BUILD_EXPORT_CAPABLE_CAPABILITIES);
+    useEffect(() => {
+        if (!deploymentPrefetchAllowed) return;
+        deployment.refreshTargets();
+        deployment.refreshProjectModes();
+    }, [deployment.refreshProjectModes, deployment.refreshTargets, deploymentPrefetchAllowed, projectKey]);
 
     const hasActiveOperation =
         (simulation.job !== undefined && isSimulationActive(simulation.job)) ||
@@ -1352,9 +1365,47 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
 
     const [closeError, setCloseError] = useState<string>();
     const [copyPathNotice, setCopyPathNotice] = useState<string>();
+    // Studio has one process-wide active Project, while each browser tab keeps its own route. A tab
+    // that has been in the background can therefore become stale after another tab opens a different
+    // Project. Detect that on focus instead of letting the next click silently steal the context back.
+    const [contextConflict, setContextConflict] = useState<string | "home" | undefined>();
+    useEffect(() => {
+        if (projectKey === undefined) {
+            setContextConflict(undefined);
+            return undefined;
+        }
+        let cancelled = false;
+        const check = (): void => {
+            getContext(fetchImpl).then((current) => {
+                if (cancelled) return;
+                if (current.mode !== "project") {
+                    setContextConflict("home");
+                } else if (current.projectRoot !== projectKey) {
+                    setContextConflict(current.projectRoot);
+                } else {
+                    setContextConflict(undefined);
+                }
+            }).catch(() => {
+                // A temporary connection failure must not turn into a false conflict banner.
+            });
+        };
+        check();
+        const onFocus = (): void => check();
+        const onVisibilityChange = (): void => {
+            if (document.visibilityState === "visible") check();
+        };
+        window.addEventListener("focus", onFocus);
+        document.addEventListener("visibilitychange", onVisibilityChange);
+        return () => {
+            cancelled = true;
+            window.removeEventListener("focus", onFocus);
+            document.removeEventListener("visibilitychange", onVisibilityChange);
+        };
+    }, [fetchImpl, projectKey]);
     const playPending = (play.session.status === "ok" && play.session.session.logicalRound?.status === "pending")
         || ("previousSession" in play.session && play.session.previousSession?.logicalRound?.status === "pending");
     const bypassPlayNavigationGuardRef = useRef(false);
+    const bypassGameModelNavigationGuardRef = useRef(false);
     // This page-level guard covers browser Back/Forward and any in-app navigate() that did not go
     // through the explicit Close/Your-projects confirmations below. Those explicit paths set the
     // bypass immediately before their own navigation, so the user is never prompted twice. If the
@@ -1382,16 +1433,23 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
             return;
         }
         setCloseError(undefined);
+        // Keep the dashboard's own historical-route fallback from reopening the project after the
+        // server has already switched to Home but before this component unmounts.
+        allowProjectOpenRef.current = false;
         closeProject(fetchImpl, confirmActiveJobs)
             .then(() => {
                 // Closing a workspace returns to the list it came from, where the user can reopen it
                 // or choose another project.  Starting a new game remains an explicit Home choice.
                 // This path already asked about an in-progress Play round when applicable.
                 bypassPlayNavigationGuardRef.current = true;
+                bypassGameModelNavigationGuardRef.current = true;
                 play.resetForProjectSwitch();
                 navigate("/home/projects");
             })
             .catch((error: unknown) => {
+                // A failed close leaves this dashboard live, so normal route restoration resumes.
+                allowProjectOpenRef.current = true;
+                bypassGameModelNavigationGuardRef.current = false;
                 if (error instanceof ProjectTransitionConflict && !confirmActiveJobs) {
                     const operations = error.operations.length > 0 ? error.operations : activeOperationNames;
                     confirm(`Active operations: ${operations.join(", ")}. Close the project and cancel them after cleanup?`, () => closeProjectAndReturnToProjects(true));
@@ -1411,7 +1469,9 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
             gameModelDirty ? "unsaved game-design changes" : undefined,
             playPending ? "an in-progress Play round" : undefined,
         ].filter((reason): reason is string => reason !== undefined);
-        confirm(`This project has ${reasons.join(" and ")}. Close the project anyway?`, closeProjectAndReturnToProjects);
+        // This confirmation already names the active operations. Carry that consent into the server
+        // request instead of asking a second time when the same guard rejects the unconfirmed close.
+        confirm(`This project has ${reasons.join(" and ")}. Close the project anyway?`, () => closeProjectAndReturnToProjects(hasActiveOperation));
     };
     // Visiting Home leaves server-owned work running. GameModelTab's router
     // blocker still guards unsaved edits; only explicit Close drains the project.
@@ -1606,6 +1666,26 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                             {migration.message}
                         </Alert>
                     )}
+                    {contextConflict !== undefined && (
+                        <Alert
+                            color="yellow"
+                            variant="light"
+                            title="Studio is showing a different project"
+                            mb="sm"
+                            role="alert"
+                            data-pokie-context-conflict="true"
+                        >
+                            <Text size="sm">
+                                {contextConflict === "home"
+                                    ? "Another Studio tab closed the active project. This page's actions would reopen it and switch Studio back."
+                                    : `Another Studio tab opened "${contextConflict}". This page's actions would switch Studio back to this project.`}{" "}
+                                Reloading reconnects this tab and may discard unsaved edits here.
+                            </Text>
+                            <Button variant="default" size="xs" mt="xs" onClick={() => window.location.reload()}>
+                                Reload this project
+                            </Button>
+                        </Alert>
+                    )}
                     {(refreshError !== undefined || (navigationLifecycle.tab === activeTab && navigationLifecycle.status === "error")) && (
                         <>
                             <ErrorState message={`Could not refresh this project: ${refreshError ?? navigationLifecycle.message ?? "Unknown error"}`} />
@@ -1679,6 +1759,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                                     onDirtyChange={setGameModelDirty}
                                     onBlueprintSaved={handleBlueprintSaved}
                                     projectActionGuardRef={projectActionGuardRef}
+                                    navigationGuardBypassRef={bypassGameModelNavigationGuardRef}
                                 />
                             )}
                             {activeTab === "play" && (
@@ -1705,6 +1786,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                             {activeTab === "simulation" && (
                                 <SimulationTab
                                     key={projectKey ?? "no-project"}
+                                    singleWorker={header.status === "loaded" && header.type === "wasm"}
                                     progress={simulation.progress}
                                     error={simulation.error}
                                     restorationMessage={simulationRestorationMessage}

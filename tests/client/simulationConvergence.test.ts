@@ -1,6 +1,33 @@
-import {buildSimulationConvergence, getSimulationPrecisionError, toSimulationConvergenceRequest} from "../../client/src/domain/simulationConvergence.js";
+import {buildSimulationConvergence, getSimulationPrecisionError, resolveSimulationExecution, toSimulationConvergenceRequest} from "../../client/src/domain/simulationConvergence.js";
 
 describe("simulation target precision", () => {
+    it("forces one Worker and no adaptive policy for a WASM browser artifact", () => {
+        expect(resolveSimulationExecution({
+            singleWorker: true,
+            targetPpHalfWidth: undefined,
+            rounds: 10_000,
+            capturedConvergence: {minRounds: 5_000, rtpTolerance: 0.01, checkIntervalRounds: 500, stableChecks: 3},
+            requestedWorkers: 4,
+        })).toEqual({workers: 1, convergence: undefined});
+    });
+
+    it("uses one Worker for a target precision and keeps parallel workers otherwise", () => {
+        expect(resolveSimulationExecution({
+            singleWorker: false,
+            targetPpHalfWidth: 1,
+            rounds: 10_000,
+            capturedConvergence: undefined,
+            requestedWorkers: 4,
+        }).workers).toBe(1);
+        expect(resolveSimulationExecution({
+            singleWorker: false,
+            targetPpHalfWidth: undefined,
+            rounds: 10_000,
+            capturedConvergence: undefined,
+            requestedWorkers: 4,
+        })).toEqual({workers: 4, convergence: undefined});
+    });
+
     it("turns a ±1 pp target into an adaptive stop policy with the play budget as a ceiling", () => {
         expect(buildSimulationConvergence(200_000, 1)).toEqual({
             minRounds: 5_000,

@@ -36,7 +36,16 @@ export type ProjectContextRefresh = {
     renderedTerminal?: {generation: number; header: ProjectHeaderView; outcome: "completed" | "failed"};
 };
 
-export function useProjectContext(requestedProjectRoot?: string, refreshGeneration = 0): ProjectContextRefresh {
+const alwaysAllowProjectOpen = (): boolean => true;
+
+export function useProjectContext(
+    requestedProjectRoot?: string,
+    refreshGeneration = 0,
+    // A deliberate Close must win over the dashboard's own "restore this historical project
+    // route" fallback. Without this gate, a poll that settles after the server has already
+    // switched to Home sees an empty context and immediately reopens the project being closed.
+    allowRequestedProjectOpen: () => boolean = alwaysAllowProjectOpen,
+): ProjectContextRefresh {
     const fetchImpl = useStudioApi();
     const openWithConfirmation = useConfirmedProjectOpen();
     const [refreshError, setRefreshError] = useState<string>();
@@ -46,6 +55,11 @@ export function useProjectContext(requestedProjectRoot?: string, refreshGenerati
     const [renderedTerminal, setRenderedTerminal] = useState<{generation: number; header: ProjectHeaderView; outcome: "completed" | "failed"} | undefined>(undefined);
     const headerRef = useRef(header);
     const contextRequestRef = useRef<{key: string; promise: ReturnType<typeof getProjectContext>} | undefined>(undefined);
+    // A tab that has already connected to its route's project must not reopen it during a later
+    // background refresh after another tab deliberately switched Studio to a different project.
+    // The explicit route navigation/open path still reconnects, and the page's focus watcher reports
+    // the conflict instead of silently stealing the shared server context back.
+    const connectedProjectRootRef = useRef<string | undefined>(undefined);
 
     useEffect(() => {
         headerRef.current = header;
@@ -109,6 +123,13 @@ export function useProjectContext(requestedProjectRoot?: string, refreshGenerati
                 (retainedHeader.status === "loaded" || retainedHeader.status === "outcome-source" || retainedHeader.status === "artifact") &&
                 retainedHeader.projectRoot === dashboard.projectRoot) return;
             setHeader(nextHeader);
+            if (
+                requestedProjectRoot !== undefined &&
+                (nextHeader.status === "loaded" || nextHeader.status === "outcome-source" || nextHeader.status === "artifact") &&
+                nextHeader.projectRoot === requestedProjectRoot
+            ) {
+                connectedProjectRootRef.current = requestedProjectRoot;
+            }
             // Consumers that need a capability refresh before selecting a
             // dependent workflow wait for this acknowledgement, rather than
             // treating the request start or an older page header as proof.
@@ -201,6 +222,19 @@ export function useProjectContext(requestedProjectRoot?: string, refreshGenerati
                         }
                         return;
                     }
+                    if (refreshGeneration > 0) {
+                        // A background capability refresh must never reopen a route's Project after
+                        // another tab has deliberately switched the single server context. Initial
+                        // navigation and a new project-scoped route mount at generation 0 and may
+                        // still open the requested project; later refresh generations only observe.
+                        return;
+                    }
+                    if (connectedProjectRootRef.current === requestedProjectRoot) {
+                        return;
+                    }
+                    if (!allowRequestedProjectOpen()) {
+                        return;
+                    }
                     // A user-owned permission dialog and project opening are
                     // separate operations; the context-read budget must not
                     // expire while the user decides whether to switch.
@@ -208,6 +242,7 @@ export function useProjectContext(requestedProjectRoot?: string, refreshGenerati
                     openWithConfirmation(requestedProjectRoot)
                         .then(() => {
                             if (!cancelled && !finished) {
+                                connectedProjectRootRef.current = requestedProjectRoot;
                                 startDeadline();
                                 poll(POLL_MAX_ATTEMPTS);
                             }
@@ -242,7 +277,7 @@ export function useProjectContext(requestedProjectRoot?: string, refreshGenerati
             clearTimeout(timeoutId);
             clearTimeout(deadline);
         };
-    }, [fetchImpl, openWithConfirmation, refreshGeneration, requestedProjectRoot]);
+    }, [allowRequestedProjectOpen, fetchImpl, openWithConfirmation, refreshGeneration, requestedProjectRoot]);
 
     return {header, refreshError, completedRefreshGeneration, failedRefreshGeneration, renderedTerminal};
 }

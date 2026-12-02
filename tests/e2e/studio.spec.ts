@@ -260,6 +260,22 @@ test("a transient exact-math preview failure retries once", async ({page}) => {
     expect(failedOnce).toBe(true);
 });
 
+test("an exact metric that overflows the number range is shown as unavailable instead of crashing", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("tab", {name: /Paytable/}).click();
+    const payout = page.getByRole("textbox", {name: "A, 3 symbols payout"});
+    await payout.fill("1e308");
+    await payout.press("Tab");
+    await page.getByRole("button", {name: "Preview exact math"}).click();
+
+    await expect(page.getByText("Exact RTP", {exact: true})).toBeVisible({timeout: 60_000});
+    // Variance overflows to Infinity for this extreme payout; the JSON transport carries it as null.
+    // The preview must stay usable and report that one metric as unavailable.
+    await expect(page.getByText(/^Volatility \(std\. deviation, bet units\)—$/)).toBeVisible();
+    await expect(page.getByText("Unexpected Application Error!")).toHaveCount(0);
+});
+
 test("Create game design carries a draft exact-math preview into the saved project", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
@@ -381,6 +397,480 @@ test("Overview exact math refuses an unsafe one-click enumeration and points to 
         } catch {
             // Studio may still hold the just-opened project briefly; the disposable e2e HOME is cleaned next run.
         }
+    }
+});
+
+test("closing a project with an active job does not reopen it", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const file = writeExactMathProject("close-race", 5, 5, 4);
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file}})).ok()).toBe(true);
+        await page.goto(`/#/project/${encodeURIComponent(file)}/overview`);
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+
+        // Start work after the dashboard is live, so its own job poll may not know about it yet and
+        // the close has to settle the server conflict and cancel the job.
+        const started = await request.post("/api/project/simulations", {data: {rounds: 10_000_000, seed: "close-race"}});
+        if (!started.ok()) {
+            // A prior test can still own an active simulation for this project. That is still an
+            // active job, so the close path under test remains valid.
+            const active = await started.json() as {activeJobId?: unknown};
+            expect(typeof active.activeJobId).toBe("string");
+        }
+        await page.getByRole("button", {name: "Close project"}).click();
+        for (let attempt = 0; attempt < 3; attempt++) {
+            const dialog = page.getByRole("dialog");
+            const appeared = await dialog.waitFor({state: "visible", timeout: 5_000}).then(() => true).catch(() => false);
+            if (!appeared) break;
+            // Mantine's confirm modal animates open for a moment. A pointer click can land on the
+            // moving backdrop and be lost; activate the already-visible control directly so this
+            // test exercises the close transition rather than the animation timing.
+            await page.waitForTimeout(300);
+            const confirm = dialog.getByRole("button", {name: "Confirm", exact: true});
+            await expect(confirm).toBeVisible();
+            await confirm.evaluate((element: HTMLButtonElement) => element.click());
+            await page.waitForTimeout(500);
+        }
+
+        await expect(page).toHaveURL(/#\/home\/projects/, {timeout: 30_000});
+        // A late dashboard poll used to see Home and immediately reopen the just-closed project.
+        await expect.poll(async () => (await (await request.get("/api/context")).json() as {mode?: string}).mode).toBe("home");
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        try {
+            fs.rmSync(path.dirname(file), {recursive: true, force: true});
+        } catch {
+            // The disposable e2e HOME is cleaned next run if Studio still holds the project briefly.
+        }
+    }
+});
+
+test("closing a project with unsaved design changes asks once and stays closed", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const file = writeExactMathProject("dirty-close", 5, 5, 4);
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file}})).ok()).toBe(true);
+        await page.goto(`/#/project/${encodeURIComponent(file)}/overview`);
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+        await page.getByRole("button", {name: "Game design", exact: true}).click();
+        await page.getByRole("button", {name: "Edit", exact: true}).first().click();
+        const name = page.getByLabel("Game name", {exact: true});
+        await name.fill("Unsaved Close Name");
+        await name.press("Tab");
+
+        await page.getByRole("button", {name: "Close project"}).click();
+        const dialog = page.getByRole("dialog");
+        await dialog.waitFor({state: "visible", timeout: 10_000});
+        await expect(dialog).toContainText(/unsaved/i);
+        await page.waitForTimeout(300);
+        await dialog.getByRole("button", {name: "Confirm", exact: true}).evaluate((element: HTMLButtonElement) => element.click());
+
+        // The Game model tab's own blocker used to ask a second time after the server had already
+        // closed the project; choosing Stay there left the page on a dashboard backed by Home.
+        await expect(page).toHaveURL(/#\/home\/projects/, {timeout: 15_000});
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect.poll(async () => (await (await request.get("/api/context")).json() as {mode?: string}).mode).toBe("home");
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        try {
+            fs.rmSync(path.dirname(file), {recursive: true, force: true});
+        } catch {
+            // The disposable e2e HOME is cleaned next run if Studio still holds the project briefly.
+        }
+    }
+});
+
+test("an outcome-table Play session can start and spin without inventing a bet", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const root = path.join(process.cwd(), "tests/e2e/fixtures/outcomelibrary");
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: root, confirmActiveJobs: true}})).ok()).toBe(true);
+        await page.goto(`/#/project/${encodeURIComponent(root)}/play`);
+        await page.getByRole("button", {name: "Play", exact: true}).waitFor({timeout: 60_000});
+        await page.getByRole("button", {name: "Start playing"}).click();
+
+        // The table reports no selectable bet until its first real outcome supplies one. The UI used to
+        // call toLocaleString() on that missing bet and crash as soon as the session started.
+        await expect(page.getByText(/press Spin to draw the next real outcome/)).toBeVisible({timeout: 30_000});
+        // An outcome library draws at the artifact's own stake; a runtime bet picker would imply a choice
+        // the draw cannot honor.
+        await expect(page.getByRole("button", {name: /^Select bet/})).toHaveCount(0);
+        await page.getByRole("button", {name: /^Spin/}).first().click();
+        await expect(page.getByText(/Paid round complete|paid round is complete/i)).toBeVisible({timeout: 30_000});
+        const credits = page.getByText("Credits", {exact: true}).locator("..").getByText(/^-?[\d,.]+$/);
+        await expect(credits).toBeVisible();
+        expect(await credits.innerText()).not.toMatch(/^-/);
+        await expect(page.getByText("Unexpected Application Error!")).toHaveCount(0);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+    }
+});
+
+test("outcome-table Play retries idempotently and reports its artifact stake", async ({request}) => {
+    test.setTimeout(120_000);
+    const root = path.join(process.cwd(), "tests/e2e/fixtures/outcomelibrary");
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: root, confirmActiveJobs: true}})).ok()).toBe(true);
+        const created = await request.post("/api/project/play/session", {data: {seed: "os-idem-e2e", startingCredits: 1000}});
+        expect(created.status()).toBe(201);
+        const sessionId = (await created.json() as {session: {sessionId: string}}).session.sessionId;
+
+        const first = await request.post(`/api/project/play/sessions/${sessionId}/spin`, {data: {requestId: "same-e2e"}});
+        expect(first.status()).toBe(200);
+        const firstBody = await first.json() as {session: {credits?: number; win?: number; screen?: unknown}};
+        const intervening = await request.post(`/api/project/play/sessions/${sessionId}/spin`, {data: {requestId: "other-e2e"}});
+        expect(intervening.status()).toBe(200);
+        const retry = await request.post(`/api/project/play/sessions/${sessionId}/spin`, {data: {requestId: "same-e2e"}});
+        expect(retry.status()).toBe(200);
+        const retryBody = await retry.json() as {session: {credits?: number; win?: number; screen?: unknown}};
+        expect(retryBody.session).toEqual(firstBody.session);
+
+        const scenario = await request.post(`/api/project/play/sessions/${sessionId}/find-any-win`, {data: {bet: 5}});
+        expect(scenario.status()).toBe(200);
+        const scenarioBody = await scenario.json() as {session: {bet?: number}; scenario?: {bet?: number}};
+        expect(scenarioBody.scenario?.bet).toBe(scenarioBody.session.bet);
+        expect(scenarioBody.scenario?.bet).not.toBe(5);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+    }
+});
+
+test("a removed outcome mode is reported as a stale choice, not a server error", async ({request}) => {
+    test.setTimeout(120_000);
+    const root = path.join(process.cwd(), "tests/e2e/fixtures/outcomelibrary");
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: root, confirmActiveJobs: true}})).ok()).toBe(true);
+        const missing = await request.post("/api/project/outcome-source/sample", {data: {modeName: "mode-that-was-removed", seed: "stale"}});
+        expect(missing.status()).toBe(409);
+        expect(await missing.json()).toEqual({
+            error: 'Mode "mode-that-was-removed" is no longer available in this outcome library. Reopen the project to refresh its available modes.',
+        });
+
+        const valid = await request.post("/api/project/outcome-source/sample", {data: {modeName: "base", seed: "stale"}});
+        expect(valid.status()).toBe(200);
+        expect(await valid.json()).toMatchObject({supported: true});
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+    }
+});
+
+test("relocating the open missing project moves the active project to the new path", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-relocate-active-"));
+    const original = path.join(dir, "a.blueprint.json");
+    const moved = path.join(dir, "b.blueprint.json");
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), original);
+    fs.copyFileSync(original, moved);
+    try {
+        expect((await request.post("/api/home/projects/registry/register", {data: {location: original}})).ok()).toBe(true);
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: original}})).ok()).toBe(true);
+        fs.rmSync(original);
+
+        await page.goto("/#/home/projects");
+        await page.getByRole("button", {name: /Review unavailable projects/}).click();
+        const row = page.getByRole("row", {name: /a\.blueprint\.json/});
+        await expect(row).toBeVisible({timeout: 30_000});
+        await row.getByRole("button", {name: "Relocate", exact: true}).click();
+        await page.getByLabel("New location").fill(moved);
+        await page.getByRole("button", {name: "Relocate", exact: true}).last().click();
+
+        // The Home Project-operations card must observe the new server-owned root, not the stale
+        // missing path whose "Return to project" used to open an unreadable dashboard.
+        await expect(page.getByText(moved, {exact: true}).first()).toBeVisible({timeout: 30_000});
+        await page.getByRole("button", {name: "Return to project"}).click();
+        await expect.poll(() => page.url()).toContain(encodeURIComponent(moved));
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 60_000});
+        await expect(page.getByText(/We couldn't open this game/)).toHaveCount(0);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: moved}}).catch(() => undefined);
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test("relocating the open project keeps its retained reports, replays and recorded rounds", async ({request}) => {
+    test.setTimeout(180_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-relocate-history-"));
+    const original = path.join(dir, "history.blueprint.json");
+    const moved = path.join(dir, "history-moved.blueprint.json");
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), original);
+    fs.copyFileSync(original, moved);
+    try {
+        expect((await request.post("/api/home/projects/registry/register", {data: {location: original}})).ok()).toBe(true);
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: original}})).ok()).toBe(true);
+
+        const simulation = await request.post("/api/project/simulations", {data: {rounds: 5, seed: "relocate-history", workers: 1}});
+        expect(simulation.status()).toBe(202);
+        const simulationId = (await simulation.json() as {id: string}).id;
+        await expect.poll(async () => (await (await request.get(`/api/project/simulations/${simulationId}`)).json() as {status?: string}).status, {timeout: 60_000}).toBe("completed");
+
+        const replay = await request.post("/api/project/replays", {data: {round: 1, seed: "relocate-history"}});
+        expect(replay.status()).toBe(202);
+        const replayId = (await replay.json() as {id: string}).id;
+        await expect.poll(async () => (await (await request.get(`/api/project/replays/${replayId}`)).json() as {status?: string}).status, {timeout: 60_000}).toBe("completed");
+
+        const play = await request.post("/api/project/play/session", {data: {seed: "relocate-history", startingCredits: 100}});
+        expect(play.status()).toBe(201);
+        const sessionId = (await play.json() as {session: {sessionId: string}}).session.sessionId;
+        expect((await request.post(`/api/project/play/sessions/${sessionId}/spin`, {data: {bet: 1}})).ok()).toBe(true);
+
+        fs.rmSync(original);
+        const relocation = await request.post("/api/home/projects/registry/relocate", {data: {location: original, newLocation: moved}});
+        expect(relocation.status()).toBe(200);
+        expect(await relocation.json()).toMatchObject({status: "ok", entry: {location: moved}});
+        await expect.poll(async () => (await (await request.get("/api/context")).json() as {projectRoot?: string}).projectRoot).toBe(moved);
+
+        const reports = await (await request.get("/api/project/reports")).json() as {id: string}[];
+        expect(reports.map((report) => report.id)).toContain(simulationId);
+        const replays = await (await request.get("/api/project/replays")).json() as {id: string}[];
+        expect(replays.map((entry) => entry.id)).toContain(replayId);
+        const rounds = await (await request.get("/api/project/rounds")).json() as {studioProjectRoot?: string}[];
+        expect(rounds.length).toBeGreaterThan(0);
+        expect(rounds.every((round) => round.studioProjectRoot === moved)).toBe(true);
+
+        expect((await request.get(`/api/project/reports/${simulationId}/download?format=json`)).status()).toBe(200);
+        expect((await request.get(`/api/project/replays/${replayId}/download`)).status()).toBe(200);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        for (const file of [original, moved]) {
+            await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);
+        }
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test("removing the open missing project closes the stale workspace", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-remove-active-"));
+    const file = path.join(dir, "missing.blueprint.json");
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), file);
+    try {
+        expect((await request.post("/api/home/projects/registry/register", {data: {location: file}})).ok()).toBe(true);
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file}})).ok()).toBe(true);
+        fs.rmSync(file);
+
+        await page.goto("/#/home/projects");
+        await page.getByRole("button", {name: /Review unavailable projects/}).click();
+        const row = page.getByRole("row", {name: /missing\.blueprint\.json/});
+        await expect(row).toBeVisible({timeout: 30_000});
+        await row.getByRole("button", {name: "Remove", exact: true}).click();
+        const dialog = page.getByRole("dialog");
+        await dialog.waitFor({state: "visible", timeout: 10_000});
+        await dialog.getByRole("button", {name: "Confirm", exact: true}).evaluate((element: HTMLButtonElement) => element.click());
+
+        // The removed missing file cannot remain the active project; the Home card must disappear.
+        await expect.poll(async () => (await (await request.get("/api/context")).json() as {mode?: string}).mode).toBe("home");
+        await expect(page.getByRole("button", {name: "Return to project"})).toHaveCount(0);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test("a tab warns when another tab opened a different project", async ({page, context, request}) => {
+    test.setTimeout(120_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-multitab-"));
+    const first = path.join(dir, "first.blueprint.json");
+    const second = path.join(dir, "second.blueprint.json");
+    for (const [index, file] of [[1, first], [2, second]] as const) {
+        const blueprint = JSON.parse(fs.readFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), "utf8")) as {info: {id: string; name: string}};
+        blueprint.info.id = `multitab-${index}-${Date.now()}`;
+        blueprint.info.name = `Multi Tab ${index}`;
+        fs.writeFileSync(file, JSON.stringify(blueprint, null, 2));
+    }
+    const other = await context.newPage();
+    try {
+        for (const file of [first, second]) {
+            expect((await request.post("/api/home/projects/registry/register", {data: {location: file}})).ok()).toBe(true);
+        }
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: first}})).ok()).toBe(true);
+        await page.goto(`/#/project/${encodeURIComponent(first)}/overview`);
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 60_000});
+
+        await other.goto("/#/home/projects");
+        await other.getByRole("row", {name: /second\.blueprint\.json/}).getByRole("button", {name: "Open"}).click();
+        await expect(other.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 60_000});
+        await expect.poll(async () => (await (await request.get("/api/context")).json() as {projectRoot?: string}).projectRoot).toBe(second);
+
+        // Headless Chromium does not emit a real window focus event when pages are reordered, so send
+        // the same event the browser produces when the user returns to this tab.
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        const conflict = page.locator('[data-pokie-context-conflict="true"]');
+        await expect(conflict).toBeVisible({timeout: 15_000});
+        await expect(conflict).toContainText(/Another Studio tab opened/);
+
+        await page.getByRole("button", {name: "Reload this project"}).click();
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 60_000});
+        await expect.poll(async () => (await (await request.get("/api/context")).json() as {projectRoot?: string}).projectRoot).toBe(first);
+    } finally {
+        await other.close().catch(() => undefined);
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        for (const file of [first, second]) {
+            await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);
+        }
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test("a stale same-project save keeps both tabs' edits and reports the conflict", async ({page, context, request}) => {
+    test.setTimeout(120_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-two-tab-save-"));
+    const file = path.join(dir, "shared.blueprint.json");
+    const blueprint = JSON.parse(fs.readFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), "utf8")) as {info: {id: string; name: string}};
+    blueprint.info.id = `two-tab-save-${Date.now()}`;
+    blueprint.info.name = "Two Tab Save";
+    fs.writeFileSync(file, JSON.stringify(blueprint, null, 2));
+    const other = await context.newPage();
+    try {
+        expect((await request.post("/api/home/projects/registry/register", {data: {location: file}})).ok()).toBe(true);
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file}})).ok()).toBe(true);
+        const url = `/#/project/${encodeURIComponent(file)}/gameModel`;
+        for (const tab of [page, other]) {
+            await tab.goto(url);
+            await tab.getByRole("button", {name: "Game design", exact: true}).waitFor({timeout: 60_000});
+            await tab.waitForTimeout(600);
+            await tab.getByRole("button", {name: "Edit", exact: true}).first().click();
+        }
+        await page.getByLabel("Game name", {exact: true}).fill("Name From First");
+        await other.getByLabel("Game name", {exact: true}).fill("Name From Second");
+
+        await page.getByRole("button", {name: "Save", exact: true}).first().click();
+        await expect(page.getByRole("button", {name: "Edit", exact: true}).first()).toBeVisible({timeout: 30_000});
+        await other.getByRole("button", {name: "Save", exact: true}).first().click();
+
+        // The second save must not silently overwrite the first tab's committed design. Its own
+        // unsaved text stays in the form so the author can decide what to do next.
+        await expect(other.getByText(/changed on disk after you started editing/i)).toBeVisible({timeout: 30_000});
+        await expect(other.getByLabel("Game name", {exact: true})).toHaveValue("Name From Second");
+        const saved = JSON.parse(fs.readFileSync(file, "utf8")) as {info: {name: string}};
+        expect(saved.info.name).toBe("Name From First");
+    } finally {
+        await other.close().catch(() => undefined);
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test("a completed artifact stays downloadable after another tab switches projects", async ({page, context, request}) => {
+    test.setTimeout(180_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-download-switch-"));
+    const first = writeExactMathProject("download-switch-a", 5, 5, 4);
+    const second = writeExactMathProject("download-switch-b", 5, 5, 4);
+    // writeExactMathProject uses its own temp children; keep this test's own directory for the PAR
+    // output and remove both source parents in the cleanup below.
+    const firstParent = path.dirname(first);
+    const secondParent = path.dirname(second);
+    const other = await context.newPage();
+    try {
+        for (const file of [first, second]) {
+            expect((await request.post("/api/home/projects/registry/register", {data: {location: file}})).ok()).toBe(true);
+        }
+        await page.goto(`/#/project/${encodeURIComponent(first)}/build`);
+        await expect(page.getByRole("button", {name: "Build/Export", exact: true})).toBeVisible({timeout: 60_000});
+        const build = page.getByRole("button", {name: "Build PAR sheet", exact: true}).first();
+        await expect(build).toBeEnabled({timeout: 60_000});
+        await build.click();
+        await expect(page.getByText("Build completed", {exact: true})).toBeVisible({timeout: 120_000});
+
+        await other.goto("/#/home/projects");
+        await other.getByRole("row", {name: /download-switch-b\.blueprint\.json/}).getByRole("button", {name: "Open"}).click();
+        await expect(other.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 60_000});
+        await expect.poll(async () => (await (await request.get("/api/context")).json() as {projectRoot?: string}).projectRoot).toBe(second);
+
+        const downloadPromise = page.waitForEvent("download");
+        await page.getByRole("link", {name: /Download PAR sheet/}).click();
+        const download = await downloadPromise;
+        expect(download.suggestedFilename()).toBe("parWorkbook.xlsx");
+        const downloaded = fs.readFileSync(await download.path());
+        expect(downloaded.subarray(0, 2).toString("ascii")).toBe("PK");
+    } finally {
+        await other.close().catch(() => undefined);
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        for (const file of [first, second]) {
+            await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);
+        }
+        fs.rmSync(firstParent, {recursive: true, force: true});
+        fs.rmSync(secondParent, {recursive: true, force: true});
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test("completed report and replay downloads survive another tab switching projects", async ({request}) => {
+    test.setTimeout(180_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-stale-downloads-"));
+    const first = path.join(dir, "report-a.blueprint.json");
+    const second = path.join(dir, "report-b.blueprint.json");
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), first);
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), second);
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: first}})).ok()).toBe(true);
+        const simulationResponse = await request.post("/api/project/simulations", {data: {rounds: 5, seed: "stale-downloads", workers: 1}});
+        expect(simulationResponse.status()).toBe(202);
+        const simulationId = (await simulationResponse.json() as {id: string}).id;
+        await expect.poll(async () => (await (await request.get(`/api/project/simulations/${simulationId}`)).json() as {status?: string}).status, {timeout: 60_000}).toBe("completed");
+
+        const replayResponse = await request.post("/api/project/replays", {data: {round: 1, seed: "stale-downloads"}});
+        expect(replayResponse.status()).toBe(202);
+        const replayId = (await replayResponse.json() as {id: string}).id;
+        await expect.poll(async () => (await (await request.get(`/api/project/replays/${replayId}`)).json() as {status?: string}).status, {timeout: 60_000}).toBe("completed");
+
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: second}})).ok()).toBe(true);
+
+        const report = await request.get(`/api/project/reports/${simulationId}/download?format=json`);
+        expect(report.status()).toBe(200);
+        expect(report.headers()["content-type"]).toContain("application/json");
+        expect(await report.json()).toMatchObject({game: {id: "free-games-scope"}});
+
+        const replay = await request.get(`/api/project/replays/${replayId}/download`);
+        expect(replay.status()).toBe(200);
+        expect(await replay.json()).toMatchObject({round: 1, seed: "stale-downloads", game: {id: "free-games-scope"}});
+
+        // Only the immutable completed download is global; the live status routes stay scoped to the
+        // project that owns them.
+        expect((await request.get(`/api/project/reports/${simulationId}`)).status()).toBe(404);
+        expect((await request.get(`/api/project/replays/${replayId}`)).status()).toBe(404);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        for (const file of [first, second]) {
+            await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);
+        }
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test("a completed certification pack stays downloadable after another tab switches projects", async ({request}) => {
+    test.setTimeout(180_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-stale-cert-"));
+    const outDir = path.join(dir, "pack");
+    const second = path.join(dir, "cert-b.blueprint.json");
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), second);
+    const libraryDir = path.join(process.cwd(), "tests/e2e/fixtures/outcomelibrary");
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: libraryDir}})).ok()).toBe(true);
+        const build = await request.post("/api/project/certification/build", {
+            data: {libraryDir: ".", outDir, modes: [{modeName: "base", seed: "stale-cert", sampleCount: 2}]},
+        });
+        expect(build.status()).toBe(200);
+        const built = await build.json() as {status?: string; index?: {evidenceContentHash?: string}; error?: string};
+        expect(built.status).toBe("ok");
+        const identity = built.index?.evidenceContentHash;
+        if (identity === undefined) throw new Error("Certification build did not return an evidence content hash.");
+
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: second}})).ok()).toBe(true);
+        const download = await request.get(`/api/project/certification/download?${new URLSearchParams({outDir, identity, file: "pack.json"})}`);
+        expect(download.status()).toBe(200);
+        expect(download.headers()["content-type"]).toContain("application/json");
+        expect(await download.json()).toMatchObject({pack: {schemaVersion: 1}});
+
+        // The pack's own manifest still gates which files may be requested.
+        const unsafe = await request.get(`/api/project/certification/download?${new URLSearchParams({outDir, identity, file: "../../etc/passwd"})}`);
+        expect(unsafe.status()).toBe(409);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: second}}).catch(() => undefined);
+        fs.rmSync(dir, {recursive: true, force: true});
     }
 });
 
@@ -1507,6 +1997,109 @@ test.describe.serial("managed project labels", () => {
     });
 });
 
+test("Play scenario searches complete features and keep the triggering bet", async ({request}) => {
+    test.setTimeout(240_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-play-feature-e2e-"));
+    const blueprint = path.join(dir, "free-games-modes.blueprint.json");
+    const outDir = path.join(dir, "package");
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-modes.json"), blueprint);
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: blueprint, confirmActiveJobs: true}})).ok()).toBe(true);
+        const build = await request.post("/api/project/build/build", {data: {target: "tsPackage", outDir}});
+        expect(build.ok()).toBe(true);
+        const jobId = (await build.json() as {job: {id: string}}).job.id;
+        await expect.poll(async () => {
+            const jobs = await (await request.get("/api/project/jobs")).json() as {jobs: {id: string; status: string}[]};
+            return jobs.jobs.find((job) => job.id === jobId)?.status;
+        }, {timeout: 120_000}).toBe("completed");
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: outDir, confirmActiveJobs: true}})).ok()).toBe(true);
+        const unknownDeployment = await request.post("/api/project/deployment/runs", {data: {targetId: "not-a-target"}});
+        expect(unknownDeployment.status()).toBe(404);
+        expect(await unknownDeployment.json()).toMatchObject({status: "unavailable", error: 'Unknown deployment target "not-a-target".'});
+
+        const scenario = await request.post("/api/project/play/session", {data: {seed: "scenario-fail-1", startingCredits: 1000}});
+        expect(scenario.status()).toBe(201);
+        const scenarioId = (await scenario.json() as {session: {sessionId: string}}).session.sessionId;
+        const found = await request.post(`/api/project/play/sessions/${scenarioId}/find-any-win`, {data: {bet: 1, mode: "base"}});
+        expect(found.status()).toBe(200);
+        const foundBody = await found.json() as {status?: string; session?: {logicalRound?: {status?: string; roundId?: string; cursor?: number}}};
+        expect(foundBody).toMatchObject({status: "ok", scenario: {matched: true}});
+        if (foundBody.session?.logicalRound?.status === "pending") {
+            const continuation = {
+                delivery: "composite" as const,
+                continuation: {roundId: foundBody.session.logicalRound.roundId!, cursor: foundBody.session.logicalRound.cursor!},
+                requestId: "finish-e2e",
+            };
+            const firstFinish = await request.post(`/api/project/play/sessions/${scenarioId}/spin`, {data: continuation});
+            const retryFinish = await request.post(`/api/project/play/sessions/${scenarioId}/spin`, {data: continuation});
+            expect(firstFinish.status()).toBe(200);
+            expect(retryFinish.status()).toBe(200);
+            expect(await retryFinish.json()).toEqual(await firstFinish.json());
+        }
+
+        const feature = await request.post("/api/project/play/session", {data: {seed: "fgwin-1000", startingCredits: 1000}});
+        expect(feature.status()).toBe(201);
+        const featureId = (await feature.json() as {session: {sessionId: string}}).session.sessionId;
+        const featureResult = await request.post(`/api/project/play/sessions/${featureId}/find-free-games-win`, {data: {bet: 1, mode: "buy"}});
+        expect(featureResult.status()).toBe(200);
+        expect(await featureResult.json()).toMatchObject({status: "ok", scenario: {matched: true}});
+
+        const trigger = await request.post("/api/project/play/session", {data: {seed: "fg-serve2", startingCredits: 1000}});
+        expect(trigger.status()).toBe(201);
+        const triggerId = (await trigger.json() as {session: {sessionId: string}}).session.sessionId;
+        for (let spin = 1; spin <= 6; spin++) {
+            expect((await request.post(`/api/project/play/sessions/${triggerId}/spin`, {data: {bet: 1}})).ok()).toBe(true);
+        }
+        const freeSpin = await request.post(`/api/project/play/sessions/${triggerId}/spin`, {data: {bet: 5}});
+        expect(freeSpin.status()).toBe(200);
+        const freeSession = (await freeSpin.json() as {session: {bet?: number; freeGamesSum?: number}}).session;
+        expect(freeSession.bet).toBe(1);
+        expect(freeSession.freeGamesSum).toBeGreaterThan(0);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        for (const location of [blueprint, outDir]) {
+            await request.post("/api/home/projects/registry/remove", {data: {location}}).catch(() => undefined);
+        }
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test("WASM Play rejects starting credits and completes a scenario search", async ({request}) => {
+    test.setTimeout(180_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-wasm-play-e2e-"));
+    const blueprint = path.join(dir, "free-games.blueprint.json");
+    const wasm = path.join(dir, "free-games.wasm");
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-modes.json"), blueprint);
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: blueprint, confirmActiveJobs: true}})).ok()).toBe(true);
+        const build = await request.post("/api/project/build/build", {data: {target: "wasm", outDir: wasm}});
+        expect(build.ok()).toBe(true);
+        const jobId = (await build.json() as {job: {id: string}}).job.id;
+        await expect.poll(async () => {
+            const jobs = await (await request.get("/api/project/jobs")).json() as {jobs: {id: string; status: string}[]};
+            return jobs.jobs.find((job) => job.id === jobId)?.status;
+        }, {timeout: 120_000}).toBe("completed");
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: wasm, confirmActiveJobs: true}})).ok()).toBe(true);
+
+        const unsupported = await request.post("/api/project/play/session", {data: {seed: "wasm-credit", startingCredits: 50}});
+        expect(unsupported.status()).toBe(400);
+        expect((await unsupported.json() as {error?: string}).error).toContain("startingCredits");
+
+        const created = await request.post("/api/project/play/session", {data: {seed: "wasm-fg-2"}});
+        expect(created.status()).toBe(201);
+        const sessionId = (await created.json() as {session: {sessionId: string}}).session.sessionId;
+        const scenario = await request.post(`/api/project/play/sessions/${sessionId}/find-any-win`, {data: {bet: 1}});
+        expect(scenario.status()).toBe(200);
+        expect(await scenario.json()).toMatchObject({status: "ok", scenario: {matched: true}});
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        for (const location of [blueprint, wasm]) {
+            await request.post("/api/home/projects/registry/remove", {data: {location}}).catch(() => undefined);
+        }
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 test("free games exact math includes a total RTP reference", async ({page}) => {
     test.setTimeout(360_000);
     const source = path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json");
@@ -2015,6 +2608,44 @@ test("a saved game design can be duplicated from Projects with a fresh identity"
     await expect(page.getByText("Saved design is ready to update", {exact: true})).toBeVisible({timeout: 60_000});
     await page.getByRole("button", {name: /Show advanced options/}).click();
     await expect(page.getByText("PAR Sheet Import", {exact: true})).toBeVisible({timeout: 30_000});
+});
+
+test("duplicating a saved design carries its imported symbol artwork", async ({request}) => {
+    test.setTimeout(120_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-duplicate-artwork-"));
+    const source = path.join(dir, "source.blueprint.json");
+    const artworkPath = path.join(dir, "assets", "symbols", "ace.png");
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+    fs.mkdirSync(path.dirname(artworkPath), {recursive: true});
+    const blueprint = JSON.parse(fs.readFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), "utf8")) as Record<string, unknown>;
+    blueprint.info = {...(blueprint.info as Record<string, unknown>), id: "duplicate-artwork-e2e", name: "Duplicate Artwork E2E"};
+    blueprint.symbolArtwork = {A: "assets/symbols/ace.png"};
+    fs.writeFileSync(source, JSON.stringify(blueprint));
+    fs.writeFileSync(artworkPath, png);
+    let duplicatePath: string | undefined;
+    try {
+        expect((await request.post("/api/home/projects/registry/register", {data: {location: source}})).ok()).toBe(true);
+        const response = await request.post("/api/home/projects/registry/duplicate", {data: {location: source}});
+        expect(response.status()).toBe(201);
+        const result = await response.json() as {path?: string};
+        if (result.path === undefined) throw new Error("Duplicate did not return its managed path.");
+        duplicatePath = result.path;
+
+        // The copy must carry the published PNG beside its JSON, not merely retain a dangling reference.
+        expect(fs.readFileSync(path.join(path.dirname(duplicatePath), "assets", "symbols", "ace.png"))).toEqual(png);
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: duplicatePath}})).ok()).toBe(true);
+        const image = await request.get(`/api/project/symbol-artwork?path=${encodeURIComponent("assets/symbols/ace.png")}`);
+        expect(image.status()).toBe(200);
+        expect((await image.body()).subarray(0, 8)).toEqual(png.subarray(0, 8));
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: source}}).catch(() => undefined);
+        if (duplicatePath !== undefined) {
+            await request.post("/api/home/projects/registry/remove", {data: {location: duplicatePath}}).catch(() => undefined);
+            fs.rmSync(path.dirname(duplicatePath), {recursive: true, force: true});
+        }
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
 });
 
 test("Play describes its math preview without promising a stakeholder demo", async ({page}) => {

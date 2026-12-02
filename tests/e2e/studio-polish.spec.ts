@@ -85,6 +85,9 @@ test("the primary save waits for a running paytable scale", async ({page}) => {
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
     await page.getByRole("button", {name: "Game design", exact: true}).click();
     await page.getByRole("button", {name: "Edit full design"}).click();
+    // The Design page mounts with its own starter before initialPath's saved source finishes loading.
+    // Assert the loaded source identity first so this check always inspects the saved project's paytable.
+    await expect(page.getByText(/This design is open from/).first()).toBeVisible({timeout: 90_000});
     await page.getByRole("tab", {name: /Paytable/}).click();
     const a3 = page.getByRole("textbox", {name: "A, 3 symbols payout"});
     expect(Number(await a3.inputValue())).toBeLessThan(2);
@@ -520,7 +523,11 @@ test("an external source edit is surfaced before the guided Save can silently do
 
         const changed = JSON.parse(fs.readFileSync(projectPath, "utf8")) as {info: {name: string}};
         changed.info.name = "Changed Outside Studio";
-        fs.writeFileSync(projectPath, JSON.stringify(changed, null, 2));
+        // Write the way an external editor saves a completed document, rather than exposing the
+        // background source check to a half-written JSON file and testing that unrelated race.
+        const changedPath = `${projectPath}.tmp`;
+        fs.writeFileSync(changedPath, JSON.stringify(changed, null, 2));
+        fs.renameSync(changedPath, projectPath);
 
         const drift = page.locator('[data-pokie-source-drift="true"]');
         await expect(drift).toBeVisible({timeout: 20_000});

@@ -68,6 +68,13 @@ describe("paytable balance metrics", () => {
         expect(describePaytableBalanceScope("paid")).toMatch(/paid spin/i);
     });
 
+    it("renders an overflowed exact volatility as unavailable instead of crashing", () => {
+        const before = balanceMetricsFromView(view(), "paid")!;
+        const overflowed = {...before, volatility: null as unknown as number};
+        const rows = describePaytableBalanceMetricRows(overflowed, before);
+        expect(rows.find((row) => row.label.startsWith("Volatility"))?.before).toBe("—");
+    });
+
     it("shows exact whole-round shape rows when the capped additive model supplies them", () => {
         const before = balanceMetricsFromView(view({
             paidRtp: 2.3,

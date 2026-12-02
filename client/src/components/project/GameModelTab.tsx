@@ -85,12 +85,15 @@ export function GameModelTab({
     onDirtyChange,
     onBlueprintSaved,
     projectActionGuardRef,
+    navigationGuardBypassRef,
 }: {
     editable?: boolean;
     projectRoot?: string;
     onDirtyChange?: (dirty: boolean) => void;
     onBlueprintSaved?: (sourceRevision?: string) => void;
     projectActionGuardRef?: MutableRefObject<GuardedAction | undefined>;
+    /** An explicit, already-confirmed project Close owns its own navigation; do not ask again. */
+    navigationGuardBypassRef?: MutableRefObject<boolean>;
 } = {}) {
     const fetchImpl = useStudioApi();
     const confirm = useConfirm();
@@ -319,6 +322,12 @@ export function GameModelTab({
     // the same ownership; a same-path transition does not leave the editor.
     useNavigationBlockerConfirm(
         ({currentLocation, nextLocation}) => {
+            if (navigationGuardBypassRef?.current) {
+                // The close confirmation already named these unsaved edits; leaving the project is
+                // the authorized transition, so discard the tab's in-memory/persisted draft once.
+                leaveGameModel();
+                return false;
+            }
             if (confirmedProjectActionRef.current) {
                 confirmedProjectActionRef.current = false;
                 // Open/Retry has succeeded and is committing its one authorized navigation.
@@ -483,6 +492,14 @@ export function GameModelTab({
                 // `overwrite: true`: this section's edit started from that exact path's own content (see
                 // handleEdit above), so there's nothing here to confirm overwriting.
                 return saveBlueprint(fetchImpl, projectRoot, blueprintToSave, true, expectedHash).then((saveResult) => {
+                    if (saveResult.status === "conflict") {
+                        setEditState({status: "editing", section, baselineRevision});
+                        setEditError({
+                            message: "This game design changed on disk after you started editing. Your unsaved changes are still here. Cancel this edit, then choose Edit again to load the saved version.",
+                            detail: saveResult.error,
+                        });
+                        return;
+                    }
                     if (saveResult.status !== "ok") {
                         setEditState({status: "editing", section, baselineRevision});
                         setEditError({message: describePathActionError("This game's saved design", saveResult.error), detail: saveResult.error});

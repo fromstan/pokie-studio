@@ -1,4 +1,5 @@
 import type {StudioBlueprintMathPreviewView} from "../api/types.js";
+import {formatAnalysisNumber} from "./formatAnalysisNumber.js";
 
 /**
  * The two legitimate RTP scopes you can ask a paytable scale to hit. "paid" is the paid entry
@@ -58,8 +59,10 @@ export function describePaytableBalanceMetricRows(before: PaytableBalanceMetrics
     before: string;
     after: string;
 }[] {
-    const percent = (value: number): string => `${(value * 100).toFixed(4)}%`;
-    const number = (value: number): string => value.toFixed(4);
+    // Exact analysis can overflow a metric while still returning a usable preview; the JSON transport
+    // carries that value as null. Keep the before/after table renderable and mark the metric unavailable.
+    const percent = (value: number): string => `${formatAnalysisNumber(value * 100, 4)}%`;
+    const number = (value: number): string => formatAnalysisNumber(value, 4);
     const rows = [
         {label: "RTP", before: percent(before.rtp), after: percent(after.rtp)},
         {label: "Hit frequency (paid spins)", before: percent(before.hitFrequency), after: percent(after.hitFrequency)},
