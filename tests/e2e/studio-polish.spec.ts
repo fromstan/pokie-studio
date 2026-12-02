@@ -405,6 +405,25 @@ test("a non-numeric bet draft stays visible, explains itself, and blocks saving 
     await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 60_000});
 });
 
+test("adding a duplicate available bet explains itself instead of creating a second level", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("tab", {name: /Bets/}).click();
+    const betInputs = page.getByLabel(/^Bet \d+$/);
+    const newBet = page.getByLabel("New bet amount");
+    const add = page.getByRole("button", {name: "Add bet", exact: true});
+    await expect(betInputs).toHaveCount(3);
+
+    await newBet.fill("1");
+    await add.click();
+    await expect(page.getByText("1 is already an available bet. Edit that level instead.")).toBeVisible();
+    await expect(betInputs).toHaveCount(3);
+
+    await newBet.fill("10");
+    await add.click();
+    await expect(betInputs).toHaveCount(4);
+    await expect(page.getByLabel("Bet 4", {exact: true})).toHaveValue("10");
+});
+
 test("a negative max-win cap stays visible, explains itself, and blocks saving", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();

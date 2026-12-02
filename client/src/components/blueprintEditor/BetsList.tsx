@@ -75,6 +75,10 @@ export function BetsList({blueprint, mutate}: {blueprint: Record<string, unknown
                             setNewBetError(invalid);
                             return;
                         }
+                        if (bets.includes(value)) {
+                            setNewBetError(`${value} is already an available bet. Edit that level instead.`);
+                            return;
+                        }
                         mutate((b) => addBet(b, value));
                         setNewBet("");
                         setNewBetError(undefined);
