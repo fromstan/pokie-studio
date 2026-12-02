@@ -1428,6 +1428,46 @@ test("a missing project URL reports the opening failure without inventing a disc
     expect(jobRequests).toHaveLength(0);
 });
 
+test("profile targets keep the last valid snapshot when a range is impossible", async ({page, request}) => {
+    test.setTimeout(180_000);
+    try {
+        await page.goto("/#/home/design");
+        await page.getByRole("button", {name: "Use the starter"}).click();
+        await page.getByLabel("Game id").fill("profile-targets-e2e");
+        await page.getByLabel("Game name").fill("Profile Targets E2E");
+        const create = page.getByRole("button", {name: /^(Create game design|Checking design…)$/});
+        await expect(create).toBeEnabled({timeout: 60_000});
+        await create.click();
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+        const showFields = page.getByRole("button", {name: "Show Profile targets details"});
+        await expect(showFields).toBeVisible({timeout: 30_000});
+        await showFields.click();
+
+        await page.getByLabel("RTP target (%)").fill("96");
+        await page.getByLabel("Hit frequency min (%)").fill("40");
+        await page.getByLabel("Hit frequency max (%)").fill("30");
+        await expect(page.getByText("Minimum can't exceed maximum.").first()).toBeVisible();
+
+        // An impossible range must not make the whole profile unrecoverable on reload: the last valid
+        // snapshot (RTP 96, min 40) survives, while the rejected max 30 does not.
+        await page.reload({waitUntil: "domcontentloaded"});
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 60_000});
+        await expect(page.getByLabel("RTP target (%)")).toHaveValue("96");
+        await expect(page.getByLabel("Hit frequency min (%)")).toHaveValue("40");
+        await expect(page.getByLabel("Hit frequency max (%)")).toHaveValue("");
+
+        await page.getByLabel("Hit frequency max (%)").fill("50");
+        await page.reload({waitUntil: "domcontentloaded"});
+        await expect(page.getByLabel("Hit frequency min (%)")).toHaveValue("40");
+        await expect(page.getByLabel("Hit frequency max (%)")).toHaveValue("50");
+
+        await page.getByRole("button", {name: "Clear targets"}).click();
+        await expect(page.getByLabel("RTP target (%)")).toHaveValue("");
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+    }
+});
+
 let starterProjectUrl: string | undefined;
 
 test.describe.serial("managed project labels", () => {
