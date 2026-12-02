@@ -4,7 +4,7 @@
 // StudioFsBrowseService's own `StudioFsBrowseErrorReason` naming so a caller's remediation copy stays
 // consistent with PathInput's own resolved-path hint. `schema` covers the one category browse never
 // produces: a missing/malformed value rejected before any filesystem access is even attempted.
-export type PathActionErrorReason = "network" | "absent" | "permission" | "type" | "schema" | "destination" | "name" | "too-long" | "workbook" | "suffix" | "workbook-suffix" | "other";
+export type PathActionErrorReason = "network" | "absent" | "permission" | "type" | "schema" | "destination" | "name" | "too-long" | "workbook" | "suffix" | "workbook-suffix" | "outside-project" | "other";
 
 type PathActionIssue = {status: string; remediation: string};
 
@@ -35,6 +35,9 @@ export function classifyPathActionErrorReason(message: string): PathActionErrorR
     }
     if ((/ENAMETOOLONG|too long to use as a folder name/i).test(message)) {
         return "too-long";
+    }
+    if ((/resolves outside the project root|leads outside the project|outside the project root/i).test(message)) {
+        return "outside-project";
     }
     if ((/no free managed project name|no available managed project name|Game id .* already exists|already exists.*Choose a different Game id/i).test(message)) {
         return "name";
@@ -79,6 +82,10 @@ const PATH_ACTION_ISSUE_COPY: Record<PathActionErrorReason, (subject: string) =>
     "workbook-suffix": (subject) => ({
         status: `${subject} needs a file name ending in ".xlsx".`,
         remediation: 'Choose a name such as "game.par.xlsx", then try again.',
+    }),
+    "outside-project": (subject) => ({
+        status: `${subject} is outside the open project.`,
+        remediation: "Choose a folder inside the open project, or move the outcome table into it, then try again.",
     }),
     other: (subject) => ({
         status: `${subject} could not be completed.`,

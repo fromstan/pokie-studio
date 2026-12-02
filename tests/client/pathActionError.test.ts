@@ -61,6 +61,14 @@ describe("describePathActionError", () => {
         );
     });
 
+    it("turns a certification source outside the project into an actionable containment message", () => {
+        const raw = '"/tmp/other/outcomes" resolves outside the project root.';
+        expect(classifyPathActionErrorReason(raw)).toBe("outside-project");
+        expect(describePathActionError("The certification pack directory", raw)).toBe(
+            "The certification pack directory is outside the open project. Choose a folder inside the open project, or move the outcome table into it, then try again.",
+        );
+    });
+
     it("keeps ordinary filesystem failures classified as before", () => {
         expect(classifyPathActionErrorReason("ENOENT: no such file or directory")).toBe("absent");
         expect(classifyPathActionErrorReason("EACCES: permission denied")).toBe("permission");

@@ -641,6 +641,7 @@ export function CertificationTab({projectRoot, recoveryRequest}: {projectRoot?: 
                     <PathInput
                         label="Source outcome table directory"
                         placeholder="./outcomes/bundle"
+                        description="The source outcome table must be inside the open project."
                         kind="directory"
                         browseTitle="Browse for a source outcome table directory"
                         browseId="certification-bundle-dir"
