@@ -22,6 +22,15 @@ function documentationHref(href: string): string {
     return `#/docs/${doc}${anchor}`;
 }
 
+/**
+ * The in-page anchors the bundled guides link to use GitHub's heading convention (lowercase, punctuation
+ * removed, each space replaced by a hyphen). Keep the same shape so `[value pays](#value-pays)` lands on
+ * the `## Value pays` heading instead of leaving the documentation route.
+ */
+function headingSlug(text: string): string {
+    return text.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, "").replace(/\s/g, "-");
+}
+
 export function renderInlineMarkdown(source: string): string {
     let text = escapeHtml(source);
     const links: string[] = [];
@@ -100,7 +109,7 @@ export function renderMarkdownToHtml(markdown: string): string {
         if (heading !== null) {
             flushAll();
             const level = heading[1].length;
-            output.push(`<h${level}>${renderInlineMarkdown(heading[2])}</h${level}>`);
+            output.push(`<h${level} id="${escapeHtml(headingSlug(heading[2]))}">${renderInlineMarkdown(heading[2])}</h${level}>`);
             continue;
         }
         if ((/^\s*---+$/).test(line) || (/^\s*\*\*\*+$/).test(line)) {

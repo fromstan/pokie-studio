@@ -1,7 +1,7 @@
 import {Anchor, NavLink, Stack, Text, Title} from "@mantine/core";
 import {useDocumentTitle} from "@mantine/hooks";
-import {useEffect, useMemo, useState} from "react";
-import {Link, useParams} from "react-router-dom";
+import {useEffect, useMemo, useState, type MouseEvent} from "react";
+import {Link, useLocation, useParams} from "react-router-dom";
 import {renderMarkdownToHtml} from "../../domain/markdown";
 import {AppShellLayout} from "../layout/AppShellLayout";
 
@@ -38,6 +38,7 @@ function documentBody(markdown: string): string {
 
 export function DocsPage() {
     const {doc = "README"} = useParams<{doc: string}>();
+    const location = useLocation();
     const selected = DOCUMENTS.find((entry) => entry.slug.toLowerCase() === doc.toLowerCase()) ?? DOCUMENTS[0];
     const [source, setSource] = useState<string>();
     useDocumentTitle(`${selected.title} · POKIE Studio`);
@@ -58,6 +59,41 @@ export function DocsPage() {
     }, [selected]);
 
     const html = useMemo(() => (source === undefined ? "" : renderMarkdownToHtml(documentBody(source))), [source]);
+
+    // Hash routing owns the URL, so an in-document `#heading` link would otherwise replace the route
+    // with an unknown hash and land on Home. Scroll to the rendered heading instead, and support a
+    // directly shared `#/docs/<doc>#<heading>` link once the document has rendered.
+    const scrollToAnchor = (anchor: string): boolean => {
+        const target = document.getElementById(anchor);
+        if (target === null) return false;
+        target.scrollIntoView({block: "start"});
+        return true;
+    };
+    useEffect(() => {
+        if (source === undefined) return;
+        const anchor = location.hash.startsWith("#") ? location.hash.slice(1) : "";
+        if (anchor.length > 0) {
+            const frame = window.requestAnimationFrame(() => {
+                scrollToAnchor(decodeURIComponent(anchor));
+            });
+            return () => window.cancelAnimationFrame(frame);
+        }
+        return undefined;
+    }, [source, location.hash]);
+
+    const handleContentClick = (event: MouseEvent<HTMLDivElement>): void => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const link = target.closest("a");
+        if (link === null) return;
+        const href = link.getAttribute("href");
+        if (href === null || !href.startsWith("#") || href.startsWith("#/")) return;
+        event.preventDefault();
+        const anchor = decodeURIComponent(href.slice(1));
+        if (scrollToAnchor(anchor)) {
+            window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#/docs/${selected.slug}#${encodeURIComponent(anchor)}`);
+        }
+    };
 
     return (
         <AppShellLayout
@@ -97,7 +133,7 @@ export function DocsPage() {
                 </Text>
                 {source === undefined
                     ? <Text size="sm" c="dimmed">Loading documentation…</Text>
-                    : <div className="docs-content" dangerouslySetInnerHTML={{__html: html}} />}
+                    : <div className="docs-content" onClick={handleContentClick} dangerouslySetInnerHTML={{__html: html}} />}
             </div>
         </AppShellLayout>
     );

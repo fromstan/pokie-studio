@@ -208,6 +208,26 @@ test("Glossary opens the bundled local documentation inside Studio", async ({pag
     await expect(page.getByText(/Accepted spin \(API\)/)).toBeVisible();
 });
 
+test("documentation in-page links stay in the guide and scroll to their heading", async ({page}) => {
+    await page.goto("/#/docs/round-records");
+    const link = page.getByRole("link", {name: "canonical JSON + hash"}).first();
+    await expect(link).toHaveAttribute("href", "#canonical-json--hash");
+    await link.click();
+    await expect(page).toHaveURL(/#\/docs\/round-records#canonical-json--hash$/);
+    await expect(page.getByRole("heading", {name: "Canonical JSON + hash"})).toBeInViewport();
+
+    // A copied URL with the section hash must land on the same heading after a fresh load.
+    await page.reload();
+    await expect(page.getByRole("heading", {name: "Canonical JSON + hash"})).toBeInViewport();
+});
+
+test("the Home CLI reference opens the external CLI guide instead of the docs index", async ({page}) => {
+    await page.goto("/#/home/design");
+    const link = page.getByRole("link", {name: "CLI reference"});
+    await expect(link).toHaveAttribute("href", "https://github.com/fromstan/pokie-cli/blob/master/docs/cli.md");
+    await expect(link).toHaveAttribute("target", "_blank");
+});
+
 test("Design Game previews exact math from the draft without saving a project", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Preview exact math"}).click();

@@ -13,11 +13,23 @@ describe("bundled documentation Markdown", () => {
             "| artifact | build output |",
         ].join("\n"));
 
-        expect(html).toContain("<h1>Glossary</h1>");
+        expect(html).toContain('<h1 id="glossary">Glossary</h1>');
         expect(html).toContain("<ul><li><strong>RTP</strong> is a return</li>");
         expect(html).toContain('<a href="#/docs/paylines-and-patterns">payline</a>');
         expect(html).toContain("<table><thead><tr><th>Avoid</th><th>Use</th></tr></thead>");
         expect(html).toContain("<td>artifact</td><td>build output</td>");
+    });
+
+    it("gives headings the GitHub-style ids that in-page links target", () => {
+        const html = renderMarkdownToHtml([
+            "## Canonical JSON + hash",
+            "## Category name rules (`SimulationCategoryNameNormalizer`)",
+            "## Internal/debug data (`getInitialDebugData`/`getRoundDebugData`)",
+        ].join("\n"));
+
+        expect(html).toContain('<h2 id="canonical-json--hash">Canonical JSON + hash</h2>');
+        expect(html).toContain('<h2 id="category-name-rules-simulationcategorynamenormalizer">');
+        expect(html).toContain('<h2 id="internaldebug-data-getinitialdebugdatagetrounddebugdata">');
     });
 
     it("escapes source HTML and leaves absolute links external", () => {
