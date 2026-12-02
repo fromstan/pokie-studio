@@ -5,6 +5,7 @@ import type {PlayScenarioSummary} from "../../api/apiClient";
 import {describeRuntimeActionError} from "../../domain/runtimeActionError";
 import {formatCount} from "../../domain/formatCount";
 import {parseWasmCheckpoint} from "../../domain/parseWasmCheckpoint";
+import {getPlayCreditShortfall} from "../../domain/playCredits";
 import {useConfirm} from "../../hooks/useConfirm";
 import type {PlaySessionView} from "../../hooks/usePlaySession";
 import {EmptyState} from "../common/EmptyState";
@@ -290,9 +291,16 @@ export function PlayTab({
     // stake after each draw. Ordinary runtime actions keep sending the visible selection.
     const actionBet = fixedStake ? undefined : bet;
     const actionMode = fixedStake ? undefined : mode;
+    // A pending round is a continuation: its entry stake was already paid, so a low balance must not
+    // disable Continue/Finish. The preflight only guards a new paid spin or scenario search.
+    const creditPreflightApplies = !fixedStake && !pendingRound;
+    const spinCreditShortfall = creditPreflightApplies ? getPlayCreditShortfall(activeSession?.credits, bet, "spin") : undefined;
+    const scenarioCreditShortfall = creditPreflightApplies ? getPlayCreditShortfall(activeSession?.credits, bet, "scenario") : undefined;
     const describeScenarioTitle = (unavailableReason: string | undefined, defaultTitle: string): string | undefined => {
         if (pendingRound) return "Finish the current paid round before starting a scenario search.";
-        return unavailableReason ?? defaultTitle;
+        if (unavailableReason !== undefined) return unavailableReason;
+        if (scenarioCreditShortfall !== undefined) return scenarioCreditShortfall.message;
+        return defaultTitle;
     };
     useEffect(() => {
         setSelectedBet((previous) => {
@@ -552,7 +560,10 @@ export function PlayTab({
                 <QuickActions>
                     <Button
                         loading={loading}
+                        disabled={spinCreditShortfall !== undefined}
+                        title={spinCreditShortfall?.message}
                         onClick={() => {
+                            if (spinCreditShortfall !== undefined) return;
                             setPendingAction("spin");
                             onSpin(actionBet, actionMode, delivery);
                         }}
@@ -572,6 +583,11 @@ export function PlayTab({
                         </Button>
                     )}
                 </QuickActions>
+                {spinCreditShortfall !== undefined && (
+                    <Alert color="yellow" variant="light" mt="sm" role="status" data-pokie-insufficient-credits="spin">
+                        {spinCreditShortfall.message}
+                    </Alert>
+                )}
                 {activeSession?.logicalRound?.status === "pending" && delivery === "stepwise" && (
                     <Text size="sm" c="dimmed" mb="sm">
                         Tip: press “Finish whole round” or choose “Whole round in one click” above to finish free games
@@ -668,6 +684,11 @@ export function PlayTab({
                         want to inspect. The final round stays in this Play session.</>
                     )}
                 </Text>
+                {scenarioCreditShortfall !== undefined && (
+                    <Alert color="yellow" variant="light" mb="sm" role="status" data-pokie-insufficient-credits="scenario">
+                        {scenarioCreditShortfall.message}
+                    </Alert>
+                )}
                 {scenarioSummary && (() => {
                     const summary = describeScenarioSummary(scenarioSummary);
                     return (
@@ -688,7 +709,7 @@ export function PlayTab({
                     <Button
                         variant="default"
                         loading={loading}
-                        disabled={findAnyWinReason !== undefined || pendingRound}
+                        disabled={findAnyWinReason !== undefined || pendingRound || scenarioCreditShortfall !== undefined}
                         title={describeScenarioTitle(findAnyWinReason, "Plays real spins at the selected bet until a win is found; up to 2,000 spins are charged.")}
                         onClick={() => {
                             setPendingAction("findAnyWin");
@@ -700,7 +721,7 @@ export function PlayTab({
                     <Button
                         variant="default"
                         loading={loading}
-                        disabled={findSymbolWinReason !== undefined || pendingRound || !selectedSymbol}
+                        disabled={findSymbolWinReason !== undefined || pendingRound || scenarioCreditShortfall !== undefined || !selectedSymbol}
                         title={describeScenarioTitle(findSymbolWinReason, "Plays real spins at the selected bet until the chosen symbol wins; up to 2,000 spins are charged.")}
                         onClick={() => {
                             if (selectedSymbol === null) return;
@@ -713,7 +734,7 @@ export function PlayTab({
                     <Button
                         variant="default"
                         loading={loading}
-                        disabled={findFreeGamesReason !== undefined || pendingRound}
+                        disabled={findFreeGamesReason !== undefined || pendingRound || scenarioCreditShortfall !== undefined}
                         title={describeScenarioTitle(findFreeGamesReason, "Plays real spins at the selected bet until free games trigger; up to 2,000 spins are charged. The first trigger can settle at 0.00 — use Finish whole round to inspect the feature.")}
                         onClick={() => {
                             setPendingAction("findFreeGames");
@@ -725,7 +746,7 @@ export function PlayTab({
                     <Button
                         variant="default"
                         loading={loading}
-                        disabled={findFreeGamesReason !== undefined || pendingRound}
+                        disabled={findFreeGamesReason !== undefined || pendingRound || scenarioCreditShortfall !== undefined}
                         title={describeScenarioTitle(findFreeGamesReason, "Plays real spins at the selected bet until a complete free-games round settles with a win; up to 2,000 spins are charged.")}
                         onClick={() => {
                             setPendingAction("findWinningFreeGames");

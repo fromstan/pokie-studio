@@ -1,6 +1,7 @@
-import {Button, Group, List, NumberInput, Text} from "@mantine/core";
+import {Button, Group, List, Text, TextInput} from "@mantine/core";
 import {useState} from "react";
 import {addBet, duplicateBetAt, moveBetAt, removeBetAt, setBetAt} from "../../domain/blueprintFormOps";
+import {getPositiveDesignNumberError, parseNumericDraft} from "../../domain/numericInput";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {BufferedNumberInput} from "../common/BufferedNumberInput";
 import {PageSection} from "../common/PageSection";
@@ -13,7 +14,8 @@ function asNumberList(value: unknown): number[] {
 
 export function BetsList({blueprint, mutate}: {blueprint: Record<string, unknown>; mutate: BlueprintMutate}) {
     const bets = asNumberList(blueprint.availableBets);
-    const [newBet, setNewBet] = useState<number | string>("");
+    const [newBet, setNewBet] = useState("");
+    const [newBetError, setNewBetError] = useState<string>();
 
     return (
         <PageSection legend="Available bets">
@@ -28,7 +30,14 @@ export function BetsList({blueprint, mutate}: {blueprint: Record<string, unknown
                             <BufferedNumberInput
                                 aria-label={`Bet ${index + 1}`}
                                 value={bet}
-                                onCommit={(value) => mutate((b) => setBetAt(b, index, value))}
+                                fieldIssueKey={`bet-${index}`}
+                                rejectBehavior="keep"
+                                validate={(value) => getPositiveDesignNumberError(value, "bet amount")}
+                                onCommit={(value) => {
+                                    const invalid = getPositiveDesignNumberError(value, "bet amount");
+                                    if (invalid !== undefined) return invalid;
+                                    mutate((b) => setBetAt(b, index, value));
+                                }}
                             />
                             <RowActions
                                 itemLabel={`bet ${index + 1}`}
@@ -42,21 +51,33 @@ export function BetsList({blueprint, mutate}: {blueprint: Record<string, unknown
                 ))}
             </List>
             <QuickActions>
-                <NumberInput
+                <TextInput
                     placeholder="New bet amount"
                     aria-label="New bet amount"
+                    inputMode="decimal"
                     value={newBet}
-                    onChange={setNewBet}
+                    error={newBetError}
+                    onChange={(event) => {
+                        setNewBet(event.currentTarget.value);
+                        setNewBetError(undefined);
+                    }}
                 />
                 <Button
                     variant="default"
                     onClick={() => {
-                        const value = Number(newBet);
-                        if (!Number.isFinite(value) || newBet === "") {
+                        const value = parseNumericDraft(newBet);
+                        if (value === undefined) {
+                            setNewBetError("Enter a bet amount greater than 0.");
+                            return;
+                        }
+                        const invalid = getPositiveDesignNumberError(value, "bet amount");
+                        if (invalid !== undefined) {
+                            setNewBetError(invalid);
                             return;
                         }
                         mutate((b) => addBet(b, value));
                         setNewBet("");
+                        setNewBetError(undefined);
                     }}
                 >
                     Add bet

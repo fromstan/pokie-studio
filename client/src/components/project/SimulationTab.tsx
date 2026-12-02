@@ -18,6 +18,7 @@ import {useConfirm} from "../../hooks/useConfirm";
 import type {SimulationTerminalReceipt} from "../../hooks/useSimulationPoll";
 import {AdvancedDisclosure} from "../common/AdvancedDisclosure";
 import {BoundedListPager} from "../common/BoundedListPager";
+import {BufferedNumberInput} from "../common/BufferedNumberInput";
 import {EmptyState} from "../common/EmptyState";
 import {ErrorState} from "../common/ErrorState";
 import {LoadingState} from "../common/LoadingState";
@@ -458,6 +459,9 @@ export function SimulationTab({
     const [targetPrecisionPp, setTargetPrecisionPp] = useState<number | string>("");
     const targetPrecisionNumber = precisionInputNumber(targetPrecisionPp);
     const precisionError = getSimulationPrecisionError(targetPrecisionPp) ?? undefined;
+    // The spin field keeps its exact draft (including a partially typed exponent) so validation can
+    // explain it. The form itself only ever holds a valid whole-number budget.
+    const [roundsDraftError, setRoundsDraftError] = useState<string>();
     // A fresh tab starts with a real seed instead of an empty field: the ordinary default run is
     // then reproducible, and the seed is visible without opening the advanced section.
     const [initialSeed] = useState(() => generateSimulationSeed());
@@ -787,19 +791,21 @@ export function SimulationTab({
                         </Text>
                     </AdvancedDisclosure>
                     <QuickActions>
-                        <NumberInput
+                        <BufferedNumberInput
                             label="Spins (paid + free)"
-                            description={`Total spins per simulation, including free spins. A paid round is one paid spin plus its free spins; the report shows completed paid rounds separately. Range 1–${MAX_STUDIO_SIMULATION_ROUNDS.toLocaleString("en-US")}. Whole numbers only.${lastRunHint}`}
-                            min={1}
-                            max={MAX_STUDIO_SIMULATION_ROUNDS}
-                            clampBehavior="none"
-                            step={1}
-                            allowedDecimalSeparators={["."]}
-                            thousandSeparator=","
+                            description={`Total spins per simulation, including free spins. A paid round is one paid spin plus its free spins; the report shows completed paid rounds separately. Range 1–${MAX_STUDIO_SIMULATION_ROUNDS.toLocaleString("en-US")}. Whole numbers only. Scientific notation is accepted (1e3 = 1,000).${lastRunHint}`}
                             required
                             data-pokie-lifecycle-field="simulation-rounds"
-                            {...form.getInputProps("rounds")}
-                            key={form.key("rounds")}
+                            value={currentRounds}
+                            commitOnChange
+                            onValidityChange={setRoundsDraftError}
+                            validate={(value) => getSimulationRoundsError(value) ?? undefined}
+                            formatCommitted={(value) => value.toLocaleString("en-US")}
+                            onCommit={(value) => {
+                                if (formRef.current.getValues().rounds !== value) {
+                                    formRef.current.setFieldValue("rounds", value);
+                                }
+                            }}
                             style={{width: 230}}
                         />
                         <TextInput
@@ -823,7 +829,7 @@ export function SimulationTab({
                             rightSectionWidth={78}
                             style={{flex: "1 1 300px", minWidth: 260}}
                         />
-                        <Button id="simulation-run" type="submit" data-pokie-lifecycle="operation" data-pokie-transaction-state="editable-submission" data-pokie-lifecycle-operation="simulation" loading={progress?.status === "queued"} disabled={restorationMessage !== undefined || precisionError !== undefined || active || !form.isValid()}>
+                        <Button id="simulation-run" type="submit" data-pokie-lifecycle="operation" data-pokie-transaction-state="editable-submission" data-pokie-lifecycle-operation="simulation" loading={progress?.status === "queued"} disabled={roundsDraftError !== undefined || restorationMessage !== undefined || precisionError !== undefined || active || !form.isValid()} title={roundsDraftError}>
                             Run Simulation
                         </Button>
                     </QuickActions>

@@ -4,6 +4,7 @@ import {forwardRef, useEffect, useId, useRef, useState} from "react";
 import {browseFilesystem, checkNativePickerAvailability, pickNativePath} from "../../api/apiClient";
 import type {StudioFsBrowseErrorReason, StudioNativePickerFileFilter} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
+import {resolvePathHintBase} from "../../domain/pathHint";
 import {setRememberedBrowseLocation} from "../../domain/rememberedBrowseLocation";
 import {resolveBrowseStartLocation} from "../../domain/resolveBrowseStartLocation";
 import {PathBrowseModal, type PathBrowseKind} from "./PathBrowseModal";
@@ -180,7 +181,7 @@ export const PathInput = forwardRef<HTMLInputElement, PathInputProps>(({
         const target = auto && hasAutoDestination ? autoDestinationPath : path;
         const requestId = ++resolveRequestIdRef.current;
         setHint({status: "loading"});
-        browseFilesystem(fetchImpl, target, relevantDirectory, kind)
+        browseFilesystem(fetchImpl, target, resolvePathHintBase(pathPurpose, relevantDirectory), kind)
             .then((result) => {
                 if (requestId !== resolveRequestIdRef.current) {
                     return;

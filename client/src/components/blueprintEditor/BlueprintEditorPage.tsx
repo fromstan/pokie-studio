@@ -5,6 +5,7 @@ import {useNavigate} from "react-router-dom";
 import {checkBlueprintSource, loadBlueprint, previewBlueprintMath, saveBlueprint, saveManagedBlueprint, validateBlueprint} from "../../api/apiClient";
 import type {ParSheetConversionEvidence, StudioProjectRegistryView} from "../../api/types";
 import {useAllowNextDesignNavigation} from "../../context/DesignNavigationGuardContext";
+import {BlueprintFieldIssuesProvider} from "../../context/BlueprintFieldIssuesContext";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {clearPersistedBlueprintDraft, loadPersistedBlueprintDraft, savePersistedBlueprintDraft} from "../../domain/blueprintDraftStorage";
 import {createRecommendedBlueprint} from "../../domain/blueprintEditorState";
@@ -198,6 +199,9 @@ export function BlueprintEditorPage({
         editRedoRef.current = [];
         setEditHistoryAvailability({canUndo: false, canRedo: false});
         setActiveDesignSection("basics");
+        // A wholesale replacement discards every local numeric draft along with the old blueprint.
+        fieldIssuesRef.current = {};
+        setFieldIssues({});
     }, [editor.formGeneration]);
     const [mode, setMode] = useState<BlueprintMode>("form");
     const [blueprintPath, setBlueprintPath] = useState<string>();
@@ -223,6 +227,27 @@ export function BlueprintEditorPage({
     const workspaceOpenRequestIdRef = useRef(0);
     const [showManagedConflictComparison, setShowManagedConflictComparison] = useState(false);
     const [validationView, setValidationView] = useState<BlueprintValidationView>({status: "idle"});
+    // Numeric fields keep the exact invalid draft visible while the author corrects it. Those drafts
+    // are not in the Blueprint yet, so the page must know about them: otherwise a Save could persist
+    // the last valid value while the screen still showed the rejected one.
+    const [fieldIssues, setFieldIssues] = useState<Record<string, string>>({});
+    const fieldIssuesRef = useRef<Record<string, string>>({});
+    const hasFieldIssues = Object.keys(fieldIssues).length > 0;
+    const reportFieldIssue = useCallback((key: string, message: string | undefined): void => {
+        const current = fieldIssuesRef.current;
+        if (message === undefined) {
+            if (!(key in current)) return;
+            const next = {...current};
+            Reflect.deleteProperty(next, key);
+            fieldIssuesRef.current = next;
+            setFieldIssues(next);
+            return;
+        }
+        if (current[key] === message) return;
+        const next = {...current, [key]: message};
+        fieldIssuesRef.current = next;
+        setFieldIssues(next);
+    }, []);
     // A click on the guided primary action must survive the field blur that starts its own
     // validation. Keep the intent while the check runs, then save the validated revision instead
     // of silently dropping the click (the button used to become disabled between mousedown and
@@ -1180,6 +1205,10 @@ export function BlueprintEditorPage({
     }, [recoveryRequest]);
 
     const runSave = (path: string, overwrite: boolean): void => {
+        if (Object.keys(fieldIssuesRef.current).length > 0) {
+            setSaveView({status: "error", message: "Fix the highlighted field values before saving."});
+            return;
+        }
         if (sequenceDraftDirty || editor.modeDrafts.current.wholeSequenceDraft?.dirty) {
             setSaveView({status: "error", message: "Apply or cancel whole-sequence edits before saving."});
             return;
@@ -1357,6 +1386,7 @@ export function BlueprintEditorPage({
     };
 
     const getValidatedGuidedSaveState = (): ReturnType<typeof editor.getCurrentState> | undefined => {
+        if (Object.keys(fieldIssuesRef.current).length > 0) return undefined;
         const currentState = editor.getCurrentState();
         const completedValidation = completedValidationRef.current;
         return !editor.modeDrafts.current.wholeSequenceDraft?.dirty && sourceDrift === undefined && completedValidation?.validation.status === "ok"
@@ -1389,6 +1419,9 @@ export function BlueprintEditorPage({
     });
 
     const handleGuidedSave = (tuneRtp = false): void => {
+        if (hasFieldIssues) {
+            return;
+        }
         if (shapeBalanceNotice.status === "loading") {
             // The paytable scale is still being calculated and applied. Saving now would persist the
             // pre-scale design while the page is about to show the scaled one -- the exact race that
@@ -1528,10 +1561,12 @@ export function BlueprintEditorPage({
     // completes against the validated revision. Only a definitively blocking result disables it.
     // A paytable balance is different: it mutates the draft asynchronously, so saving during it would
     // persist the pre-scale design while the page is about to present the scaled one.
-    const guidedActionDisabled = sequenceDraftDirty || paytableBalancePending || managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending || sourceDrift !== undefined ||
+    const guidedActionDisabled = hasFieldIssues || sequenceDraftDirty || paytableBalancePending || managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending || sourceDrift !== undefined ||
         validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive";
     let guidedActionTitle: string | undefined;
-    if (paytableBalancePending) {
+    if (hasFieldIssues) {
+        guidedActionTitle = "Fix the highlighted field values in the form before saving.";
+    } else if (paytableBalancePending) {
         guidedActionTitle = "Wait for the paytable scale to finish so the saved design matches the preview.";
     } else if (sourceDrift !== undefined) {
         guidedActionTitle = "Reload the changed saved version before saving.";
@@ -1539,7 +1574,9 @@ export function BlueprintEditorPage({
         guidedActionTitle = "Studio is checking the latest edit, then it will save and open the workspace.";
     }
     let saveAndTuneDisabledReason: string | undefined;
-    if (paytableBalancePending) {
+    if (hasFieldIssues) {
+        saveAndTuneDisabledReason = "Fix the highlighted field values in the form before saving and tuning.";
+    } else if (paytableBalancePending) {
         saveAndTuneDisabledReason = "Wait for the paytable scale to finish before saving and tuning.";
     } else if (managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending) {
         saveAndTuneDisabledReason = "Wait for the current save to finish.";
@@ -1665,6 +1702,7 @@ export function BlueprintEditorPage({
     };
 
     return (
+        <BlueprintFieldIssuesProvider report={reportFieldIssue}>
         <div ref={designRegion} className="studio-design-editor">
             {guided && (
                 <>
@@ -1860,6 +1898,13 @@ export function BlueprintEditorPage({
                             <Text id="blueprint-create-game-opening" role="status" c="dimmed" size="sm" mb="sm">
                             Your game was saved. Studio is opening its workspace.
                             </Text>
+                        )}
+                        {hasFieldIssues && (
+                            <Alert color="red" variant="light" mb="sm" title="Fix the highlighted field values before saving" data-pokie-field-issues="true">
+                                {Object.values(fieldIssues).slice(0, 3).map((message, index) => (
+                                    <Text key={`${index}-${message}`} size="sm">{message}</Text>
+                                ))}
+                            </Alert>
                         )}
                         {validationView.status !== "ok" && (
                             <Text id="blueprint-create-game-validation" c="dimmed" size="sm" mb="sm">
@@ -2081,6 +2126,7 @@ export function BlueprintEditorPage({
                 initialLoadPath=""
                 initialSavePath=""
                 advancedOptionsOpened={guided ? advancedOpened : undefined}
+                saveBlockedReason={hasFieldIssues ? "Fix the highlighted field values in the form before saving." : undefined}
             />
 
             <NewBlueprintDialog
@@ -2243,5 +2289,6 @@ export function BlueprintEditorPage({
                 onOpen={() => setSaveAsNewProjectOpen(false)}
             />
         </div>
+        </BlueprintFieldIssuesProvider>
     );
 }

@@ -6,6 +6,7 @@ import {useNavigate} from "react-router-dom";
 import {getExactMath, getGameModel, loadBlueprint, saveBlueprint, validateBlueprint} from "../../api/apiClient";
 import type {GameModelProjection, StudioExactMathView} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
+import {BlueprintFieldIssuesProvider} from "../../context/BlueprintFieldIssuesContext";
 import {setReelGenerationMode} from "../../domain/blueprintFormOps";
 import {clearPersistedProjectBlueprintDraft, createProjectBlueprintDraftWriter, loadPersistedProjectBlueprintDraft, type ProjectBlueprintDraftWriter} from "../../domain/blueprintDraftStorage";
 import {describeValidation, type BlueprintValidationView} from "../../domain/interpret/BlueprintEditor";
@@ -106,6 +107,30 @@ export function GameModelTab({
     const draftWriter = useRef<ProjectBlueprintDraftWriter | undefined>(undefined);
     const [editState, setEditState] = useState<EditState>({status: "viewing"});
     const [validationView, setValidationView] = useState<BlueprintValidationView>({status: "idle"});
+    // Same draft-level guard as the full Design editor: a numeric field can keep an invalid text while
+    // the Blueprint still holds its last valid value, so this section's Save must wait for a fix.
+    const [fieldIssues, setFieldIssues] = useState<Record<string, string>>({});
+    const fieldIssuesRef = useRef<Record<string, string>>({});
+    const hasFieldIssues = Object.keys(fieldIssues).length > 0;
+    const reportFieldIssue = useCallback((key: string, message: string | undefined): void => {
+        const current = fieldIssuesRef.current;
+        if (message === undefined) {
+            if (!(key in current)) return;
+            const next = {...current};
+            Reflect.deleteProperty(next, key);
+            fieldIssuesRef.current = next;
+            setFieldIssues(next);
+            return;
+        }
+        if (current[key] === message) return;
+        const next = {...current, [key]: message};
+        fieldIssuesRef.current = next;
+        setFieldIssues(next);
+    }, []);
+    const clearFieldIssues = useCallback((): void => {
+        fieldIssuesRef.current = {};
+        setFieldIssues({});
+    }, []);
     const [editError, setEditError] = useState<GameModelFailure>();
     const [retainedDraft, setRetainedDraft] = useState(() => editable && projectRoot !== undefined ? loadPersistedProjectBlueprintDraft(projectRoot) : undefined);
     // ProjectDashboardPage remounts this owner on project change. Retire pending source loads on
@@ -363,6 +388,7 @@ export function GameModelTab({
         if (!editable || projectRoot === undefined || !loadGuard.begin()) {
             return;
         }
+        clearFieldIssues();
         setEditError(undefined);
         setEditState({status: "loading", section});
         const requestId = ++editRequestId.current;
@@ -405,6 +431,7 @@ export function GameModelTab({
         if (!editable || projectRoot === undefined || state.status !== "loaded" || state.projection.reels.status !== "available" || !loadGuard.begin()) {
             return;
         }
+        clearFieldIssues();
         const strips = state.projection.reels.data.reels.map((reel) => ("positions" in reel ? reel.positions.map((position) => position.symbolId) : []));
         setEditError(undefined);
         setEditState({status: "loading", section: "reels"});
@@ -445,6 +472,7 @@ export function GameModelTab({
         }
         const discard = (): void => {
             if (projectRoot !== undefined && !retainedDraft) clearPersistedProjectBlueprintDraft(projectRoot);
+            clearFieldIssues();
             setEditState({status: "viewing"});
             setValidationView({status: "idle"});
             setEditError(undefined);
@@ -465,6 +493,10 @@ export function GameModelTab({
     };
 
     const handleSave = (): void => {
+        if (Object.keys(fieldIssuesRef.current).length > 0) {
+            setEditError({message: "Fix the highlighted field values in this section before saving."});
+            return;
+        }
         if (sequenceDraftDirty || editState.status !== "editing" || projectRoot === undefined || !saveGuard.begin()) {
             return;
         }
@@ -580,6 +612,7 @@ export function GameModelTab({
             {state.status === "loaded" && state.failure && <ErrorState message={state.failure.message} detail={state.failure.detail} />}
             {state.status === "error" && <ErrorState message={state.failure.message} detail={state.failure.detail} />}
             {state.status === "loaded" && (
+                <BlueprintFieldIssuesProvider report={reportFieldIssue}>
                 <GameModelSections
                     projection={state.projection}
                     previewBlueprint={previewBlueprint}
@@ -610,6 +643,7 @@ export function GameModelTab({
                                 drafts: editor.drafts,
                                 modeDrafts: editor.modeDrafts,
                                 revision: editor.state.revision,
+                                saveBlockedReason: hasFieldIssues ? "Fix the highlighted field values in this section before saving." : undefined,
                                 sequenceDraftDirty,
                                 onSequenceDirtyChange: dirty => {
                                     sequenceDirtyRef.current = dirty;
@@ -626,6 +660,7 @@ export function GameModelTab({
                         onEditWeights: editable && editState.status === "viewing" ? () => handleEdit("reels") : undefined,
                     }}
                 />
+                </BlueprintFieldIssuesProvider>
             )}
             <QuickActions>
                 <Button variant="default" size="xs" onClick={refresh} loading={refreshing} disabled={editState.status !== "viewing"}>

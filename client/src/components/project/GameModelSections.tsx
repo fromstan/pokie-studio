@@ -92,6 +92,8 @@ export type GameModelEditController = {
     drafts: ReelStripGenerationDraftsRef;
     modeDrafts: ReelGenerationModeDraftsRef;
     revision: number;
+    /** A local numeric draft is invalid and has not reached the Blueprint yet. */
+    saveBlockedReason?: string;
 };
 
 // The Reels section's own View Mode controls for a "symbolWeights"/"default" blueprint's dynamic
@@ -146,10 +148,12 @@ function SectionEditAction({id, edit, placement = "header"}: {id: GameModelSecti
                     onClick={edit.onSave}
                     loading={edit.saving}
                     disabled={
+                        edit.saveBlockedReason !== undefined ||
                         edit.sequenceDraftDirty ||
                         validateAuthoredMechanics(edit.blueprint).some((issue) => issue.severity === "error") ||
                         edit.validationView.status === "invalid"
                     }
+                    title={edit.saveBlockedReason}
                 >
                     {placement === "footer" ? "Save changes" : "Save"}
                 </Button>

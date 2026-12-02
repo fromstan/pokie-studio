@@ -1361,16 +1361,18 @@ test.describe.serial("managed project labels", () => {
         await expect(page.getByText("Payline 3: 3 → 3 → 3 → 3 → 3")).toBeVisible();
     });
 
-    test("a negative payout is rejected visibly instead of changing its sign", async ({page}) => {
+    test("a negative payout stays visible with an error instead of being silently saved", async ({page}) => {
         await page.goto("/");
         await page.getByRole("button", {name: "Game design", exact: true}).click();
         await page.getByRole("button", {name: "Edit", exact: true}).nth(4).click();
         const payout = page.getByRole("textbox", {name: "A, 3 symbols payout"});
-        const original = await payout.inputValue();
         await payout.fill("-5");
         await payout.press("Tab");
-        await expect(page.getByText("Payout cannot be negative. The previous value was kept.")).toBeVisible();
-        await expect(payout).toHaveValue(original);
+        await expect(page.getByText("Payout cannot be negative.")).toBeVisible();
+        await expect(payout).toHaveValue("-5");
+        await expect(
+            page.locator('[data-pokie-game-model-action="save"][data-pokie-game-model-section="paytable"]').first(),
+        ).toBeDisabled();
         await page.getByRole("button", {name: "Cancel", exact: true}).click();
     });
 
@@ -1515,8 +1517,28 @@ test.describe.serial("managed project labels", () => {
         await expect(rounds).toHaveValue("1,500,000.5");
         await expect(runSimulation).toBeDisabled();
         await rounds.fill("1000");
+        await rounds.blur();
         await expect(rounds).toHaveValue("1,000");
         await expect(runSimulation).toBeEnabled();
+    });
+
+    test("scientific notation in the spin budget means one thousand, not thirteen", async ({page}) => {
+        await page.goto("/");
+        await page.getByRole("button", {name: "Simulation", exact: true}).click();
+        const rounds = page.getByLabel(/^Spins \(paid \+ free\)/);
+        const changeSettings = page.getByRole("button", {name: "Change settings", exact: true});
+        await expect(rounds.or(changeSettings)).toBeVisible({timeout: 60_000});
+        if (await changeSettings.isVisible()) {
+            await changeSettings.click();
+        }
+        await expect(rounds).toBeVisible({timeout: 30_000});
+
+        await rounds.fill("1e3");
+        await expect(rounds).toHaveValue("1e3");
+        await expect(page.getByText(/run stops at 1,000 spins/)).toBeVisible();
+        await rounds.blur();
+        await expect(rounds).toHaveValue("1,000");
+        await expect(page.getByText(/run stops at 1,000 spins/)).toBeVisible();
     });
 
     test("simulation comparison shows the shared design and metric deltas", async ({page}) => {
@@ -1671,6 +1693,28 @@ test.describe.serial("managed project labels", () => {
             page.getByText(/This paid round is complete: 1 spin, 1 screen; total stake 5(?:\.00)?, total payout [1-9]\d*(?:\.\d+)?/),
         ).toBeVisible({timeout: 60_000});
         await expect(page.getByText("Total bet: 5", {exact: true})).toBeVisible();
+    });
+
+    test("Play preflights credits before sending a spin or scenario search", async ({page}) => {
+        if (starterProjectUrl === undefined) throw new Error("The starter project was not created.");
+        await page.goto(starterProjectUrl);
+        await page.getByRole("button", {name: "Play", exact: true}).click();
+        const start = page.getByRole("button", {name: "Start playing"});
+        await expect(start).toBeVisible({timeout: 60_000});
+        const startingCredits = page.getByLabel("Starting credits (optional)");
+        await startingCredits.fill("0.01");
+        await start.click();
+
+        const spin = page.getByRole("button", {name: "Spin", exact: true});
+        await expect(spin).toBeVisible({timeout: 60_000});
+        await expect(spin).toBeDisabled();
+        await expect(page.locator('[data-pokie-insufficient-credits="spin"]')).toContainText(/Not enough Play credits for this spin/);
+
+        await startingCredits.fill("1");
+        await page.getByRole("button", {name: "Reset Play session"}).click();
+        await expect(spin).toBeVisible({timeout: 60_000});
+        await expect(page.getByRole("button", {name: "Find winning free games"})).toBeDisabled();
+        await expect(page.locator('[data-pokie-insufficient-credits="scenario"]')).toContainText(/scenario search/);
     });
 
     test("a completed optimization does not show indeterminate work", async ({page}) => {

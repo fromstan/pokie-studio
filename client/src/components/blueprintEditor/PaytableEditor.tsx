@@ -1,5 +1,6 @@
 import {Alert, Button, Group, List, Modal, NumberInput, Select, Table, Text, Textarea, TextInput} from "@mantine/core";
 import {useEffect, useState} from "react";
+import {useFieldIssueReporter} from "../../context/BlueprintFieldIssuesContext";
 import {asStringList} from "../../domain/asStringList";
 import {duplicatePaytablePayout, removePaytablePayout, replacePaytableRows, setPaytablePayout} from "../../domain/blueprintFormOps";
 import {parsePayoutInput} from "../../domain/paytableInput";
@@ -14,21 +15,28 @@ type PaytableRow = {symbolId: string; matchCount: number; payout: number};
 
 // A payout field must stay editable while the user types, but a blank/text/negative value may never be
 // silently rewritten or committed as 0. A plain text field keeps the exact draft (including a leading
-// minus or an empty value), so parsePayoutInput can reject it visibly on blur instead of Mantine's
-// NumberInput sanitizing the evidence away before validation runs. Valid values commit immediately:
-// the exact-math preview reads the committed draft, so a visible number that is still waiting for blur
-// must never leave an older "exact" result looking current.
-function PayoutInput({label, value, onCommit}: {label: string; value: number; onCommit: (value: number) => void}) {
-    const [draft, setDraft] = useState<number | string>(value);
+// minus or an empty value), so parsePayoutInput can reject it visibly instead of Mantine's NumberInput
+// sanitizing the evidence away before validation runs. The rejected draft stays on screen and keeps
+// the page's Save action blocked until the author corrects it; it is never replaced by a success.
+function PayoutInput({label, value, onCommit, fieldIssueKey}: {label: string; value: number; onCommit: (value: number) => void; fieldIssueKey: string}) {
+    const [draft, setDraft] = useState<string>(String(value));
     const [error, setError] = useState<string>();
     const [warning, setWarning] = useState<string>();
+    const reportFieldIssue = useFieldIssueReporter(fieldIssueKey);
+
+    const showResult = (nextError: string | undefined, nextWarning: string | undefined): void => {
+        setError(nextError);
+        setWarning(nextWarning);
+        reportFieldIssue(nextError);
+    };
 
     useEffect(() => {
-        setDraft(value);
-        setError(undefined);
-        // A committed zero is still a zero: surface the same warning after the parent rerenders with
-        // the new value, rather than letting the value-sync effect erase the just-shown warning.
-        setWarning(value === 0 ? "A zero payout disables this win. Remove the row if you meant to delete it." : undefined);
+        setDraft(String(value));
+        // A parent value change (for example a paytable scale) replaces the draft, so any error that
+        // belonged to the old text must go with it.
+        showResult(undefined, value === 0 ? "A zero payout disables this win. Remove the row if you meant to delete it." : undefined);
+        // showResult is recreated each render; only the committed value should trigger this sync.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [value]);
 
     return (
@@ -40,22 +48,27 @@ function PayoutInput({label, value, onCommit}: {label: string; value: number; on
                 onChange={(event) => {
                     const next = event.currentTarget.value;
                     setDraft(next);
-                    setError(undefined);
-                    setWarning(undefined);
                     const parsed = parsePayoutInput(next, value);
-                    if (parsed.error === undefined) {
-                        setWarning(parsed.warning);
-                        if (parsed.value !== value) {
-                            onCommit(parsed.value);
-                        }
+                    if (parsed.error !== undefined) {
+                        showResult(parsed.error, undefined);
+                        return;
+                    }
+                    showResult(undefined, parsed.warning);
+                    if (parsed.value !== value) {
+                        onCommit(parsed.value);
                     }
                 }}
                 onBlur={() => {
                     const parsed = parsePayoutInput(draft, value);
-                    setDraft(parsed.value);
-                    setError(parsed.error);
-                    setWarning(parsed.warning);
-                    if (parsed.error === undefined && parsed.value !== value) {
+                    if (parsed.error !== undefined) {
+                        // Keep the rejected text visible instead of replacing it with the previous
+                        // number while Save stays enabled: the author must see what was not accepted.
+                        showResult(parsed.error, undefined);
+                        return;
+                    }
+                    setDraft(String(parsed.value));
+                    showResult(undefined, parsed.warning);
+                    if (parsed.value !== value) {
                         onCommit(parsed.value);
                     }
                 }}
@@ -130,6 +143,7 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
                                     <PayoutInput
                                         label={`${row.symbolId}, ${row.matchCount} symbols payout`}
                                         value={row.payout}
+                                        fieldIssueKey={`paytable-${row.symbolId}-${row.matchCount}`}
                                         onCommit={(value) => mutate((b) => setPaytablePayout(b, row.symbolId, row.matchCount, value))}
                                     />
                                 </Table.Td>

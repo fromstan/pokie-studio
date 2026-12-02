@@ -14,7 +14,7 @@ describe("paytable payout input", () => {
     it("never turns a blank field into a zero payout", () => {
         expect(parsePayoutInput("", 8)).toEqual({
             value: 8,
-            error: "Enter a payout number. The previous value was kept.",
+            error: "Enter a payout number.",
         });
         expect(parsePayoutInput("   ", 8).value).toBe(8);
     });
