@@ -632,7 +632,9 @@ export function ReplayTab({
         ? "Audit verified -- the recorded operation reproduced. Optional evidence such as a session snapshot or RNG/reel-stop trace may be missing; the comparison lists what was actually checked."
         : `Executable prefix verified -- logical operation remains ${result.auditCompletion ?? "incomplete"}.`;
     else if (result?.auditStatus === "seed-forward" || result?.auditStatus === "legacy-best-effort") {
-        runReproducibilityLabel = "Seed-forward replay -- the draw sequence is reproduced, but complete executable audit evidence is unavailable.";
+        runReproducibilityLabel = result.seed === null
+            ? "Fresh forward replay -- no seed was recorded, so this exact round can be inspected but not reproduced later."
+            : "Seed-forward replay -- the draw sequence is reproduced, but complete executable audit evidence is unavailable.";
     } else if (findMethod === "artifact" && comparison) runReproducibilityLabel = COMPARISON_STATUS_LABEL[comparison.status];
     // Export is an action, not a page: always visible (disabled until there's something to export)
     // rather than gated behind navigating anywhere. Ready exactly once the *currently loaded* source
@@ -1557,7 +1559,7 @@ export function ReplayTab({
                                 forward from round 1 through the target round. Never a lookup of any existing
                                 session/round, even when the seed matches one that was recorded before. */}
                             <Text size="sm" c="dimmed" mb="sm">
-                                Reproducing will create a new replay session and play it forward from round 1 through round {target.round.toLocaleString("en-US")}, using {target.seed ? `seed "${target.seed}"` : "a freshly generated seed"}, to reach round {target.round.toLocaleString("en-US")}.
+                                Reproducing will create a new replay session and play it forward from round 1 through round {target.round.toLocaleString("en-US")}, {target.seed ? `using seed "${target.seed}"` : "without a supplied seed -- this is a fresh forward replay, not a deterministic reproduction"}, to reach round {target.round.toLocaleString("en-US")}.
                             </Text>
                         </div>
                     )}

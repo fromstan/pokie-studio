@@ -39,11 +39,14 @@ function documentBody(markdown: string): string {
 export function DocsPage() {
     const {doc = "README"} = useParams<{doc: string}>();
     const location = useLocation();
-    const selected = DOCUMENTS.find((entry) => entry.slug.toLowerCase() === doc.toLowerCase()) ?? DOCUMENTS[0];
+    const requested = DOCUMENTS.find((entry) => entry.slug.toLowerCase() === doc.toLowerCase());
+    const selected = requested ?? DOCUMENTS[0];
+    const notFound = requested === undefined;
     const [source, setSource] = useState<string>();
-    useDocumentTitle(`${selected.title} · POKIE Studio`);
+    useDocumentTitle(`${notFound ? "Documentation not found" : selected.title} · POKIE Studio`);
 
     useEffect(() => {
+        if (notFound) return undefined;
         let current = true;
         setSource(undefined);
         selected.load()
@@ -56,7 +59,7 @@ export function DocsPage() {
         return () => {
             current = false;
         };
-    }, [selected]);
+    }, [notFound, selected]);
 
     const html = useMemo(() => (source === undefined ? "" : renderMarkdownToHtml(documentBody(source))), [source]);
 
@@ -111,7 +114,7 @@ export function DocsPage() {
                                     component={Link}
                                     to={`/docs/${entry.slug}`}
                                     label={entry.title}
-                                    active={entry.slug === selected.slug}
+                                    active={!notFound && entry.slug === selected.slug}
                                 />
                             ))}
                             <NavLink
@@ -127,13 +130,26 @@ export function DocsPage() {
             )}
         >
             <div className="studio-page docs-page">
-                <Title order={1}>{selected.title}</Title>
-                <Text size="sm" c="dimmed" mb="md">
-                    Bundled with this installation, so it works offline and matches the installed version.
-                </Text>
-                {source === undefined
-                    ? <Text size="sm" c="dimmed">Loading documentation…</Text>
-                    : <div className="docs-content" onClick={handleContentClick} dangerouslySetInnerHTML={{__html: html}} />}
+                <Title order={1}>{notFound ? "Documentation not found" : selected.title}</Title>
+                {notFound ? (
+                    <div data-pokie-docs-not-found="true">
+                        <Text size="sm" c="dimmed" mb="sm">
+                            The bundled documentation doesn&apos;t include &quot;{doc}&quot;.
+                        </Text>
+                        <Anchor component={Link} to="/docs/README" size="sm">
+                            Open the documentation index
+                        </Anchor>
+                    </div>
+                ) : (
+                    <>
+                        <Text size="sm" c="dimmed" mb="md">
+                            Bundled with this installation, so it works offline and matches the installed version.
+                        </Text>
+                        {source === undefined
+                            ? <Text size="sm" c="dimmed">Loading documentation…</Text>
+                            : <div className="docs-content" onClick={handleContentClick} dangerouslySetInnerHTML={{__html: html}} />}
+                    </>
+                )}
             </div>
         </AppShellLayout>
     );

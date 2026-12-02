@@ -1152,10 +1152,14 @@ function describeLoadedFreshReplay(
     } else {
         completeness = "Partial -- round-level result only, no per-screen round record for this game.";
     }
+    const seed = result ? result.seed : target.seed;
+    const hasSeed = seed !== undefined && seed !== null;
     return {
-        source: source === "seedRound" ? "Recreated -- replay from seed" : "Recreated -- simulation round",
+        source: source === "seedRound"
+            ? hasSeed ? "Recreated -- replay from seed" : "Recreated -- fresh forward replay"
+            : "Recreated -- simulation round",
         identities: result ? `replay session ${result.sessionId}, replay job ${result.id}` : "(assigned once reproduced)",
-        seed: (result ? result.seed : target.seed) ?? "(freshly generated)",
+        seed: hasSeed ? String(seed) : result ? "(none recorded)" : "(not set)",
         versionHash: versionHashParts.length > 0 ? versionHashParts.join(", ") : "(unknown)",
         timestamp: result ? new Date(result.timestamp).toLocaleString() : "(not yet reproduced)",
         completeness,

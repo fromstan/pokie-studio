@@ -228,6 +228,14 @@ test("the Home CLI reference opens the external CLI guide instead of the docs in
     await expect(link).toHaveAttribute("target", "_blank");
 });
 
+test("an unknown documentation page explains that it is not bundled", async ({page}) => {
+    await page.goto("/#/docs/not-a-real-doc");
+    await expect(page.getByRole("heading", {name: "Documentation not found"})).toBeVisible();
+    await expect(page.getByText('The bundled documentation doesn\'t include "not-a-real-doc".')).toBeVisible();
+    await page.getByRole("link", {name: "Open the documentation index"}).click();
+    await expect(page.getByRole("heading", {name: "POKIE documentation"})).toBeVisible();
+});
+
 test("Design Game previews exact math from the draft without saving a project", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Preview exact math"}).click();
@@ -1584,6 +1592,20 @@ test.describe.serial("managed project labels", () => {
         await expect(round).toHaveValue("1,000");
         await load.click();
         await expect(page.getByText(/Replay target round 1,000/)).toBeVisible();
+    });
+
+    test("an unseeded forward replay reports that it cannot be reproduced later", async ({page}) => {
+        await page.goto("/");
+        await page.getByRole("button", {name: "Replay", exact: true}).click();
+        await page.getByLabel("Target round number in a new replay session").fill("2");
+        await page.getByRole("button", {name: "Use these settings"}).click();
+        await expect(page.getByText(/without a supplied seed -- this is a fresh forward replay/)).toBeVisible();
+        await expect(page.getByText("Source: Recreated -- fresh forward replay")).toBeVisible();
+        await expect(page.getByText("Seed: (not set)")).toBeVisible();
+        await page.getByRole("button", {name: "Run replay"}).click();
+        await expect(page.getByText(/Fresh forward replay -- no seed was recorded/)).toBeVisible({timeout: 60_000});
+        await expect(page.getByText("Seed: (none recorded)")).toBeVisible();
+        await expect(page.getByText(/Replay round reached/)).toBeVisible();
     });
 
     test("simulation comparison shows the shared design and metric deltas", async ({page}) => {

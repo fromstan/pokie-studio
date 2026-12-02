@@ -14,6 +14,13 @@ function escapeHtml(value: string): string {
 }
 
 function documentationHref(href: string): string {
+    if (/^(?:\.\.\/)+README\.md(?:#.*)?$/.test(href)) {
+        // The guides' "main README" link points at the library repository root, which is not bundled
+        // with Studio's docs. Keep it as an explicit external link instead of falling back to the docs
+        // index (which looked like the link had done nothing).
+        const anchor = href.includes("#") ? href.slice(href.indexOf("#")) : "";
+        return `https://github.com/fromstan/pokie-core/blob/master/README.md${anchor}`;
+    }
     if (href.startsWith("#") || (/^[a-z][a-z0-9+.-]*:/i).test(href)) return href;
     const match = (/^(?:\.\.\/)*(?:docs\/)?([^/]+?)(?:\.md)?(?:#(.*))?$/).exec(href);
     if (match === null) return href;
@@ -37,7 +44,7 @@ export function renderInlineMarkdown(source: string): string {
     text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label: string, href: string) => {
         const token = `@@POKIE_LINK_${links.length}@@`;
         const url = escapeHtml(documentationHref(href));
-        const external = (/^https?:/i).test(href);
+        const external = (/^https?:/i).test(url);
         links.push(`<a href="${url}"${external ? ' target="_blank" rel="noreferrer"' : ""}>${label}</a>`);
         return token;
     });

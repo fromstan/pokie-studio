@@ -45,4 +45,13 @@ describe("bundled documentation Markdown", () => {
             '<a href="#/docs/glossary#slot-terms">glossary</a>',
         );
     });
+
+    it("sends the library main README to its repository instead of the docs index", () => {
+        expect(renderInlineMarkdown("[main](../README.md)")).toBe(
+            '<a href="https://github.com/fromstan/pokie-core/blob/master/README.md" target="_blank" rel="noreferrer">main</a>',
+        );
+        expect(renderInlineMarkdown("[main section](../README.md#install)")).toBe(
+            '<a href="https://github.com/fromstan/pokie-core/blob/master/README.md#install" target="_blank" rel="noreferrer">main section</a>',
+        );
+    });
 });
