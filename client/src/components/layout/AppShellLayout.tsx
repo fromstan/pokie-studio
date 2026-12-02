@@ -14,6 +14,12 @@ export function useCloseNavbar(): () => void {
     return useContext(NavbarCloseContext);
 }
 
+// The square POKIE mark is the same asset used by the favicon and the READMEs. It is decorative:
+// the adjacent "FromStan/POKIE Studio" text is the accessible name.
+function BrandMark({size = 28}: {size?: number}) {
+    return <img className="studio-brand-mark" src="/brand/pokie-icon-192.png" alt="" width={size} height={size} />;
+}
+
 // Renders as a guarded button when `onHomeClick` is supplied (see AppShellLayout's own doc comment on
 // the prop), otherwise as the plain `href="#/"` anchor that's always been safe from Home. Factored out
 // of the two call sites below (with/without breadcrumbs) so neither has to nest an onHomeClick ternary
@@ -107,12 +113,18 @@ export function AppShellLayout({
                         />
                         {breadcrumbs.length === 0 ? (
                             <BrandLink onHomeClick={onHomeClick} underline="never" c="inherit">
-                                <Title order={3}>FromStan/POKIE Studio</Title>
+                                <Group gap={8} wrap="nowrap">
+                                    <BrandMark />
+                                    <Title order={3}>FromStan/POKIE Studio</Title>
+                                </Group>
                             </BrandLink>
                         ) : (
                             <Breadcrumbs className="studio-app-breadcrumbs">
                                 <BrandLink onHomeClick={onHomeClick} underline="hover" size="sm" fw={700}>
-                                    FromStan/POKIE Studio
+                                    <Group gap={6} wrap="nowrap">
+                                        <BrandMark size={22} />
+                                        <span>FromStan/POKIE Studio</span>
+                                    </Group>
                                 </BrandLink>
                                 {breadcrumbs.map((crumb, index) =>
                                     crumb.onClick ? (

@@ -33,6 +33,12 @@ body,
     flex: 1 1 0;
 }
 
+.studio-brand-mark {
+    display: block;
+    flex: none;
+    border-radius: 6px;
+}
+
 .studio-app-breadcrumbs {
     overflow: hidden;
     flex-wrap: nowrap;
