@@ -1639,12 +1639,17 @@ export class StudioServer implements StudioServerHandling {
             req.once("aborted", abort);
             res.once("close", abort);
             try {
-                const projectRoot = this.canonicalPathIdentity(context.projectRoot);
                 const identity = url.searchParams.get("identity") ?? "";
                 const outDir = url.searchParams.get("outDir") ?? "";
                 const file = url.searchParams.get("file") ?? "";
-                const job = this.jobService.list(projectRoot).find(item => item.operation === "certification-build" && item.status === "completed" && item.request.outDir === outDir && (item.result?.provenance?.index as {evidenceContentHash?: string} | undefined)?.evidenceContentHash === identity);
+                // A completed pack is an immutable published artifact. Resolve it by its own durable job
+                // rather than only the currently opened project, so a tab whose project was switched by
+                // another tab can still download the pack it just built. The job's own projectId binds
+                // the download to the source that produced it; the certification service still verifies
+                // the pack's identity and source bytes before returning any file.
+                const job = this.jobService.list().find(item => item.operation === "certification-build" && item.status === "completed" && item.request.outDir === outDir && (item.result?.provenance?.index as {evidenceContentHash?: string} | undefined)?.evidenceContentHash === identity);
                 if (!job) throw new Error("No successful saved certification pack matches this request.");
+                const projectRoot = job.projectId;
                 const request = validateCertificationBuildRequest(job.request);
                 if (typeof job.request.inputIdentity === "string" && this.certificationService.requestIdentity(projectRoot, request) !== job.request.inputIdentity) throw new Error("Pack input files changed; prepare a fresh pack.");
                 const operation = this.certificationService.download(projectRoot, request, file, identity, controller.signal);

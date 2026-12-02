@@ -757,6 +757,40 @@ test("completed report and replay downloads survive another tab switching projec
     }
 });
 
+test("a completed certification pack stays downloadable after another tab switches projects", async ({request}) => {
+    test.setTimeout(180_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-stale-cert-"));
+    const outDir = path.join(dir, "pack");
+    const second = path.join(dir, "cert-b.blueprint.json");
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), second);
+    const libraryDir = path.join(process.cwd(), "tests/e2e/fixtures/outcomelibrary");
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: libraryDir}})).ok()).toBe(true);
+        const build = await request.post("/api/project/certification/build", {
+            data: {libraryDir: ".", outDir, modes: [{modeName: "base", seed: "stale-cert", sampleCount: 2}]},
+        });
+        expect(build.status()).toBe(200);
+        const built = await build.json() as {status?: string; index?: {evidenceContentHash?: string}; error?: string};
+        expect(built.status).toBe("ok");
+        const identity = built.index?.evidenceContentHash;
+        if (identity === undefined) throw new Error("Certification build did not return an evidence content hash.");
+
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: second}})).ok()).toBe(true);
+        const download = await request.get(`/api/project/certification/download?${new URLSearchParams({outDir, identity, file: "pack.json"})}`);
+        expect(download.status()).toBe(200);
+        expect(download.headers()["content-type"]).toContain("application/json");
+        expect(await download.json()).toMatchObject({pack: {schemaVersion: 1}});
+
+        // The pack's own manifest still gates which files may be requested.
+        const unsafe = await request.get(`/api/project/certification/download?${new URLSearchParams({outDir, identity, file: "../../etc/passwd"})}`);
+        expect(unsafe.status()).toBe(409);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: second}}).catch(() => undefined);
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 test("Build/Export keeps the PAR sheet primary and collapses technical outputs", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");
