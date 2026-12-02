@@ -448,6 +448,53 @@ test("a non-numeric payout draft stays visible, explains itself, and blocks savi
     await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 60_000});
 });
 
+test("adding an impossible or duplicate paytable row explains itself without changing the table", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("tab", {name: /Paytable/}).click();
+    const payouts = page.getByRole("textbox", {name: /symbols payout$/});
+    const matchCount = page.getByLabel("Match count");
+    const payout = page.getByLabel("Payout", {exact: true});
+    const add = page.getByRole("button", {name: "Add payout"});
+    const error = page.locator("[data-pokie-paytable-add-error='true']");
+    await expect(payouts).toHaveCount(12);
+
+    await page.getByRole("combobox", {name: "Symbol"}).click();
+    await page.getByRole("option", {name: "A", exact: true}).click();
+
+    // A fractional or out-of-range match count used to be added as an invalid row, leaving the author
+    // to discover the problem only after validation had already blocked saving.
+    await matchCount.fill("3.5");
+    await payout.fill("5");
+    await add.click();
+    await expect(error).toContainText("Enter a whole match count between 2 and 5.");
+    await expect(payouts).toHaveCount(12);
+    await matchCount.fill("99");
+    await add.click();
+    await expect(error).toContainText("Enter a whole match count between 2 and 5.");
+    await expect(payouts).toHaveCount(12);
+
+    // The same symbol/match pair must not silently replace an existing payout.
+    await matchCount.fill("3");
+    await add.click();
+    await expect(error).toContainText("A, 3 already has a payout. Edit that row instead.");
+    await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveValue("8");
+    await expect(payouts).toHaveCount(12);
+
+    await payout.fill("abc");
+    await add.click();
+    await expect(error).toContainText("Enter a payout of 0 or more.");
+    await expect(payouts).toHaveCount(12);
+
+    await page.getByRole("combobox", {name: "Symbol"}).click();
+    await page.getByRole("option", {name: "K", exact: true}).click();
+    await matchCount.fill("2");
+    await payout.fill("0.5");
+    await add.click();
+    await expect(error).toHaveCount(0);
+    await expect(payouts).toHaveCount(13);
+    await expect(page.getByRole("textbox", {name: "K, 2 symbols payout"})).toHaveValue("0.5");
+});
+
 test("a relative build output path previews the same destination the path hint reports", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
