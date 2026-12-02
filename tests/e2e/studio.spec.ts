@@ -513,12 +513,14 @@ test("outcome-table Play retries idempotently and reports its artifact stake", a
         const sessionId = (await created.json() as {session: {sessionId: string}}).session.sessionId;
 
         const first = await request.post(`/api/project/play/sessions/${sessionId}/spin`, {data: {requestId: "same-e2e"}});
-        const second = await request.post(`/api/project/play/sessions/${sessionId}/spin`, {data: {requestId: "same-e2e"}});
         expect(first.status()).toBe(200);
-        expect(second.status()).toBe(200);
         const firstBody = await first.json() as {session: {credits?: number; win?: number; screen?: unknown}};
-        const secondBody = await second.json() as {session: {credits?: number; win?: number; screen?: unknown}};
-        expect(secondBody.session).toEqual(firstBody.session);
+        const intervening = await request.post(`/api/project/play/sessions/${sessionId}/spin`, {data: {requestId: "other-e2e"}});
+        expect(intervening.status()).toBe(200);
+        const retry = await request.post(`/api/project/play/sessions/${sessionId}/spin`, {data: {requestId: "same-e2e"}});
+        expect(retry.status()).toBe(200);
+        const retryBody = await retry.json() as {session: {credits?: number; win?: number; screen?: unknown}};
+        expect(retryBody.session).toEqual(firstBody.session);
 
         const scenario = await request.post(`/api/project/play/sessions/${sessionId}/find-any-win`, {data: {bet: 5}});
         expect(scenario.status()).toBe(200);

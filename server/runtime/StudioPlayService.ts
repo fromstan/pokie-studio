@@ -124,6 +124,10 @@ type ActiveOutcomeSourceSession = {
     // session produces (see spin()) as that round's own `studioModeName`, the same way `seed` already is.
     readonly modeName: string;
     lastResponse?: {requestId: string; binding: string; view: StudioRuntimeSessionView};
+    // Bounded per-session replay cache for idempotent outcome-source draws. Unlike the runtime package
+    // path there is no command repository underneath this session, so a retry that arrives after another
+    // draw must still resolve to its original response instead of charging a second round.
+    responses?: Map<string, {binding: string; view: StudioRuntimeSessionView}>;
 };
 
 type ActiveWasmSession = {
@@ -398,6 +402,13 @@ export class StudioPlayService {
         // misclassified as corrupt state; the outcome-source branch has no command store at all. Keep the
         // last accepted request's identity here so a lost response can be replayed without another draw.
         const requestBinding = intent.requestId === undefined ? "" : stableSlotMathJson(JSON.parse(JSON.stringify({bet, mode, intent, operation: operation ?? "spin"})));
+        const cachedOutcomeResponse = intent.requestId === undefined || active.kind !== "outcomeSource"
+            ? undefined
+            : active.responses?.get(intent.requestId);
+        if (cachedOutcomeResponse !== undefined) {
+            if (cachedOutcomeResponse.binding !== requestBinding) return {status: "error", code: "invalid-command", retryDisposition: "rejected", error: "Play request identity conflicts with its original command."};
+            return {status: "ok", session: JSON.parse(JSON.stringify(cachedOutcomeResponse.view)) as StudioRuntimeSessionView};
+        }
         if (intent.requestId !== undefined && active.lastResponse?.requestId === intent.requestId) {
             if (active.lastResponse.binding !== requestBinding) return {status: "error", code: "invalid-command", retryDisposition: "rejected", error: "Play request identity conflicts with its original command."};
             return {status: "ok", session: JSON.parse(JSON.stringify(active.lastResponse.view)) as StudioRuntimeSessionView};
@@ -555,7 +566,18 @@ export class StudioPlayService {
         }
         if (!this.isActiveSession(active, sessionId)) return {status: "not-found"};
         if (intent.requestId !== undefined && result.status === "ok") {
-            active.lastResponse = {requestId: intent.requestId, binding: requestBinding, view: JSON.parse(JSON.stringify(result.session)) as StudioRuntimeSessionView};
+            const view = JSON.parse(JSON.stringify(result.session)) as StudioRuntimeSessionView;
+            active.lastResponse = {requestId: intent.requestId, binding: requestBinding, view};
+            if (active.kind === "outcomeSource") {
+                const responses = active.responses ?? new Map<string, {binding: string; view: StudioRuntimeSessionView}>();
+                responses.set(intent.requestId, {binding: requestBinding, view});
+                while (responses.size > 64) {
+                    const oldest = responses.keys().next().value;
+                    if (oldest === undefined) break;
+                    responses.delete(oldest);
+                }
+                active.responses = responses;
+            }
         }
         return result;
     }
