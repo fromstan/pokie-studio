@@ -93,6 +93,9 @@ body,
 
 .docs-content {
     max-width: 75ch;
+    /* The guides use long unbroken type names inside prose and table cells. Let them wrap on a
+       phone instead of widening the whole page; fenced code blocks still scroll in their own <pre>. */
+    overflow-wrap: anywhere;
 }
 
 .docs-content h1,

@@ -16,10 +16,12 @@ import {
 import type {StudioProjectImportPreviewResult, StudioProjectRegistryView, StudioProjectType} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {useGuardedAction} from "../../context/DesignNavigationGuardContext";
+import {migratePersistedProjectBlueprintDraft} from "../../domain/blueprintDraftStorage";
 import {errorMessage} from "../../domain/errorMessage";
 import {formatTimestamp} from "../../domain/formatTimestamp";
 import {PROJECT_CONTEXT_CHANGED_EVENT} from "../../domain/projectContextEvents";
 import {describeProjectActionError} from "../../domain/projectActionError";
+import {migrateProfileTargetsStorage} from "../../domain/profileTargets";
 import {describeWasmProjectPathError, describeWasmProjectRegistrationError} from "../../domain/wasmProjectActionError";
 import {describeProjectType, PROJECT_TYPE_LABEL} from "../../domain/interpret/ProjectDashboard";
 import {useConfirm} from "../../hooks/useConfirm";
@@ -389,6 +391,8 @@ export function ProjectsPanel({
                     setRelocationError(`"${result.path}" isn't a recognized game location. Choose another location or retry.`);
                     return;
                 }
+                migrateProfileTargetsStorage(relocatingEntry.location, result.entry.location, window.localStorage);
+                migratePersistedProjectBlueprintDraft(relocatingEntry.location, result.entry.location, window.sessionStorage);
                 removeEntry(relocatingEntry.location);
                 upsertEntry(result.entry);
                 setRelocatingEntry(undefined);

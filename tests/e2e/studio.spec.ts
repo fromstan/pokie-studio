@@ -236,6 +236,16 @@ test("an unknown documentation page explains that it is not bundled", async ({pa
     await expect(page.getByRole("heading", {name: "POKIE documentation"})).toBeVisible();
 });
 
+test("documentation pages do not widen a phone viewport", async ({page}) => {
+    await page.setViewportSize({width: 375, height: 812});
+    await page.goto("/#/docs/simulation");
+    await expect(page.getByRole("heading", {name: "Simulation", exact: true}).first()).toBeVisible();
+    const overflow = await page.evaluate(() =>
+        document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    );
+    expect(overflow).toBe(false);
+});
+
 test("Design Game previews exact math from the draft without saving a project", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Preview exact math"}).click();
@@ -598,9 +608,32 @@ test("relocating the open missing project moves the active project to the new pa
         await page.getByRole("button", {name: /Review unavailable projects/}).click();
         const row = page.getByRole("row", {name: /a\.blueprint\.json/});
         await expect(row).toBeVisible({timeout: 30_000});
+        const oldProfileKey = `pokie.profile-targets.v1:${original}`;
+        const newProfileKey = `pokie.profile-targets.v1:${moved}`;
+        const oldDraftKey = `pokie-studio:project-draft:v1:${original}`;
+        const newDraftKey = `pokie-studio:project-draft:v1:${moved}`;
+        const draft = '{"blueprint":{},"section":"basics","sourceHash":"sha256:migration"}';
+        await page.evaluate(({oldProfileKey, oldDraftKey, draft}) => {
+            localStorage.setItem(oldProfileKey, '{"rtpPct":96.5}');
+            sessionStorage.setItem(oldDraftKey, draft);
+        }, {oldProfileKey, oldDraftKey, draft});
         await row.getByRole("button", {name: "Relocate", exact: true}).click();
         await page.getByLabel("New location").fill(moved);
         await page.getByRole("button", {name: "Relocate", exact: true}).last().click();
+
+        // Project-local browser state follows the project to its new path instead of being stranded
+        // under the old root.
+        await expect.poll(() => page.evaluate(({oldProfileKey, newProfileKey, oldDraftKey, newDraftKey}) => ({
+            profileOld: localStorage.getItem(oldProfileKey),
+            profileNew: localStorage.getItem(newProfileKey),
+            draftOld: sessionStorage.getItem(oldDraftKey),
+            draftNew: sessionStorage.getItem(newDraftKey),
+        }), {oldProfileKey, newProfileKey, oldDraftKey, newDraftKey})).toEqual({
+            profileOld: null,
+            profileNew: '{"rtpPct":96.5}',
+            draftOld: null,
+            draftNew: draft,
+        });
 
         // The Home Project-operations card must observe the new server-owned root, not the stale
         // missing path whose "Return to project" used to open an unreadable dashboard.
@@ -1024,6 +1057,63 @@ test("free games asks for a scatter symbol before adding the mechanic", async ({
     await page.getByRole("tab", {name: /Mechanics/}).click();
     await expect(page.getByText("Add a scatter symbol first")).toBeVisible();
     await expect(page.getByRole("button", {name: "Add free games"})).toBeDisabled();
+});
+
+test("free games explains invalid or duplicate awards before changing the table", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByText(/Show advanced options/).click();
+    await page.getByLabel("Load from path").fill(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"));
+    await page.getByRole("button", {name: "Load", exact: true}).click();
+    await expect(page.getByText(/Saved design is ready to update/)).toBeVisible({timeout: 60_000});
+    await page.getByRole("tab", {name: /Mechanics/}).click();
+    const awards = page.getByLabel(/scatters free games awarded/);
+    const newMatchCount = page.getByLabel("New match count");
+    const newAwarded = page.getByLabel("New free games awarded");
+    const add = page.getByRole("button", {name: "Add award"});
+    const error = page.locator("[data-pokie-free-games-add-error='true']");
+    await expect(awards).toHaveCount(1);
+
+    // A blank Add used to write a 0-scatter award because Number("") is finite.
+    await add.click();
+    await expect(error).toContainText("Enter a whole scatter count of at least 1.");
+    await expect(awards).toHaveCount(1);
+
+    await newMatchCount.fill("4.5");
+    await newAwarded.fill("10");
+    await add.click();
+    await expect(error).toContainText("Enter a whole scatter count of at least 1.");
+    await expect(awards).toHaveCount(1);
+
+    await newMatchCount.fill("4");
+    await newAwarded.fill("1.5");
+    await add.click();
+    await expect(error).toContainText("Enter a whole free-games award of 0 or more.");
+    await expect(awards).toHaveCount(1);
+
+    await newMatchCount.fill("3");
+    await newAwarded.fill("12");
+    await add.click();
+    await expect(error).toContainText("3 scatters already has an award. Edit that row instead.");
+    await expect(page.getByLabel("3 scatters free games awarded")).toHaveValue("10");
+
+    await newMatchCount.fill("4");
+    await newAwarded.fill("8");
+    await add.click();
+    await expect(error).toHaveCount(0);
+    await expect(awards).toHaveCount(2);
+    await expect(page.getByLabel("4 scatters free games awarded")).toHaveValue("8");
+
+    // The existing row keeps an invalid draft visible and blocks saving instead of silently writing 0.
+    const existing = page.getByLabel("3 scatters free games awarded");
+    await existing.fill("abc");
+    await existing.blur();
+    await expect(existing).toHaveValue("abc");
+    await expect(page.getByText("Enter a number.").first()).toBeVisible();
+    await expect(page.locator("[data-pokie-field-issues]")).toBeVisible();
+    await existing.fill("10");
+    await existing.blur();
+    await expect(existing).toHaveValue("10");
+    await expect(page.locator("[data-pokie-field-issues]")).toHaveCount(0);
 });
 
 test("free games guides scatter placement and the mechanic setup in one step", async ({page}) => {

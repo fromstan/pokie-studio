@@ -5,7 +5,9 @@ import {asStringList} from "../../domain/asStringList";
 import {MAX_FREE_GAMES_CAP} from "@fromstan/pokie-core/browser";
 import {addFreeGames, readFreeGames, removeFreeGames, removeFreeGamesAward, setFreeGamesAward, setFreeGamesMaxFreeGames, setFreeGamesScatterSymbol} from "../../domain/blueprintFormOps";
 import {maximumVisibleScatters} from "../../domain/freeGamesScatterLimit";
+import {parseNumericDraft} from "../../domain/numericInput";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
+import {BufferedNumberInput} from "../common/BufferedNumberInput";
 import {IssueList} from "../common/IssueList";
 import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
@@ -37,6 +39,7 @@ export function FreeGamesFieldset({
     const scatters = asStringList(blueprint.scatters);
     const [newMatchCount, setNewMatchCount] = useState<number | string>("");
     const [newAwarded, setNewAwarded] = useState<number | string>("");
+    const [addAwardError, setAddAwardError] = useState<string>();
     const [wizardOpen, setWizardOpen] = useState(false);
     const [demoAcknowledged, setDemoAcknowledged] = useState(false);
     const errors = issues.filter((issue) => issue.severity === "error");
@@ -180,14 +183,17 @@ export function FreeGamesFieldset({
                                 <Table.Td>{count}</Table.Td>
                                 <Table.Td>
                                     <Group gap="xs" wrap="nowrap">
-                                        <NumberInput
+                                        <BufferedNumberInput
                                             aria-label={`${count} scatters free games awarded`}
-                                            defaultValue={awarded}
-                                            onBlur={(event) => {
-                                                const value = Number(event.currentTarget.value);
-                                                if (Number.isFinite(value)) {
-                                                    mutate((b) => setFreeGamesAward(b, Number(count), value));
+                                            value={awarded}
+                                            fieldIssueKey={`free-games-award-${count}`}
+                                            rejectBehavior="keep"
+                                            validate={(value) => Number.isInteger(value) && value >= 0 ? undefined : "Free games awarded must be a non-negative whole number."}
+                                            onCommit={(value) => {
+                                                if (!Number.isInteger(value) || value < 0) {
+                                                    return "Free games awarded must be a non-negative whole number.";
                                                 }
+                                                mutate((b) => setFreeGamesAward(b, Number(count), value));
                                             }}
                                         />
                                         {unreachableCounts.includes(Number(count)) && (
@@ -229,17 +235,45 @@ export function FreeGamesFieldset({
                 </Alert>
             )}
             <QuickActions>
-                <NumberInput aria-label="New match count" placeholder="Match count" min={1} step={1} value={newMatchCount} onChange={setNewMatchCount} />
-                <NumberInput aria-label="New free games awarded" placeholder="Free games awarded" value={newAwarded} onChange={setNewAwarded} />
+                <NumberInput
+                    aria-label="New match count"
+                    placeholder="Match count"
+                    min={1}
+                    step={1}
+                    value={newMatchCount}
+                    onChange={(value) => {
+                        setNewMatchCount(value);
+                        setAddAwardError(undefined);
+                    }}
+                />
+                <NumberInput
+                    aria-label="New free games awarded"
+                    placeholder="Free games awarded"
+                    value={newAwarded}
+                    onChange={(value) => {
+                        setNewAwarded(value);
+                        setAddAwardError(undefined);
+                    }}
+                />
                 <Group>
                     <Button
                         variant="default"
                         onClick={() => {
-                            const matchCount = Number(newMatchCount);
-                            const awarded = Number(newAwarded);
-                            if (!Number.isFinite(matchCount) || !Number.isFinite(awarded)) {
+                            const matchCount = parseNumericDraft(String(newMatchCount));
+                            const awarded = parseNumericDraft(String(newAwarded));
+                            if (matchCount === undefined || !Number.isInteger(matchCount) || matchCount < 1) {
+                                setAddAwardError("Enter a whole scatter count of at least 1.");
                                 return;
                             }
+                            if (awarded === undefined || !Number.isInteger(awarded) || awarded < 0) {
+                                setAddAwardError("Enter a whole free-games award of 0 or more.");
+                                return;
+                            }
+                            if (awards.some(([count]) => Number(count) === matchCount)) {
+                                setAddAwardError(`${matchCount} scatters already has an award. Edit that row instead.`);
+                                return;
+                            }
+                            setAddAwardError(undefined);
                             mutate((b) => setFreeGamesAward(b, matchCount, awarded));
                             setNewMatchCount("");
                             setNewAwarded("");
@@ -252,6 +286,11 @@ export function FreeGamesFieldset({
                     </Button>
                 </Group>
             </QuickActions>
+            {addAwardError !== undefined && (
+                <Alert color="red" variant="light" mt="xs" role="alert" data-pokie-free-games-add-error="true">
+                    {addAwardError}
+                </Alert>
+            )}
         </PageSection>
     );
 }

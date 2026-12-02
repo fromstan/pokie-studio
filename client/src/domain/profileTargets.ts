@@ -91,6 +91,26 @@ export function profileTargetsStorageKey(projectRoot: string): string {
     return `${PROFILE_TARGETS_STORAGE_PREFIX}${projectRoot}`;
 }
 
+/** Move a project's local target profile when Projects relocates it to a new path. */
+export function migrateProfileTargetsStorage(
+    fromRoot: string,
+    toRoot: string,
+    storage: Pick<Storage, "getItem" | "setItem" | "removeItem">,
+): void {
+    if (fromRoot === toRoot) return;
+    try {
+        const fromKey = profileTargetsStorageKey(fromRoot);
+        const toKey = profileTargetsStorageKey(toRoot);
+        const raw = storage.getItem(fromKey);
+        if (raw !== null && storage.getItem(toKey) === null) {
+            storage.setItem(toKey, raw);
+        }
+        storage.removeItem(fromKey);
+    } catch {
+        // Blocked storage must not turn a successful project relocation into a failure.
+    }
+}
+
 function percent(value: number | undefined): string {
     return value === undefined ? "—" : `${value.toFixed(4)}%`;
 }
