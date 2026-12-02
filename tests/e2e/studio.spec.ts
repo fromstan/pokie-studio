@@ -492,6 +492,9 @@ test("an outcome-table Play session can start and spin without inventing a bet",
         // The table reports no selectable bet until its first real outcome supplies one. The UI used to
         // call toLocaleString() on that missing bet and crash as soon as the session started.
         await expect(page.getByText(/press Spin to draw the next real outcome/)).toBeVisible({timeout: 30_000});
+        // An outcome library draws at the artifact's own stake; a runtime bet picker would imply a choice
+        // the draw cannot honor.
+        await expect(page.getByRole("button", {name: /^Select bet/})).toHaveCount(0);
         await page.getByRole("button", {name: /^Spin/}).first().click();
         await expect(page.getByText(/Paid round complete|paid round is complete/i)).toBeVisible({timeout: 30_000});
         const credits = page.getByText("Credits", {exact: true}).locator("..").getByText(/^-?[\d,.]+$/);

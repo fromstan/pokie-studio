@@ -5,6 +5,9 @@
 export const MAX_STUDIO_PATH_LENGTH = 4096;
 
 export function assertStudioPathLength(value: string, field: string): void {
+    if (value.includes("\0")) {
+        throw new Error(`"${field}" must not contain NUL characters.`);
+    }
     if (value.length > MAX_STUDIO_PATH_LENGTH) {
         throw new Error(`"${field}" must be at most ${MAX_STUDIO_PATH_LENGTH} characters.`);
     }

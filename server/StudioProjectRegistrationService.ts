@@ -416,7 +416,7 @@ export class StudioProjectRegistrationService {
             // A broken/missing path, a symlink loop, or a permission failure has no stable real path.
             // Keep its absolute spelling so callers can return the ordinary "unrecognized" preview
             // instead of turning a user-typed filesystem path into a 500.
-            if (code === "ENOENT" || code === "ENOTDIR" || code === "ELOOP" || code === "EACCES" || code === "EPERM" || code === "ENAMETOOLONG") {
+            if (code === "ENOENT" || code === "ENOTDIR" || code === "ELOOP" || code === "EACCES" || code === "EPERM" || code === "ENAMETOOLONG" || code === "ERR_INVALID_ARG_VALUE") {
                 return absoluteLocation;
             }
             throw error;

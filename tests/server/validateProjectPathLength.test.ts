@@ -13,6 +13,13 @@ describe("Studio project path length validation", () => {
         expect(validateOpenProjectRequest({projectRoot: path})).toEqual({projectRoot: path, confirmActiveJobs: false});
     });
 
+    it("rejects a path containing a NUL before realpath throws a raw TypeError", () => {
+        expect(() => validateProjectLocationRequest({location: "/tmp/a\0b"})).toThrow(/NUL/);
+        expect(() => validateProjectRegistrationRequest({location: "/tmp/a\0b"})).toThrow(/NUL/);
+        expect(() => validateProjectRelocationRequest({location: "/tmp/a", newLocation: "/tmp/a\0b"})).toThrow(/NUL/);
+        expect(() => validateOpenProjectRequest({projectRoot: "/tmp/a\0b"})).toThrow(/NUL/);
+    });
+
     it("rejects an oversized path before it reaches realpath and avoids echoing it", () => {
         const path = `/${"x".repeat(MAX_STUDIO_PATH_LENGTH)}`;
         for (const attempt of [
