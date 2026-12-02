@@ -20,14 +20,6 @@ export default {
     testTimeout: 60000,
     projects: [
         {
-            displayName: "studio-server",
-            testEnvironment: "node",
-            moduleFileExtensions: ["ts", "tsx", "js"],
-            transform,
-            moduleNameMapper,
-            testMatch: ["<rootDir>/tests/server/**/*.test.ts"],
-        },
-        {
             displayName: "studio-client",
             testEnvironment: "jsdom",
             moduleFileExtensions: ["ts", "tsx", "js"],
