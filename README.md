@@ -13,8 +13,10 @@
   <a href="https://www.npmjs.com/package/@fromstan/pokie-studio"><img src="https://img.shields.io/node/v/@fromstan/pokie-studio" alt="node"></a>
 </p>
 
-POKIE Studio is the local authoring server and web UI for POKIE. Design a game, check exact math, run
-simulations, play rounds, inspect replays and build outputs from the browser.
+POKIE Studio is the local web UI for POKIE. Its application/server layer ships in
+`@fromstan/pokie-cli`; this package provides the browser UI and a compatibility server export.
+Design a game, check exact math, run simulations, play rounds, inspect replays and build outputs from
+the browser.
 
 Part of POKIE: [meta](https://github.com/fromstan/pokie) ·
 [core](https://github.com/fromstan/pokie-core) · [CLI](https://github.com/fromstan/pokie-cli) ·
@@ -35,17 +37,18 @@ Studio is a local development tool, not a hosted service or production RGS.
 
 ## Launch
 
-Studio is launched by the `pokie` CLI. Install the meta package or the CLI:
+Install Studio directly (it brings the CLI application layer and gives you the `pokie` command),
+or install the all-in-one meta package:
 
 ```bash
-npm install @fromstan/pokie
+npm install @fromstan/pokie-studio
 npx pokie
 ```
 
 ```bash
-pokie        # Studio Home
-pokie .      # open the current project
-pokie <path> # open a specific project
+npx pokie        # Studio Home
+npx pokie .      # open the current project
+npx pokie <path> # open a specific project
 ```
 
 Installing `@fromstan/pokie-studio` alone provides the server and compiled UI; it does not add a

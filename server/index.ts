@@ -1,10 +1,4 @@
-export * from "./StudioContext.js";
-export * from "./StudioContextResolver.js";
-export * from "./StudioContextResolving.js";
-export * from "./StudioProjectRegistrationService.js";
-export * from "./StudioServer.js";
-export * from "./StudioServerHandling.js";
-export * from "./StudioServerOptions.js";
-export * from "./blueprint/StudioBlueprintService.js";
-export * from "./home/StudioHomeService.js";
-export * from "./loadStudioGame.js";
+// POKIE Studio's application/server layer lives in @fromstan/pokie-cli.
+// Re-export the public server surface so existing Studio package consumers
+// keep importing @fromstan/pokie-studio without a second implementation.
+export * from "@fromstan/pokie-cli/server";
