@@ -1,3 +1,5 @@
+import {assertStudioPathLength} from "../validateStudioPathLength.js";
+
 export type CertificationSourceValidateRequestInput = {libraryDir?: unknown};
 export type ValidatedCertificationSourceValidateRequest = {readonly libraryDir: string};
 
@@ -11,5 +13,6 @@ export function validateCertificationSourceValidateRequest(
     if (!isNonEmptyString(input.libraryDir)) {
         throw new Error('"libraryDir" must be a non-empty string.');
     }
+    assertStudioPathLength(input.libraryDir, "libraryDir");
     return {libraryDir: input.libraryDir};
 }

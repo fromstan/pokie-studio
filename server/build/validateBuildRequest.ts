@@ -1,4 +1,5 @@
 import {ADVERTISED_BUILD_TARGETS, type OutputFormat} from "@fromstan/pokie-core";
+import {assertStudioPathLength} from "../validateStudioPathLength.js";
 
 export type BuildRequestInput = {
     target?: unknown;
@@ -38,6 +39,7 @@ export function validateBuildRequest(input: BuildRequestInput): ValidatedBuildRe
     if (outDir !== undefined && !isNonEmptyString(outDir)) {
         throw new Error('"outDir" must be a non-empty string when given.');
     }
+    if (outDir !== undefined) assertStudioPathLength(outDir, "outDir");
     if (preparedOperationId !== undefined && !isNonEmptyString(preparedOperationId)) {
         throw new Error('"preparedOperationId" must be a non-empty string when given.');
     }

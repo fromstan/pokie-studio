@@ -1,3 +1,4 @@
+import {assertStudioPathLength} from "../validateStudioPathLength.js";
 import type {StudioNativePickerFileFilter, StudioNativePickerKind, StudioNativePickerMode} from "./StudioNativePickerService.js";
 
 export type NativeBrowseRequestInput = {kind?: unknown; mode?: unknown; startPath?: unknown; fileFilters?: unknown};
@@ -18,6 +19,7 @@ export function validateNativeBrowseRequest(input: NativeBrowseRequestInput): Va
     if (startPath !== undefined && typeof startPath !== "string") {
         throw new Error('"startPath" must be a string when given.');
     }
+    if (startPath !== undefined) assertStudioPathLength(startPath, "startPath");
     if (fileFilters !== undefined && !isValidFileFilters(fileFilters)) {
         throw new Error('"fileFilters" must be an array of {name, extensions} entries when given.');
     }

@@ -1,4 +1,5 @@
 import {extname} from "path";
+import {assertStudioPathLength} from "../validateStudioPathLength.js";
 
 export type SaveBlueprintRequestInput = {path?: unknown; blueprint?: unknown; overwrite?: unknown; expectedHash?: unknown};
 
@@ -13,6 +14,7 @@ export function validateSaveBlueprintRequest(input: SaveBlueprintRequestInput): 
     if (typeof path !== "string" || path.trim().length === 0) {
         throw new Error('"path" is required.');
     }
+    assertStudioPathLength(path, "path");
     if (extname(path).toLowerCase() !== ".json") {
         throw new Error(`A game design must be saved as a file ending in ".json"; "${path}" does not. Add the suffix so POKIE can reopen it.`);
     }

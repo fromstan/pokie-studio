@@ -4,6 +4,7 @@ import {
     type OutcomeLibraryGenerationSample,
     parsePositiveOutcomeLibraryGenerationDecimal,
 } from "@fromstan/pokie-core";
+import {assertStudioPathLength} from "../validateStudioPathLength.js";
 
 export type OutcomeLibraryGenerateBoundedInput = {sampleSize?: unknown; seed?: unknown};
 export type OutcomeLibraryGenerateRequestInput = {
@@ -119,6 +120,7 @@ export function validateOutcomeLibraryGenerateTransportRequest(input: OutcomeLib
     if (input.outDir !== undefined && !isNonEmptyString(input.outDir)) {
         throw new Error('"outDir" must be a non-empty string when present.');
     }
+    if (input.outDir !== undefined) assertStudioPathLength(input.outDir, "outDir");
     const {generation, sample: canonicalSample} = adaptOutcomeLibraryGenerationTransport(input);
 
     return {

@@ -139,6 +139,7 @@ import {StudioRoundRecorder} from "./runtime/StudioRoundRecorder.js";
 import type {StudioRuntimeSessionView} from "./runtime/StudioRuntimeSessionView.js";
 import {createDefaultStudioProjectRegistrationService, StudioProjectRegistrationService} from "./StudioProjectRegistrationService.js";
 import {validateProjectLocationRequest, ProjectLocationRequestInput} from "./validateProjectLocationRequest.js";
+import {assertStudioPathLength} from "./validateStudioPathLength.js";
 import {validateProjectRegistrationRequest, ProjectRegistrationRequestInput} from "./validateProjectRegistrationRequest.js";
 import {validateProjectRelocationRequest, ProjectRelocationRequestInput} from "./validateProjectRelocationRequest.js";
 import {validatePlaySessionRequest, PlaySessionRequestInput} from "./runtime/validatePlaySessionRequest.js";
@@ -1094,6 +1095,9 @@ export class StudioServer implements StudioServerHandling {
             (request.draft !== undefined && (!request.draft || typeof request.draft !== "object" || Array.isArray(request.draft)))) {
             throw new StudioHttpRequestError(400, "Supply leftPath, non-negative integer revision, and exactly one of rightPath or draft.");
         }
+        assertStudioPathLength(request.leftPath, "leftPath");
+        if (request.projectRoot !== undefined) assertStudioPathLength(request.projectRoot, "projectRoot");
+        if (request.rightPath !== undefined) assertStudioPathLength(request.rightPath, "rightPath");
         const context = this.currentContext;
         if (request.projectRoot !== undefined && (context.mode !== "project" ||
             this.canonicalPathIdentity(request.projectRoot as string) !== this.canonicalPathIdentity(context.projectRoot) ||
@@ -2565,6 +2569,12 @@ export class StudioServer implements StudioServerHandling {
         const sourcePath = (body as {sourcePath?: unknown} | null)?.sourcePath;
         if (typeof sourcePath !== "string" || sourcePath.trim().length === 0) {
             this.sendJson(res, 400, {error: '"sourcePath" must be a non-empty string.'});
+            return;
+        }
+        try {
+            assertStudioPathLength(sourcePath, "sourcePath");
+        } catch (error) {
+            this.sendJson(res, 400, {error: error instanceof Error ? error.message : String(error)});
             return;
         }
         const result = this.blueprintService.importSymbolArtwork(sourcePath);

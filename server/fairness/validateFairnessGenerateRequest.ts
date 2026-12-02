@@ -1,3 +1,5 @@
+import {assertStudioPathLength} from "../validateStudioPathLength.js";
+
 export type FairnessGenerateRequestInput = {libraryDir?: unknown; commitment?: unknown; serverSeed?: unknown};
 export type ValidatedFairnessGenerateRequest = {readonly libraryDir: string; readonly commitment: unknown; readonly serverSeed: string};
 
@@ -12,6 +14,7 @@ export function validateFairnessGenerateRequest(input: FairnessGenerateRequestIn
     if (!isNonEmptyString(input.libraryDir)) {
         throw new Error('"libraryDir" must be a non-empty string.');
     }
+    assertStudioPathLength(input.libraryDir, "libraryDir");
     if (typeof input.commitment !== "object" || input.commitment === null) {
         throw new Error('"commitment" must be an object.');
     }

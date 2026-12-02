@@ -1,4 +1,5 @@
 import {validateCertificationPackInputs, validateCertificationPackOutput, type CertificationPackInputs, type CertificationPackOutput} from "@fromstan/pokie-core";
+import {assertStudioPathLength} from "../validateStudioPathLength.js";
 export type CertificationBuildRequestInput = {libraryDir?: unknown; outDir?: unknown; modes?: unknown; pack?: unknown; output?: unknown};
 export type ValidatedCertificationBuildModeInput = {readonly modeName: string; readonly seed: string; readonly sampleCount: number};
 export type ValidatedCertificationBuildRequest = {
@@ -23,6 +24,8 @@ export function validateCertificationBuildRequest(input: CertificationBuildReque
     if (!isNonEmptyString(input.outDir)) {
         throw new Error('"outDir" must be a non-empty string.');
     }
+    assertStudioPathLength(input.libraryDir, "libraryDir");
+    assertStudioPathLength(input.outDir, "outDir");
     if (!Array.isArray(input.modes) || input.modes.length === 0) {
         throw new Error('"modes" must be a non-empty array.');
     }
