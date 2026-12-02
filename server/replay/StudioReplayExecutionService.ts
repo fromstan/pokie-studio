@@ -332,19 +332,21 @@ export class StudioReplayExecutionService {
         return Array.from(entries.values());
     }
 
-    // "not-found" covers both a genuinely unknown id AND an id belonging to a different project (same
-    // isolation reasoning as getStatus()); "not-ready" covers every status other than "completed" — a
-    // failed/cancelled replay has no descriptor to download, same as a failed/cancelled simulation
-    // having no report (see StudioSimulationService.getReport()).
-    public getDownload(projectRoot: string, id: string): GetReplayDownloadResult {
-        projectRoot = canonicalStudioProjectIdentity(projectRoot);
+    // A completed replay descriptor is an immutable, already-published artifact. Its download link can
+    // outlive the active-project context (for example, a second tab switches projects after this tab
+    // finished a replay), so the download route resolves it by its unguessable id. Listing and status
+    // polling remain project-scoped; this method deliberately exposes only a completed descriptor, never
+    // another project's live or failed job state. "not-ready" covers every status other than "completed"
+    // — a failed/cancelled replay has no descriptor to download, same as a failed/cancelled simulation
+    // having no report.
+    public getDownload(id: string): GetReplayDownloadResult {
         const record = this.repository.get(id);
-        if (record?.projectRoot === projectRoot) {
+        if (record !== undefined) {
             if (record.status !== "completed" || this.activeExecutions.has(id) || !record.descriptor) return {status: "not-ready", jobStatus: record.status};
             return {status: "ok", descriptor: record.descriptor};
         }
-        const job = this.jobService?.get(projectRoot, id);
-        if (job?.operation !== "replay") return {status: "not-found"};
+        const job = this.jobService?.list().find((candidate) => candidate.id === id && candidate.operation === "replay");
+        if (job === undefined) return {status: "not-found"};
         const descriptor = descriptorFromDurableDetail(job);
         return job.status !== "completed" || descriptor === undefined ? {status: "not-ready", jobStatus: job.status} : {status: "ok", descriptor};
     }

@@ -714,6 +714,49 @@ test("a completed artifact stays downloadable after another tab switches project
     }
 });
 
+test("completed report and replay downloads survive another tab switching projects", async ({request}) => {
+    test.setTimeout(180_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-stale-downloads-"));
+    const first = path.join(dir, "report-a.blueprint.json");
+    const second = path.join(dir, "report-b.blueprint.json");
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), first);
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), second);
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: first}})).ok()).toBe(true);
+        const simulationResponse = await request.post("/api/project/simulations", {data: {rounds: 5, seed: "stale-downloads", workers: 1}});
+        expect(simulationResponse.status()).toBe(202);
+        const simulationId = (await simulationResponse.json() as {id: string}).id;
+        await expect.poll(async () => (await (await request.get(`/api/project/simulations/${simulationId}`)).json() as {status?: string}).status, {timeout: 60_000}).toBe("completed");
+
+        const replayResponse = await request.post("/api/project/replays", {data: {round: 1, seed: "stale-downloads"}});
+        expect(replayResponse.status()).toBe(202);
+        const replayId = (await replayResponse.json() as {id: string}).id;
+        await expect.poll(async () => (await (await request.get(`/api/project/replays/${replayId}`)).json() as {status?: string}).status, {timeout: 60_000}).toBe("completed");
+
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: second}})).ok()).toBe(true);
+
+        const report = await request.get(`/api/project/reports/${simulationId}/download?format=json`);
+        expect(report.status()).toBe(200);
+        expect(report.headers()["content-type"]).toContain("application/json");
+        expect(await report.json()).toMatchObject({game: {id: "free-games-scope"}});
+
+        const replay = await request.get(`/api/project/replays/${replayId}/download`);
+        expect(replay.status()).toBe(200);
+        expect(await replay.json()).toMatchObject({round: 1, seed: "stale-downloads", game: {id: "free-games-scope"}});
+
+        // Only the immutable completed download is global; the live status routes stay scoped to the
+        // project that owns them.
+        expect((await request.get(`/api/project/reports/${simulationId}`)).status()).toBe(404);
+        expect((await request.get(`/api/project/replays/${replayId}`)).status()).toBe(404);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        for (const file of [first, second]) {
+            await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);
+        }
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 test("Build/Export keeps the PAR sheet primary and collapses technical outputs", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");

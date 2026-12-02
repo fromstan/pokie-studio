@@ -4289,7 +4289,7 @@ export class StudioServer implements StudioServerHandling {
             this.sendJson(res, 400, {error: '"format" must be one of "json", "markdown", "html".'});
             return;
         }
-        const result = this.simulationService.getReport(this.currentContext.projectRoot, id);
+        const result = this.simulationService.getDownload(id);
         if (result.status === "not-found") {
             this.sendJson(res, 404, {error: `Unknown report id "${id}".`});
             return;
@@ -4300,13 +4300,15 @@ export class StudioServer implements StudioServerHandling {
         }
 
         // A download is a math-review artifact, not only a raw job record. Attach the exact reference
-        // when — and only when — the report's own source revision still matches the current saved design
-        // and the exact library is compatible. A stale or missing library is simply omitted; the sample
-        // report must never gain a misleading "exact" comparison.
+        // when — and only when — the report still belongs to the active project, its own source revision
+        // matches the current saved design, and the exact library is compatible. A report from a project
+        // another tab has since switched away from remains downloadable, but must never borrow the newly
+        // active project's exact table.
+        const currentProjectRoot = this.canonicalPathIdentity(this.currentContext.projectRoot);
         let exactReference: SimulationReportExactReference | undefined;
-        if (!isSimulationReportSet(result.report) && this.simulationService.isSourceCurrent(this.currentContext.projectRoot, result.sourceRevision)) {
+        if (result.projectRoot === currentProjectRoot && !isSimulationReportSet(result.report) && this.simulationService.isSourceCurrent(result.projectRoot, result.sourceRevision)) {
             try {
-                const exact = await this.exactMathService.get(this.currentContext.projectRoot);
+                const exact = await this.exactMathService.get(result.projectRoot);
                 if (exact.status === "ok" && (result.report.betMode === undefined || result.report.betMode === exact.modeName)) {
                     const freeGames = exact.freeGamesRtp?.status === "available" ? exact.freeGamesRtp : undefined;
                     exactReference = {
@@ -4578,7 +4580,7 @@ export class StudioServer implements StudioServerHandling {
             this.sendJson(res, 409, {error: "No active project."});
             return;
         }
-        const result = this.replayService.getDownload(this.currentContext.projectRoot, id);
+        const result = this.replayService.getDownload(id);
         if (result.status === "not-found") {
             this.sendJson(res, 404, {error: `Unknown replay id "${id}".`});
             return;

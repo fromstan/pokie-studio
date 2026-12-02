@@ -63,6 +63,11 @@ export type GetSimulationReportResult =
     // `jobStatus` tells the caller which, so it can phrase a precise message either way.
     | {status: "not-ready"; jobStatus: StudioSimulationStatus};
 
+export type GetSimulationReportDownloadResult =
+    | {status: "ok"; report: SimulationReport | SimulationReportSet; statistics?: StudioSimulationStatisticsView; sourceRevision?: string; projectRoot: string}
+    | {status: "not-found"}
+    | {status: "not-ready"; jobStatus: StudioSimulationStatus};
+
 // Drives the shared ParallelSimulationRunner — the exact same object `pokie sim --workers` calls —
 // rather than its own bespoke worker/chunk implementation. workers===1 (Studio's default) runs
 // in-process in bounded chunks (see ParallelSimulationRunner.runInProcess()) so a long simulation
@@ -338,6 +343,36 @@ export class StudioSimulationService {
         const report = reportFromDurableDetail(job);
         if (job.status !== "completed" || report === undefined) return {status: "not-ready", jobStatus: job.status};
         return {status: "ok", report, statistics: statisticsFromDurableDetail(job), ...(typeof job.request.sourceRevision === "string" ? {sourceRevision: job.request.sourceRevision} : {})};
+    }
+
+    // A completed report is an immutable, already-published artifact. Its download link can outlive the
+    // active-project context (for example, a second tab switches projects after this tab finished a
+    // simulation), so the download route resolves it by its unguessable id instead of the currently
+    // opened project. Listing and status polling remain project-scoped; this method deliberately exposes
+    // only a completed report, never another project's live or failed job state.
+    public getDownload(id: string): GetSimulationReportDownloadResult {
+        const record = this.repository.get(id);
+        if (record !== undefined) {
+            if (record.status !== "completed" || this.activeExecutions.has(id) || !record.report) return {status: "not-ready", jobStatus: record.status};
+            return {
+                status: "ok",
+                report: record.report,
+                projectRoot: record.projectRoot,
+                statistics: record.statistics,
+                ...(record.sourceRevision === undefined ? {} : {sourceRevision: record.sourceRevision}),
+            };
+        }
+        const job = this.jobService?.list().find((candidate) => candidate.id === id && candidate.operation === "simulation");
+        if (job === undefined) return {status: "not-found"};
+        const report = reportFromDurableDetail(job);
+        if (job.status !== "completed" || report === undefined) return {status: "not-ready", jobStatus: job.status};
+        return {
+            status: "ok",
+            report,
+            projectRoot: job.projectId,
+            statistics: statisticsFromDurableDetail(job),
+            ...(typeof job.request.sourceRevision === "string" ? {sourceRevision: job.request.sourceRevision} : {}),
+        };
     }
 
     private toReportListEntry(record: StudioSimulationJobRecord): StudioSimulationReportListEntry | undefined {
