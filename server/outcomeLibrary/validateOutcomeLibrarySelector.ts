@@ -1,3 +1,4 @@
+import {assertStudioPathLength} from "../validateStudioPathLength.js";
 import type {OutcomeLibrarySelector} from "./OutcomeLibrarySelector.js";
 
 export type OutcomeLibrarySelectorInput = {
@@ -22,12 +23,14 @@ export function validateOutcomeLibrarySelector(input: OutcomeLibrarySelectorInpu
         if (!isNonEmptyString(input.path)) {
             throw new Error(`"${field}.path" must be a non-empty string.`);
         }
+        assertStudioPathLength(input.path, `${field}.path`);
         return {kind: "json", path: input.path};
     }
     if (input.kind === "folder") {
         if (!isNonEmptyString(input.libraryDir)) {
             throw new Error(`"${field}.libraryDir" must be a non-empty string.`);
         }
+        assertStudioPathLength(input.libraryDir, `${field}.libraryDir`);
         if (!isNonEmptyString(input.modeName)) {
             throw new Error(`"${field}.modeName" must be a non-empty string.`);
         }
@@ -37,6 +40,7 @@ export function validateOutcomeLibrarySelector(input: OutcomeLibrarySelectorInpu
         if (!isNonEmptyString(input.stakeDir)) {
             throw new Error(`"${field}.stakeDir" must be a non-empty string.`);
         }
+        assertStudioPathLength(input.stakeDir, `${field}.stakeDir`);
         if (!isNonEmptyString(input.modeName)) {
             throw new Error(`"${field}.modeName" must be a non-empty string.`);
         }

@@ -1,3 +1,4 @@
+import {assertStudioPathLength} from "../validateStudioPathLength.js";
 import type {StudioStakeEngineExportModeInput} from "./StudioStakeEngineExportModeInput.js";
 import {validateStakeEngineExportModeInputs} from "./validateStakeEngineExportModeInputs.js";
 
@@ -18,6 +19,7 @@ export function validateStakeEngineExportRequest(input: StakeEngineExportRequest
     if (!isNonEmptyString(input.outDir)) {
         throw new Error('"outDir" must be a non-empty string.');
     }
+    assertStudioPathLength(input.outDir, "outDir");
     if (input.overwrite !== undefined && typeof input.overwrite !== "boolean") {
         throw new Error('"overwrite" must be a boolean when given.');
     }

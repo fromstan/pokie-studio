@@ -1,4 +1,5 @@
 import {extname} from "path";
+import {assertStudioPathLength} from "../validateStudioPathLength.js";
 
 export type ParSheetExportRequestInput = {blueprint?: unknown; path?: unknown; overwrite?: unknown; sourcePath?: unknown};
 
@@ -17,6 +18,7 @@ export function validateParSheetExportRequest(input: ParSheetExportRequestInput)
     if (typeof path !== "string" || path.trim().length === 0) {
         throw new Error('"path" is required.');
     }
+    assertStudioPathLength(path, "path");
     if (extname(path).toLowerCase() !== ".xlsx") {
         throw new Error(`A PAR workbook must be saved as a file ending in ".xlsx"; "${path}" does not. Add the suffix so POKIE can reopen it.`);
     }
@@ -26,5 +28,6 @@ export function validateParSheetExportRequest(input: ParSheetExportRequestInput)
     if (sourcePath !== undefined && typeof sourcePath !== "string") {
         throw new Error('"sourcePath" must be a string when given.');
     }
+    if (sourcePath !== undefined) assertStudioPathLength(sourcePath, "sourcePath");
     return {blueprint, path, overwrite: overwrite === true, sourcePath};
 }

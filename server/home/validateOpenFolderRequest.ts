@@ -1,3 +1,5 @@
+import {assertStudioPathLength} from "../validateStudioPathLength.js";
+
 export type OpenFolderRequestInput = {path?: unknown};
 
 export type ValidatedOpenFolderRequest = {path: string};
@@ -7,5 +9,6 @@ export function validateOpenFolderRequest(input: OpenFolderRequestInput): Valida
     if (typeof folderPath !== "string" || folderPath.trim().length === 0) {
         throw new Error('"path" is required.');
     }
+    assertStudioPathLength(folderPath, "path");
     return {path: folderPath};
 }

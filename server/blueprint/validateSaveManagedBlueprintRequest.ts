@@ -1,3 +1,5 @@
+import {assertStudioPathLength} from "../validateStudioPathLength.js";
+
 export type SaveManagedBlueprintRequestInput = {blueprint?: unknown; sourceWorkbookPath?: unknown; conversionEvidence?: unknown; operationId?: unknown};
 
 export type ValidatedSaveManagedBlueprintRequest = {blueprint: unknown; sourceWorkbookPath?: string; operationId?: string};
@@ -14,6 +16,7 @@ export function validateSaveManagedBlueprintRequest(input: SaveManagedBlueprintR
     if (input.sourceWorkbookPath !== undefined && typeof input.sourceWorkbookPath !== "string") {
         throw new Error('"sourceWorkbookPath" must be a string when given.');
     }
+    if (input.sourceWorkbookPath !== undefined) assertStudioPathLength(input.sourceWorkbookPath, "sourceWorkbookPath");
     if (input.operationId !== undefined && (typeof input.operationId !== "string" || input.operationId.trim().length === 0 || input.operationId.length > 200)) {
         throw new Error('"operationId" must be a non-empty string of at most 200 characters when given.');
     }

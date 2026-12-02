@@ -1,3 +1,5 @@
+import {assertStudioPathLength} from "../validateStudioPathLength.js";
+
 export type FairnessVerifyRequestInput = {proof?: unknown; commitment?: unknown; sourceLibraryDir?: unknown};
 export type ValidatedFairnessVerifyRequest = {readonly proof: unknown; readonly commitment?: unknown; readonly sourceLibraryDir?: string};
 
@@ -13,5 +15,6 @@ export function validateFairnessVerifyRequest(input: FairnessVerifyRequestInput)
     if (input.sourceLibraryDir !== undefined && (typeof input.sourceLibraryDir !== "string" || input.sourceLibraryDir.trim().length === 0)) {
         throw new Error('"sourceLibraryDir" must be a non-empty string when provided.');
     }
+    if (input.sourceLibraryDir !== undefined) assertStudioPathLength(input.sourceLibraryDir, "sourceLibraryDir");
     return {proof: input.proof, commitment: input.commitment, sourceLibraryDir: input.sourceLibraryDir as string | undefined};
 }

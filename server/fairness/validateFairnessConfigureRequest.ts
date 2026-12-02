@@ -1,3 +1,5 @@
+import {assertStudioPathLength} from "../validateStudioPathLength.js";
+
 export type FairnessConfigureRequestInput = {
     libraryDir?: unknown;
     modeName?: unknown;
@@ -24,6 +26,7 @@ export function validateFairnessConfigureRequest(input: FairnessConfigureRequest
     if (!isNonEmptyString(input.libraryDir)) {
         throw new Error('"libraryDir" must be a non-empty string.');
     }
+    assertStudioPathLength(input.libraryDir, "libraryDir");
     if (!isNonEmptyString(input.modeName)) {
         throw new Error('"modeName" must be a non-empty string.');
     }

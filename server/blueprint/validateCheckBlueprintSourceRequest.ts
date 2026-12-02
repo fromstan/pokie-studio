@@ -1,3 +1,5 @@
+import {assertStudioPathLength} from "../validateStudioPathLength.js";
+
 export type CheckBlueprintSourceRequestInput = {path?: unknown; blueprintHash?: unknown};
 export type ValidatedCheckBlueprintSourceRequest = {path: string; blueprintHash: string};
 
@@ -11,6 +13,7 @@ export function validateCheckBlueprintSourceRequest(input: CheckBlueprintSourceR
     if (typeof path !== "string" || path.trim().length === 0) {
         throw new Error('"path" is required.');
     }
+    assertStudioPathLength(path, "path");
     if (typeof blueprintHash !== "string" || blueprintHash.trim().length === 0) {
         throw new Error('"blueprintHash" is required and must be a non-empty string.');
     }

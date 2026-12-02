@@ -1,3 +1,5 @@
+import {assertStudioPathLength} from "../validateStudioPathLength.js";
+
 export type ParSheetImportRequestInput = {path?: unknown};
 
 export type ValidatedParSheetImportRequest = {path: string};
@@ -10,5 +12,6 @@ export function validateParSheetImportRequest(input: ParSheetImportRequestInput)
     if (typeof path !== "string" || path.trim().length === 0) {
         throw new Error('"path" is required.');
     }
+    assertStudioPathLength(path, "path");
     return {path};
 }

@@ -1,3 +1,5 @@
+import {assertStudioPathLength} from "../validateStudioPathLength.js";
+
 export type LoadBlueprintRequestInput = {path?: unknown};
 
 export type ValidatedLoadBlueprintRequest = {path: string};
@@ -9,5 +11,6 @@ export function validateLoadBlueprintRequest(input: LoadBlueprintRequestInput): 
     if (typeof path !== "string" || path.trim().length === 0) {
         throw new Error('"path" is required.');
     }
+    assertStudioPathLength(path, "path");
     return {path};
 }

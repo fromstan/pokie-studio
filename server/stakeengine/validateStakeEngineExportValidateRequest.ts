@@ -1,3 +1,4 @@
+import {assertStudioPathLength} from "../validateStudioPathLength.js";
 import type {StudioStakeEngineExportModeInput} from "./StudioStakeEngineExportModeInput.js";
 import {validateStakeEngineExportModeInputs} from "./validateStakeEngineExportModeInputs.js";
 
@@ -12,6 +13,7 @@ export function validateStakeEngineExportValidateRequest(input: StakeEngineExpor
     if (input.outDir !== undefined && (typeof input.outDir !== "string" || input.outDir.trim().length === 0)) {
         throw new Error('"outDir" must be a non-empty string when given.');
     }
+    if (input.outDir !== undefined) assertStudioPathLength(input.outDir, "outDir");
     return {
         modes: validateStakeEngineExportModeInputs(input.modes, true),
         ...(input.outDir === undefined ? {} : {outDir: input.outDir}),
