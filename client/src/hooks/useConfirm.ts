@@ -6,6 +6,10 @@ export type ConfirmControlIds = {
     cancel?: string;
     /** A stable, product-owned operation name exposed on the confirmation controls. */
     operation?: string;
+    /** Optional task-specific title; the default is only a fallback. */
+    title?: string;
+    /** Destructive confirmations use the danger colour instead of the brand accent. */
+    confirmColor?: string;
 };
 
 // Replaces confirmDangerousAction.ts's window.confirm() wrapper with a Mantine confirm modal (see
@@ -21,7 +25,7 @@ export function useConfirm(): (message: string, onConfirm: () => void, onCancel?
         // with anonymous buttons.
         const operation = controlIds?.operation ?? "confirmation";
         modals.openConfirmModal({
-            title: "Please confirm",
+            title: controlIds?.title ?? "Please confirm",
             children: message,
             labels: {confirm: "Confirm", cancel: "Cancel"},
             onConfirm,
@@ -33,6 +37,7 @@ export function useConfirm(): (message: string, onConfirm: () => void, onCancel?
             // lifecycle before it activates exactly one confirmation button.
             confirmProps: {
                 id: controlIds?.confirm ?? `pokie-${operation}-confirm`,
+                color: controlIds?.confirmColor,
                 "data-pokie-confirmation": "confirm",
                 "data-pokie-confirmation-operation": operation,
             },

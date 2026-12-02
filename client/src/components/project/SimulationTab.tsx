@@ -964,7 +964,7 @@ export function SimulationTab({
                             )}
                             <QuickActions>
                                 {outcome.kind === "completed" && (
-                                    <Button data-pokie-lifecycle-artifact="simulation-report" variant="default" onClick={() => {
+                                    <Button data-pokie-lifecycle-artifact="simulation-report" onClick={() => {
                                         if (comparisonVisible) openFullReport();
                                         else toggleFullReport();
                                         setCompareOpened(false);
@@ -978,7 +978,7 @@ export function SimulationTab({
                                     </Button>
                                 )}
                                 {outcome.kind === "completed" && exportReachable && (
-                                    <Button data-pokie-lifecycle-artifact="simulation-report" onClick={() => setActiveStep(3)}>
+                                    <Button data-pokie-lifecycle-artifact="simulation-report" variant="default" onClick={() => setActiveStep(3)}>
                                         Export report
                                     </Button>
                                 )}

@@ -307,8 +307,8 @@ function PaytableSection({section}: {section: GameModelProjection["paytable"]}) 
         );
     }
     return (
-        <Table.ScrollContainer minWidth={360}>
-            <Table>
+        <Table.ScrollContainer minWidth={0}>
+            <Table className="studio-paytable-table">
                 <Table.Thead>
                     <Table.Tr>
                         <Table.Th>Symbol</Table.Th>

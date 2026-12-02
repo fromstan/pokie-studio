@@ -1,7 +1,9 @@
-import {Anchor, List, Text, Title} from "@mantine/core";
+import {Anchor, NavLink, Stack, Text, Title} from "@mantine/core";
+import {useDocumentTitle} from "@mantine/hooks";
 import {useEffect, useMemo, useState} from "react";
 import {Link, useParams} from "react-router-dom";
 import {renderMarkdownToHtml} from "../../domain/markdown";
+import {AppShellLayout} from "../layout/AppShellLayout";
 
 const sources = import.meta.glob("../../../../docs/*.md", {query: "?raw", import: "default"}) as Record<string, () => Promise<string>>;
 
@@ -10,7 +12,7 @@ function slugOf(filePath: string): string {
 }
 
 function titleOf(slug: string): string {
-    if (slug === "README") return "Documentation";
+    if (slug === "README") return "POKIE documentation";
     if (slug === "cli") return "CLI reference";
     if (slug === "getting-started") return "Getting started";
     return slug.replace(/-/g, " ").replace(/^./, (letter) => letter.toUpperCase());
@@ -24,10 +26,21 @@ const DOCUMENTS = Object.entries(sources)
         return left.title.localeCompare(right.title);
     });
 
+// Every document owns its own H1 and often starts with a "back to index" link
+// that duplicates Studio's persistent docs navigation. Keep the page title in
+// the shell and render only the document body, so README-style pages do not
+// show the same heading twice.
+function documentBody(markdown: string): string {
+    return markdown
+        .replace(/^\s*\[[^\]]*\]\([^)]*\)\s*\n+/, "")
+        .replace(/^#\s+.*(?:\r?\n)+/, "");
+}
+
 export function DocsPage() {
     const {doc = "README"} = useParams<{doc: string}>();
     const selected = DOCUMENTS.find((entry) => entry.slug.toLowerCase() === doc.toLowerCase()) ?? DOCUMENTS[0];
     const [source, setSource] = useState<string>();
+    useDocumentTitle(`${selected.title} · POKIE Studio`);
 
     useEffect(() => {
         let current = true;
@@ -44,34 +57,48 @@ export function DocsPage() {
         };
     }, [selected]);
 
-    const html = useMemo(() => (source === undefined ? "" : renderMarkdownToHtml(source)), [source]);
+    const html = useMemo(() => (source === undefined ? "" : renderMarkdownToHtml(documentBody(source))), [source]);
 
     return (
-        <div className="studio-page docs-page">
-            <Text size="sm" mb="xs">
-                <Anchor component={Link} to="/home/design">← Back to Studio</Anchor>
-            </Text>
-            <Title order={2}>POKIE documentation</Title>
-            <Text size="sm" c="dimmed" mb="sm">
-                Bundled with this installation, so it works offline and matches the installed version.
-            </Text>
-            <List size="sm" mb="lg">
-                {DOCUMENTS.map((entry) => (
-                    <List.Item key={entry.slug}>
-                        <Anchor component={Link} to={`/docs/${entry.slug}`} fw={entry.slug === selected.slug ? 600 : undefined}>
-                            {entry.title}
-                        </Anchor>
-                    </List.Item>
-                ))}
-                <List.Item>
-                    <Anchor href="https://github.com/fromstan/pokie-examples" target="_blank" rel="noreferrer">
-                        Example games
+        <AppShellLayout
+            navbar={(
+                <Stack gap="xs">
+                    <Text className="docs-nav-title" fw={700}>Documentation</Text>
+                    <Anchor className="docs-nav-back" component={Link} to="/home/design" size="sm">
+                        ← Back to Studio
                     </Anchor>
-                </List.Item>
-            </List>
-            {source === undefined
-                ? <Text size="sm" c="dimmed">Loading documentation…</Text>
-                : <div className="docs-content" dangerouslySetInnerHTML={{__html: html}} />}
-        </div>
+                    <nav aria-label="Documentation sections">
+                        <Stack gap={2}>
+                            {DOCUMENTS.map((entry) => (
+                                <NavLink
+                                    key={entry.slug}
+                                    component={Link}
+                                    to={`/docs/${entry.slug}`}
+                                    label={entry.title}
+                                    active={entry.slug === selected.slug}
+                                />
+                            ))}
+                            <NavLink
+                                component="a"
+                                href="https://github.com/fromstan/pokie-examples"
+                                target="_blank"
+                                rel="noreferrer"
+                                label="Example games"
+                            />
+                        </Stack>
+                    </nav>
+                </Stack>
+            )}
+        >
+            <div className="studio-page docs-page">
+                <Title order={1}>{selected.title}</Title>
+                <Text size="sm" c="dimmed" mb="md">
+                    Bundled with this installation, so it works offline and matches the installed version.
+                </Text>
+                {source === undefined
+                    ? <Text size="sm" c="dimmed">Loading documentation…</Text>
+                    : <div className="docs-content" dangerouslySetInnerHTML={{__html: html}} />}
+            </div>
+        </AppShellLayout>
     );
 }

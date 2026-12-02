@@ -1611,7 +1611,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
             onHomeClick={returnToProjects}
         >
             <div className="studio-page">
-                <Title id="project-dashboard-heading" order={2}>{describeProjectName(header)}</Title>
+                <Title id="project-dashboard-heading" order={1}>{describeProjectName(header)}</Title>
                 {header.status === "loaded" && (
                     <Text size="sm" c="dimmed">
                         {header.id} · v{header.version} ·{" "}
@@ -1629,7 +1629,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                         {copyPathNotice && <Text size="xs" c="dimmed" aria-live="polite">{copyPathNotice}</Text>}
                     </AdvancedDisclosure>
                 )}
-                <Button variant="default" size="xs" mt="xs" onClick={handleClose} loading={closeGuard.isBlocked()}>
+                <Button variant="subtle" size="xs" mt="xs" onClick={handleClose} loading={closeGuard.isBlocked()}>
                     Close project
                 </Button>
                 {closeError && (

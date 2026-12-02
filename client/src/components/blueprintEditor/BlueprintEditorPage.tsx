@@ -1668,7 +1668,7 @@ export function BlueprintEditorPage({
         <div ref={designRegion} className="studio-design-editor">
             {guided && (
                 <>
-                    <Title id="design-game-heading" order={2}>{savingBackToSource ? "Edit Game Design" : "Design Your Game"}</Title>
+                    <Title id="design-game-heading" order={1}>{savingBackToSource ? "Edit Game Design" : "Design Your Game"}</Title>
                     <Text c="dimmed" size="sm" mb="md">
                         {savingBackToSource
                             ? "You are editing the saved game design. Studio checks it as you work; Save to source file writes back to the same project."
@@ -1679,6 +1679,104 @@ export function BlueprintEditorPage({
                             This is a new design draft. A refresh keeps a recovery copy in this tab; use Projects to
                             reopen a saved game.
                         </Text>
+                    )}
+                    {showStartingPoint && (
+                        <div data-pokie-starting-point>
+                            <StartingPointPanel
+                                onStartLine={() => {
+                                    setStarterModeNotice(undefined);
+                                    setStartingPointDismissed(true);
+                                    window.setTimeout(() => document.querySelector('[data-pokie-primary-action-bar]')?.scrollIntoView({behavior: "smooth", block: "center"}), 50);
+                                }}
+                                onStartLines20={() => {
+                                    setStarterModeNotice("lines20");
+                                    setStartingPointDismissed(true);
+                                    mutateBlueprint((draft) => applyStandardBlueprintTemplate(draft, "lines-5x3-20"));
+                                    window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
+                                }}
+                                onStartWays={() => {
+                                    setStarterModeNotice("ways");
+                                    setStartingPointDismissed(true);
+                                    mutateBlueprint((draft) => {
+                                        // Ways do not read the line table. Remove the dormant authored
+                                        // table here exactly as the 6×5 ways template does, so this
+                                        // standard shape starts without a "paylines ... has no effect"
+                                        // validation warning.
+                                        Reflect.deleteProperty(draft, "paylines");
+                                        draft.winModel = {type: "ways"};
+                                    });
+                                    window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
+                                }}
+                                onStartClusters={() => {
+                                    setStarterModeNotice("clusters");
+                                    setStartingPointDismissed(true);
+                                    mutateBlueprint((draft) => {
+                                        Reflect.deleteProperty(draft, "paylines");
+                                        draft.winModel = {type: "clusters", minimumClusterSize: 5};
+                                    });
+                                    window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
+                                }}
+                                onStartWays6x5={() => {
+                                    setStarterModeNotice("ways6x5");
+                                    setStartingPointDismissed(true);
+                                    mutateBlueprint((draft) => applyStandardBlueprintTemplate(draft, "ways-6x5"));
+                                    window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
+                                }}
+                                onStartClusters6x5={() => {
+                                    setStarterModeNotice("clusters6x5");
+                                    setStartingPointDismissed(true);
+                                    mutateBlueprint((draft) => applyStandardBlueprintTemplate(draft, "clusters-6x5"));
+                                    window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
+                                }}
+                                onImportPar={() => {
+                                    setStartingPointDismissed(true);
+                                    openAdvanced();
+                                    window.setTimeout(() => {
+                                        const panel = document.getElementById("par-sheet-import-export");
+                                        panel?.scrollIntoView({behavior: "smooth", block: "start"});
+                                        // The launcher says "Open PAR import"; put the caret on the path field so
+                                        // the next action is obvious instead of leaving the user to find Browse.
+                                        panel?.querySelector<HTMLInputElement>("input")?.focus({preventScroll: true});
+                                    }, 120);
+                                }}
+                                onOpenProject={() => navigate("/home/projects")}
+                                onMoreStarts={() => {
+                                    setStartingPointDismissed(true);
+                                    openNewDialog();
+                                }}
+                            />
+                        </div>
+                    )}
+                    {starterModeNotice !== undefined && (
+                        <Alert color="yellow" variant="light" title={`${starterModeTitle(starterModeNotice)} starter is a structural demo`} mb="md" data-pokie-starter-mode-notice={starterModeNotice}>
+                            {starterModeNotice === "lines20"
+                                ? "This applies the classic 20-line pattern to the 5×3 starter. It reuses the demo paytable and reel weights, and 20 lines pay many more combinations than the 3-line starter: exact RTP is expected to be far above 100% until you retune the paytable or reel weights. It is a starting point, not a market-ready result."
+                                : `This starter keeps the demo paytable and changes the layout/win model. Ways and clusters can pay far more combinations, so exact RTP will look unusual (often far above 100%) until you retune the paytable or reel weights.`}
+                            {" "}Use <strong>Preview exact math</strong> below and treat this as a starting point, not a balanced game.
+                            {(starterModeNotice === "lines20" || starterModeNotice === "ways") && (
+                                <Group gap="xs" mt="xs" align="center" wrap="wrap">
+                                    <Button
+                                        size="sm"
+                                        variant="filled"
+                                        loading={shapeBalanceNotice.status === "loading"}
+                                        onClick={() => {
+                                            handleBalancePaytable().catch(() => undefined);
+                                        }}
+                                        data-pokie-balance-standard-shape="true"
+                                    >
+                                        Scale to 96% (demo only)
+                                    </Button>
+                                    <Text size="xs" c="dimmed">
+                                        Preview only: scales every paytable payout from exact RTP and applies the result to
+                                        the draft. Hit frequency, volatility and max win can still be demo-level. The save
+                                        action stays disabled until this calculation finishes.
+                                    </Text>
+                                </Group>
+                            )}
+                            <Text size="xs" mt={4}>
+                                <Anchor component="button" type="button" onClick={() => setStarterModeNotice(undefined)}>Dismiss</Anchor>
+                            </Text>
+                        </Alert>
                     )}
                     <div className="studio-create-action-bar" data-pokie-primary-action-bar>
                         <QuickActions>
@@ -1890,104 +1988,6 @@ export function BlueprintEditorPage({
                         </div>
                     )}
 
-                    {showStartingPoint && (
-                        <div data-pokie-starting-point>
-                            <StartingPointPanel
-                                onStartLine={() => {
-                                    setStarterModeNotice(undefined);
-                                    setStartingPointDismissed(true);
-                                    window.setTimeout(() => document.querySelector('[data-pokie-primary-action-bar]')?.scrollIntoView({behavior: "smooth", block: "center"}), 50);
-                                }}
-                                onStartLines20={() => {
-                                    setStarterModeNotice("lines20");
-                                    setStartingPointDismissed(true);
-                                    mutateBlueprint((draft) => applyStandardBlueprintTemplate(draft, "lines-5x3-20"));
-                                    window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
-                                }}
-                                onStartWays={() => {
-                                    setStarterModeNotice("ways");
-                                    setStartingPointDismissed(true);
-                                    mutateBlueprint((draft) => {
-                                        // Ways do not read the line table. Remove the dormant authored
-                                        // table here exactly as the 6×5 ways template does, so this
-                                        // standard shape starts without a "paylines ... has no effect"
-                                        // validation warning.
-                                        Reflect.deleteProperty(draft, "paylines");
-                                        draft.winModel = {type: "ways"};
-                                    });
-                                    window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
-                                }}
-                                onStartClusters={() => {
-                                    setStarterModeNotice("clusters");
-                                    setStartingPointDismissed(true);
-                                    mutateBlueprint((draft) => {
-                                        Reflect.deleteProperty(draft, "paylines");
-                                        draft.winModel = {type: "clusters", minimumClusterSize: 5};
-                                    });
-                                    window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
-                                }}
-                                onStartWays6x5={() => {
-                                    setStarterModeNotice("ways6x5");
-                                    setStartingPointDismissed(true);
-                                    mutateBlueprint((draft) => applyStandardBlueprintTemplate(draft, "ways-6x5"));
-                                    window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
-                                }}
-                                onStartClusters6x5={() => {
-                                    setStarterModeNotice("clusters6x5");
-                                    setStartingPointDismissed(true);
-                                    mutateBlueprint((draft) => applyStandardBlueprintTemplate(draft, "clusters-6x5"));
-                                    window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
-                                }}
-                                onImportPar={() => {
-                                    setStartingPointDismissed(true);
-                                    openAdvanced();
-                                    window.setTimeout(() => {
-                                        const panel = document.getElementById("par-sheet-import-export");
-                                        panel?.scrollIntoView({behavior: "smooth", block: "start"});
-                                        // The launcher says "Open PAR import"; put the caret on the path field so
-                                        // the next action is obvious instead of leaving the user to find Browse.
-                                        panel?.querySelector<HTMLInputElement>("input")?.focus({preventScroll: true});
-                                    }, 120);
-                                }}
-                                onOpenProject={() => navigate("/home/projects")}
-                                onMoreStarts={() => {
-                                    setStartingPointDismissed(true);
-                                    openNewDialog();
-                                }}
-                            />
-                        </div>
-                    )}
-                    {starterModeNotice !== undefined && (
-                        <Alert color="yellow" variant="light" title={`${starterModeTitle(starterModeNotice)} starter is a structural demo`} mb="md" data-pokie-starter-mode-notice={starterModeNotice}>
-                            {starterModeNotice === "lines20"
-                                ? "This applies the classic 20-line pattern to the 5×3 starter. It reuses the demo paytable and reel weights, and 20 lines pay many more combinations than the 3-line starter: exact RTP is expected to be far above 100% until you retune the paytable or reel weights. It is a starting point, not a market-ready result."
-                                : `This starter keeps the demo paytable and changes the layout/win model. Ways and clusters can pay far more combinations, so exact RTP will look unusual (often far above 100%) until you retune the paytable or reel weights.`}
-                            {" "}Use <strong>Preview exact math</strong> below and treat this as a starting point, not a balanced game.
-                            {(starterModeNotice === "lines20" || starterModeNotice === "ways") && (
-                                <Group gap="xs" mt="xs" align="center" wrap="wrap">
-                                    <Button
-                                        size="sm"
-                                        variant="filled"
-                                        loading={shapeBalanceNotice.status === "loading"}
-                                        onClick={() => {
-                                            handleBalancePaytable().catch(() => undefined);
-                                        }}
-                                        data-pokie-balance-standard-shape="true"
-                                    >
-                                        Scale to 96% (demo only)
-                                    </Button>
-                                    <Text size="xs" c="dimmed">
-                                        Preview only: scales every paytable payout from exact RTP and applies the result to
-                                        the draft. Hit frequency, volatility and max win can still be demo-level. The save
-                                        action stays disabled until this calculation finishes.
-                                    </Text>
-                                </Group>
-                            )}
-                            <Text size="xs" mt={4}>
-                                <Anchor component="button" type="button" onClick={() => setStarterModeNotice(undefined)}>Dismiss</Anchor>
-                            </Text>
-                        </Alert>
-                    )}
                     {freeGamesBalanceOffer && (
                         <Alert
                             color="orange"

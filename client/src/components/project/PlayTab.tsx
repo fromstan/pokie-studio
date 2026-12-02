@@ -384,7 +384,8 @@ export function PlayTab({
     const mathPreviewBadge = (
         <Badge
             color="gray"
-            variant="light"
+            variant="outline"
+            tt="none"
             title="The grid, bets and wins are real. Artwork and sound are not part of this local math preview; add PNG symbol art in Game design → Symbols for a more realistic screen, or use a player client for a stakeholder demo."
         >
             Math preview
@@ -429,7 +430,7 @@ export function PlayTab({
                     </Alert>
                 )}
                 {activeSession?.logicalRound && (
-                    <Text size="sm">{describeRoundProgress(activeSession.logicalRound)}</Text>
+                    <Text size="xs" c="dimmed">{describeRoundProgress(activeSession.logicalRound)}</Text>
                 )}
                 {pendingRound && (
                     <Text size="xs" c="dimmed">
@@ -443,12 +444,14 @@ export function PlayTab({
                     {mathPreviewNotice}
                     {modeField}
                     {deliveryField}
-                    <AdvancedDisclosure detail="seed">{seedField}</AdvancedDisclosure>
                     {startingCreditsField}
-                    <Text size="xs" c="dimmed" mb="sm">
-                        A seed is optional. Recorded spins without one can still be audit-replayed; set a seed if you
-                        want a seeded forward replay later.
-                    </Text>
+                    <AdvancedDisclosure detail="seed">
+                        {seedField}
+                        <Text size="xs" c="dimmed" mb="sm">
+                            A seed is optional. Recorded spins without one can still be audit-replayed; set a seed if
+                            you want a seeded forward replay later.
+                        </Text>
+                    </AdvancedDisclosure>
                     <QuickActions>
                         <Button
                             loading={loading}
@@ -577,7 +580,7 @@ export function PlayTab({
                 )}
                 {errorNotice}
                 {activeSession?.logicalRound && (
-                    <Text size="sm">{describeRoundProgress(activeSession.logicalRound)}</Text>
+                    <Text size="xs" c="dimmed">{describeRoundProgress(activeSession.logicalRound)}</Text>
                 )}
                 {pendingRound && (
                     <Text size="xs" c="dimmed">

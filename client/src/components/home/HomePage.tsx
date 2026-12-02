@@ -1,7 +1,7 @@
-import {Alert, Button, Stack, Text, Title} from "@mantine/core";
+import {Alert, Anchor, Button, Stack, Text, Title} from "@mantine/core";
 import {useDocumentTitle} from "@mantine/hooks";
 import {useEffect, useRef, useState, type ReactNode} from "react";
-import {useLocation, useNavigate, useParams} from "react-router-dom";
+import {Link, useLocation, useNavigate, useParams} from "react-router-dom";
 import {BlueprintEditorPage} from "../blueprintEditor/BlueprintEditorPage";
 import {DesignNavigationGuardProvider} from "../../context/DesignNavigationGuardContext";
 import {useDesignNavigationGuard} from "../../hooks/useDesignNavigationGuard";
@@ -331,9 +331,9 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
         >
             <Stack className="studio-page" gap="lg">
                 <Text className="studio-intro" size="sm" c="dimmed">
-                    Design a game, check exact RTP, simulate, play, and export a PAR sheet — no code needed for
-                    those steps. This is a local authoring tool; it does not deploy or certify a game for real-money
-                    use. TypeScript and WASM are technical outputs.
+                    Design slot games, check exact RTP, simulate, play, inspect replays and export a PAR sheet — no
+                    code needed for those steps. POKIE Studio runs locally; it does not deploy or certify a game for
+                    real-money use. TypeScript and WASM are technical outputs.
                 </Text>
                 <div id="home-design-panel" ref={designRef} role="region" aria-labelledby="design-game-heading" tabIndex={-1} style={{display: activeTab === "design" ? undefined : "none"}}>
                     <BlueprintEditorPage
@@ -356,12 +356,13 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
 
                 <div id="home-projects-panel" ref={projectsRef} role="region" aria-labelledby="projects-heading" tabIndex={-1} style={{display: activeTab === "projects" ? undefined : "none"}}>
                     <Stack gap="md">
-                        <Title id="projects-heading" order={2}>Projects</Title>
+                        <Title id="projects-heading" order={1}>Projects</Title>
                         <Text c="dimmed" size="sm">
                             Return to a game you already started, or add a game you made elsewhere. Open a game to play, test, and export it.
                         </Text>
                         <Text c="dimmed" size="sm">
-                            New here? Go to Design a game to begin with a ready-to-edit starter, a blank design, or a generated template.
+                            New here? Go to <Anchor component={Link} to="/home/design">Design a game</Anchor> to begin
+                            with a ready-to-edit starter, a blank design, or a generated template.
                         </Text>
                         <ProjectsPanel
                             registryVersion={projectRegistryVersion}

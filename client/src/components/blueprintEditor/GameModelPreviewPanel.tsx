@@ -91,7 +91,7 @@ export function GameModelPreviewPanel({blueprint, sourcePath, revision}: {bluepr
                 </details>
             )}
             <QuickActions>
-                <Button onClick={() => handlePreview()} loading={state.status === "loading"}>
+                <Button variant="default" onClick={() => handlePreview()} loading={state.status === "loading"}>
                     Review design data
                 </Button>
             </QuickActions>

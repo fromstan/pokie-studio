@@ -331,7 +331,7 @@ export function OverviewSummary({
                         {exact?.freeGames === undefined ? "RTP summary" : "Whole round (incl. free games)"}
                     </Title>
                 </div>
-                <Button size="sm" variant="default" onClick={onOpenSimulation}>
+                <Button size="sm" variant="light" onClick={onOpenSimulation}>
                     Open Simulation
                 </Button>
             </Group>

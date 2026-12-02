@@ -88,6 +88,20 @@ function describeAvailability(entry: StudioProjectRegistryView): string {
 
 const PROJECTS_PER_PAGE = 10;
 
+// The registry is a comparison table, not a forensic log. Keep the current
+// year's date compact enough for one row; the full timestamp remains available
+// on hover/focus through the cell title.
+function formatRegistryTimestamp(value: string | number): string {
+    const date = new Date(value);
+    const sameYear = date.getFullYear() === new Date().getFullYear();
+    const day = date.toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+        ...(sameYear ? {} : {year: "numeric"}),
+    });
+    return `${day}, ${date.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"})}`;
+}
+
 type ProjectTypeFilter = "all" | StudioProjectType;
 type ProjectStatusFilter = "all" | "ok" | "missing" | "unavailable";
 type ProjectSort = "recent" | "name";
@@ -277,7 +291,7 @@ export function ProjectsPanel({
                     // Keep every row visible so the author can retry just this action.
                     setRemoveError(describeProjectActionError("Removing this game", errorMessage(error)));
                 });
-        });
+        }, undefined, {operation: "project-remove", title: "Remove from Projects?", confirmColor: "red"});
     };
 
     const setFilters = (nextSearch: string, nextType: ProjectTypeFilter, nextStatus: ProjectStatusFilter): void => {
@@ -319,6 +333,8 @@ export function ProjectsPanel({
                     })
                     .finally(() => setRemovingSelected(false));
             },
+            undefined,
+            {operation: "project-remove-selected", title: "Remove selected projects?", confirmColor: "red"},
         );
     };
 
@@ -348,6 +364,8 @@ export function ProjectsPanel({
                     .catch((error: unknown) => setBulkRemovalError(describeProjectActionError("Removing missing projects", errorMessage(error))))
                     .finally(() => setRemovingAllMissing(false));
             },
+            undefined,
+            {operation: "project-remove-missing", title: "Remove missing projects?", confirmColor: "red"},
         );
     };
 
@@ -519,7 +537,9 @@ export function ProjectsPanel({
                     {entry.conversionEvidencePath && <Text size="xs" c="dimmed">Conversion evidence: {entry.conversionEvidencePath}</Text>}
                 </Group>
             </Table.Td>
-            <Table.Td data-label="Last opened">{formatTimestamp(entry.lastOpenedAt)}</Table.Td>
+            <Table.Td className="project-registry-date" data-label="Last opened" title={formatTimestamp(entry.lastOpenedAt)}>
+                {formatRegistryTimestamp(entry.lastOpenedAt)}
+            </Table.Td>
             <Table.Td className="project-registry-actions" data-label="Actions">
                 <QuickActions>
                     {entry.status === "ok" && isOpenable(entry) && (
@@ -713,11 +733,11 @@ export function ProjectsPanel({
                                                     />
                                                 )}
                                             </Table.Th>
-                                            <Table.Th style={{width: "30%"}}>Name</Table.Th>
+                                            <Table.Th style={{width: "26%"}}>Name</Table.Th>
                                             <Table.Th>Type</Table.Th>
                                             <Table.Th>Added to Studio</Table.Th>
                                             <Table.Th>Last opened</Table.Th>
-                                            <Table.Th style={{width: "14rem"}}>Actions</Table.Th>
+                                            <Table.Th style={{width: "26rem"}}>Actions</Table.Th>
                                         </Table.Tr>
                                     </Table.Thead>
                                     <Table.Tbody>

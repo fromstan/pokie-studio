@@ -1184,7 +1184,7 @@ export function OptimizationPanel({
                                 the expert JSON policy below.
                             </Alert>
                         ) : (
-                            <Group align="end" grow>
+                            <Group align="end" grow className="studio-target-fields">
                                 <Select
                                     label="Metric"
                                     data={OPTIMIZATION_METRICS.map((option) => ({
@@ -1778,6 +1778,7 @@ export function OptimizationPanel({
                         </Text>
                         <Group>
                             <Button
+                                variant="default"
                                 disabled={supportDisabled}
                                 onClick={() => {
                                     action("support");
