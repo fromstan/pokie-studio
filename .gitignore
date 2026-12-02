@@ -10,4 +10,4 @@ playwright-report
 *.log
 *.tsbuildinfo
 
-docs
+/docs/
