@@ -12,11 +12,13 @@ describe("parseNumericDraft", () => {
         expect(parseNumericDraft("8")).toBe(8);
         expect(parseNumericDraft(" 12.5 ")).toBe(12.5);
         expect(parseNumericDraft("1,000")).toBe(1000);
+        expect(parseNumericDraft("1,000,000")).toBe(1_000_000);
+        expect(parseNumericDraft("1,000e3")).toBe(1_000_000);
         expect(parseNumericDraft("-5")).toBe(-5);
     });
 
-    it("rejects text, empty drafts, hex and non-finite values", () => {
-        for (const input of ["", "   ", "abc", "1e", "1,2,3x", "0x10", "Infinity", "NaN", "1 000"]) {
+    it("rejects text, empty drafts, hex, non-finite values and malformed grouping", () => {
+        for (const input of ["", "   ", "abc", "1e", "1,2,3x", "1,2", "12,34", "1,23", "0x10", "Infinity", "NaN", "1 000"]) {
             expect(parseNumericDraft(input)).toBeUndefined();
         }
     });

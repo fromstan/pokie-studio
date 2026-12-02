@@ -246,6 +246,12 @@ test("documentation pages do not widen a phone viewport", async ({page}) => {
     expect(overflow).toBe(false);
 });
 
+test("the bare documentation route opens the index", async ({page}) => {
+    await page.goto("/#/docs");
+    await expect(page).toHaveURL(/#\/docs\/README$/);
+    await expect(page.getByRole("heading", {name: "POKIE documentation"})).toBeVisible();
+});
+
 test("Design Game previews exact math from the draft without saving a project", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Preview exact math"}).click();
@@ -1633,6 +1639,11 @@ test.describe.serial("managed project labels", () => {
         await expect(runSimulation).toBeDisabled();
         await rounds.fill("1,500,000.5");
         await expect(rounds).toHaveValue("1,500,000.5");
+        await expect(runSimulation).toBeDisabled();
+        // Malformed grouping must not silently become a different whole-number budget.
+        await rounds.fill("1,2");
+        await expect(rounds).toHaveValue("1,2");
+        await expect(page.getByText("Enter a number.").first()).toBeVisible();
         await expect(runSimulation).toBeDisabled();
         await rounds.fill("1000");
         await rounds.blur();
