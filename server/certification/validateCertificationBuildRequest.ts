@@ -44,7 +44,16 @@ export function validateCertificationBuildRequest(input: CertificationBuildReque
         return {modeName: e.modeName, seed: e.seed, sampleCount: e.sampleCount};
     });
 
-    if (input.pack !== undefined) validateCertificationPackInputs(input.pack);
-    if (input.output !== undefined) validateCertificationPackOutput(input.output);
+    if (input.pack !== undefined) {
+        validateCertificationPackInputs(input.pack);
+        const pack = input.pack as CertificationPackInputs;
+        if (pack.modelSource !== undefined) assertStudioPathLength(pack.modelSource, "pack.modelSource");
+        for (const file of [...(pack.reportFiles ?? []), ...(pack.replayFiles ?? [])]) assertStudioPathLength(file, "pack.file");
+    }
+    if (input.output !== undefined) {
+        validateCertificationPackOutput(input.output);
+        const output = input.output as CertificationPackOutput;
+        if (output.templateFile !== undefined) assertStudioPathLength(output.templateFile, "output.templateFile");
+    }
     return {libraryDir: input.libraryDir, outDir: input.outDir, modes, ...(input.pack ? {pack: input.pack as CertificationPackInputs} : {}), ...(input.output ? {output: input.output as CertificationPackOutput} : {})};
 }
