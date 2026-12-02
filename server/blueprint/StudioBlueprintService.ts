@@ -1084,9 +1084,12 @@ export class StudioBlueprintService {
     public previewGameModel(blueprint: unknown, sharedWeightsSampleSeed?: number): GameModelProjection {
         try {
             return buildGameModelProjection(blueprint as GameBlueprint, undefined, {sharedWeightsSampleSeed});
-        } catch (error) {
+        } catch {
+            // A projector failure is an expected incomplete-draft state, not an API diagnostic. Do not
+            // echo a raw JavaScript property-access message such as "Cannot read properties of
+            // undefined (reading 'map')" into every section's user-facing reason.
             return buildGameModelProjection(undefined, {
-                reason: `This draft can't be projected into a game model yet: ${error instanceof Error ? error.message : String(error)}`,
+                reason: "This draft can't be projected into a game model yet. Add or repair the required Blueprint sections and try again.",
             });
         }
     }
