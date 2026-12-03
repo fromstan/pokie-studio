@@ -2845,6 +2845,34 @@ test("a tampered canonical WASM artifact is rejected without registration", asyn
     }
 });
 
+test("a TypeScript package with a missing entry file is not registered", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-missing-entry-"));
+    const pkg = path.join(dir, "missing-entry");
+    fs.mkdirSync(path.join(pkg, "dist"), {recursive: true});
+    fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({
+        name: "missing-entry-package",
+        version: "0.1.0",
+        type: "module",
+        main: "./dist/missing.js",
+        pokie: {entry: "./dist/missing.js"},
+    }, null, 2));
+    try {
+        await page.goto("/#/home/projects");
+        await page.getByLabel("Game location").fill(pkg);
+        await page.getByRole("button", {name: "Check game"}).click();
+        await expect(page.getByText(/Found a Playable game at/)).toBeVisible({timeout: 30_000});
+        await page.getByRole("button", {name: "Add to projects"}).click();
+        await expect(page.getByText(/entry file is missing, run .*npm install && npm run build/)).toBeVisible({timeout: 30_000});
+        await expect(page.getByText(/Added .* to Your projects/)).toHaveCount(0);
+        const registry = await (await request.get("/api/home/projects/registry")).json() as {location: string}[];
+        expect(registry.some((entry) => entry.location === pkg)).toBe(false);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 test("WASM Play rejects starting credits and completes a scenario search", async ({request}) => {
     test.setTimeout(180_000);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-wasm-play-e2e-"));

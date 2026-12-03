@@ -2,9 +2,12 @@ import {Alert, Anchor, Badge, Button, Checkbox, Group, Select, Table, Text, Text
 import {useCallback, useEffect, useRef, useState, type ReactNode} from "react";
 import {useNavigate} from "react-router-dom";
 import {
+    closeProject,
     duplicateProjectRegistryEntry,
+    getContext,
     listProjectRegistry,
     loadBlueprint,
+    openProject,
     previewProjectImport,
     ProjectOpenError,
     ProjectOpenInProgressError,
@@ -502,7 +505,17 @@ export function ProjectsPanel({
         }
         const trimmedName = registerName.trim();
         setImportView({status: "registering", result});
-        registerProjectImport(fetchImpl, result.location, trimmedName.length > 0 ? trimmedName : result.suggestedName)
+        // A package directory can be recognized from package.json while its declared entry file is
+        // still missing (the common "not built yet" state). Opening it before registration gives the
+        // author the real load diagnostic instead of adding a project that cannot be opened.
+        const preflight = result.type === "tsPackage"
+            ? getContext(fetchImpl).then((context) => context.mode === "project"
+                ? undefined
+                : openProject(fetchImpl, result.location)
+                    .then(() => closeProject(fetchImpl, true).then(() => undefined).catch(() => undefined)))
+            : Promise.resolve();
+        preflight
+            .then(() => registerProjectImport(fetchImpl, result.location, trimmedName.length > 0 ? trimmedName : result.suggestedName))
             .then((registration) => {
                 registerGuard.end();
                 if (registration.status === "ok") {
@@ -515,7 +528,12 @@ export function ProjectsPanel({
             })
             .catch((error: unknown) => {
                 registerGuard.end();
-                setImportView({status: "error", message: describeWasmProjectRegistrationError(errorMessage(error))});
+                setImportView({
+                    status: "error",
+                    message: result.type === "tsPackage"
+                        ? "Studio found this package folder, but it could not load as a playable game. If its entry file is missing, run \"npm install && npm run build\" in the package folder, then try again."
+                        : describeWasmProjectRegistrationError(errorMessage(error)),
+                });
             });
     };
 
