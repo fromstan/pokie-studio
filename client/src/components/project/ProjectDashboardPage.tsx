@@ -1601,7 +1601,13 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
             (!simulation.resultCurrent || job.id !== simulation.job?.id)
             ? {...job, result: {...job.result, warnings: [...(job.result.warnings ?? []), "Historical simulation result — not validated against the current saved design. Run a new simulation for current results."]}}
             : job;
-        return <JobCard job={displayedJob} cancellationPending={commonJobs.pendingIds.includes(job.id) || (job.id === simulation.currentJobId && simulation.cancellationRequested)} onCancel={(id) => {
+        // Certification downloads resolve the pack through its completed job record. Dismissing that
+        // record would leave the files on disk but make them impossible to download from Studio, so
+        // keep the record for every completed certification build.
+        const dismissDisabledReason = job.operation === "certification-build" && job.status === "completed"
+            ? "Certification evidence stays in Studio history so its files remain downloadable."
+            : undefined;
+        return <JobCard job={displayedJob} dismissDisabledReason={dismissDisabledReason} cancellationPending={commonJobs.pendingIds.includes(job.id) || (job.id === simulation.currentJobId && simulation.cancellationRequested)} onCancel={(id) => {
             // The workflow's own Cancel asks for confirmation; the retained-job card must not provide
             // a silent second path that discards the same long-running simulation.
             if (id === simulation.currentJobId || job.operation === "simulation") {

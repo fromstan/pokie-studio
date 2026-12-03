@@ -858,6 +858,17 @@ test("a multi-mode certification pack keeps both modes, downloads, and survives 
         const restoredDownload = await restoredDownloadPromise;
         const restoredPack = JSON.parse(fs.readFileSync((await restoredDownload.path())!, "utf8")) as {modes?: {modeName: string}[]};
         expect(restoredPack.modes?.map((mode) => mode.modeName)).toEqual(["base", "ante"]);
+
+        // The server resolves certification downloads through this completed job record. Dismissing
+        // it would leave the pack on disk with no Studio download path, so the card must keep it.
+        const finishedJobs = page.locator("details.studio-finished-jobs");
+        if (await finishedJobs.count() > 0 && !(await finishedJobs.evaluate((element) => (element as HTMLDetailsElement).open))) {
+            await finishedJobs.locator("summary").first().click();
+        }
+        const certificationJob = page.getByRole("region", {name: /Certification build job/}).first();
+        await expect(certificationJob).toBeVisible();
+        await expect(certificationJob.getByRole("button", {name: "Dismiss", exact: true})).toBeDisabled();
+        await expect(certificationJob.getByText(/Certification evidence stays in Studio history/)).toBeVisible();
     } finally {
         await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
         for (const location of [file, bundleRoot]) {
