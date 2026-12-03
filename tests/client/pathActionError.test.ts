@@ -69,6 +69,14 @@ describe("describePathActionError", () => {
         );
     });
 
+    it("turns a malformed JSON file into a syntax-specific message", () => {
+        const raw = 'Could not parse "/tmp/broken.blueprint.json" as JSON: Expected property name or \'}\' in JSON at position 1 (line 1 column 2)';
+        expect(classifyPathActionErrorReason(raw)).toBe("json");
+        expect(describePathActionError("The game design file", raw)).toBe(
+            "The game design file isn't valid JSON. Fix the JSON syntax, then try again.",
+        );
+    });
+
     it("keeps ordinary filesystem failures classified as before", () => {
         expect(classifyPathActionErrorReason("ENOENT: no such file or directory")).toBe("absent");
         expect(classifyPathActionErrorReason("EACCES: permission denied")).toBe("permission");

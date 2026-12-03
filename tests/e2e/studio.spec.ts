@@ -252,6 +252,21 @@ test("the bare documentation route opens the index", async ({page}) => {
     await expect(page.getByRole("heading", {name: "POKIE documentation"})).toBeVisible();
 });
 
+test("loading a malformed game-design file explains the JSON syntax problem", async ({page}) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-broken-design-"));
+    const file = path.join(dir, "broken.blueprint.json");
+    fs.writeFileSync(file, "{bad json");
+    try {
+        await page.goto("/#/home/design");
+        await page.getByText(/Show advanced options/).click();
+        await page.getByLabel("Load from path").fill(file);
+        await page.getByRole("button", {name: "Load", exact: true}).click();
+        await expect(page.getByText("The game design file isn't valid JSON. Fix the JSON syntax, then try again.")).toBeVisible();
+    } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 test("Design Game previews exact math from the draft without saving a project", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Preview exact math"}).click();

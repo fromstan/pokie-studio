@@ -4,7 +4,7 @@
 // StudioFsBrowseService's own `StudioFsBrowseErrorReason` naming so a caller's remediation copy stays
 // consistent with PathInput's own resolved-path hint. `schema` covers the one category browse never
 // produces: a missing/malformed value rejected before any filesystem access is even attempted.
-export type PathActionErrorReason = "network" | "absent" | "permission" | "type" | "schema" | "destination" | "name" | "too-long" | "workbook" | "suffix" | "workbook-suffix" | "outside-project" | "other";
+export type PathActionErrorReason = "network" | "absent" | "permission" | "type" | "schema" | "json" | "destination" | "name" | "too-long" | "workbook" | "suffix" | "workbook-suffix" | "outside-project" | "other";
 
 type PathActionIssue = {status: string; remediation: string};
 
@@ -21,7 +21,10 @@ export function classifyPathActionErrorReason(message: string): PathActionErrorR
     if ((/is a directory, not a file|is a folder, not a file|is a file, not a folder|is not a directory\b|" is a directory\.?$/i).test(message)) {
         return "type";
     }
-    if ((/is required\.|must be a non-empty string|is not valid JSON|unexpected token .*json/i).test(message)) {
+    if ((/could not parse .* as json|unexpected token .* in json|expected property name|unexpected end of json|json at position/i).test(message)) {
+        return "json";
+    }
+    if ((/is required\.|must be a non-empty string|must be a json object|must be an object|is not valid JSON/i).test(message)) {
         return "schema";
     }
     if ((/not a zip archive|not an? (?:valid )?xlsx|invalid (?:xlsx|workbook|worksheet)|could not read .*par sheet|corrupt.*(?:xlsx|workbook)/i).test(message)) {
@@ -57,6 +60,7 @@ const PATH_ACTION_ISSUE_COPY: Record<PathActionErrorReason, (subject: string) =>
         remediation: "Check whether it should be a file or a folder, and try again.",
     }),
     schema: (subject) => ({status: `${subject} is missing or invalid.`, remediation: "Provide a valid value and try again."}),
+    json: (subject) => ({status: `${subject} isn't valid JSON.`, remediation: "Fix the JSON syntax, then try again."}),
     destination: (subject) => ({
         status: `${subject} needs a destination Studio can use.`,
         remediation: "Use a different Game id, or start Studio from a folder with a writable POKIE Projects location, then try again.",
