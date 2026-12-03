@@ -929,7 +929,9 @@ export function ProjectsPanel({
                     <ErrorState
                         message={/\.wasm$/i.test(importView.path.trim())
                             ? `Studio couldn't open "${importView.path}" as a playable WASM game. The artifact may be corrupt or missing its POKIE metadata; rebuild it and try again.`
-                            : `Studio couldn't identify "${importView.path}" as a game it can open. Choose another game folder or game-design file, then try again.`}
+                            : !/\.(?:json|xlsx)$/i.test(importView.path.trim())
+                                ? `Studio couldn't open "${importView.path}" as a game. If this is a POKIE package folder, check that "package.json" has a non-empty "pokie.entry" and run "npm install && npm run build"; otherwise choose a game folder, saved game design, or PAR spreadsheet.`
+                                : `Studio couldn't identify "${importView.path}" as a game it can open. Choose another game folder or game-design file, then try again.`}
                     />
                 )}
                 {importView.status === "registered" && (

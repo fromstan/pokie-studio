@@ -2845,6 +2845,31 @@ test("a tampered canonical WASM artifact is rejected without registration", asyn
     }
 });
 
+test("malformed package metadata is rejected with package-folder guidance", async ({page, request}) => {
+    test.setTimeout(90_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-malformed-packages-"));
+    const malformed = path.join(dir, "malformed-json");
+    const emptyEntry = path.join(dir, "empty-entry");
+    fs.mkdirSync(malformed, {recursive: true});
+    fs.mkdirSync(emptyEntry, {recursive: true});
+    fs.writeFileSync(path.join(malformed, "package.json"), '{"name":"broken","pokie": {');
+    fs.writeFileSync(path.join(emptyEntry, "package.json"), JSON.stringify({name: "empty-entry", version: "0.1.0", pokie: {entry: "   "}}, null, 2));
+    try {
+        for (const pkg of [malformed, emptyEntry]) {
+            await page.goto("/#/home/projects");
+            await page.getByLabel("Game location").fill(pkg);
+            await page.getByRole("button", {name: "Check game"}).click();
+            await expect(page.getByText(/If this is a POKIE package folder, check that "package.json" has a non-empty "pokie.entry"/)).toBeVisible({timeout: 30_000});
+            await expect(page.getByText(/npm install && npm run build/)).toBeVisible();
+            await expect(page.getByRole("button", {name: "Add to projects"})).toHaveCount(0);
+        }
+        const registry = await (await request.get("/api/home/projects/registry")).json() as {location: string}[];
+        expect(registry.some((entry) => entry.location === malformed || entry.location === emptyEntry)).toBe(false);
+    } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 test("a TypeScript package with a missing entry file is not registered", async ({page, request}) => {
     test.setTimeout(120_000);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-missing-entry-"));
