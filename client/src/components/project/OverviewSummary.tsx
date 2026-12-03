@@ -3,7 +3,7 @@ import {useEffect, useRef, useState, type ReactNode} from "react";
 import {getGameModel, getReport, listReports} from "../../api/apiClient";
 import type {StudioSimulationReportListEntry} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
-import {errorMessage} from "../../domain/errorMessage";
+import {errorMessage, isAbortedRequestMessage} from "../../domain/errorMessage";
 import type {ExactMathSummary} from "../../domain/exactMathSummary";
 import type {ProfileMetricValues} from "../../domain/profileTargets";
 import {ProfileTargetsCard} from "./ProfileTargetsCard";
@@ -143,7 +143,7 @@ export function OverviewSummary({
             setState({status: "ready", entry, ...chosen});
         };
         current().catch((failure: unknown) => {
-            if (!controller.signal.aborted && id === requestId.current) {
+            if (!controller.signal.aborted && !isAbortedRequestMessage(failure) && id === requestId.current) {
                 setState({status: "error", message: errorMessage(failure)});
             }
         });
@@ -331,7 +331,7 @@ export function OverviewSummary({
                         {exact?.freeGames === undefined ? "RTP summary" : "Whole round (incl. free games)"}
                     </Title>
                 </div>
-                <Button size="sm" variant="default" onClick={onOpenSimulation}>
+                <Button size="sm" variant="light" onClick={onOpenSimulation}>
                     Open Simulation
                 </Button>
             </Group>

@@ -1,9 +1,11 @@
 import {Alert, Button, Group, List, Modal, NumberInput, Select, Table, Text, Textarea, TextInput} from "@mantine/core";
 import {useEffect, useState} from "react";
+import {useFieldIssueReporter} from "../../context/BlueprintFieldIssuesContext";
 import {asStringList} from "../../domain/asStringList";
 import {duplicatePaytablePayout, removePaytablePayout, replacePaytableRows, setPaytablePayout} from "../../domain/blueprintFormOps";
 import {parsePayoutInput} from "../../domain/paytableInput";
 import {parsePaytablePaste} from "../../domain/paytablePaste";
+import {parseNumericDraft} from "../../domain/numericInput";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
@@ -14,21 +16,28 @@ type PaytableRow = {symbolId: string; matchCount: number; payout: number};
 
 // A payout field must stay editable while the user types, but a blank/text/negative value may never be
 // silently rewritten or committed as 0. A plain text field keeps the exact draft (including a leading
-// minus or an empty value), so parsePayoutInput can reject it visibly on blur instead of Mantine's
-// NumberInput sanitizing the evidence away before validation runs. Valid values commit immediately:
-// the exact-math preview reads the committed draft, so a visible number that is still waiting for blur
-// must never leave an older "exact" result looking current.
-function PayoutInput({label, value, onCommit}: {label: string; value: number; onCommit: (value: number) => void}) {
-    const [draft, setDraft] = useState<number | string>(value);
+// minus or an empty value), so parsePayoutInput can reject it visibly instead of Mantine's NumberInput
+// sanitizing the evidence away before validation runs. The rejected draft stays on screen and keeps
+// the page's Save action blocked until the author corrects it; it is never replaced by a success.
+function PayoutInput({label, value, onCommit, fieldIssueKey}: {label: string; value: number; onCommit: (value: number) => void; fieldIssueKey: string}) {
+    const [draft, setDraft] = useState<string>(String(value));
     const [error, setError] = useState<string>();
     const [warning, setWarning] = useState<string>();
+    const reportFieldIssue = useFieldIssueReporter(fieldIssueKey);
+
+    const showResult = (nextError: string | undefined, nextWarning: string | undefined): void => {
+        setError(nextError);
+        setWarning(nextWarning);
+        reportFieldIssue(nextError);
+    };
 
     useEffect(() => {
-        setDraft(value);
-        setError(undefined);
-        // A committed zero is still a zero: surface the same warning after the parent rerenders with
-        // the new value, rather than letting the value-sync effect erase the just-shown warning.
-        setWarning(value === 0 ? "A zero payout disables this win. Remove the row if you meant to delete it." : undefined);
+        setDraft(String(value));
+        // A parent value change (for example a paytable scale) replaces the draft, so any error that
+        // belonged to the old text must go with it.
+        showResult(undefined, value === 0 ? "A zero payout disables this win. Remove the row if you meant to delete it." : undefined);
+        // showResult is recreated each render; only the committed value should trigger this sync.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [value]);
 
     return (
@@ -40,22 +49,27 @@ function PayoutInput({label, value, onCommit}: {label: string; value: number; on
                 onChange={(event) => {
                     const next = event.currentTarget.value;
                     setDraft(next);
-                    setError(undefined);
-                    setWarning(undefined);
                     const parsed = parsePayoutInput(next, value);
-                    if (parsed.error === undefined) {
-                        setWarning(parsed.warning);
-                        if (parsed.value !== value) {
-                            onCommit(parsed.value);
-                        }
+                    if (parsed.error !== undefined) {
+                        showResult(parsed.error, undefined);
+                        return;
+                    }
+                    showResult(undefined, parsed.warning);
+                    if (parsed.value !== value) {
+                        onCommit(parsed.value);
                     }
                 }}
                 onBlur={() => {
                     const parsed = parsePayoutInput(draft, value);
-                    setDraft(parsed.value);
-                    setError(parsed.error);
-                    setWarning(parsed.warning);
-                    if (parsed.error === undefined && parsed.value !== value) {
+                    if (parsed.error !== undefined) {
+                        // Keep the rejected text visible instead of replacing it with the previous
+                        // number while Save stays enabled: the author must see what was not accepted.
+                        showResult(parsed.error, undefined);
+                        return;
+                    }
+                    setDraft(String(parsed.value));
+                    showResult(undefined, parsed.warning);
+                    if (parsed.value !== value) {
                         onCommit(parsed.value);
                     }
                 }}
@@ -105,9 +119,34 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
     const [newSymbol, setNewSymbol] = useState<string | null>(null);
     const [newMatchCount, setNewMatchCount] = useState<number | string>("");
     const [newPayout, setNewPayout] = useState<number | string>("");
+    const [addPayoutError, setAddPayoutError] = useState<string>();
     const [pasteOpened, setPasteOpened] = useState(false);
     const [pasteText, setPasteText] = useState("");
     const paste = parsePaytablePaste(pasteText, symbols, maxMatchCount);
+
+    const clearAddPayoutError = (): void => setAddPayoutError(undefined);
+    const addPayout = (): void => {
+        const matchCount = parseNumericDraft(String(newMatchCount));
+        const payout = parseNumericDraft(String(newPayout));
+        if (newSymbol === null || newSymbol.length === 0) {
+            setAddPayoutError("Choose a symbol for the new payout.");
+            return;
+        }
+        if (matchCount === undefined || !Number.isInteger(matchCount) || matchCount < 2 || matchCount > maxMatchCount) {
+            setAddPayoutError(`Enter a whole match count between 2 and ${maxMatchCount}.`);
+            return;
+        }
+        if (payout === undefined || payout < 0) {
+            setAddPayoutError("Enter a payout of 0 or more.");
+            return;
+        }
+        if (rows.some((row) => row.symbolId === newSymbol && row.matchCount === matchCount)) {
+            setAddPayoutError(`${newSymbol}, ${matchCount} already has a payout. Edit that row instead.`);
+            return;
+        }
+        setAddPayoutError(undefined);
+        mutate((b) => setPaytablePayout(b, newSymbol, matchCount, payout));
+    };
 
     return (
         <PageSection legend="Paytable">
@@ -130,6 +169,7 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
                                     <PayoutInput
                                         label={`${row.symbolId}, ${row.matchCount} symbols payout`}
                                         value={row.payout}
+                                        fieldIssueKey={`paytable-${row.symbolId}-${row.matchCount}`}
                                         onCommit={(value) => mutate((b) => setPaytablePayout(b, row.symbolId, row.matchCount, value))}
                                     />
                                 </Table.Td>
@@ -146,29 +186,45 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
                 </Table>
             </Table.ScrollContainer>
             <QuickActions>
-                <Select aria-label="Symbol" placeholder="Symbol" data={symbols} value={newSymbol} onChange={setNewSymbol} />
-                <NumberInput aria-label="Match count" placeholder="Match count" min={2} step={1} value={newMatchCount} onChange={setNewMatchCount} />
-                <NumberInput aria-label="Payout" placeholder="Payout" value={newPayout} onChange={setNewPayout} />
-                <Group>
-                    <Button
-                        variant="default"
-                        onClick={() => {
-                            const matchCountText = String(newMatchCount).trim();
-                            const payoutText = String(newPayout).trim();
-                            const matchCount = Number(matchCountText);
-                            const payout = Number(payoutText);
-                            if (newSymbol === null || newSymbol.length === 0
-                                || matchCountText.length === 0 || !Number.isFinite(matchCount) || matchCount < 2
-                                || payoutText.length === 0 || !Number.isFinite(payout) || payout < 0) {
-                                return;
-                            }
-                            mutate((b) => setPaytablePayout(b, newSymbol, matchCount, payout));
-                        }}
-                    >
-                        Add payout
-                    </Button>
-                </Group>
+                <Select
+                    aria-label="Symbol"
+                    placeholder="Symbol"
+                    data={symbols}
+                    value={newSymbol}
+                    onChange={(value) => {
+                        setNewSymbol(value);
+                        clearAddPayoutError();
+                    }}
+                />
+                <NumberInput
+                    aria-label="Match count"
+                    placeholder="Match count"
+                    min={2}
+                    step={1}
+                    value={newMatchCount}
+                    onChange={(value) => {
+                        setNewMatchCount(value);
+                        clearAddPayoutError();
+                    }}
+                />
+                <NumberInput
+                    aria-label="Payout"
+                    placeholder="Payout"
+                    value={newPayout}
+                    onChange={(value) => {
+                        setNewPayout(value);
+                        clearAddPayoutError();
+                    }}
+                />
+                <Button variant="default" onClick={addPayout}>
+                    Add payout
+                </Button>
             </QuickActions>
+            {addPayoutError !== undefined && (
+                <Alert color="red" variant="light" mt="xs" role="alert" data-pokie-paytable-add-error="true">
+                    {addPayoutError}
+                </Alert>
+            )}
             <QuickActions>
                 <Button variant="default" onClick={() => setPasteOpened(true)}>
                     Paste from spreadsheet

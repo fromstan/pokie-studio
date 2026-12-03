@@ -363,22 +363,174 @@ test("a free-games design can be scaled to a whole-round target and saved as a s
     await expect(saveDialog).toContainText("The original is unchanged");
 });
 
-test("a cleared or non-numeric bet draft is rejected by restoring the committed value", async ({page}) => {
+test("a non-numeric bet draft stays visible, explains itself, and blocks saving until fixed", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
     await page.getByRole("tab", {name: /Bets/}).click();
     const bet = page.getByRole("textbox", {name: "Bet 1", exact: true});
+    const create = page.getByRole("button", {name: /^(Create game design|Checking design…)$/});
     await expect(bet).toHaveValue("1");
 
-    // Number("") is 0, so this used to commit a real zero bet and invalidate the design even though
-    // the author never typed a number. The old value must return and the draft must stay saveable.
+    // The old behavior restored the committed value but still let Save succeed, so the author never
+    // saw that their edit had been discarded. Keep the exact draft visible and block Save instead.
     await bet.fill("abc");
     await bet.blur();
-    await expect(bet).toHaveValue("1");
+    await expect(bet).toHaveValue("abc");
+    await expect(bet).toHaveAttribute("data-error", "true");
+    await expect(page.locator("[data-pokie-field-issues]")).toBeVisible();
+    await expect(create).toBeDisabled();
+
     await bet.fill("");
     await bet.blur();
+    await expect(bet).toHaveValue("");
+    await expect(page.locator("[data-pokie-field-issues]")).toBeVisible();
+    await expect(create).toBeDisabled();
+
+    await bet.fill("-5");
+    await bet.blur();
+    await expect(bet).toHaveValue("-5");
+    await expect(page.getByText("Enter a bet amount greater than 0.").first()).toBeVisible();
+    await expect(create).toBeDisabled();
+
+    await bet.fill("0");
+    await bet.blur();
+    await expect(bet).toHaveValue("0");
+    await expect(page.getByText("Enter a bet amount greater than 0.").first()).toBeVisible();
+    await expect(create).toBeDisabled();
+
+    await bet.fill("1");
+    await bet.blur();
     await expect(bet).toHaveValue("1");
+    await expect(page.locator("[data-pokie-field-issues]")).toHaveCount(0);
     await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 60_000});
+});
+
+test("adding a duplicate available bet explains itself instead of creating a second level", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("tab", {name: /Bets/}).click();
+    const betInputs = page.getByLabel(/^Bet \d+$/);
+    const newBet = page.getByLabel("New bet amount");
+    const add = page.getByRole("button", {name: "Add bet", exact: true});
+    await expect(betInputs).toHaveCount(3);
+
+    await newBet.fill("1");
+    await add.click();
+    await expect(page.getByText("1 is already an available bet. Edit that level instead.")).toBeVisible();
+    await expect(betInputs).toHaveCount(3);
+
+    await newBet.fill("10");
+    await add.click();
+    await expect(betInputs).toHaveCount(4);
+    await expect(page.getByLabel("Bet 4", {exact: true})).toHaveValue("10");
+});
+
+test("a negative max-win cap stays visible, explains itself, and blocks saving", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    const maxWin = page.getByLabel("Max win cap");
+    const create = page.getByRole("button", {name: /^(Create game design|Checking design…)$/});
+    await expect(maxWin).toHaveValue("");
+
+    await maxWin.fill("-5");
+    await maxWin.blur();
+    await expect(maxWin).toHaveValue("-5");
+    await expect(page.getByText("Enter a max win cap greater than 0.").first()).toBeVisible();
+    await expect(page.locator("[data-pokie-field-issues]")).toBeVisible();
+    await expect(create).toBeDisabled();
+
+    await maxWin.fill("10");
+    await maxWin.blur();
+    await expect(maxWin).toHaveValue("10");
+    await expect(page.locator("[data-pokie-field-issues]")).toHaveCount(0);
+    await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 60_000});
+});
+
+test("a non-numeric payout draft stays visible, explains itself, and blocks saving", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("tab", {name: /Paytable/}).click();
+    const payout = page.getByRole("textbox", {name: "A, 3 symbols payout"});
+    const create = page.getByRole("button", {name: /^(Create game design|Checking design…)$/});
+    await expect(payout).toHaveValue("8");
+
+    await payout.fill("abc");
+    await payout.blur();
+    await expect(payout).toHaveValue("abc");
+    await expect(page.getByText("Payout must be a number.").first()).toBeVisible();
+    await expect(page.locator("[data-pokie-field-issues]")).toBeVisible();
+    await expect(create).toBeDisabled();
+
+    await payout.fill("8");
+    await payout.blur();
+    await expect(payout).toHaveValue("8");
+    await expect(page.locator("[data-pokie-field-issues]")).toHaveCount(0);
+    await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 60_000});
+});
+
+test("adding an impossible or duplicate paytable row explains itself without changing the table", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("tab", {name: /Paytable/}).click();
+    const payouts = page.getByRole("textbox", {name: /symbols payout$/});
+    const matchCount = page.getByLabel("Match count");
+    const payout = page.getByLabel("Payout", {exact: true});
+    const add = page.getByRole("button", {name: "Add payout"});
+    const error = page.locator("[data-pokie-paytable-add-error='true']");
+    await expect(payouts).toHaveCount(12);
+
+    await page.getByRole("combobox", {name: "Symbol"}).click();
+    await page.getByRole("option", {name: "A", exact: true}).click();
+
+    // A fractional or out-of-range match count used to be added as an invalid row, leaving the author
+    // to discover the problem only after validation had already blocked saving.
+    await matchCount.fill("3.5");
+    await payout.fill("5");
+    await add.click();
+    await expect(error).toContainText("Enter a whole match count between 2 and 5.");
+    await expect(payouts).toHaveCount(12);
+    await matchCount.fill("99");
+    await add.click();
+    await expect(error).toContainText("Enter a whole match count between 2 and 5.");
+    await expect(payouts).toHaveCount(12);
+
+    // The same symbol/match pair must not silently replace an existing payout.
+    await matchCount.fill("3");
+    await add.click();
+    await expect(error).toContainText("A, 3 already has a payout. Edit that row instead.");
+    await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveValue("8");
+    await expect(payouts).toHaveCount(12);
+
+    await payout.fill("abc");
+    await add.click();
+    await expect(error).toContainText("Enter a payout of 0 or more.");
+    await expect(payouts).toHaveCount(12);
+
+    await page.getByRole("combobox", {name: "Symbol"}).click();
+    await page.getByRole("option", {name: "K", exact: true}).click();
+    await matchCount.fill("2");
+    await payout.fill("0.5");
+    await add.click();
+    await expect(error).toHaveCount(0);
+    await expect(payouts).toHaveCount(13);
+    await expect(page.getByRole("textbox", {name: "K, 2 symbols payout"})).toHaveValue("0.5");
+});
+
+test("a relative build output path previews the same destination the path hint reports", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: /advanced options/}).click();
+    const outDir = page.getByRole("textbox", {name: "Output directory (optional)"});
+    await outDir.fill("qa-relative-path-check");
+    const hint = page.getByText(/^Resolves to: /);
+    await expect(hint).toBeVisible({timeout: 30_000});
+    const hintDestination = (await hint.textContent())!.replace(/^Resolves to: /, "");
+
+    await page.getByRole("button", {name: "Build Preview"}).click();
+    const previewDestination = page.getByText(/^Destination: /);
+    await expect(previewDestination).toBeVisible({timeout: 60_000});
+    const destination = (await previewDestination.textContent())!
+        .replace(/^Destination: /, "")
+        .replace(/ \((?:new or empty directory|new directory|existing empty directory|unavailable)\)$/, "");
+    expect(destination).toBe(hintDestination);
 });
 
 test("Undo edit restores the previous paytable value and Redo puts it back", async ({page}) => {
@@ -657,7 +809,7 @@ test("a Play session can start with preview credits", async ({page}) => {
     await expect(page.getByText("8000.00", {exact: true})).toBeVisible({timeout: 30_000});
 });
 
-test("a bet above the session's credits is blocked with an actionable message, not a generic retry", async ({page}) => {
+test("a bet above the session's credits is disabled with an actionable message", async ({page}) => {
     test.setTimeout(180_000);
     const id = `credits-short-${Date.now()}`;
     await page.goto("/#/home/design");
@@ -673,22 +825,15 @@ test("a bet above the session's credits is blocked with an actionable message, n
     await expect(page.getByRole("button", {name: "Select bet 5"})).toBeVisible({timeout: 30_000});
     await page.getByRole("button", {name: "Select bet 5"}).click();
     const spin = page.getByRole("button", {name: "Spin", exact: true});
-    await expect(spin).toBeEnabled();
-    await spin.click();
-
-    // The server is the authority on canPlayNextGame(): a balance below the bet is not enough to
-    // pre-emptively disable Spin, because custom sessions may still allow a free/bonus round. The
-    // blocked response must nevertheless explain the bet/credits fix instead of the old generic
-    // "try again" copy (readPlaySpinResult used to turn the "blocked" code into a session error).
-    const blocked = page.getByRole("alert").filter({hasText: /blocked by the game/i});
-    await expect(blocked).toBeVisible({timeout: 30_000});
-    await expect(blocked).toContainText(/Check the selected bet, bet mode and remaining credits/);
-    await expect(page.getByText(/couldn't be completed/i)).toHaveCount(0);
-    await blocked.getByText("Technical details", {exact: true}).click();
-    await expect(blocked).toContainText(/cannot play the next round/i);
+    await expect(spin).toBeDisabled();
+    const notice = page.locator('[data-pokie-insufficient-credits="spin"]');
+    await expect(notice).toContainText(/Not enough Play credits for this spin/);
+    await expect(notice).toContainText(/selected bet is 5\.00/);
+    await expect(notice).toContainText(/session has 2\.00/);
 
     // The refusal belongs to this bet, not the session: a lower available bet must still play.
     await page.getByRole("button", {name: "Select bet 1"}).click();
+    await expect(spin).toBeEnabled();
     await spin.click();
     await expect(page.getByText(/This paid round is complete/).first()).toBeVisible({timeout: 30_000});
 });

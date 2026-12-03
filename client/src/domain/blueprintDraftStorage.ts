@@ -61,6 +61,30 @@ export function clearPersistedProjectBlueprintDraft(projectRoot: string): void {
     clearDraft(projectDraftKey(projectRoot));
 }
 
+/**
+ * Move an unsaved saved-project edit draft when Projects relocates the project. Retire the old
+ * writer generation first so a queued write cannot recreate the old path after the move.
+ */
+export function migratePersistedProjectBlueprintDraft(
+    fromRoot: string,
+    toRoot: string,
+    storage: Pick<Storage, "getItem" | "setItem" | "removeItem">,
+): void {
+    if (fromRoot === toRoot) return;
+    projectDraftGenerations.set(fromRoot, (projectDraftGenerations.get(fromRoot) ?? 0) + 1);
+    try {
+        const fromKey = projectDraftKey(fromRoot);
+        const toKey = projectDraftKey(toRoot);
+        const raw = storage.getItem(fromKey);
+        if (raw !== null && storage.getItem(toKey) === null) {
+            storage.setItem(toKey, raw);
+        }
+        storage.removeItem(fromKey);
+    } catch {
+        // Blocked storage must not turn a successful project relocation into a failure.
+    }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
     return value !== null && typeof value === "object" && !Array.isArray(value);
 }

@@ -3,16 +3,21 @@ import {useDisclosure} from "@mantine/hooks";
 import {IconAlertTriangle, IconCircleCheck} from "@tabler/icons-react";
 import {useEffect, useRef, useState, type ReactNode} from "react";
 import {browseFilesystem, downloadCertificationPack, buildCertificationPack, validateCertificationSourceBundle, type CertificationBuildModeInput} from "../../api/apiClient";
+import type {StudioJobView} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {errorMessage} from "../../domain/errorMessage";
 import {
+    certificationSourceIsProjectRoot,
+    defaultCertificationOutputDirectory,
     describeCertificationBuildResult,
     describeCertificationOutcome,
     describeCertificationProvenanceSummary,
     describeCertificationSourceValidateResult,
+    describeCompletedCertificationBuild,
     type CertificationBuildRequestView,
     type CertificationOutcome,
     type CertificationSourceValidateRequestView,
+    type RestoredCertificationBuild,
 } from "../../domain/interpret/Certification";
 import {describePathActionError} from "../../domain/pathActionError";
 import {useDoubleSubmitGuard} from "../../hooks/useDoubleSubmitGuard";
@@ -160,7 +165,7 @@ function modeFieldWarnings(mode: ModeFields): {modeName?: string; seed?: string;
 // in this UI. Same lifecycle discipline as every other Studio Stepper here: a monotonic requestId ref
 // per async action, a double-submit guard, and an invalidate*() helper that resets state and cascades to
 // downstream steps whenever an upstream input changes.
-export function CertificationTab({projectRoot, recoveryRequest}: {projectRoot?: string; recoveryRequest?: Readonly<Record<string, unknown>>} = {}) {
+export function CertificationTab({projectRoot, recoveryRequest, completedBuild}: {projectRoot?: string; recoveryRequest?: Readonly<Record<string, unknown>>; completedBuild?: StudioJobView} = {}) {
     const fetchImpl = useStudioApi();
     const [activeStep, setActiveStep] = useState(0);
 
@@ -173,7 +178,10 @@ export function CertificationTab({projectRoot, recoveryRequest}: {projectRoot?: 
 
     // ---- Select/configure ----
     const [libraryDir, setBundleDir] = useState(() => persistedFields?.libraryDir ?? "");
-    const [outDir, setOutDir] = useState(() => persistedFields?.outDir ?? "certification");
+    const [outDir, setOutDir] = useState(() => {
+        const saved = persistedFields?.outDir ?? "certification";
+        return defaultCertificationOutputDirectory(persistedFields?.libraryDir ?? "", saved, projectRoot) ?? saved;
+    });
     const [modes, setModes] = useState<ModeFields[]>(() => persistedFields?.modes ?? [EMPTY_MODE]);
     const [packFields, setPackFields] = useState<PackFields>(() => persistedFields?.packFields ?? EMPTY_PACK_FIELDS);
     const [downloadError, setDownloadError] = useState("");
@@ -282,8 +290,10 @@ export function CertificationTab({projectRoot, recoveryRequest}: {projectRoot?: 
     }
 
     function handleBundleDirChange(value: string): void {
+        const nextOutDir = defaultCertificationOutputDirectory(value, outDir, projectRoot) ?? outDir;
         setBundleDir(value);
-        savePersistedCertificationFields(projectRoot, {libraryDir: value, outDir, modes, packFields});
+        if (nextOutDir !== outDir) setOutDir(nextOutDir);
+        savePersistedCertificationFields(projectRoot, {libraryDir: value, outDir: nextOutDir, modes, packFields});
         if (validateView.status !== "idle") {
             invalidateValidate();
         }
@@ -303,6 +313,19 @@ export function CertificationTab({projectRoot, recoveryRequest}: {projectRoot?: 
         if (buildView.status !== "idle") {
             invalidateBuild();
         }
+    }
+
+    function restoreCompletedBuild(pack: RestoredCertificationBuild): void {
+        setBundleDir(pack.libraryDir);
+        setOutDir(pack.outDir);
+        setModes(pack.modes.length > 0 ? pack.modes : [{...EMPTY_MODE}]);
+        setValidateView({status: "idle"});
+        setValidateOutdated(false);
+        setBuildOutdated(false);
+        setDownloadError("");
+        setBuildView(pack.build);
+        setActiveStep(3);
+        savePersistedCertificationFields(projectRoot, {libraryDir: pack.libraryDir, outDir: pack.outDir, modes: pack.modes, packFields});
     }
 
     // Resets Select/configure back to its untouched defaults and forgets this project's saved session
@@ -404,6 +427,9 @@ export function CertificationTab({projectRoot, recoveryRequest}: {projectRoot?: 
     const validateOutcome = validateView.status === "ok" ? describeCertificationOutcome(validateView) : undefined;
     const buildReachable = validateOutcome !== undefined && validateOutcome !== "invalid";
     const buildResult = buildView.status === "ok" ? buildView : undefined;
+    const restorablePack = buildView.status === "ok" || buildView.status === "loading"
+        ? undefined
+        : describeCompletedCertificationBuild(completedBuild);
     let buildOutcome: CertificationOutcome | undefined;
     if (buildView.status === "ok") {
         buildOutcome = describeCertificationOutcome({errors: [], warnings: buildView.warnings});
@@ -538,6 +564,11 @@ export function CertificationTab({projectRoot, recoveryRequest}: {projectRoot?: 
                     onPathSelected={handleOutDirChange}
                     mb="sm"
                 />
+                {certificationSourceIsProjectRoot(libraryDir, projectRoot) && (
+                    <Text size="xs" c="dimmed" mb="sm">
+                        This source is the project root, so the pack is written outside it to keep the source and output separate.
+                    </Text>
+                )}
                 {hasIncompleteModeRow && (
                     <WarningState message="One or more mode rows on Select/configure are incomplete. Fill in mode name, seed, and a positive sample count, or remove the row, before building." />
                 )}
@@ -616,6 +647,16 @@ export function CertificationTab({projectRoot, recoveryRequest}: {projectRoot?: 
 
             {activeStep === 0 && (
                 <div data-pokie-lifecycle-form="certification">
+                    {restorablePack !== undefined && (
+                        <Alert color="blue" variant="light" title="Saved certification pack found" mb="sm" data-pokie-certification-restored="true">
+                            <Text size="sm" mb="xs">
+                                A completed pack with {restorablePack.build.index.modes.length} mode{restorablePack.build.index.modes.length === 1 ? "" : "s"} is still available at {restorablePack.outDir}.
+                            </Text>
+                            <Button size="xs" variant="default" onClick={() => restoreCompletedBuild(restorablePack)}>
+                                Inspect saved pack
+                            </Button>
+                        </Alert>
+                    )}
                     <Text size="xs" c="dimmed" mb="sm">
                         Select/configure is saved automatically to this browser tab&apos;s session storage as you
                         type -- it survives switching tabs and reloading the page, but is lost once this tab
@@ -641,6 +682,7 @@ export function CertificationTab({projectRoot, recoveryRequest}: {projectRoot?: 
                     <PathInput
                         label="Source outcome table directory"
                         placeholder="./outcomes/bundle"
+                        description="The source outcome table must be inside the open project."
                         kind="directory"
                         browseTitle="Browse for a source outcome table directory"
                         browseId="certification-bundle-dir"

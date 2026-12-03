@@ -1,3 +1,4 @@
+import {isAbortedRequestMessage} from "../../domain/errorMessage";
 import {JobObservationNotice} from "../common/JobObservationNotice";
 import {OptimizationPreview} from "./OptimizationPreview";
 import {AdvancedDisclosure} from "../common/AdvancedDisclosure";
@@ -561,7 +562,7 @@ export function OptimizationPanel({
                 }
             })
             .catch((failure: unknown) => {
-                if (read.signal.aborted) return;
+                if (read.signal.aborted || isAbortedRequestMessage(failure)) return;
                 setModelLoading(false);
                 setModelError(failure instanceof Error ? failure.message : String(failure));
             });
@@ -1184,7 +1185,7 @@ export function OptimizationPanel({
                                 the expert JSON policy below.
                             </Alert>
                         ) : (
-                            <Group align="end" grow>
+                            <Group align="end" grow className="studio-target-fields">
                                 <Select
                                     label="Metric"
                                     data={OPTIMIZATION_METRICS.map((option) => ({
@@ -1778,6 +1779,7 @@ export function OptimizationPanel({
                         </Text>
                         <Group>
                             <Button
+                                variant="default"
                                 disabled={supportDisabled}
                                 onClick={() => {
                                     action("support");

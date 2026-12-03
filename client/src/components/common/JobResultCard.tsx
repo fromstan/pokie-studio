@@ -53,7 +53,7 @@ function terminalPresentation(status: Exclude<StudioJobView["status"], "queued" 
     return {color: "red", label: "Failed", fallback: "This operation failed before it could complete."};
 }
 
-export function JobResultCard({job, onRecover, onRecoveryAction, onDismiss, onOpenOutput, onRevealOutput, onInspectOutput, outputActionsUnavailableReason, actionsDisabledReason}: {
+export function JobResultCard({job, onRecover, onRecoveryAction, onDismiss, onOpenOutput, onRevealOutput, onInspectOutput, outputActionsUnavailableReason, actionsDisabledReason, dismissDisabledReason}: {
     job: StudioJobView;
     onRecover?: (id: string) => void;
     onRecoveryAction?: (job: StudioJobView) => void;
@@ -65,6 +65,8 @@ export function JobResultCard({job, onRecover, onRecoveryAction, onDismiss, onOp
     outputActionsUnavailableReason?: string;
     /** Retain historical controls while their owning workflow is busy. */
     actionsDisabledReason?: string;
+    /** Explain why a finished job must stay in history for its outputs to remain reachable. */
+    dismissDisabledReason?: string;
 }) {
     if (job.status === "queued" || job.status === "running" || job.status === "cancelling") return null;
     const presentation = terminalPresentation(job.status);
@@ -156,12 +158,13 @@ export function JobResultCard({job, onRecover, onRecoveryAction, onDismiss, onOp
                             size="xs"
                             variant="subtle"
                             color="gray"
-                            disabled={actionsDisabledReason !== undefined}
-                            title="Remove this finished job from Studio history. Files and build outputs are not deleted."
+                            disabled={actionsDisabledReason !== undefined || dismissDisabledReason !== undefined}
+                            title={dismissDisabledReason ?? "Remove this finished job from Studio history. Files and build outputs are not deleted."}
                             onClick={() => onDismiss(job.id)}
                         >
                             Dismiss
                         </Button>
+                        {dismissDisabledReason !== undefined && <Text size="xs" c="dimmed" data-job-detail>{dismissDisabledReason}</Text>}
                     </Group>
                 )}
                 <details className="studio-job-receipt" key={job.id}>

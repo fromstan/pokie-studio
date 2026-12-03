@@ -25,10 +25,12 @@ import {
 import type {ReportListView} from "../../domain/interpret/Reports";
 import {describeRuntimeScreen, type RecentSpinsListView} from "../../domain/interpret/Runtime";
 import {formatCount} from "../../domain/formatCount";
+import {getReplayRoundError, MAX_STUDIO_REPLAY_ROUND} from "../../domain/replayRounds";
 import {describeReplayActionError} from "../../domain/replayActionError";
 import {useConfirm} from "../../hooks/useConfirm";
 import {AdvancedDisclosure} from "../common/AdvancedDisclosure";
 import {BoundedListPager} from "../common/BoundedListPager";
+import {BufferedNumberInput} from "../common/BufferedNumberInput";
 import {CodeBlock} from "../common/CodeBlock";
 import {EmptyState} from "../common/EmptyState";
 import {ErrorState} from "../common/ErrorState";
@@ -257,6 +259,10 @@ export function ReplayTab({
     const isPhoneWidth = useMediaQuery("(max-width: 48em)");
     const form = useForm<FindFormValues>({mode: "uncontrolled", initialValues: {round: 1, seed: ""}});
     const formRef = useRef(form);
+    // The round field keeps its exact draft while the author corrects it; the form itself only ever
+    // holds a valid whole-number round. Loading a target must not fall back to the last valid value
+    // while the screen still shows a rejected one.
+    const [roundDraftError, setRoundDraftError] = useState<string>();
     useEffect(() => {
         formRef.current = form;
     }, [form]);
@@ -567,6 +573,11 @@ export function ReplayTab({
     // keyboard users, but give its rendered button the same direct owner so
     // a real pointer activation never has to submit the surrounding form.
     function loadSeedRound(values: FindFormValues = form.getValues()): void {
+        const error = roundDraftError ?? getReplayRoundError(values.round);
+        if (error !== null) {
+            setRoundDraftError(error);
+            return;
+        }
         loadTarget(values.round, values.seed.trim() || undefined, selectedMode ?? undefined);
     }
 
@@ -621,7 +632,9 @@ export function ReplayTab({
         ? "Audit verified -- the recorded operation reproduced. Optional evidence such as a session snapshot or RNG/reel-stop trace may be missing; the comparison lists what was actually checked."
         : `Executable prefix verified -- logical operation remains ${result.auditCompletion ?? "incomplete"}.`;
     else if (result?.auditStatus === "seed-forward" || result?.auditStatus === "legacy-best-effort") {
-        runReproducibilityLabel = "Seed-forward replay -- the draw sequence is reproduced, but complete executable audit evidence is unavailable.";
+        runReproducibilityLabel = result.seed === null
+            ? "Fresh forward replay -- no seed was recorded, so this exact round can be inspected but not reproduced later."
+            : "Seed-forward replay -- the draw sequence is reproduced, but complete executable audit evidence is unavailable.";
     } else if (findMethod === "artifact" && comparison) runReproducibilityLabel = COMPARISON_STATUS_LABEL[comparison.status];
     // Export is an action, not a page: always visible (disabled until there's something to export)
     // rather than gated behind navigating anywhere. Ready exactly once the *currently loaded* source
@@ -712,16 +725,23 @@ export function ReplayTab({
                             game session (game.createSession()) and plays it forward through round 1, 2, ... up to
                             this number -- it never seeks into or looks up an existing session's history, so the
                             label/description here say so plainly rather than reading like a round lookup. */}
-                        <NumberInput
+                        <BufferedNumberInput
                             id="replay-target-round"
                             label="Target round number in a new replay session"
-                            description="Reproducing plays a brand-new session forward from round 1 up to this round -- it doesn't look up an existing recorded round."
-                            min={1}
-                            step={1}
+                            description={`Reproducing plays a brand-new session forward from round 1 up to this round -- it doesn't look up an existing recorded round. Range 1–${MAX_STUDIO_REPLAY_ROUND.toLocaleString("en-US")}. Whole numbers only. Scientific notation is accepted (1e3 = 1,000).`}
                             required
                             data-pokie-lifecycle-field="replay-round"
-                            {...form.getInputProps("round")}
-                            key={form.key("round")}
+                            value={form.getValues().round}
+                            commitOnChange
+                            rejectBehavior="keep"
+                            onValidityChange={setRoundDraftError}
+                            validate={(value) => getReplayRoundError(value) ?? undefined}
+                            formatCommitted={(value) => value.toLocaleString("en-US")}
+                            onCommit={(value) => {
+                                if (formRef.current.getValues().round !== value) {
+                                    formRef.current.setFieldValue("round", value);
+                                }
+                            }}
                         />
                         <TextInput label="Seed (optional)" {...form.getInputProps("seed")} key={form.key("seed")} />
                         <Button
@@ -732,6 +752,8 @@ export function ReplayTab({
                             // Load with Run beneath that same pointer, whose
                             // release would invoke Run and skip review.
                             onClick={() => loadSeedRound()}
+                            disabled={roundDraftError !== undefined}
+                            title={roundDraftError}
                             data-pokie-lifecycle="precondition"
                             data-pokie-lifecycle-operation="replay-target"
                         >
@@ -1529,7 +1551,7 @@ export function ReplayTab({
                     {(findMethod === "seedRound" || findMethod === "simulation") && target && (
                         <div>
                             <Text size="sm" mb={4}>
-                                Replay target round {target.round}, seed {target.seed ?? "(none)"}
+                                Replay target round {target.round.toLocaleString("en-US")}, seed {target.seed ?? "(none)"}
                                 {target.modeName ? `, mode "${target.modeName}"` : ""}.
                             </Text>
                             {/* The pre-run summary: honest about what Reproduce below actually does (confirmed
@@ -1537,7 +1559,7 @@ export function ReplayTab({
                                 forward from round 1 through the target round. Never a lookup of any existing
                                 session/round, even when the seed matches one that was recorded before. */}
                             <Text size="sm" c="dimmed" mb="sm">
-                                Reproducing will create a new replay session and play it forward from round 1 through round {target.round}, using {target.seed ? `seed "${target.seed}"` : "a freshly generated seed"}, to reach round {target.round}.
+                                Reproducing will create a new replay session and play it forward from round 1 through round {target.round.toLocaleString("en-US")}, {target.seed ? `using seed "${target.seed}"` : "without a supplied seed -- this is a fresh forward replay, not a deterministic reproduction"}, to reach round {target.round.toLocaleString("en-US")}.
                             </Text>
                         </div>
                     )}
@@ -1805,6 +1827,13 @@ export function ReplayTab({
                                         <Text size="sm" style={{overflowWrap: "anywhere"}}>
                                             {describeReplayEntryLabel(entry)}
                                         </Text>
+                                        <Anchor
+                                            href={buildReplayDownloadUrl(entry.id)}
+                                            download
+                                            aria-label={`Download replay JSON for record ${entry.id}`}
+                                        >
+                                            Download replay JSON
+                                        </Anchor>
                                         <Anchor
                                             component="button"
                                             type="button"

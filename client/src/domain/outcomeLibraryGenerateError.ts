@@ -34,6 +34,14 @@ const GENERATION_ERROR_FALLBACK: GenerationErrorCopy = {
     remediation: "Check the settings above and try again. If it continues, reopen the project and retry.",
 };
 
+const CROSS_MODE_PROVENANCE_ERROR_CODE = "outcome-library-folder-cross-mode-provenance-mismatch";
+
+type GenerationValidationIssue = {
+    readonly code?: string;
+    readonly message: string;
+    readonly details?: Record<string, unknown>;
+};
+
 export function describeOutcomeLibraryGenerationErrorExplanation(code: string): string {
     const {status, remediation} = GENERATION_ERROR_COPY[code] ?? GENERATION_ERROR_FALLBACK;
     return `${status} ${remediation}`;
@@ -47,14 +55,22 @@ export function describeOutcomeLibraryGenerationErrorExplanation(code: string): 
 export function describeOutcomeLibraryGenerationTerminalOutcome(result: {
     readonly status: "unsupported" | "conflict" | "generation-error" | "invalid" | "load-error" | "cancelled" | "requires-bounded";
     readonly code?: string;
-    readonly errors?: readonly {readonly message: string}[];
+    readonly errors?: readonly GenerationValidationIssue[];
     readonly recovery?: string;
 }): string {
     if (result.status === "requires-bounded") return 'This outcome space is too large for the exact limit shown above. Select "Sampled" or "Conditional bounded", enter a sample size and deterministic seed, then refresh the preflight.';
     if (result.status === "unsupported") return `${OUTCOME_LIBRARY_UNSUPPORTED_EXPLANATION} Choose Simulation & Reports for this game instead.`;
     if (result.status === "conflict") return "The project, configuration, destination, or bound check changed before publication. Refresh the check, review the destination, then generate again.";
     if (result.status === "generation-error") return describeOutcomeLibraryGenerationErrorExplanation(result.code ?? "");
-    if (result.status === "invalid") return "The generated bundle did not pass validation. Review the game configuration and generate again.";
+    if (result.status === "invalid") {
+        const crossMode = result.errors?.find((issue) => issue.code === CROSS_MODE_PROVENANCE_ERROR_CODE);
+        if (crossMode !== undefined) {
+            const modeName = crossMode.details?.modeName;
+            const preserved = typeof modeName === "string" ? `mode "${modeName}"` : "one or more other modes";
+            return `This destination already contains ${preserved} generated from an earlier design. Studio preserves other modes when it regenerates one mode, so this new table cannot be published beside them. Choose a new output destination, then generate each mode there.`;
+        }
+        return "The generated table did not pass validation. Review the issues below, then generate again.";
+    }
     if (result.status === "cancelled") return result.recovery ?? "Generation was cancelled safely. Resume the exact checkpoint only after reloading the unchanged project and check.";
     return "The project could not be loaded for outcome-library generation. Reopen or rebuild the project, then refresh the check.";
 }

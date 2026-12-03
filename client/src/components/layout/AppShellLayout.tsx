@@ -1,4 +1,4 @@
-import {Anchor, AppShell, Breadcrumbs, Burger, Group, Text, Title} from "@mantine/core";
+import {Anchor, AppShell, Breadcrumbs, Burger, Group, Text} from "@mantine/core";
 import {useDisclosure, useMediaQuery} from "@mantine/hooks";
 import {createContext, useCallback, useContext, useEffect, useRef, type ReactNode} from "react";
 
@@ -115,7 +115,7 @@ export function AppShellLayout({
                             <BrandLink onHomeClick={onHomeClick} underline="never" c="inherit">
                                 <Group gap={8} wrap="nowrap">
                                     <BrandMark />
-                                    <Title order={3}>FromStan/POKIE Studio</Title>
+                                    <Text component="span" className="studio-brand-title" fw={700} fz="1.25rem">FromStan/POKIE Studio</Text>
                                 </Group>
                             </BrandLink>
                         ) : (
@@ -123,16 +123,16 @@ export function AppShellLayout({
                                 <BrandLink onHomeClick={onHomeClick} underline="hover" size="sm" fw={700}>
                                     <Group gap={6} wrap="nowrap">
                                         <BrandMark size={22} />
-                                        <span>FromStan/POKIE Studio</span>
+                                        <span className="studio-brand-title">FromStan/POKIE Studio</span>
                                     </Group>
                                 </BrandLink>
                                 {breadcrumbs.map((crumb, index) =>
                                     crumb.onClick ? (
-                                        <Anchor id={crumb.id} className="studio-app-breadcrumb-item" key={index} component="button" type="button" onClick={crumb.onClick} underline="hover" size="sm">
+                                        <Anchor id={crumb.id} className="studio-app-breadcrumb-item" data-breadcrumb-index={index} key={index} component="button" type="button" onClick={crumb.onClick} underline="hover" size="sm">
                                             {crumb.label}
                                         </Anchor>
                                     ) : (
-                                        <Text className="studio-app-breadcrumb-current" key={index} size="sm">
+                                        <Text className="studio-app-breadcrumb-current" data-breadcrumb-index={index} key={index} size="sm">
                                             {crumb.label}
                                         </Text>
                                     ),

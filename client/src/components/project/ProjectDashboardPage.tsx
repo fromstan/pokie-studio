@@ -22,9 +22,9 @@ import {
     validateProject,
     ProjectTransitionConflict,
 } from "../../api/apiClient";
-import type {GamePackageInspectionReport, RoundRecordJson, StudioJobView, StudioProjectCapability, StudioSimulationReportListEntry} from "../../api/types";
+import type {GameModelBetMode, GamePackageInspectionReport, RoundRecordJson, StudioJobView, StudioProjectCapability, StudioSimulationReportListEntry} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
-import {errorMessage} from "../../domain/errorMessage";
+import {errorMessage, isAbortedRequestMessage} from "../../domain/errorMessage";
 import {
     BLUEPRINT_BUILD_CAPABILITY,
     describeCapability,
@@ -487,6 +487,9 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     }, [projectKey]);
     const commonJobs = useProjectJobs(fetchImpl, projectKey, projectGeneration);
     const projectJobs = commonJobs.jobs;
+    const completedCertificationBuild = projectJobs
+        .filter((job) => job.operation === "certification-build" && job.status === "completed" && job.result?.provenance !== undefined)
+        .sort((left, right) => (right.completedAt ?? right.createdAt) - (left.completedAt ?? left.createdAt))[0];
     const dismissProjectJob = commonJobs.dismiss;
     // An interrupted exact-table receipt can outlive the table it failed to report: the generator may
     // have published successfully, or another Studio process may have completed the same saved design.
@@ -665,13 +668,37 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
             const modes = section.status === "available" ? section.data.betModes.filter(mode => mode.runtimeType !== undefined).map(mode => mode.id) : [];
             setPackageSimulationModes({projectRoot: simulationProjectRoot, modes});
         }).catch((error: unknown) => {
-            if (!controller.signal.aborted) setSimulationModesError(errorMessage(error));
+            if (!controller.signal.aborted && !isAbortedRequestMessage(error)) setSimulationModesError(errorMessage(error));
         });
         return () => {
             controller.abort();
         };
     }, [activeTab, simulationProjectRoot, fetchImpl]);
     const simulationModes = outcomeLibraryModes ?? (packageSimulationModes?.projectRoot === simulationProjectRoot ? packageSimulationModes?.modes : undefined);
+
+    // Play needs the runtime mode costs before the first spin, not only after the server charges one.
+    // The session exposes mode ids but not their cost multipliers, so read the project's own game model
+    // while Play is active and pass the labels/costs to the runtime mode picker.
+    const [playBetModes, setPlayBetModes] = useState<{projectRoot: string; modes: GameModelBetMode[]}>();
+    const playBetModeProjectRoot = header.status === "loaded" && header.type !== "wasm" ? header.projectRoot : undefined;
+    useEffect(() => {
+        if (activeTab !== "play" || playBetModeProjectRoot === undefined) return undefined;
+        const controller = new AbortController();
+        getGameModel(fetchImpl, undefined, controller.signal).then((model) => {
+            if (controller.signal.aborted) return;
+            const section = model.betsAndModes;
+            const modes = section.status === "available"
+                ? section.data.betModes.filter(mode => mode.runtimeType !== undefined)
+                : [];
+            setPlayBetModes({projectRoot: playBetModeProjectRoot, modes});
+        }).catch((error: unknown) => {
+            if (!controller.signal.aborted && !isAbortedRequestMessage(error)) setPlayBetModes(undefined);
+        });
+        return () => controller.abort();
+    }, [activeTab, playBetModeProjectRoot, fetchImpl]);
+    const playBetModeInfo = playBetModes !== undefined && playBetModes.projectRoot === playBetModeProjectRoot
+        ? Object.fromEntries(playBetModes.modes.map((mode) => [mode.id, {label: mode.label, costMultiplier: mode.costMultiplier}]))
+        : undefined;
 
     // Replacing the whole state on every attempt (not just a summary + a separate loading bool) is what
     // makes a failed re-validation correctly clear a stale successful result instead of silently leaving
@@ -1574,7 +1601,13 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
             (!simulation.resultCurrent || job.id !== simulation.job?.id)
             ? {...job, result: {...job.result, warnings: [...(job.result.warnings ?? []), "Historical simulation result — not validated against the current saved design. Run a new simulation for current results."]}}
             : job;
-        return <JobCard job={displayedJob} cancellationPending={commonJobs.pendingIds.includes(job.id) || (job.id === simulation.currentJobId && simulation.cancellationRequested)} onCancel={(id) => {
+        // Certification downloads resolve the pack through its completed job record. Dismissing that
+        // record would leave the files on disk but make them impossible to download from Studio, so
+        // keep the record for every completed certification build.
+        const dismissDisabledReason = job.operation === "certification-build" && job.status === "completed"
+            ? "Certification evidence stays in Studio history so its files remain downloadable."
+            : undefined;
+        return <JobCard job={displayedJob} dismissDisabledReason={dismissDisabledReason} cancellationPending={commonJobs.pendingIds.includes(job.id) || (job.id === simulation.currentJobId && simulation.cancellationRequested)} onCancel={(id) => {
             // The workflow's own Cancel asks for confirmation; the retained-job card must not provide
             // a silent second path that discards the same long-running simulation.
             if (id === simulation.currentJobId || job.operation === "simulation") {
@@ -1611,7 +1644,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
             onHomeClick={returnToProjects}
         >
             <div className="studio-page">
-                <Title id="project-dashboard-heading" order={2}>{describeProjectName(header)}</Title>
+                <Title id="project-dashboard-heading" order={1}>{describeProjectName(header)}</Title>
                 {header.status === "loaded" && (
                     <Text size="sm" c="dimmed">
                         {header.id} · v{header.version} ·{" "}
@@ -1629,7 +1662,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                         {copyPathNotice && <Text size="xs" c="dimmed" aria-live="polite">{copyPathNotice}</Text>}
                     </AdvancedDisclosure>
                 )}
-                <Button variant="default" size="xs" mt="xs" onClick={handleClose} loading={closeGuard.isBlocked()}>
+                <Button variant="subtle" size="xs" mt="xs" onClick={handleClose} loading={closeGuard.isBlocked()}>
                     Close project
                 </Button>
                 {closeError && (
@@ -1780,6 +1813,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                                     onFindFreeGames={play.findFreeGames}
                                     onFindWinningFreeGames={play.findWinningFreeGames}
                                     availableModes={outcomeLibraryModes}
+                                    betModeInfo={playBetModeInfo}
                                     canSetStartingCredits={header.status === "loaded" && header.type !== "wasm"}
                                 />
                             )}
@@ -1787,6 +1821,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                                 <SimulationTab
                                     key={projectKey ?? "no-project"}
                                     singleWorker={header.status === "loaded" && header.type === "wasm"}
+                                    fixedBudget={header.status === "outcome-source"}
                                     progress={simulation.progress}
                                     error={simulation.error}
                                     restorationMessage={simulationRestorationMessage}
@@ -1890,7 +1925,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                             {activeTab === "certification" && (
                                 // Same reasoning as GameModelTab's own key above -- CertificationTab owns
                                 // all of its own stepper state locally (no page-level hook).
-                                <CertificationTab key={projectKey ?? "no-project"} projectRoot={projectKey} recoveryRequest={recoveryJob?.operation.includes("certification") ? recoveryJob.request : undefined} />
+                                <CertificationTab key={projectKey ?? "no-project"} projectRoot={projectKey} recoveryRequest={recoveryJob?.operation.includes("certification") ? recoveryJob.request : undefined} completedBuild={completedCertificationBuild} />
                             )}
                             {activeTab === "provablyFair" && (
                                 // Same reasoning as GameModelTab's own key above -- ProvablyFairTab owns

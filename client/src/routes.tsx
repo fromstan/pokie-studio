@@ -20,6 +20,7 @@ const router = createHashRouter([
     // "/" asks the server which mode it was started in before landing (see StudioLanding) instead of
     // hardcoding Home, which is what made `pokie .` start a project-mode server but open Home anyway.
     {path: "/", element: <StudioLanding />},
+    {path: "/docs", element: <Navigate to="/docs/README" replace />},
     {path: "/docs/:doc", element: <DocsPage />},
     {path: "/home/:tab", element: <HomePage />},
     {path: "/project", element: <Navigate to="/project/overview" replace />},

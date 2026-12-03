@@ -5,6 +5,7 @@ import {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {getExactMath, getGameModel} from "../../api/apiClient";
 import type {GameModelProjection, StudioExactMathView, StudioSimulationReportListEntry} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
+import {isAbortedRequestMessage} from "../../domain/errorMessage";
 import {formatAnalysisNumber} from "../../domain/formatAnalysisNumber.js";
 import {describeDesignCompatibility, describeReportListEntry, describeRunDesignState, shortSourceRevision, type ReportListView} from "../../domain/interpret/Reports";
 import {formatConfidenceInterval} from "../../domain/interpret/formatConfidenceInterval";
@@ -18,6 +19,7 @@ import {useConfirm} from "../../hooks/useConfirm";
 import type {SimulationTerminalReceipt} from "../../hooks/useSimulationPoll";
 import {AdvancedDisclosure} from "../common/AdvancedDisclosure";
 import {BoundedListPager} from "../common/BoundedListPager";
+import {BufferedNumberInput} from "../common/BufferedNumberInput";
 import {EmptyState} from "../common/EmptyState";
 import {ErrorState} from "../common/ErrorState";
 import {LoadingState} from "../common/LoadingState";
@@ -410,6 +412,7 @@ export function SimulationTab({
     recoveryRequest,
     onDismissRecovery,
     singleWorker = false,
+    fixedBudget = false,
 }: {
     progress: SimulationProgressView | undefined;
     error: string | undefined;
@@ -449,6 +452,8 @@ export function SimulationTab({
     onDismissRecovery?: (id: string) => void;
     /** A WASM browser artifact supports one Worker and a fixed budget, not adaptive stopping. */
     singleWorker?: boolean;
+    /** Outcome-table simulations also sample a fixed budget and reject adaptive stopping. */
+    fixedBudget?: boolean;
 }) {
     const confirm = useConfirm();
     const [capturedConvergence, setCapturedConvergence] = useState<StudioSimulationReportListEntry["convergence"]>();
@@ -458,12 +463,15 @@ export function SimulationTab({
     const [targetPrecisionPp, setTargetPrecisionPp] = useState<number | string>("");
     const targetPrecisionNumber = precisionInputNumber(targetPrecisionPp);
     const precisionError = getSimulationPrecisionError(targetPrecisionPp) ?? undefined;
+    // The spin field keeps its exact draft (including a partially typed exponent) so validation can
+    // explain it. The form itself only ever holds a valid whole-number budget.
+    const [roundsDraftError, setRoundsDraftError] = useState<string>();
     // A fresh tab starts with a real seed instead of an empty field: the ordinary default run is
     // then reproducible, and the seed is visible without opening the advanced section.
     const [initialSeed] = useState(() => generateSimulationSeed());
     const form = useForm<FormValues>({
         mode: "uncontrolled",
-        initialValues: {rounds: DEFAULT_ROUNDS, seed: initialSeed, workers: singleWorker ? 1 : defaultWorkers(), modeName: ""},
+        initialValues: {rounds: DEFAULT_ROUNDS, seed: initialSeed, workers: singleWorker || fixedBudget ? 1 : defaultWorkers(), modeName: ""},
         validate: {rounds: getSimulationRoundsError},
         validateInputOnChange: ["rounds"],
         validateInputOnBlur: ["rounds"],
@@ -496,8 +504,8 @@ export function SimulationTab({
             .then((model) => {
                 if (!controller.signal.aborted) setGameModel(model);
             })
-            .catch(() => {
-                if (!controller.signal.aborted) setGameModel(undefined);
+            .catch((error: unknown) => {
+                if (!controller.signal.aborted && !isAbortedRequestMessage(error)) setGameModel(undefined);
             });
         return () => controller.abort();
     }, [fetchImpl]);
@@ -757,6 +765,7 @@ export function SimulationTab({
                         if (restorationMessage !== undefined || precisionError !== undefined) return;
                         const execution = resolveSimulationExecution({
                             singleWorker,
+                            fixedBudget,
                             targetPpHalfWidth: targetPrecisionNumber,
                             rounds: values.rounds,
                             capturedConvergence,
@@ -787,19 +796,21 @@ export function SimulationTab({
                         </Text>
                     </AdvancedDisclosure>
                     <QuickActions>
-                        <NumberInput
+                        <BufferedNumberInput
                             label="Spins (paid + free)"
-                            description={`Total spins per simulation, including free spins. A paid round is one paid spin plus its free spins; the report shows completed paid rounds separately. Range 1–${MAX_STUDIO_SIMULATION_ROUNDS.toLocaleString("en-US")}. Whole numbers only.${lastRunHint}`}
-                            min={1}
-                            max={MAX_STUDIO_SIMULATION_ROUNDS}
-                            clampBehavior="none"
-                            step={1}
-                            allowedDecimalSeparators={["."]}
-                            thousandSeparator=","
+                            description={`Total spins per simulation, including free spins. A paid round is one paid spin plus its free spins; the report shows completed paid rounds separately. Range 1–${MAX_STUDIO_SIMULATION_ROUNDS.toLocaleString("en-US")}. Whole numbers only. Scientific notation is accepted (1e3 = 1,000).${lastRunHint}`}
                             required
                             data-pokie-lifecycle-field="simulation-rounds"
-                            {...form.getInputProps("rounds")}
-                            key={form.key("rounds")}
+                            value={currentRounds}
+                            commitOnChange
+                            onValidityChange={setRoundsDraftError}
+                            validate={(value) => getSimulationRoundsError(value) ?? undefined}
+                            formatCommitted={(value) => value.toLocaleString("en-US")}
+                            onCommit={(value) => {
+                                if (formRef.current.getValues().rounds !== value) {
+                                    formRef.current.setFieldValue("rounds", value);
+                                }
+                            }}
                             style={{width: 230}}
                         />
                         <TextInput
@@ -823,7 +834,7 @@ export function SimulationTab({
                             rightSectionWidth={78}
                             style={{flex: "1 1 300px", minWidth: 260}}
                         />
-                        <Button id="simulation-run" type="submit" data-pokie-lifecycle="operation" data-pokie-transaction-state="editable-submission" data-pokie-lifecycle-operation="simulation" loading={progress?.status === "queued"} disabled={restorationMessage !== undefined || precisionError !== undefined || active || !form.isValid()}>
+                        <Button id="simulation-run" type="submit" data-pokie-lifecycle="operation" data-pokie-transaction-state="editable-submission" data-pokie-lifecycle-operation="simulation" loading={progress?.status === "queued"} disabled={roundsDraftError !== undefined || restorationMessage !== undefined || precisionError !== undefined || active || !form.isValid()} title={roundsDraftError}>
                             Run Simulation
                         </Button>
                     </QuickActions>
@@ -831,15 +842,17 @@ export function SimulationTab({
                         label="Target precision (± pp, optional)"
                         description={singleWorker
                             ? "WASM browser simulation uses one Worker and a fixed spin budget; target precision is unavailable for this artifact."
-                            : "Stop when the 95% RTP interval half-width is at or below this value for three consecutive checks. The spin budget remains the maximum."}
-                        placeholder={singleWorker ? "Unavailable for WASM" : "e.g. 1"}
+                            : fixedBudget
+                                ? "Outcome-table simulations use a fixed spin budget; target precision is unavailable for this source."
+                                : "Stop when the 95% RTP interval half-width is at or below this value for three consecutive checks. The spin budget remains the maximum."}
+                        placeholder={singleWorker ? "Unavailable for WASM" : fixedBudget ? "Unavailable for outcome tables" : "e.g. 1"}
                         min={0.01}
                         max={20}
                         step={0.1}
                         decimalScale={2}
                         allowDecimal
-                        disabled={singleWorker}
-                        value={singleWorker ? "" : targetPrecisionPp}
+                        disabled={singleWorker || fixedBudget}
+                        value={singleWorker || fixedBudget ? "" : targetPrecisionPp}
                         onChange={(value) => {
                             setTargetPrecisionPp(value);
                             if (value !== "" && value !== undefined) setCapturedConvergence(undefined);
@@ -867,7 +880,9 @@ export function SimulationTab({
                         <Text size="xs" c="dimmed" mt="sm" data-pokie-first-look-budget="true">
                             {singleWorker
                                 ? <>Fixed spin budget — WASM browser simulation cannot use target precision. The run stops at {currentRounds.toLocaleString("en-US")} spins; this is a first look, not a sign-off.</>
-                                : <>Fixed spin budget — no target precision. The run stops at {currentRounds.toLocaleString("en-US")} spins; this is a first look, not a sign-off. Set Target precision above for a stable 95% interval.</>}
+                                : fixedBudget
+                                    ? <>Fixed spin budget — outcome-table simulations cannot use target precision. The run stops at {currentRounds.toLocaleString("en-US")} spins; this is a first look, not a sign-off.</>
+                                    : <>Fixed spin budget — no target precision. The run stops at {currentRounds.toLocaleString("en-US")} spins; this is a first look, not a sign-off. Set Target precision above for a stable 95% interval.</>}
                         </Text>
                     )}
                     {longEstimatedRun && (
@@ -888,17 +903,19 @@ export function SimulationTab({
                             key={form.key("modeName")}
                         />
                     )}
-                    {capturedConvergence && targetPrecisionNumber === undefined && !singleWorker && <Text size="sm">Captured adaptive stopping: minimum {capturedConvergence?.minRounds} paid rounds before each check; tolerance {capturedConvergence === undefined ? "" : (capturedConvergence.rtpTolerance * 100).toFixed(2)} pp; check every {capturedConvergence?.checkIntervalRounds} spins; stable checks {capturedConvergence?.stableChecks ?? 3}. These settings will be saved for retry. <Button variant="subtle" size="xs" onClick={() => setCapturedConvergence(undefined)}>Use fixed limit</Button></Text>}
+                    {capturedConvergence && targetPrecisionNumber === undefined && !singleWorker && !fixedBudget && <Text size="sm">Captured adaptive stopping: minimum {capturedConvergence?.minRounds} paid rounds before each check; tolerance {capturedConvergence === undefined ? "" : (capturedConvergence.rtpTolerance * 100).toFixed(2)} pp; check every {capturedConvergence?.checkIntervalRounds} spins; stable checks {capturedConvergence?.stableChecks ?? 3}. These settings will be saved for retry. <Button variant="subtle" size="xs" onClick={() => setCapturedConvergence(undefined)}>Use fixed limit</Button></Text>}
                     <AdvancedDisclosure detail="workers">
                         <QuickActions>
                             <NumberInput
                                 label="Parallel workers"
                                 description={singleWorker
                                     ? "WASM browser simulation is fixed to one Worker."
-                                    : targetPrecisionNumber === undefined
-                                        ? "Defaults to up to 4, based on this browser's CPU count. A multi-worker run is reproducible as a whole for the same seed and worker count; use one worker to replay an individual round."
-                                        : "Target-precision runs use one worker so the checked interval is the combined sample. Remove the target to use parallel workers."}
-                                disabled={singleWorker || targetPrecisionNumber !== undefined}
+                                    : fixedBudget
+                                        ? "Outcome-table simulations use one Worker and a fixed spin budget."
+                                        : targetPrecisionNumber === undefined
+                                            ? "Defaults to up to 4, based on this browser's CPU count. A multi-worker run is reproducible as a whole for the same seed and worker count; use one worker to replay an individual round."
+                                            : "Target-precision runs use one worker so the checked interval is the combined sample. Remove the target to use parallel workers."}
+                                disabled={singleWorker || fixedBudget || targetPrecisionNumber !== undefined}
                                 min={1}
                                 step={1}
                                 required
@@ -964,7 +981,7 @@ export function SimulationTab({
                             )}
                             <QuickActions>
                                 {outcome.kind === "completed" && (
-                                    <Button data-pokie-lifecycle-artifact="simulation-report" variant="default" onClick={() => {
+                                    <Button data-pokie-lifecycle-artifact="simulation-report" onClick={() => {
                                         if (comparisonVisible) openFullReport();
                                         else toggleFullReport();
                                         setCompareOpened(false);
@@ -978,7 +995,7 @@ export function SimulationTab({
                                     </Button>
                                 )}
                                 {outcome.kind === "completed" && exportReachable && (
-                                    <Button data-pokie-lifecycle-artifact="simulation-report" onClick={() => setActiveStep(3)}>
+                                    <Button data-pokie-lifecycle-artifact="simulation-report" variant="default" onClick={() => setActiveStep(3)}>
                                         Export report
                                     </Button>
                                 )}
@@ -1174,6 +1191,11 @@ export function SimulationTab({
                     {resultStatus === "completed" && (!historicalResult || reviewedDetail.status === "loaded") && (
                         <Button data-pokie-lifecycle-artifact="simulation-report" variant="subtle" size="xs" onClick={() => setActiveStep(2)}>
                             Open completed simulation report
+                        </Button>
+                    )}
+                    {(resultStatus === "cancelled" || resultStatus === "failed") && activeStep !== 1 && (
+                        <Button id="simulation-retry" data-pokie-lifecycle="recovery" data-pokie-transaction-state="recovery-operation" data-pokie-lifecycle-operation="simulation-retry" variant="default" size="xs" onClick={onRetry}>
+                            Retry
                         </Button>
                     )}
                 </div>

@@ -43,6 +43,39 @@ function writeExactMathProject(label: string, reels: number, stripLength: number
     return file;
 }
 
+function writeTwoModeProject(label: string): string {
+    const root = path.join(
+        process.env.POKIE_E2E_HOME ?? path.join(os.homedir(), ".pokie-e2e-home"),
+        "tmp",
+        label,
+    );
+    fs.mkdirSync(root, {recursive: true});
+    const symbols = ["A", "K", "Q", "J"];
+    const strips = Array.from({length: 5}, (_, reel) =>
+        Array.from({length: 4}, (_, index) => symbols[(index + reel) % symbols.length]!),
+    );
+    const paytable = Object.fromEntries(symbols.map((symbol, rank) => [
+        symbol,
+        Object.fromEntries([3, 4, 5].map((matchCount) => [String(matchCount), (4 - rank) * (matchCount - 2)])),
+    ]));
+    const file = path.join(root, `${label}.blueprint.json`);
+    fs.writeFileSync(file, JSON.stringify({
+        info: {id: label, name: "Two Mode E2E", version: "0.1.0"},
+        reels: 5,
+        rows: 3,
+        symbols,
+        paytable,
+        reelStrips: strips,
+        availableBets: [1, 2],
+        paylines: [[0, 0, 0, 0, 0], [1, 1, 1, 1, 1], [2, 2, 2, 2, 2]],
+        betModes: [
+            {id: "base", label: "Base", isDefault: true, runtimeType: "base"},
+            {id: "ante", label: "Ante", costMultiplier: 1.25, runtimeType: "ante"},
+        ],
+    }, null, 2));
+    return file;
+}
+
 function exactProgressJob(id: string, durationMs: number, current: number, total: number) {
     return {
         id,
@@ -206,6 +239,93 @@ test("Glossary opens the bundled local documentation inside Studio", async ({pag
     await expect(page.getByText(/table of every possible outcome of one paid entry spin/)).toBeVisible();
     await expect(page.getByText(/Retrigger factor/)).toBeVisible();
     await expect(page.getByText(/Accepted spin \(API\)/)).toBeVisible();
+});
+
+test("documentation in-page links stay in the guide and scroll to their heading", async ({page}) => {
+    await page.goto("/#/docs/round-records");
+    const link = page.getByRole("link", {name: "canonical JSON + hash"}).first();
+    await expect(link).toHaveAttribute("href", "#canonical-json--hash");
+    await link.click();
+    await expect(page).toHaveURL(/#\/docs\/round-records#canonical-json--hash$/);
+    await expect(page.getByRole("heading", {name: "Canonical JSON + hash"})).toBeInViewport();
+
+    // A copied URL with the section hash must land on the same heading after a fresh load.
+    await page.reload();
+    await expect(page.getByRole("heading", {name: "Canonical JSON + hash"})).toBeInViewport();
+});
+
+test("the Home CLI reference opens the external CLI guide instead of the docs index", async ({page}) => {
+    await page.goto("/#/home/design");
+    const link = page.getByRole("link", {name: "CLI reference"});
+    await expect(link).toHaveAttribute("href", "https://github.com/fromstan/pokie-cli/blob/master/docs/cli.md");
+    await expect(link).toHaveAttribute("target", "_blank");
+});
+
+test("an unknown documentation page explains that it is not bundled", async ({page}) => {
+    await page.goto("/#/docs/not-a-real-doc");
+    await expect(page.getByRole("heading", {name: "Documentation not found"})).toBeVisible();
+    await expect(page.getByText('The bundled documentation doesn\'t include "not-a-real-doc".')).toBeVisible();
+    await page.getByRole("link", {name: "Open the documentation index"}).click();
+    await expect(page.getByRole("heading", {name: "POKIE documentation"})).toBeVisible();
+});
+
+test("documentation pages do not widen a phone viewport", async ({page}) => {
+    await page.setViewportSize({width: 375, height: 812});
+    await page.goto("/#/docs/simulation");
+    await expect(page.getByRole("heading", {name: "Simulation", exact: true}).first()).toBeVisible();
+    const overflow = await page.evaluate(() =>
+        document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    );
+    expect(overflow).toBe(false);
+});
+
+test("the bare documentation route opens the index", async ({page}) => {
+    await page.goto("/#/docs");
+    await expect(page).toHaveURL(/#\/docs\/README$/);
+    await expect(page.getByRole("heading", {name: "POKIE documentation"})).toBeVisible();
+});
+
+test("loading a malformed game-design file explains the JSON syntax problem", async ({page}) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-broken-design-"));
+    const file = path.join(dir, "broken.blueprint.json");
+    fs.writeFileSync(file, "{bad json");
+    try {
+        await page.goto("/#/home/design");
+        await page.getByText(/Show advanced options/).click();
+        await page.getByLabel("Load from path").fill(file);
+        await page.getByRole("button", {name: "Load", exact: true}).click();
+        await expect(page.getByText("The game design file isn't valid JSON. Fix the JSON syntax, then try again.")).toBeVisible();
+    } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test("importing an invalid game design warns before registration and offers the editor", async ({page}) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-invalid-import-"));
+    const file = path.join(dir, "invalid.blueprint.json");
+    fs.writeFileSync(file, JSON.stringify({
+        info: {id: "invalid-import", name: "Invalid Import", version: "0.1.0"},
+        reels: -3,
+        rows: 3,
+        symbols: ["A", "A"],
+        paytable: {A: {"3": 1}},
+        availableBets: [1],
+    }, null, 2));
+    try {
+        await page.goto("/#/home/projects");
+        await page.getByLabel("Game location").fill(file);
+        await page.getByRole("button", {name: "Check game"}).click();
+        const warning = page.locator('[data-pokie-import-design-errors="true"]');
+        await expect(warning).toBeVisible({timeout: 30_000});
+        await expect(warning).toContainText("structural errors");
+        await expect(warning).toContainText('"reels" must be a positive integer.');
+        await expect(page.getByRole("button", {name: "Add to projects"})).toBeEnabled();
+        await page.getByRole("button", {name: "Fix in design editor"}).click();
+        await expect(page.getByText("Edit Game Design")).toBeVisible({timeout: 30_000});
+        await expect(page.getByText(/Fix the highlighted design errors before saving/)).toBeVisible({timeout: 30_000});
+    } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
 });
 
 test("Design Game previews exact math from the draft without saving a project", async ({page}) => {
@@ -554,6 +674,249 @@ test("a removed outcome mode is reported as a stale choice, not a server error",
     }
 });
 
+test("an outcome-table Simulation uses one Worker and a fixed budget", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const root = path.join(process.cwd(), "tests/e2e/fixtures/outcomelibrary");
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: root, confirmActiveJobs: true}})).ok()).toBe(true);
+        await page.goto(`/#/project/${encodeURIComponent(root)}/simulation`);
+        await expect(page.getByRole("combobox", {name: "Outcome table mode"})).toBeVisible({timeout: 60_000});
+        await expect(page.getByLabel(/Target precision/)).toBeDisabled();
+        await expect(page.getByText(/Outcome-table simulations use a fixed spin budget/)).toBeVisible();
+        await page.getByLabel(/^Spins \(paid \+ free\)/).fill("1000");
+        await page.getByRole("button", {name: "Run Simulation"}).click();
+        await expect(page.getByText(/Simulation completed — /)).toBeVisible({timeout: 60_000});
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+    }
+});
+
+test("an aborted game-model read does not surface as a Simulation mode-discovery error", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const file = writeTwoModeProject(`aborted-game-model-${Date.now()}`);
+    const root = encodeURIComponent(file);
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file, confirmActiveJobs: true}})).ok()).toBe(true);
+        await page.route("**/api/project/gameModel**", (route) => route.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({error: "This operation was aborted"}),
+        }));
+        await page.goto(`/#/project/${root}/simulation`);
+        await expect(page.getByText("Simulation workspace")).toBeVisible({timeout: 60_000});
+        await expect(page.getByText(/Cannot discover bet modes/)).toHaveCount(0);
+        await expect(page.getByText("This operation was aborted")).toHaveCount(0);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);
+        fs.rmSync(path.dirname(file), {recursive: true, force: true});
+    }
+});
+
+test("a broken outcome table names the missing outcome file instead of only an issue count", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const source = path.join(process.cwd(), "tests/e2e/fixtures/outcomelibrary");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-broken-library-"));
+    fs.copyFileSync(path.join(source, "index.json"), path.join(dir, "index.json"));
+    fs.copyFileSync(path.join(source, "index_base.json"), path.join(dir, "index_base.json"));
+    try {
+        await page.goto("/#/home/projects");
+        await page.getByLabel("Game location").fill(dir);
+        await page.getByRole("button", {name: "Check game"}).click();
+        await expect(page.getByText(/Found an Outcome table at/)).toBeVisible({timeout: 30_000});
+        await page.getByRole("button", {name: "Add to projects"}).click();
+        await expect(page.getByText(/Added .* to Your projects/)).toBeVisible({timeout: 30_000});
+
+        await page.locator(`[data-pokie-project-location="${dir}"]`).click();
+        await expect(page.getByText("Outcome Source", {exact: true})).toBeVisible({timeout: 60_000});
+        await expect(page.getByText(/1 issue found while reading this source/)).toBeVisible();
+        await expect(page.getByText('mode "base": outcomes file is missing.')).toBeVisible();
+        await expect(page.getByText("1 issue(s) found while reading this source.")).toHaveCount(0);
+
+        // Play cannot repair a missing outcomes file, so its own failure must name the table rather
+        // than the old generic "try again" advice.
+        await page.locator("#studio-navigation-panel").getByRole("button", {name: "Play", exact: true}).click();
+        await page.getByRole("button", {name: "Start playing"}).click();
+        await page.getByRole("button", {name: "Spin", exact: true}).click();
+        await expect(page.getByText(/saved outcome table changed or can't be read/)).toBeVisible({timeout: 30_000});
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: dir}}).catch(() => undefined);
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test("regenerating one mode over an edited multi-mode outcome table names the preserved sibling", async ({page, request}) => {
+    test.setTimeout(240_000);
+    const file = writeTwoModeProject(`two-mode-${Date.now()}`);
+    const root = encodeURIComponent(file);
+    const openTableCard = async () => {
+        await page.locator("#studio-navigation-panel").getByRole("button", {name: "Build/Export", exact: true}).click();
+        const card = page.locator('[data-pokie-outcome-table-card="true"]');
+        await expect(card).toBeVisible({timeout: 60_000});
+        const toggle = card.getByRole("button", {name: /^(Configure|Hide options)/});
+        if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+        const advanced = card.getByRole("button", {name: /advanced generation controls/i});
+        if (await advanced.count() > 0 && (await advanced.getAttribute("aria-expanded")) !== "true") await advanced.click();
+        return card;
+    };
+    const setMode = async (card: ReturnType<typeof page.locator>, mode: string) => {
+        const input = card.getByRole("textbox", {name: "Mode", exact: true});
+        await input.fill(mode);
+        await input.blur();
+        await page.waitForTimeout(1_000);
+    };
+    const generate = async (card: ReturnType<typeof page.locator>, expected: RegExp) => {
+        const generateButton = card.getByRole("button", {name: /Generate exact outcome table/});
+        await expect(generateButton).toBeEnabled({timeout: 60_000});
+        await generateButton.click();
+        await expect(page.getByText(expected)).toBeVisible({timeout: 180_000});
+    };
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file, confirmActiveJobs: true}})).ok()).toBe(true);
+        await page.goto(`/#/project/${root}/exportDeploy`);
+
+        const baseCard = await openTableCard();
+        await setMode(baseCard, "base");
+        await generate(baseCard, /Generated [\d,]+ outcomes for mode "base"/);
+
+        const anteCard = await openTableCard();
+        await setMode(anteCard, "ante");
+        await generate(anteCard, /Generated [\d,]+ outcomes for mode "ante"/);
+
+        // Change the saved design so every mode in the existing table is now stale.
+        await page.locator("#studio-navigation-panel").getByRole("button", {name: "Game design", exact: true}).click();
+        await page.getByRole("button", {name: "Edit full design", exact: true}).click();
+        await page.getByRole("tab", {name: /Paytable/}).click();
+        const payout = page.getByRole("textbox", {name: "A, 3 symbols payout"});
+        await expect(payout).toHaveValue("4");
+        await payout.fill("5");
+        await payout.blur();
+        await page.getByRole("button", {name: /^Save to source file$/}).click();
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
+
+        const staleCard = await openTableCard();
+        await setMode(staleCard, "base");
+        await generate(staleCard, /destination already contains mode "ante" generated from an earlier design/);
+        await expect(page.getByText(/Outcome table validation issues/)).toBeVisible();
+        await expect(page.getByText(/mode "ante" has different provenance/)).toBeVisible();
+        await expect(page.getByText(/did not pass validation\. Review the game configuration/)).toHaveCount(0);
+        await expect(page.getByText(/Choose a new output destination, then generate each mode there/)).toBeVisible();
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);
+        fs.rmSync(path.dirname(file), {recursive: true, force: true});
+    }
+});
+
+test("a multi-mode certification pack keeps both modes, downloads, and survives a reload", async ({page, request}) => {
+    test.setTimeout(240_000);
+    const file = writeTwoModeProject(`cert-two-mode-${Date.now()}`);
+    const projectRoot = path.dirname(file);
+    const bundleRoot = path.join(projectRoot, "outcomelibrary");
+    const root = encodeURIComponent(file);
+    const openTableCard = async () => {
+        await page.locator("#studio-navigation-panel").getByRole("button", {name: "Build/Export", exact: true}).click();
+        const card = page.locator('[data-pokie-outcome-table-card="true"]');
+        await expect(card).toBeVisible({timeout: 60_000});
+        const toggle = card.getByRole("button", {name: /^(Configure|Hide options)/});
+        if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+        const advanced = card.getByRole("button", {name: /advanced generation controls/i});
+        if (await advanced.count() > 0 && (await advanced.getAttribute("aria-expanded")) !== "true") await advanced.click();
+        return card;
+    };
+    const generateMode = async (mode: string) => {
+        const card = await openTableCard();
+        const input = card.getByRole("textbox", {name: "Mode", exact: true});
+        await input.fill(mode);
+        await input.blur();
+        await page.waitForTimeout(1_000);
+        const generateButton = card.getByRole("button", {name: /Generate exact outcome table/});
+        await expect(generateButton).toBeEnabled({timeout: 60_000});
+        await generateButton.click();
+        await expect(page.getByText(new RegExp(`Generated [\\d,]+ outcomes for mode "${mode}"`))).toBeVisible({timeout: 180_000});
+    };
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file, confirmActiveJobs: true}})).ok()).toBe(true);
+        await page.goto(`/#/project/${root}/exportDeploy`);
+        await generateMode("base");
+        await generateMode("ante");
+
+        await page.getByRole("button", {name: "Inspect library"}).click();
+        await expect(page.getByText("Outcome Source", {exact: true})).toBeVisible({timeout: 60_000});
+        await page.locator("#studio-navigation-panel").getByRole("button", {name: "Certification", exact: true}).click();
+        await expect(page.getByLabel("Source outcome table directory")).toBeVisible({timeout: 60_000});
+
+        await page.getByLabel("Source outcome table directory").fill(".");
+        await page.waitForTimeout(1_000);
+        await page.getByLabel("Mode name").fill("base");
+        await page.getByLabel("Seed").fill("cert-base");
+        await page.getByRole("button", {name: "Add mode"}).click();
+        await page.getByLabel("Mode name").nth(1).fill("ante");
+        await page.getByLabel("Seed").nth(1).fill("cert-ante");
+        await page.getByRole("button", {name: "Continue to Validate"}).click();
+        await page.getByRole("button", {name: "Validate source outcome table"}).click();
+        await page.getByRole("button", {name: "Continue to Build pack"}).waitFor({state: "visible", timeout: 120_000});
+        await page.getByRole("button", {name: "Continue to Build pack"}).click();
+
+        // The default project-relative "certification" folder would sit inside this bundle project's
+        // own source. The tab must put the pack outside it instead.
+        await expect(page.getByLabel("Output directory")).toHaveValue(path.join(projectRoot, "certification"));
+        await expect(page.getByText(/pack is written outside it/)).toBeVisible();
+        await page.getByRole("button", {name: "Build certification pack"}).click();
+        await page.getByRole("button", {name: "Continue to Inspect"}).waitFor({state: "visible", timeout: 180_000});
+        await page.getByRole("button", {name: "Continue to Inspect"}).click();
+        await expect(page.getByText("Per-mode evidence")).toBeVisible();
+        await expect(page.getByRole("cell", {name: "base", exact: true})).toBeVisible();
+        await expect(page.getByRole("cell", {name: "ante", exact: true})).toBeVisible();
+
+        await page.getByRole("button", {name: "Continue to Export"}).click();
+        const downloadPromise = page.waitForEvent("download");
+        await page.getByRole("button", {name: "Download package info", exact: true}).click();
+        const download = await downloadPromise;
+        const pack = JSON.parse(fs.readFileSync((await download.path())!, "utf8")) as {modes?: {modeName: string}[]; evidenceContentHash?: string};
+        expect(pack.modes?.map((mode) => mode.modeName)).toEqual(["base", "ante"]);
+        expect(pack.evidenceContentHash).toBeTruthy();
+
+        await page.reload({waitUntil: "domcontentloaded"});
+        await expect(page.getByLabel("Source outcome table directory")).toHaveValue(".");
+        expect(await page.getByLabel("Mode name").evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value))).toEqual(["base", "ante"]);
+        expect(await page.getByLabel("Seed").evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value))).toEqual(["cert-base", "cert-ante"]);
+
+        // The build result is not part of the saved form fields, but the retained durable job still
+        // carries the pack's index. Reopen it instead of leaving the evidence reachable only by
+        // rebuilding into a new folder.
+        await expect(page.locator('[data-pokie-certification-restored="true"]')).toBeVisible({timeout: 60_000});
+        await page.getByRole("button", {name: "Inspect saved pack"}).click();
+        await expect(page.getByText("Per-mode evidence")).toBeVisible();
+        await expect(page.getByRole("cell", {name: "base", exact: true})).toBeVisible();
+        await expect(page.getByRole("cell", {name: "ante", exact: true})).toBeVisible();
+        await page.getByRole("button", {name: "Continue to Export"}).click();
+        const restoredDownloadPromise = page.waitForEvent("download");
+        await page.getByRole("button", {name: "Download package info", exact: true}).click();
+        const restoredDownload = await restoredDownloadPromise;
+        const restoredPack = JSON.parse(fs.readFileSync((await restoredDownload.path())!, "utf8")) as {modes?: {modeName: string}[]};
+        expect(restoredPack.modes?.map((mode) => mode.modeName)).toEqual(["base", "ante"]);
+
+        // The server resolves certification downloads through this completed job record. Dismissing
+        // it would leave the pack on disk with no Studio download path, so the card must keep it.
+        const finishedJobs = page.locator("details.studio-finished-jobs");
+        if (await finishedJobs.count() > 0 && !(await finishedJobs.evaluate((element) => (element as HTMLDetailsElement).open))) {
+            await finishedJobs.locator("summary").first().click();
+        }
+        const certificationJob = page.getByRole("region", {name: /Certification build job/}).first();
+        await expect(certificationJob).toBeVisible();
+        await expect(certificationJob.getByRole("button", {name: "Dismiss", exact: true})).toBeDisabled();
+        await expect(certificationJob.getByText(/Certification evidence stays in Studio history/)).toBeVisible();
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        for (const location of [file, bundleRoot]) {
+            await request.post("/api/home/projects/registry/remove", {data: {location}}).catch(() => undefined);
+        }
+        fs.rmSync(projectRoot, {recursive: true, force: true});
+    }
+});
+
 test("relocating the open missing project moves the active project to the new path", async ({page, request}) => {
     test.setTimeout(120_000);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-relocate-active-"));
@@ -570,9 +933,32 @@ test("relocating the open missing project moves the active project to the new pa
         await page.getByRole("button", {name: /Review unavailable projects/}).click();
         const row = page.getByRole("row", {name: /a\.blueprint\.json/});
         await expect(row).toBeVisible({timeout: 30_000});
+        const oldProfileKey = `pokie.profile-targets.v1:${original}`;
+        const newProfileKey = `pokie.profile-targets.v1:${moved}`;
+        const oldDraftKey = `pokie-studio:project-draft:v1:${original}`;
+        const newDraftKey = `pokie-studio:project-draft:v1:${moved}`;
+        const draft = '{"blueprint":{},"section":"basics","sourceHash":"sha256:migration"}';
+        await page.evaluate(({oldProfileKey, oldDraftKey, draft}) => {
+            localStorage.setItem(oldProfileKey, '{"rtpPct":96.5}');
+            sessionStorage.setItem(oldDraftKey, draft);
+        }, {oldProfileKey, oldDraftKey, draft});
         await row.getByRole("button", {name: "Relocate", exact: true}).click();
         await page.getByLabel("New location").fill(moved);
         await page.getByRole("button", {name: "Relocate", exact: true}).last().click();
+
+        // Project-local browser state follows the project to its new path instead of being stranded
+        // under the old root.
+        await expect.poll(() => page.evaluate(({oldProfileKey, newProfileKey, oldDraftKey, newDraftKey}) => ({
+            profileOld: localStorage.getItem(oldProfileKey),
+            profileNew: localStorage.getItem(newProfileKey),
+            draftOld: sessionStorage.getItem(oldDraftKey),
+            draftNew: sessionStorage.getItem(newDraftKey),
+        }), {oldProfileKey, newProfileKey, oldDraftKey, newDraftKey})).toEqual({
+            profileOld: null,
+            profileNew: '{"rtpPct":96.5}',
+            draftOld: null,
+            draftNew: draft,
+        });
 
         // The Home Project-operations card must observe the new server-owned root, not the stale
         // missing path whose "Return to project" used to open an unreadable dashboard.
@@ -840,6 +1226,36 @@ test("completed report and replay downloads survive another tab switching projec
     }
 });
 
+test("a completed Replay remains downloadable from its recent list after reopening the project", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const file = writeExactMathProject("replay-reopen-download", 5, 5, 4);
+    const parent = path.dirname(file);
+    const gameId = (JSON.parse(fs.readFileSync(file, "utf8")) as {info: {id: string}}).info.id;
+    let replayId: string | undefined;
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file, confirmActiveJobs: true}})).ok()).toBe(true);
+        const replay = await request.post("/api/project/replays", {data: {round: 1, seed: "replay-reopen-download"}});
+        expect(replay.status()).toBe(202);
+        replayId = (await replay.json() as {id: string}).id;
+        await expect.poll(async () => (await (await request.get(`/api/project/replays/${replayId}`)).json() as {status?: string}).status, {timeout: 60_000}).toBe("completed");
+        expect((await request.post("/api/projects/close", {data: {confirmActiveJobs: true}})).ok()).toBe(true);
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file, confirmActiveJobs: true}})).ok()).toBe(true);
+
+        await page.goto(`/#/project/${encodeURIComponent(file)}/replay`);
+        const download = page.getByRole("link", {name: `Download replay JSON for record ${replayId}`});
+        await expect(download).toBeVisible({timeout: 60_000});
+        const downloadPromise = page.waitForEvent("download");
+        await download.click();
+        const downloaded = await downloadPromise;
+        const replayJson = JSON.parse(fs.readFileSync((await downloaded.path())!, "utf8")) as {round?: number; seed?: string; game?: {id: string}};
+        expect(replayJson).toMatchObject({round: 1, seed: "replay-reopen-download", game: {id: gameId}});
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);
+        fs.rmSync(parent, {recursive: true, force: true});
+    }
+});
+
 test("a completed certification pack stays downloadable after another tab switches projects", async ({request}) => {
     test.setTimeout(180_000);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-stale-cert-"));
@@ -996,6 +1412,63 @@ test("free games asks for a scatter symbol before adding the mechanic", async ({
     await page.getByRole("tab", {name: /Mechanics/}).click();
     await expect(page.getByText("Add a scatter symbol first")).toBeVisible();
     await expect(page.getByRole("button", {name: "Add free games"})).toBeDisabled();
+});
+
+test("free games explains invalid or duplicate awards before changing the table", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByText(/Show advanced options/).click();
+    await page.getByLabel("Load from path").fill(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"));
+    await page.getByRole("button", {name: "Load", exact: true}).click();
+    await expect(page.getByText(/Saved design is ready to update/)).toBeVisible({timeout: 60_000});
+    await page.getByRole("tab", {name: /Mechanics/}).click();
+    const awards = page.getByLabel(/scatters free games awarded/);
+    const newMatchCount = page.getByLabel("New match count");
+    const newAwarded = page.getByLabel("New free games awarded");
+    const add = page.getByRole("button", {name: "Add award"});
+    const error = page.locator("[data-pokie-free-games-add-error='true']");
+    await expect(awards).toHaveCount(1);
+
+    // A blank Add used to write a 0-scatter award because Number("") is finite.
+    await add.click();
+    await expect(error).toContainText("Enter a whole scatter count of at least 1.");
+    await expect(awards).toHaveCount(1);
+
+    await newMatchCount.fill("4.5");
+    await newAwarded.fill("10");
+    await add.click();
+    await expect(error).toContainText("Enter a whole scatter count of at least 1.");
+    await expect(awards).toHaveCount(1);
+
+    await newMatchCount.fill("4");
+    await newAwarded.fill("1.5");
+    await add.click();
+    await expect(error).toContainText("Enter a whole free-games award of 0 or more.");
+    await expect(awards).toHaveCount(1);
+
+    await newMatchCount.fill("3");
+    await newAwarded.fill("12");
+    await add.click();
+    await expect(error).toContainText("3 scatters already has an award. Edit that row instead.");
+    await expect(page.getByLabel("3 scatters free games awarded")).toHaveValue("10");
+
+    await newMatchCount.fill("4");
+    await newAwarded.fill("8");
+    await add.click();
+    await expect(error).toHaveCount(0);
+    await expect(awards).toHaveCount(2);
+    await expect(page.getByLabel("4 scatters free games awarded")).toHaveValue("8");
+
+    // The existing row keeps an invalid draft visible and blocks saving instead of silently writing 0.
+    const existing = page.getByLabel("3 scatters free games awarded");
+    await existing.fill("abc");
+    await existing.blur();
+    await expect(existing).toHaveValue("abc");
+    await expect(page.getByText("Enter a number.").first()).toBeVisible();
+    await expect(page.locator("[data-pokie-field-issues]")).toBeVisible();
+    await existing.fill("10");
+    await existing.blur();
+    await expect(existing).toHaveValue("10");
+    await expect(page.locator("[data-pokie-field-issues]")).toHaveCount(0);
 });
 
 test("free games guides scatter placement and the mechanic setup in one step", async ({page}) => {
@@ -1228,6 +1701,28 @@ test("Projects can be sorted by name", async ({page}) => {
     expect(names).toEqual(["Alpha", "Bravo", "Charlie"]);
 });
 
+test("a filtered-out project list explains the filter instead of blaming missing entries", async ({page, request}) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-filter-empty-"));
+    const available = path.join(dir, "available.blueprint.json");
+    const missing = path.join(dir, "missing.blueprint.json");
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), available);
+    fs.copyFileSync(available, missing);
+    try {
+        expect((await request.post("/api/home/projects/registry/register", {data: {location: available}})).ok()).toBe(true);
+        expect((await request.post("/api/home/projects/registry/register", {data: {location: missing}})).ok()).toBe(true);
+        fs.rmSync(missing);
+
+        await page.goto("/#/home/projects");
+        await page.getByLabel("Search projects").fill("zzz-no-such-project");
+        await expect(page.getByText("No projects match these filters.")).toBeVisible({timeout: 30_000});
+        await expect(page.getByText(/No available projects\. Review the missing entries above/)).toHaveCount(0);
+    } finally {
+        await request.post("/api/home/projects/registry/remove", {data: {location: available}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: missing}}).catch(() => undefined);
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 test("selected available projects can be removed in bulk", async ({page}) => {
     const entries = ["Bulk Alpha", "Bulk Bravo"].map((name, index) => ({
         location: `/tmp/bulk-${index}.blueprint.json`,
@@ -1304,6 +1799,74 @@ test("a missing project URL reports the opening failure without inventing a disc
     expect(jobRequests).toHaveLength(0);
 });
 
+test("profile targets keep the last valid snapshot when a range is impossible", async ({page, request}) => {
+    test.setTimeout(180_000);
+    try {
+        await page.goto("/#/home/design");
+        await page.getByRole("button", {name: "Use the starter"}).click();
+        await page.getByLabel("Game id").fill("profile-targets-e2e");
+        await page.getByLabel("Game name").fill("Profile Targets E2E");
+        const create = page.getByRole("button", {name: /^(Create game design|Checking design…)$/});
+        await expect(create).toBeEnabled({timeout: 60_000});
+        await create.click();
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+        const showFields = page.getByRole("button", {name: "Show Profile targets details"});
+        await expect(showFields).toBeVisible({timeout: 30_000});
+        await showFields.click();
+
+        await page.getByLabel("RTP target (%)").fill("96");
+        await page.getByLabel("Hit frequency min (%)").fill("40");
+        await page.getByLabel("Hit frequency max (%)").fill("30");
+        await expect(page.getByText("Minimum can't exceed maximum.").first()).toBeVisible();
+
+        // An impossible range must not make the whole profile unrecoverable on reload: the last valid
+        // snapshot (RTP 96, min 40) survives, while the rejected max 30 does not.
+        await page.reload({waitUntil: "domcontentloaded"});
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 60_000});
+        await expect(page.getByLabel("RTP target (%)")).toHaveValue("96");
+        await expect(page.getByLabel("Hit frequency min (%)")).toHaveValue("40");
+        await expect(page.getByLabel("Hit frequency max (%)")).toHaveValue("");
+
+        await page.getByLabel("Hit frequency max (%)").fill("50");
+        await page.reload({waitUntil: "domcontentloaded"});
+        await expect(page.getByLabel("Hit frequency min (%)")).toHaveValue("40");
+        await expect(page.getByLabel("Hit frequency max (%)")).toHaveValue("50");
+
+        await page.getByRole("button", {name: "Clear targets"}).click();
+        await expect(page.getByLabel("RTP target (%)")).toHaveValue("");
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+    }
+});
+
+test("a buy-feature Play mode preflights its real entry cost", async ({page, request}) => {
+    test.setTimeout(180_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-mode-cost-e2e-"));
+    const blueprint = path.join(dir, "free-games-modes.blueprint.json");
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-modes.json"), blueprint);
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: blueprint, confirmActiveJobs: true}})).ok()).toBe(true);
+        await page.goto(`/#/project/${encodeURIComponent(blueprint)}/play`);
+        await page.getByLabel("Starting credits (optional)").fill("10");
+        await page.getByRole("button", {name: "Start playing"}).click();
+        await expect(page.getByRole("button", {name: "Select mode buy"})).toBeVisible({timeout: 60_000});
+        await page.getByRole("button", {name: "Select mode buy"}).click();
+
+        await expect(page.locator('[data-pokie-mode-entry-cost="true"]')).toContainText("50× the selected bet");
+        await expect(page.locator('[data-pokie-mode-entry-cost="true"]')).toContainText("50.00 credits per paid spin");
+        await expect(page.getByRole("button", {name: "Spin", exact: true})).toBeDisabled();
+        await expect(page.locator('[data-pokie-insufficient-credits="spin"]')).toContainText("costs 50.00 credits");
+
+        await page.getByRole("button", {name: "Select mode ante"}).click();
+        await expect(page.locator('[data-pokie-mode-entry-cost="true"]')).toContainText("1.25× the selected bet");
+        await expect(page.getByRole("button", {name: "Spin", exact: true})).toBeEnabled();
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: blueprint}}).catch(() => undefined);
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 let starterProjectUrl: string | undefined;
 
 test.describe.serial("managed project labels", () => {
@@ -1361,16 +1924,18 @@ test.describe.serial("managed project labels", () => {
         await expect(page.getByText("Payline 3: 3 → 3 → 3 → 3 → 3")).toBeVisible();
     });
 
-    test("a negative payout is rejected visibly instead of changing its sign", async ({page}) => {
+    test("a negative payout stays visible with an error instead of being silently saved", async ({page}) => {
         await page.goto("/");
         await page.getByRole("button", {name: "Game design", exact: true}).click();
         await page.getByRole("button", {name: "Edit", exact: true}).nth(4).click();
         const payout = page.getByRole("textbox", {name: "A, 3 symbols payout"});
-        const original = await payout.inputValue();
         await payout.fill("-5");
         await payout.press("Tab");
-        await expect(page.getByText("Payout cannot be negative. The previous value was kept.")).toBeVisible();
-        await expect(payout).toHaveValue(original);
+        await expect(page.getByText("Payout cannot be negative.")).toBeVisible();
+        await expect(payout).toHaveValue("-5");
+        await expect(
+            page.locator('[data-pokie-game-model-action="save"][data-pokie-game-model-section="paytable"]').first(),
+        ).toBeDisabled();
         await page.getByRole("button", {name: "Cancel", exact: true}).click();
     });
 
@@ -1514,9 +2079,73 @@ test.describe.serial("managed project labels", () => {
         await rounds.fill("1,500,000.5");
         await expect(rounds).toHaveValue("1,500,000.5");
         await expect(runSimulation).toBeDisabled();
+        // Malformed grouping must not silently become a different whole-number budget.
+        await rounds.fill("1,2");
+        await expect(rounds).toHaveValue("1,2");
+        await expect(page.getByText("Enter a number.").first()).toBeVisible();
+        await expect(runSimulation).toBeDisabled();
         await rounds.fill("1000");
+        await rounds.blur();
         await expect(rounds).toHaveValue("1,000");
         await expect(runSimulation).toBeEnabled();
+    });
+
+    test("scientific notation in the spin budget means one thousand, not thirteen", async ({page}) => {
+        await page.goto("/");
+        await page.getByRole("button", {name: "Simulation", exact: true}).click();
+        const rounds = page.getByLabel(/^Spins \(paid \+ free\)/);
+        const changeSettings = page.getByRole("button", {name: "Change settings", exact: true});
+        await expect(rounds.or(changeSettings)).toBeVisible({timeout: 60_000});
+        if (await changeSettings.isVisible()) {
+            await changeSettings.click();
+        }
+        await expect(rounds).toBeVisible({timeout: 30_000});
+
+        await rounds.fill("1e3");
+        await expect(rounds).toHaveValue("1e3");
+        await expect(page.getByText(/run stops at 1,000 spins/)).toBeVisible();
+        await rounds.blur();
+        await expect(rounds).toHaveValue("1,000");
+        await expect(page.getByText(/run stops at 1,000 spins/)).toBeVisible();
+    });
+
+    test("a fractional or oversized replay round is rejected before it can be loaded", async ({page}) => {
+        await page.goto("/");
+        await page.getByRole("button", {name: "Replay", exact: true}).click();
+        const round = page.getByLabel("Target round number in a new replay session");
+        const load = page.getByRole("button", {name: "Use these settings"});
+        await expect(round).toHaveValue("1");
+
+        // The old NumberInput accepted 1.5 and the server then rejected the run with a generic 400.
+        await round.fill("1.5");
+        await expect(round).toHaveValue("1.5");
+        await expect(page.getByText("Round must be a whole number between 1 and 100,000.")).toBeVisible();
+        await expect(load).toBeDisabled();
+        await round.fill("100001");
+        await expect(round).toHaveValue("100001");
+        await expect(load).toBeDisabled();
+
+        await round.fill("1e3");
+        await expect(round).toHaveValue("1e3");
+        await expect(load).toBeEnabled();
+        await round.blur();
+        await expect(round).toHaveValue("1,000");
+        await load.click();
+        await expect(page.getByText(/Replay target round 1,000/)).toBeVisible();
+    });
+
+    test("an unseeded forward replay reports that it cannot be reproduced later", async ({page}) => {
+        await page.goto("/");
+        await page.getByRole("button", {name: "Replay", exact: true}).click();
+        await page.getByLabel("Target round number in a new replay session").fill("2");
+        await page.getByRole("button", {name: "Use these settings"}).click();
+        await expect(page.getByText(/without a supplied seed -- this is a fresh forward replay/)).toBeVisible();
+        await expect(page.getByText("Source: Recreated -- fresh forward replay")).toBeVisible();
+        await expect(page.getByText("Seed: (not set)")).toBeVisible();
+        await page.getByRole("button", {name: "Run replay"}).click();
+        await expect(page.getByText(/Fresh forward replay -- no seed was recorded/)).toBeVisible({timeout: 60_000});
+        await expect(page.getByText("Seed: (none recorded)")).toBeVisible();
+        await expect(page.getByText(/Replay round reached/)).toBeVisible();
     });
 
     test("simulation comparison shows the shared design and metric deltas", async ({page}) => {
@@ -1554,6 +2183,75 @@ test.describe.serial("managed project labels", () => {
         const table = page.getByRole("table", {name: "Simulation comparison metrics"});
         await expect(table).toBeVisible();
         await expect(table.getByRole("row", {name: /RTP/})).toContainText("%");
+    });
+
+    test("a restored cancelled simulation offers Retry with its captured adaptive settings", async ({page, request}) => {
+        let tempFile: string | undefined;
+        let projectUrl = starterProjectUrl;
+        if (projectUrl === undefined) {
+            tempFile = writeTwoModeProject(`cancelled-retry-${Date.now()}`);
+            expect((await request.post("/api/home/projects/open", {data: {projectRoot: tempFile, confirmActiveJobs: true}})).ok()).toBe(true);
+            projectUrl = `/#/project/${encodeURIComponent(tempFile)}/overview`;
+        }
+        const convergence = {minRounds: 5_000, rtpTolerance: 0.001, checkIntervalRounds: 1_000, stableChecks: 3};
+        const cancelled = {
+            id: "cancelled-sim-e2e",
+            status: "cancelled",
+            progress: {stage: "cancelled", unit: "rounds", current: 6_000, total: 50_000},
+            convergence,
+            requestedRounds: 50_000,
+            rounds: 50_000,
+            seed: "cancelled-retry-e2e",
+            workers: 1,
+            roundsCompleted: 6_000,
+            durationMs: 2_800,
+            sourceCurrent: true,
+        };
+        let retryRequest: Record<string, unknown> | undefined;
+        await page.route("**/api/project/jobs**", (route) => route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({jobs: [{
+                id: cancelled.id,
+                projectId: "cancelled-project",
+                operation: "simulation",
+                request: {rounds: cancelled.rounds, seed: cancelled.seed, workers: cancelled.workers, convergence},
+                conflictKey: "simulation:cancelled-project",
+                status: "cancelled",
+                createdAt: 1,
+                completedAt: 2,
+                durationMs: cancelled.durationMs,
+            }]}),
+        }));
+        await page.route("**/api/project/simulations**", (route) => {
+            const request = route.request();
+            if (request.method() === "POST") {
+                retryRequest = request.postDataJSON() as Record<string, unknown>;
+            }
+            const retryJob = {...cancelled, id: "retry-sim-e2e", status: "queued", progress: {stage: "queued", unit: "rounds", current: 0, total: 50_000}, roundsCompleted: 0, durationMs: 0};
+            const body = request.method() === "POST" || request.url().endsWith("/retry-sim-e2e") ? retryJob : cancelled;
+            return route.fulfill({status: request.method() === "POST" ? 202 : 200, contentType: "application/json", body: JSON.stringify(body)});
+        });
+
+        try {
+            await page.goto(projectUrl);
+            await page.getByRole("button", {name: "Simulation", exact: true}).click();
+            const restored = page.locator('[data-pokie-lifecycle-result="simulation"]');
+            await expect(restored.getByText(/Simulation cancelled — 6,000\/50,000 spins/)).toBeVisible({timeout: 30_000});
+            const retry = restored.getByRole("button", {name: "Retry", exact: true});
+            await expect(retry).toBeVisible();
+            await retry.click();
+            await expect.poll(() => retryRequest?.rounds).toBe(50_000);
+            expect(retryRequest?.seed).toBe("cancelled-retry-e2e");
+            expect(retryRequest?.convergence).toEqual(convergence);
+            await expect(page.getByText(/Simulation retry queued — 0\/50,000 spins/)).toBeVisible({timeout: 30_000});
+        } finally {
+            if (tempFile !== undefined) {
+                await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+                await request.post("/api/home/projects/registry/remove", {data: {location: tempFile}}).catch(() => undefined);
+                fs.rmSync(path.dirname(tempFile), {recursive: true, force: true});
+            }
+        }
     });
 
     test("Play uses singular round wording for a single spin and one screen", async ({page}) => {
@@ -1671,6 +2369,28 @@ test.describe.serial("managed project labels", () => {
             page.getByText(/This paid round is complete: 1 spin, 1 screen; total stake 5(?:\.00)?, total payout [1-9]\d*(?:\.\d+)?/),
         ).toBeVisible({timeout: 60_000});
         await expect(page.getByText("Total bet: 5", {exact: true})).toBeVisible();
+    });
+
+    test("Play preflights credits before sending a spin or scenario search", async ({page}) => {
+        if (starterProjectUrl === undefined) throw new Error("The starter project was not created.");
+        await page.goto(starterProjectUrl);
+        await page.getByRole("button", {name: "Play", exact: true}).click();
+        const start = page.getByRole("button", {name: "Start playing"});
+        await expect(start).toBeVisible({timeout: 60_000});
+        const startingCredits = page.getByLabel("Starting credits (optional)");
+        await startingCredits.fill("0.01");
+        await start.click();
+
+        const spin = page.getByRole("button", {name: "Spin", exact: true});
+        await expect(spin).toBeVisible({timeout: 60_000});
+        await expect(spin).toBeDisabled();
+        await expect(page.locator('[data-pokie-insufficient-credits="spin"]')).toContainText(/Not enough Play credits for this spin/);
+
+        await startingCredits.fill("1");
+        await page.getByRole("button", {name: "Reset Play session"}).click();
+        await expect(spin).toBeVisible({timeout: 60_000});
+        await expect(page.getByRole("button", {name: "Find winning free games"})).toBeDisabled();
+        await expect(page.locator('[data-pokie-insufficient-credits="scenario"]')).toContainText(/scenario search/);
     });
 
     test("a completed optimization does not show indeterminate work", async ({page}) => {
@@ -1833,6 +2553,7 @@ test.describe.serial("managed project labels", () => {
         await expect(autoProgress.or(atAGlance)).toBeVisible({timeout: 120_000});
         if (await autoProgress.isVisible().catch(() => false)) {
             await expect(page.locator('[data-pokie-exact-auto-rebuild="true"]')).toBeVisible();
+            await expect(page.locator('[data-pokie-exact-auto-rebuild="true"]')).toContainText("after the saved design changed");
             await expect(autoProgress.getByRole("button", {name: /Cancel/})).toBeVisible();
         }
         await expect(atAGlance).toBeVisible({timeout: 180_000});
@@ -2060,6 +2781,119 @@ test("Play scenario searches complete features and keep the triggering bet", asy
         for (const location of [blueprint, outDir]) {
             await request.post("/api/home/projects/registry/remove", {data: {location}}).catch(() => undefined);
         }
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test("invalid WASM artifacts are rejected with a WASM-specific import error", async ({page, request}) => {
+    test.setTimeout(90_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-invalid-wasm-"));
+    const invalidBytes = path.join(dir, "invalid-bytes.wasm");
+    const missingSidecar = path.join(dir, "missing-sidecar.wasm");
+    const corruptSidecar = path.join(dir, "corrupt-sidecar.wasm");
+    fs.writeFileSync(invalidBytes, "not a wasm file\n");
+    fs.writeFileSync(missingSidecar, Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]));
+    fs.writeFileSync(corruptSidecar, Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]));
+    fs.writeFileSync(`${corruptSidecar}.pokie-wasm.json`, "not json\n");
+    try {
+        for (const wasm of [invalidBytes, missingSidecar, corruptSidecar]) {
+            await page.goto("/#/home/projects");
+            await page.getByLabel("Game location").fill(wasm);
+            await page.getByRole("button", {name: "Check game"}).click();
+            await expect(page.getByText(/couldn't open .* as a playable WASM game/)).toBeVisible({timeout: 30_000});
+            await expect(page.getByText(/corrupt or missing its POKIE metadata/)).toBeVisible();
+            await expect(page.getByRole("button", {name: "Add to projects"})).toHaveCount(0);
+        }
+        const registry = await (await request.get("/api/home/projects/registry")).json() as {location: string}[];
+        expect(registry.some((entry) => [invalidBytes, missingSidecar, corruptSidecar].includes(entry.location))).toBe(false);
+    } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test("a tampered canonical WASM artifact is rejected without registration", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const source = writeExactMathProject("wasm-integrity-source", 5, 5, 4);
+    const parent = path.dirname(source);
+    const canonical = path.join(parent, "canonical.wasm");
+    const tampered = path.join(parent, "tampered.wasm");
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: source, confirmActiveJobs: true}})).ok()).toBe(true);
+        const build = await request.post("/api/project/build/build", {data: {target: "wasm", outDir: canonical}});
+        expect(build.status()).toBe(202);
+        const jobId = (await build.json() as {job: {id: string}}).job.id;
+        await expect.poll(async () => (await (await request.get(`/api/project/build/build/${jobId}`)).json() as {status?: string}).status, {timeout: 120_000}).toBe("completed");
+        expect(fs.existsSync(`${canonical}.pokie-wasm.json`)).toBe(true);
+        fs.copyFileSync(canonical, tampered);
+        fs.copyFileSync(`${canonical}.pokie-wasm.json`, `${tampered}.pokie-wasm.json`);
+        const bytes = fs.readFileSync(tampered);
+        bytes[bytes.length - 1] ^= 0xff;
+        fs.writeFileSync(tampered, bytes);
+
+        await page.goto("/#/home/projects");
+        await page.getByLabel("Game location").fill(tampered);
+        await page.getByRole("button", {name: "Check game"}).click();
+        await expect(page.getByText(/couldn't open .* as a playable WASM game/)).toBeVisible({timeout: 30_000});
+        await expect(page.getByText(/corrupt or missing its POKIE metadata/)).toBeVisible();
+        await expect(page.getByRole("button", {name: "Add to projects"})).toHaveCount(0);
+        const registry = await (await request.get("/api/home/projects/registry")).json() as {location: string}[];
+        expect(registry.some((entry) => entry.location === tampered)).toBe(false);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: source}}).catch(() => undefined);
+        fs.rmSync(parent, {recursive: true, force: true});
+    }
+});
+
+test("malformed package metadata is rejected with package-folder guidance", async ({page, request}) => {
+    test.setTimeout(90_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-malformed-packages-"));
+    const malformed = path.join(dir, "malformed-json");
+    const emptyEntry = path.join(dir, "empty-entry");
+    fs.mkdirSync(malformed, {recursive: true});
+    fs.mkdirSync(emptyEntry, {recursive: true});
+    fs.writeFileSync(path.join(malformed, "package.json"), '{"name":"broken","pokie": {');
+    fs.writeFileSync(path.join(emptyEntry, "package.json"), JSON.stringify({name: "empty-entry", version: "0.1.0", pokie: {entry: "   "}}, null, 2));
+    try {
+        for (const pkg of [malformed, emptyEntry]) {
+            await page.goto("/#/home/projects");
+            await page.getByLabel("Game location").fill(pkg);
+            await page.getByRole("button", {name: "Check game"}).click();
+            await expect(page.getByText(/If this is a POKIE package folder, check that "package.json" has a non-empty "pokie.entry"/)).toBeVisible({timeout: 30_000});
+            await expect(page.getByText(/npm install && npm run build/)).toBeVisible();
+            await expect(page.getByRole("button", {name: "Add to projects"})).toHaveCount(0);
+        }
+        const registry = await (await request.get("/api/home/projects/registry")).json() as {location: string}[];
+        expect(registry.some((entry) => entry.location === malformed || entry.location === emptyEntry)).toBe(false);
+    } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test("a TypeScript package with a missing entry file is not registered", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-missing-entry-"));
+    const pkg = path.join(dir, "missing-entry");
+    fs.mkdirSync(path.join(pkg, "dist"), {recursive: true});
+    fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({
+        name: "missing-entry-package",
+        version: "0.1.0",
+        type: "module",
+        main: "./dist/missing.js",
+        pokie: {entry: "./dist/missing.js"},
+    }, null, 2));
+    try {
+        await page.goto("/#/home/projects");
+        await page.getByLabel("Game location").fill(pkg);
+        await page.getByRole("button", {name: "Check game"}).click();
+        await expect(page.getByText(/Found a Playable game at/)).toBeVisible({timeout: 30_000});
+        await page.getByRole("button", {name: "Add to projects"}).click();
+        await expect(page.getByText(/entry file is missing, run .*npm install && npm run build/)).toBeVisible({timeout: 30_000});
+        await expect(page.getByText(/Added .* to Your projects/)).toHaveCount(0);
+        const registry = await (await request.get("/api/home/projects/registry")).json() as {location: string}[];
+        expect(registry.some((entry) => entry.location === pkg)).toBe(false);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
         fs.rmSync(dir, {recursive: true, force: true});
     }
 });

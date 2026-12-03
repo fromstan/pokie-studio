@@ -37,8 +37,16 @@ function writeTargets(projectRoot: string, targets: ProfileTargets): void {
     if (typeof window === "undefined") return;
     try {
         const key = profileTargetsStorageKey(projectRoot);
-        if (Object.keys(targets).length === 0) window.localStorage.removeItem(key);
-        else window.localStorage.setItem(key, JSON.stringify(targets));
+        if (Object.keys(targets).length === 0) {
+            window.localStorage.removeItem(key);
+            return;
+        }
+        // Keep the last valid snapshot while the author is in the middle of an impossible range
+        // (minimum above maximum). Persisting that pair would make parseProfileTargets reject the
+        // whole profile on reload, silently discarding unrelated targets too.
+        const parsed = parseProfileTargets(targets);
+        if (parsed === undefined) return;
+        window.localStorage.setItem(key, JSON.stringify(parsed));
     } catch {
         // A blocked storage API must not break the authoring surface; the in-memory targets still work.
     }
@@ -75,6 +83,12 @@ export function ProfileTargetsCard({projectRoot, metrics}: {projectRoot: string;
             return next;
         });
     };
+    const hitFrequencyRangeInvalid = targets.hitFrequencyMinPct !== undefined
+        && targets.hitFrequencyMaxPct !== undefined
+        && targets.hitFrequencyMinPct > targets.hitFrequencyMaxPct;
+    const volatilityRangeInvalid = targets.volatilityMin !== undefined
+        && targets.volatilityMax !== undefined
+        && targets.volatilityMin > targets.volatilityMax;
     const evaluation = evaluateProfileTargets(targets, metrics);
     const hasTargets = evaluation.checks.length > 0;
     let badgeColor = "gray";
@@ -93,6 +107,10 @@ export function ProfileTargetsCard({projectRoot, metrics}: {projectRoot: string;
     return (
         <div data-pokie-profile-targets="true">
             <CollapsiblePageSection
+                // Targets load from storage after the first render, so a static defaultOpened would
+                // always start collapsed even when a saved profile exists. Remount once the load
+                // completes so the saved targets are visible (and the status badge is not hidden).
+                key={loaded ? "targets-loaded" : "targets-loading"}
                 legend="Profile targets"
                 summary={`Set your own whole-round RTP, hit frequency, volatility and max-win targets. Current scope: ${metrics.scope}.`}
                 defaultOpened={hasTargets}
@@ -129,6 +147,7 @@ export function ProfileTargetsCard({projectRoot, metrics}: {projectRoot: string;
                         decimalScale={2}
                         value={targets.hitFrequencyMinPct ?? ""}
                         onChange={(value) => setField("hitFrequencyMinPct", numericValue(value))}
+                        error={hitFrequencyRangeInvalid ? "Minimum can't exceed maximum." : undefined}
                     />
                     <NumberInput
                         label="Hit frequency max (%)"
@@ -138,6 +157,7 @@ export function ProfileTargetsCard({projectRoot, metrics}: {projectRoot: string;
                         decimalScale={2}
                         value={targets.hitFrequencyMaxPct ?? ""}
                         onChange={(value) => setField("hitFrequencyMaxPct", numericValue(value))}
+                        error={hitFrequencyRangeInvalid ? "Minimum can't exceed maximum." : undefined}
                     />
                     <NumberInput
                         label="Volatility min (σ)"
@@ -146,6 +166,7 @@ export function ProfileTargetsCard({projectRoot, metrics}: {projectRoot: string;
                         decimalScale={4}
                         value={targets.volatilityMin ?? ""}
                         onChange={(value) => setField("volatilityMin", numericValue(value))}
+                        error={volatilityRangeInvalid ? "Minimum can't exceed maximum." : undefined}
                     />
                     <NumberInput
                         label="Volatility max (σ)"
@@ -154,6 +175,7 @@ export function ProfileTargetsCard({projectRoot, metrics}: {projectRoot: string;
                         decimalScale={4}
                         value={targets.volatilityMax ?? ""}
                         onChange={(value) => setField("volatilityMax", numericValue(value))}
+                        error={volatilityRangeInvalid ? "Minimum can't exceed maximum." : undefined}
                     />
                     <NumberInput
                         label="Max win min (× bet)"

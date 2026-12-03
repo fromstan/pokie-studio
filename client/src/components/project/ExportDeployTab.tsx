@@ -770,6 +770,12 @@ function TargetCard({
                                     </Alert>
                                 )}
                                 <ErrorState message={outcomeLibraryRun.message} />
+                                {outcomeLibraryRun.result?.status === "invalid" && (
+                                    <>
+                                        <IssueList title="Outcome table validation issues" issues={outcomeLibraryRun.result.errors} />
+                                        {outcomeLibraryRun.result.warnings.length > 0 && <IssueList title="Outcome table validation warnings" issues={outcomeLibraryRun.result.warnings} />}
+                                    </>
+                                )}
                                 {outcomeLibraryRun.diagnostic !== undefined && <AdvancedDisclosure label="Generation diagnostic"><Text size="sm">{outcomeLibraryRun.diagnostic}</Text></AdvancedDisclosure>}
                                 {outcomeLibraryRun.recovery?.action === "resume" && outcomeLibraryRun.jobId !== undefined && onFeatureOutcomeLibraryRecoveryAction !== undefined && (
                                     <Button size="xs" variant="light" mt="xs" onClick={() => onFeatureOutcomeLibraryRecoveryAction(outcomeLibraryRun.jobId!)}>

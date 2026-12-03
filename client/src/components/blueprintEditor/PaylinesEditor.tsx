@@ -125,8 +125,8 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
                                             if (!Number.isInteger(value)) {
                                                 // Row numbers are whole numbers. Leaving 1.5 in the field while
                                                 // silently keeping row 1 made the displayed line disagree with the
-                                                // saved design; restore the committed row instead.
-                                                return false;
+                                                // saved design; keep the draft visible but block Save until fixed.
+                                                return "Payline rows must be whole numbers.";
                                             }
                                             mutate((b) => setPaylineCell(b, lineIndex, reelIndex, value - 1));
                                             return true;

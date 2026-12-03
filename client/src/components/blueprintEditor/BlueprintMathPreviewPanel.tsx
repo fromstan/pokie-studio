@@ -223,7 +223,7 @@ export function BlueprintMathPreviewPanel({
                     : "Calculate exact RTP, hit frequency and volatility from this draft without saving a project. Small designs are enumerated completely; nothing is written and no sampled estimate is presented as exact."}
             </Text>
             <Group align="end" gap="sm" wrap="wrap">
-                <Button onClick={calculate} loading={state.status === "loading"} disabled={disabledReason !== undefined}>
+                <Button variant="default" onClick={calculate} loading={state.status === "loading"} disabled={disabledReason !== undefined}>
                     Preview exact math
                 </Button>
                 {onBalancePaytable !== undefined && (

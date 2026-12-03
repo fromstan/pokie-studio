@@ -5,7 +5,7 @@
 // string-concatenated into the response body (StudioPlayService's own caught-exception text).
 // Classified into a stable reason so a caller's remediation copy stays consistent across call sites
 // instead of echoing the raw text back.
-export type RuntimeActionErrorReason = "network" | "schema" | "unsupported" | "scenario-not-found" | "blocked" | "other";
+export type RuntimeActionErrorReason = "network" | "schema" | "unsupported" | "scenario-not-found" | "blocked" | "outcome-source-changed" | "other";
 
 export function classifyRuntimeActionErrorReason(message: string): RuntimeActionErrorReason {
     if ((/failed to fetch|networkerror|econnrefused|enotfound/i).test(message)) {
@@ -31,6 +31,12 @@ export function classifyRuntimeActionErrorReason(message: string): RuntimeAction
     if ((/cannot play the next round|canplaynextgame|insufficient (?:credits|balance)|not enough credits/i).test(message)) {
         return "blocked";
     }
+    // Outcome-table readers reject a session as soon as the on-disk bundle no longer matches the one it
+    // opened with. Retrying cannot repair a regenerated, replaced or missing outcomes file; point the
+    // author at the table and a fresh session instead.
+    if ((/bundle has changed since|content has changed since the index was built|outcomes file (?:is missing|could not be opened)|its index (?:could not be read|is invalid)/i).test(message)) {
+        return "outcome-source-changed";
+    }
     return "other";
 }
 
@@ -50,6 +56,10 @@ const RUNTIME_ACTION_ISSUE_COPY: Record<RuntimeActionErrorReason, (subject: stri
     blocked: (subject) => ({
         status: `${subject} was blocked by the game.`,
         remediation: "Check the selected bet, bet mode and remaining credits, then try again.",
+    }),
+    "outcome-source-changed": (subject) => ({
+        status: `${subject} couldn't be completed because the saved outcome table changed or can't be read.`,
+        remediation: "Check the outcome table on Overview, regenerate or replace it if needed, then start a new session.",
     }),
     other: (subject) => ({
         status: `${subject} couldn't be completed.`,

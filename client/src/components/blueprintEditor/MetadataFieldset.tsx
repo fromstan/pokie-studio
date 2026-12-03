@@ -3,6 +3,7 @@ import {BufferedNumberInput} from "../common/BufferedNumberInput";
 import {useEffect, useRef} from "react";
 import type {ValidationIssue} from "../../api/types";
 import {fieldErrorMessage, fieldWarningMessage} from "../../domain/interpret/BlueprintSections";
+import {getPositiveDesignNumberError} from "../../domain/numericInput";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {FieldWarningText} from "../common/FieldWarningText";
 import {PageSection} from "../common/PageSection";
@@ -164,10 +165,19 @@ export function MetadataFieldset({
                     label="Max win cap (× bet, optional)"
                     description="Caps the total payout of one paid round, including free games. Leave blank for no authored cap."
                     value={maxWin ?? ""}
-                    min={0.01}
-                    step={1}
+                    fieldIssueKey="max-win"
+                    rejectBehavior="keep"
+                    allowEmpty
+                    onEmpty={() => {
+                        if (maxWin === undefined) return;
+                        mutate((b) => {
+                            Reflect.deleteProperty(b, "maxWin");
+                        });
+                    }}
+                    validate={(value) => getPositiveDesignNumberError(value, "max win cap")}
                     onCommit={(value) => {
-                        if (!Number.isFinite(value) || value <= 0) return;
+                        const invalid = getPositiveDesignNumberError(value, "max win cap");
+                        if (invalid !== undefined) return invalid;
                         mutate((b) => {
                             b.maxWin = {value, unit: "betMultiple"};
                         });

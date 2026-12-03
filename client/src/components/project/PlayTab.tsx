@@ -5,6 +5,7 @@ import type {PlayScenarioSummary} from "../../api/apiClient";
 import {describeRuntimeActionError} from "../../domain/runtimeActionError";
 import {formatCount} from "../../domain/formatCount";
 import {parseWasmCheckpoint} from "../../domain/parseWasmCheckpoint";
+import {getPlayCreditShortfall} from "../../domain/playCredits";
 import {useConfirm} from "../../hooks/useConfirm";
 import type {PlaySessionView} from "../../hooks/usePlaySession";
 import {EmptyState} from "../common/EmptyState";
@@ -57,6 +58,10 @@ function describeScenarioSummary(summary: PlayScenarioSummary): {title: string; 
         title: `Found ${target}`,
         text: `${details.join("; ")}. The matching round is shown below.`,
     };
+}
+
+function formatCreditAmount(value: number): string {
+    return value.toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 }
 
 function describePendingAction(action: "newSession" | "spin" | "findAnyWin" | "findSymbolWin" | "findFreeGames" | "findWinningFreeGames"): string {
@@ -177,6 +182,7 @@ export function PlayTab({
     onFindFreeGames,
     onFindWinningFreeGames,
     availableModes,
+    betModeInfo,
     onRestore,
     canSetStartingCredits = true,
 }: {
@@ -201,6 +207,8 @@ export function PlayTab({
     // notion of an outcome-library mode at all. When present, New session/Reset draw against whichever
     // of these real modes is selected below, never the manifest's own first mode by default silently.
     availableModes?: string[];
+    /** Runtime bet-mode labels/costs from the project's game model, keyed by mode id. */
+    betModeInfo?: Readonly<Record<string, {label?: string; costMultiplier?: number}>>;
     onRestore?: (state: unknown) => void;
     /**
      * Preview-only starting balance control. Native game sessions can start a fresh Play session with
@@ -286,13 +294,25 @@ export function PlayTab({
             : availableBetModes[0];
     const mode =
         selectedBetMode !== null && availableBetModes.includes(selectedBetMode) ? selectedBetMode : defaultMode;
+    const selectedModeInfo = mode === undefined ? undefined : betModeInfo?.[mode];
+    const modeCostMultiplier = selectedModeInfo?.costMultiplier !== undefined && Number.isFinite(selectedModeInfo.costMultiplier) && selectedModeInfo.costMultiplier > 0
+        ? selectedModeInfo.costMultiplier
+        : 1;
+    const entryBet = bet === undefined ? undefined : bet * modeCostMultiplier;
     // Outcome-source actions never submit a bet/mode; their session view reports the actual artifact
     // stake after each draw. Ordinary runtime actions keep sending the visible selection.
     const actionBet = fixedStake ? undefined : bet;
     const actionMode = fixedStake ? undefined : mode;
+    // A pending round is a continuation: its entry stake was already paid, so a low balance must not
+    // disable Continue/Finish. The preflight only guards a new paid spin or scenario search.
+    const creditPreflightApplies = !fixedStake && !pendingRound;
+    const spinCreditShortfall = creditPreflightApplies ? getPlayCreditShortfall(activeSession?.credits, bet, "spin", modeCostMultiplier) : undefined;
+    const scenarioCreditShortfall = creditPreflightApplies ? getPlayCreditShortfall(activeSession?.credits, bet, "scenario", modeCostMultiplier) : undefined;
     const describeScenarioTitle = (unavailableReason: string | undefined, defaultTitle: string): string | undefined => {
         if (pendingRound) return "Finish the current paid round before starting a scenario search.";
-        return unavailableReason ?? defaultTitle;
+        if (unavailableReason !== undefined) return unavailableReason;
+        if (scenarioCreditShortfall !== undefined) return scenarioCreditShortfall.message;
+        return defaultTitle;
     };
     useEffect(() => {
         setSelectedBet((previous) => {
@@ -384,7 +404,8 @@ export function PlayTab({
     const mathPreviewBadge = (
         <Badge
             color="gray"
-            variant="light"
+            variant="outline"
+            tt="none"
             title="The grid, bets and wins are real. Artwork and sound are not part of this local math preview; add PNG symbol art in Game design → Symbols for a more realistic screen, or use a player client for a stakeholder demo."
         >
             Math preview
@@ -429,7 +450,7 @@ export function PlayTab({
                     </Alert>
                 )}
                 {activeSession?.logicalRound && (
-                    <Text size="sm">{describeRoundProgress(activeSession.logicalRound)}</Text>
+                    <Text size="xs" c="dimmed">{describeRoundProgress(activeSession.logicalRound)}</Text>
                 )}
                 {pendingRound && (
                     <Text size="xs" c="dimmed">
@@ -443,12 +464,14 @@ export function PlayTab({
                     {mathPreviewNotice}
                     {modeField}
                     {deliveryField}
-                    <AdvancedDisclosure detail="seed">{seedField}</AdvancedDisclosure>
                     {startingCreditsField}
-                    <Text size="xs" c="dimmed" mb="sm">
-                        A seed is optional. Recorded spins without one can still be audit-replayed; set a seed if you
-                        want a seeded forward replay later.
-                    </Text>
+                    <AdvancedDisclosure detail="seed">
+                        {seedField}
+                        <Text size="xs" c="dimmed" mb="sm">
+                            A seed is optional. Recorded spins without one can still be audit-replayed; set a seed if
+                            you want a seeded forward replay later.
+                        </Text>
+                    </AdvancedDisclosure>
                     <QuickActions>
                         <Button
                             loading={loading}
@@ -546,10 +569,21 @@ export function PlayTab({
             <PageSection legend="Play" action={mathPreviewBadge}>
                 {mathPreviewNotice}
                 {deliveryField}
+                {selectedModeInfo !== undefined && modeCostMultiplier !== 1 && entryBet !== undefined && (
+                    <Alert color="blue" variant="light" mb="sm" role="status" data-pokie-mode-entry-cost="true">
+                        <Text size="sm">
+                            {selectedModeInfo.label ?? `Mode "${mode}"`} charges {modeCostMultiplier}× the selected bet —{" "}
+                            {formatCreditAmount(entryBet)} credits per paid spin.
+                        </Text>
+                    </Alert>
+                )}
                 <QuickActions>
                     <Button
                         loading={loading}
+                        disabled={spinCreditShortfall !== undefined}
+                        title={spinCreditShortfall?.message}
                         onClick={() => {
+                            if (spinCreditShortfall !== undefined) return;
                             setPendingAction("spin");
                             onSpin(actionBet, actionMode, delivery);
                         }}
@@ -569,6 +603,11 @@ export function PlayTab({
                         </Button>
                     )}
                 </QuickActions>
+                {spinCreditShortfall !== undefined && (
+                    <Alert color="yellow" variant="light" mt="sm" role="status" data-pokie-insufficient-credits="spin">
+                        {spinCreditShortfall.message}
+                    </Alert>
+                )}
                 {activeSession?.logicalRound?.status === "pending" && delivery === "stepwise" && (
                     <Text size="sm" c="dimmed" mb="sm">
                         Tip: press “Finish whole round” or choose “Whole round in one click” above to finish free games
@@ -577,7 +616,7 @@ export function PlayTab({
                 )}
                 {errorNotice}
                 {activeSession?.logicalRound && (
-                    <Text size="sm">{describeRoundProgress(activeSession.logicalRound)}</Text>
+                    <Text size="xs" c="dimmed">{describeRoundProgress(activeSession.logicalRound)}</Text>
                 )}
                 {pendingRound && (
                     <Text size="xs" c="dimmed">
@@ -660,11 +699,16 @@ export function PlayTab({
                     ) : (
                         <>Scenario searches play real paid spins at the selected bet until they find a match, up to 2,000
                         spins. Every paid spin is charged to Play credits; free spins are not. At the selected bet of{" "}
-                        {bet.toLocaleString("en-US")}, a full search charges at most{" "}
-                        {(bet * 2_000).toLocaleString("en-US")} Play credits, so keep enough credits for the round you
+                        {bet.toLocaleString("en-US")}{modeCostMultiplier === 1 ? "" : ` in this ${modeCostMultiplier}× mode`}, a full search charges at most{" "}
+                        {(bet * modeCostMultiplier * 2_000).toLocaleString("en-US")} Play credits, so keep enough credits for the round you
                         want to inspect. The final round stays in this Play session.</>
                     )}
                 </Text>
+                {scenarioCreditShortfall !== undefined && (
+                    <Alert color="yellow" variant="light" mb="sm" role="status" data-pokie-insufficient-credits="scenario">
+                        {scenarioCreditShortfall.message}
+                    </Alert>
+                )}
                 {scenarioSummary && (() => {
                     const summary = describeScenarioSummary(scenarioSummary);
                     return (
@@ -685,7 +729,7 @@ export function PlayTab({
                     <Button
                         variant="default"
                         loading={loading}
-                        disabled={findAnyWinReason !== undefined || pendingRound}
+                        disabled={findAnyWinReason !== undefined || pendingRound || scenarioCreditShortfall !== undefined}
                         title={describeScenarioTitle(findAnyWinReason, "Plays real spins at the selected bet until a win is found; up to 2,000 spins are charged.")}
                         onClick={() => {
                             setPendingAction("findAnyWin");
@@ -697,7 +741,7 @@ export function PlayTab({
                     <Button
                         variant="default"
                         loading={loading}
-                        disabled={findSymbolWinReason !== undefined || pendingRound || !selectedSymbol}
+                        disabled={findSymbolWinReason !== undefined || pendingRound || scenarioCreditShortfall !== undefined || !selectedSymbol}
                         title={describeScenarioTitle(findSymbolWinReason, "Plays real spins at the selected bet until the chosen symbol wins; up to 2,000 spins are charged.")}
                         onClick={() => {
                             if (selectedSymbol === null) return;
@@ -710,7 +754,7 @@ export function PlayTab({
                     <Button
                         variant="default"
                         loading={loading}
-                        disabled={findFreeGamesReason !== undefined || pendingRound}
+                        disabled={findFreeGamesReason !== undefined || pendingRound || scenarioCreditShortfall !== undefined}
                         title={describeScenarioTitle(findFreeGamesReason, "Plays real spins at the selected bet until free games trigger; up to 2,000 spins are charged. The first trigger can settle at 0.00 — use Finish whole round to inspect the feature.")}
                         onClick={() => {
                             setPendingAction("findFreeGames");
@@ -722,7 +766,7 @@ export function PlayTab({
                     <Button
                         variant="default"
                         loading={loading}
-                        disabled={findFreeGamesReason !== undefined || pendingRound}
+                        disabled={findFreeGamesReason !== undefined || pendingRound || scenarioCreditShortfall !== undefined}
                         title={describeScenarioTitle(findFreeGamesReason, "Plays real spins at the selected bet until a complete free-games round settles with a win; up to 2,000 spins are charged.")}
                         onClick={() => {
                             setPendingAction("findWinningFreeGames");

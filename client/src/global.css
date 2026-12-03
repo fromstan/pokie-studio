@@ -75,15 +75,16 @@ body,
 }
 
 .studio-intro {
-    max-width: 85ch;
+    max-width: 75ch;
     padding-block: var(--mantine-spacing-xs);
 }
 
 /* Long explanations should stay readable instead of stretching across a 76rem
    column. Tables, grids and inline controls keep their own full width. */
 .studio-page .mantine-Alert-message,
-.studio-page .studio-section > .mantine-Text-root {
-    max-width: 88ch;
+.studio-page .studio-section > .mantine-Text-root,
+.studio-page .mantine-Text-root {
+    max-width: 78ch;
 }
 
 .docs-page {
@@ -91,7 +92,10 @@ body,
 }
 
 .docs-content {
-    max-width: 85ch;
+    max-width: 75ch;
+    /* The guides use long unbroken type names inside prose and table cells. Let them wrap on a
+       phone instead of widening the whole page; fenced code blocks still scroll in their own <pre>. */
+    overflow-wrap: anywhere;
 }
 
 .docs-content h1,
@@ -135,15 +139,30 @@ body,
 
 .studio-section {
     padding: var(--mantine-spacing-md);
-    background: light-dark(var(--mantine-color-white), var(--mantine-color-dark-7));
+    background: light-dark(var(--mantine-color-white), var(--mantine-color-dark-6));
     border-color: light-dark(#d5d6cf, var(--mantine-color-dark-4));
     box-shadow: 0 2px 5px light-dark(#172d3b08, #00000020);
 }
 
 .studio-section .mantine-Fieldset-legend {
-    font-size: var(--mantine-font-size-sm);
+    font-size: var(--mantine-font-size-md);
     font-weight: 600;
+    letter-spacing: -0.01em;
     padding-inline: var(--mantine-spacing-xs);
+}
+
+/* A section inside another section is a grouping, not another card. Keep the
+   hierarchy from turning into a stack of four nested frames; the inner block
+   gets a quiet divider and breathing room instead. */
+.studio-page .studio-section .studio-section {
+    background: light-dark(#fbfaf5, transparent);
+    box-shadow: none;
+    border-color: light-dark(#e4e3da, var(--mantine-color-dark-4));
+}
+
+.studio-page .mantine-Button-root {
+    /* Compact text actions must remain practical pointer/touch targets. */
+    min-height: 30px;
 }
 
 .studio-page .mantine-Button-root[data-variant="default"]:not(:disabled):not([data-disabled]) {
@@ -165,15 +184,16 @@ body,
     background: light-dark(var(--mantine-color-copper-0), var(--mantine-color-dark-6));
 }
 
-/* Region focus without keyboard visibility must not frame a whole editor.
-   Include the project page itself as well as nested Home/workflow/job regions. */
-.studio-page[role="region"][tabindex="-1"]:focus:not(:focus-visible),
-.studio-page [role="region"][tabindex="-1"]:focus:not(:focus-visible) {
+/* Programmatic focus places the page/workflow region under the keyboard focus
+   ring in Chromium even when the user did not press Tab. A region is not a
+   tab stop (tabindex="-1"), so it must never frame the entire working surface;
+   keyboard focus stays visible on the controls that can actually receive it. */
+.studio-page[role="region"][tabindex="-1"]:focus,
+.studio-page [role="region"][tabindex="-1"]:focus {
     outline: none;
 }
 
-.studio-page[role="region"][tabindex="-1"]:focus-visible,
-.studio-page :where(button, a, summary, [role="region"][tabindex="-1"]):focus-visible {
+.studio-page :where(button, a, summary):focus-visible {
     outline: 2px solid var(--mantine-primary-color-filled);
     outline-offset: 3px;
 }
@@ -556,8 +576,8 @@ body,
 }
 
 #studio-navigation-panel .mantine-NavLink-root[data-active] {
-    background: #172d3b;
-    color: #fff9ed;
+    background: light-dark(#172d3b, #dc7653);
+    color: light-dark(#fff9ed, #172d3b);
 }
 
 .studio-simulation-stepper .mantine-Stepper-steps {
@@ -802,4 +822,179 @@ body,
 /* Overview's compact key-numbers panel: the headline RTP is the first thing an author reads. */
 .studio-key-numbers {
     font-variant-numeric: tabular-nums;
+}
+
+/* Studio's small status badges are part of the information architecture, not decoration.
+   Keep their text readable in both schemes; the pastel/dark fill still carries the status. */
+.studio-page .mantine-Badge-label {
+    font-size: 11px;
+    line-height: 1.15;
+}
+
+.studio-page .mantine-Badge-root[data-variant="light"] .mantine-Badge-label {
+    color: light-dark(var(--mantine-color-text), var(--mantine-color-white));
+}
+
+/* Native number spinners fight Mantine's field geometry and crowd the value at
+   narrow widths. Authors can still type or use the field's own step controls where offered. */
+.studio-page input[type="number"]::-webkit-outer-spin-button,
+.studio-page input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.studio-page input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+/* Breadcrumbs keep their context on phones, but the repeated wordmark is noise.
+   The mark plus the last crumbs fit on one line without clipping the page identity. */
+@media (max-width: 48em) {
+    .studio-app-breadcrumbs .studio-brand-title {
+        display: none;
+    }
+
+    .studio-app-breadcrumbs {
+        gap: 2px;
+    }
+
+    .studio-app-breadcrumbs .mantine-Breadcrumbs-separator {
+        margin-inline: 1px;
+    }
+
+    /* A wrapped tab strip leaves orphaned labels with detached active underlines.
+       Keep a single row and let the strip own the horizontal scrolling. */
+    .studio-page .mantine-Tabs-list {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: thin;
+    }
+
+    .studio-page .mantine-Tabs-tab {
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+
+    /* Three compact form fields do not fit a 390px content column. */
+    .studio-target-fields {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .studio-target-fields > * {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    /* The Paytable is a three-column reference table. Let the header wrap inside
+       the available width instead of clipping the last column. */
+    .studio-paytable-table {
+        table-layout: fixed;
+        width: 100%;
+    }
+
+    .studio-paytable-table :where(th, td) {
+        padding-inline: 6px;
+        overflow-wrap: anywhere;
+    }
+}
+
+/* The project registry is a comparison table on wide screens. Keep dates and the
+   action row from wrapping into a second visual row; card layout owns narrower screens. */
+.project-registry-date {
+    white-space: nowrap;
+    font-size: var(--mantine-font-size-xs);
+}
+
+@media (min-width: 75.01em) {
+    .project-registry-actions .mantine-Group-root {
+        flex-wrap: nowrap;
+    }
+}
+
+/* Docs are a first-class Studio surface: persistent section navigation, a readable
+   measure, and a single page title that does not repeat the document's own H1. */
+.docs-nav-title {
+    margin-bottom: var(--mantine-spacing-xs);
+}
+
+.docs-nav-back {
+    margin-bottom: var(--mantine-spacing-md);
+}
+
+.docs-content :where(h1, h2, h3) {
+    scroll-margin-top: calc(var(--app-shell-header-offset, 0px) + var(--mantine-spacing-md));
+}
+
+@media (max-width: 61.99375em) {
+    .docs-nav-back {
+        margin-bottom: var(--mantine-spacing-sm);
+    }
+}
+
+/* Several report subsections are semantic h3 elements rendered through Text for
+   compactness. Give that level a real heading voice instead of matching body copy. */
+.studio-page h3.mantine-Text-root {
+    margin: 0 0 var(--mantine-spacing-xs);
+    font-family: var(--mantine-font-family-headings);
+    font-size: var(--mantine-font-size-lg);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+/* Disclosure links and toolbar-style buttons are interactive controls, not body copy. */
+.studio-page :where(button, summary) {
+    min-height: 28px;
+}
+
+/* Breadcrumb links are real navigation controls; give them a full-height hit
+   area instead of the 14px text line. */
+.studio-app-masthead .mantine-Anchor-root,
+.studio-app-masthead .mantine-Breadcrumbs-root :where(a, button) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+}
+
+/* Inline document links get a slightly larger pointer target without turning
+   them into buttons or changing the surrounding prose rhythm. */
+.studio-page .mantine-Text-root .mantine-Anchor-root {
+    padding-block: 2px;
+}
+
+/* Programmatic scrolls to a section must not park its heading under the masthead. */
+.studio-page .studio-section {
+    scroll-margin-top: calc(var(--app-shell-header-offset, 0px) + var(--mantine-spacing-md));
+}
+
+@media (max-width: 48em) {
+    /* Phone keyboards already provide numeric entry; the 18px stepper stack
+       only steals width from the value and collides with the field border. */
+    .studio-page .mantine-NumberInput-controls {
+        display: none;
+    }
+
+    .studio-page .mantine-NumberInput-input {
+        padding-inline-end: var(--mantine-spacing-sm);
+    }
+}
+
+@media (max-width: 48em) {
+    /* The project name and current section are the useful mobile context; the
+       intermediate registry crumb is one tap away through the navigation drawer
+       and pushes the active tab into ellipsis. */
+    .studio-app-breadcrumbs [data-breadcrumb-index="0"] {
+        display: none;
+    }
+
+    .studio-app-breadcrumbs > .mantine-Breadcrumbs-separator:first-of-type {
+        display: none;
+    }
+}
+
+/* NumberInput's two stacked stepper buttons are already icon-sized controls. */
+.studio-page .mantine-NumberInput-control {
+    min-height: 0;
 }

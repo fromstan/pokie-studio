@@ -7,14 +7,14 @@
 export function parsePayoutInput(input: number | string, previous: number): {value: number; error?: string; warning?: string} {
     const text = String(input).trim();
     if (text.length === 0) {
-        return {value: previous, error: "Enter a payout number. The previous value was kept."};
+        return {value: previous, error: "Enter a payout number."};
     }
     const parsed = Number(text);
     if (!Number.isFinite(parsed)) {
-        return {value: previous, error: "Payout must be a number. The previous value was kept."};
+        return {value: previous, error: "Payout must be a number."};
     }
     if (parsed < 0) {
-        return {value: previous, error: "Payout cannot be negative. The previous value was kept."};
+        return {value: previous, error: "Payout cannot be negative."};
     }
     if (parsed === 0) {
         return {value: 0, warning: "A zero payout disables this win. Remove the row if you meant to delete it."};

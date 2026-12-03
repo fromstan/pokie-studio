@@ -4,7 +4,7 @@
 // StudioFsBrowseService's own `StudioFsBrowseErrorReason` naming so a caller's remediation copy stays
 // consistent with PathInput's own resolved-path hint. `schema` covers the one category browse never
 // produces: a missing/malformed value rejected before any filesystem access is even attempted.
-export type PathActionErrorReason = "network" | "absent" | "permission" | "type" | "schema" | "destination" | "name" | "too-long" | "workbook" | "suffix" | "workbook-suffix" | "other";
+export type PathActionErrorReason = "network" | "absent" | "permission" | "type" | "schema" | "json" | "destination" | "name" | "too-long" | "workbook" | "suffix" | "workbook-suffix" | "outside-project" | "overlap" | "occupied" | "other";
 
 type PathActionIssue = {status: string; remediation: string};
 
@@ -21,7 +21,10 @@ export function classifyPathActionErrorReason(message: string): PathActionErrorR
     if ((/is a directory, not a file|is a folder, not a file|is a file, not a folder|is not a directory\b|" is a directory\.?$/i).test(message)) {
         return "type";
     }
-    if ((/is required\.|must be a non-empty string|is not valid JSON|unexpected token .*json/i).test(message)) {
+    if ((/could not parse .* as json|unexpected token .* in json|expected property name|unexpected end of json|json at position/i).test(message)) {
+        return "json";
+    }
+    if ((/is required\.|must be a non-empty string|must be a json object|must be an object|is not valid JSON/i).test(message)) {
         return "schema";
     }
     if ((/not a zip archive|not an? (?:valid )?xlsx|invalid (?:xlsx|workbook|worksheet)|could not read .*par sheet|corrupt.*(?:xlsx|workbook)/i).test(message)) {
@@ -35,6 +38,15 @@ export function classifyPathActionErrorReason(message: string): PathActionErrorR
     }
     if ((/ENAMETOOLONG|too long to use as a folder name/i).test(message)) {
         return "too-long";
+    }
+    if ((/resolves outside the project root|leads outside the project|outside the project root/i).test(message)) {
+        return "outside-project";
+    }
+    if ((/source\/output overlap|overlaps? (?:the )?source|source and output.*overlap/i).test(message)) {
+        return "overlap";
+    }
+    if ((/already exists and is not an empty|choose a new or empty .*out directory|existing evidence and user files are never replaced|already exists.*not (?:an )?empty/i).test(message)) {
+        return "occupied";
     }
     if ((/no free managed project name|no available managed project name|Game id .* already exists|already exists.*Choose a different Game id/i).test(message)) {
         return "name";
@@ -54,6 +66,7 @@ const PATH_ACTION_ISSUE_COPY: Record<PathActionErrorReason, (subject: string) =>
         remediation: "Check whether it should be a file or a folder, and try again.",
     }),
     schema: (subject) => ({status: `${subject} is missing or invalid.`, remediation: "Provide a valid value and try again."}),
+    json: (subject) => ({status: `${subject} isn't valid JSON.`, remediation: "Fix the JSON syntax, then try again."}),
     destination: (subject) => ({
         status: `${subject} needs a destination Studio can use.`,
         remediation: "Use a different Game id, or start Studio from a folder with a writable POKIE Projects location, then try again.",
@@ -79,6 +92,18 @@ const PATH_ACTION_ISSUE_COPY: Record<PathActionErrorReason, (subject: string) =>
     "workbook-suffix": (subject) => ({
         status: `${subject} needs a file name ending in ".xlsx".`,
         remediation: 'Choose a name such as "game.par.xlsx", then try again.',
+    }),
+    "outside-project": (subject) => ({
+        status: `${subject} is outside the open project.`,
+        remediation: "Choose a folder inside the open project, or move the outcome table into it, then try again.",
+    }),
+    overlap: (subject) => ({
+        status: `${subject} overlaps the source outcome table.`,
+        remediation: "Choose a folder outside the source bundle, then try again.",
+    }),
+    occupied: (subject) => ({
+        status: `${subject} already contains files.`,
+        remediation: "Choose a new or empty folder so existing evidence is not replaced, then try again.",
     }),
     other: (subject) => ({
         status: `${subject} could not be completed.`,

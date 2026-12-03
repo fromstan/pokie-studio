@@ -19,6 +19,7 @@ export function BlueprintLoadSaveControls({
     initialLoadPath,
     initialSavePath,
     advancedOptionsOpened,
+    saveBlockedReason,
 }: {
     onNew: () => void;
     onLoad: (path: string) => void;
@@ -34,6 +35,8 @@ export function BlueprintLoadSaveControls({
     // tucks them behind its own "Show advanced options" disclosure, since Build works directly off the
     // in-memory blueprint and never strictly needs an explicit Load-by-path/Save.
     advancedOptionsOpened?: boolean;
+    /** A draft-level field error that has not reached the Blueprint yet must not be bypassed by Save. */
+    saveBlockedReason?: string;
 }) {
     const [loadPath, setLoadPath] = useState(initialLoadPath);
     const [savePath, setSavePath] = useState(initialSavePath);
@@ -65,7 +68,13 @@ export function BlueprintLoadSaveControls({
                 onChange={(event) => setSavePath(event.currentTarget.value)}
                 onPathSelected={setSavePath}
             />
-            <Button variant="default" onClick={() => onSave(savePath)} loading={saveView.status === "loading"}>
+            <Button
+                variant="default"
+                onClick={() => onSave(savePath)}
+                loading={saveView.status === "loading"}
+                disabled={saveBlockedReason !== undefined}
+                title={saveBlockedReason}
+            >
                 Save
             </Button>
             <Text size="xs" c="dimmed" style={{flexBasis: "100%"}}>
@@ -104,7 +113,7 @@ export function BlueprintLoadSaveControls({
                 <div>
                     {saveView.canSaveAs && (
                         <Group gap="xs" mb="sm">
-                            <Button variant="default" onClick={() => onSave(savePath)}>
+                            <Button variant="default" onClick={() => onSave(savePath)} disabled={saveBlockedReason !== undefined} title={saveBlockedReason}>
                                 Save As
                             </Button>
                             <Text size="sm" c="dimmed">

@@ -61,6 +61,38 @@ describe("describePathActionError", () => {
         );
     });
 
+    it("turns a certification source outside the project into an actionable containment message", () => {
+        const raw = '"/tmp/other/outcomes" resolves outside the project root.';
+        expect(classifyPathActionErrorReason(raw)).toBe("outside-project");
+        expect(describePathActionError("The certification pack directory", raw)).toBe(
+            "The certification pack directory is outside the open project. Choose a folder inside the open project, or move the outcome table into it, then try again.",
+        );
+    });
+
+    it("turns certification source/output overlap into a clear outside-the-source message", () => {
+        const raw = 'Could not build a certification/evidence bundle from ".": Certification source/output overlap is not permitted, including symlink aliases.';
+        expect(classifyPathActionErrorReason(raw)).toBe("overlap");
+        expect(describePathActionError("The certification pack directory", raw)).toBe(
+            "The certification pack directory overlaps the source outcome table. Choose a folder outside the source bundle, then try again.",
+        );
+    });
+
+    it("names an occupied certification output folder without blaming the source", () => {
+        const raw = 'Could not build a certification/evidence bundle from ".": "/tmp/pack" already exists and is not an empty physical directory. Choose a new or empty --out directory; existing evidence and user files are never replaced.';
+        expect(classifyPathActionErrorReason(raw)).toBe("occupied");
+        expect(describePathActionError("The certification pack directory", raw)).toBe(
+            "The certification pack directory already contains files. Choose a new or empty folder so existing evidence is not replaced, then try again.",
+        );
+    });
+
+    it("turns a malformed JSON file into a syntax-specific message", () => {
+        const raw = 'Could not parse "/tmp/broken.blueprint.json" as JSON: Expected property name or \'}\' in JSON at position 1 (line 1 column 2)';
+        expect(classifyPathActionErrorReason(raw)).toBe("json");
+        expect(describePathActionError("The game design file", raw)).toBe(
+            "The game design file isn't valid JSON. Fix the JSON syntax, then try again.",
+        );
+    });
+
     it("keeps ordinary filesystem failures classified as before", () => {
         expect(classifyPathActionErrorReason("ENOENT: no such file or directory")).toBe("absent");
         expect(classifyPathActionErrorReason("EACCES: permission denied")).toBe("permission");

@@ -1104,7 +1104,7 @@ export function ExactMathPanel({
                     </Text>
                     {autoRebuildToken !== undefined && autoRebuildToken === autoRebuildExact && (
                         <Text size="xs" c="dimmed" mt={4} data-pokie-exact-auto-rebuild="true">
-                            Studio started this rebuild automatically after the reviewed Apply. Cancel it here if you
+                            Studio started this rebuild automatically after the saved design changed. Cancel it here if you
                             want to keep reviewing; the old table is never shown as current.
                         </Text>
                     )}

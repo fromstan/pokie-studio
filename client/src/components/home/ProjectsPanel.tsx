@@ -2,8 +2,12 @@ import {Alert, Anchor, Badge, Button, Checkbox, Group, Select, Table, Text, Text
 import {useCallback, useEffect, useRef, useState, type ReactNode} from "react";
 import {useNavigate} from "react-router-dom";
 import {
+    closeProject,
     duplicateProjectRegistryEntry,
+    getContext,
     listProjectRegistry,
+    loadBlueprint,
+    openProject,
     previewProjectImport,
     ProjectOpenError,
     ProjectOpenInProgressError,
@@ -11,17 +15,20 @@ import {
     relocateProjectRegistryEntry,
     removeMissingProjectRegistryEntries,
     removeProjectRegistryEntry,
+    validateBlueprint,
     type FetchLike,
 } from "../../api/apiClient";
-import type {StudioProjectImportPreviewResult, StudioProjectRegistryView, StudioProjectType} from "../../api/types";
+import type {StudioProjectImportPreviewResult, StudioProjectRegistryView, StudioProjectType, ValidationIssue} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {useGuardedAction} from "../../context/DesignNavigationGuardContext";
+import {migratePersistedProjectBlueprintDraft} from "../../domain/blueprintDraftStorage";
 import {errorMessage} from "../../domain/errorMessage";
 import {formatTimestamp} from "../../domain/formatTimestamp";
 import {PROJECT_CONTEXT_CHANGED_EVENT} from "../../domain/projectContextEvents";
 import {describeProjectActionError} from "../../domain/projectActionError";
+import {migrateProfileTargetsStorage} from "../../domain/profileTargets";
 import {describeWasmProjectPathError, describeWasmProjectRegistrationError} from "../../domain/wasmProjectActionError";
-import {describeProjectType, PROJECT_TYPE_LABEL} from "../../domain/interpret/ProjectDashboard";
+import {describeProjectType, describeProjectTypeWithArticle, PROJECT_TYPE_LABEL} from "../../domain/interpret/ProjectDashboard";
 import {useConfirm} from "../../hooks/useConfirm";
 import {useDesignFocusVisibility} from "../../hooks/useDesignFocusVisibility";
 import {useDoubleSubmitGuard} from "../../hooks/useDoubleSubmitGuard";
@@ -55,6 +62,12 @@ type ImportView =
     | {status: "registering"; result: RecognizedPreview}
     | {status: "registered"; name: string};
 
+type ImportDesignCheck =
+    | {status: "loading"}
+    | {status: "ok"; warnings: ValidationIssue[]}
+    | {status: "invalid"; errors: ValidationIssue[]; warnings: ValidationIssue[]}
+    | {status: "error"; message: string};
+
 // Detection only reads a small package manifest and its project shape, so an interactive request
 // should never leave Import Project waiting indefinitely.  A bounded failure keeps the next action
 // visible if the Studio server or an intermediary stops responding.
@@ -87,6 +100,20 @@ function describeAvailability(entry: StudioProjectRegistryView): string {
 }
 
 const PROJECTS_PER_PAGE = 10;
+
+// The registry is a comparison table, not a forensic log. Keep the current
+// year's date compact enough for one row; the full timestamp remains available
+// on hover/focus through the cell title.
+function formatRegistryTimestamp(value: string | number): string {
+    const date = new Date(value);
+    const sameYear = date.getFullYear() === new Date().getFullYear();
+    const day = date.toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+        ...(sameYear ? {} : {year: "numeric"}),
+    });
+    return `${day}, ${date.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"})}`;
+}
 
 type ProjectTypeFilter = "all" | StudioProjectType;
 type ProjectStatusFilter = "all" | "ok" | "missing" | "unavailable";
@@ -125,6 +152,8 @@ export function ProjectsPanel({
     const [refreshVersion, setRefreshVersion] = useState(0);
     const [location, setLocation] = useState("");
     const [importView, setImportView] = useState<ImportView>({status: "idle"});
+    const [importDesignCheck, setImportDesignCheck] = useState<ImportDesignCheck>();
+    const importDesignCheckRequest = useRef(0);
     const [registerName, setRegisterName] = useState("");
     const [removeError, setRemoveError] = useState<string | undefined>(undefined);
     const [duplicateError, setDuplicateError] = useState<string | undefined>(undefined);
@@ -277,7 +306,7 @@ export function ProjectsPanel({
                     // Keep every row visible so the author can retry just this action.
                     setRemoveError(describeProjectActionError("Removing this game", errorMessage(error)));
                 });
-        });
+        }, undefined, {operation: "project-remove", title: "Remove from Projects?", confirmColor: "red"});
     };
 
     const setFilters = (nextSearch: string, nextType: ProjectTypeFilter, nextStatus: ProjectStatusFilter): void => {
@@ -319,6 +348,8 @@ export function ProjectsPanel({
                     })
                     .finally(() => setRemovingSelected(false));
             },
+            undefined,
+            {operation: "project-remove-selected", title: "Remove selected projects?", confirmColor: "red"},
         );
     };
 
@@ -348,11 +379,15 @@ export function ProjectsPanel({
                     .catch((error: unknown) => setBulkRemovalError(describeProjectActionError("Removing missing projects", errorMessage(error))))
                     .finally(() => setRemovingAllMissing(false));
             },
+            undefined,
+            {operation: "project-remove-missing", title: "Remove missing projects?", confirmColor: "red"},
         );
     };
 
     const handleLocationChange = (value: string): void => {
         setLocation(value);
+        importDesignCheckRequest.current++;
+        setImportDesignCheck(undefined);
         if (importView.status !== "idle") {
             setImportView({status: "idle"});
         }
@@ -371,6 +406,8 @@ export function ProjectsPanel({
                     setRelocationError(`"${result.path}" isn't a recognized game location. Choose another location or retry.`);
                     return;
                 }
+                migrateProfileTargetsStorage(relocatingEntry.location, result.entry.location, window.localStorage);
+                migratePersistedProjectBlueprintDraft(relocatingEntry.location, result.entry.location, window.sessionStorage);
                 removeEntry(relocatingEntry.location);
                 upsertEntry(result.entry);
                 setRelocatingEntry(undefined);
@@ -391,12 +428,41 @@ export function ProjectsPanel({
             return;
         }
         setImportView({status: "detecting"});
+        importDesignCheckRequest.current++;
+        const designCheckRequest = importDesignCheckRequest.current;
+        setImportDesignCheck(undefined);
         previewProjectImportWithTimeout(fetchImpl, trimmed)
             .then((result) => {
                 detectGuard.end();
                 if (result.status === "recognized") {
                     setRegisterName(result.suggestedName);
                     setImportView({status: "recognized", result});
+                    if (result.type === "blueprint") {
+                        setImportDesignCheck({status: "loading"});
+                        loadBlueprint(fetchImpl, result.location)
+                            .then((loaded) => {
+                                if (designCheckRequest !== importDesignCheckRequest.current) return;
+                                if (loaded.status !== "ok") {
+                                    setImportDesignCheck({status: "error", message: loaded.error});
+                                    return;
+                                }
+                                return validateBlueprint(fetchImpl, loaded.blueprint).then((validation) => {
+                                    if (designCheckRequest !== importDesignCheckRequest.current) return;
+                                    if (validation.status === "invalid") {
+                                        setImportDesignCheck({status: "invalid", errors: validation.errors, warnings: validation.warnings});
+                                    } else if (validation.status === "ok") {
+                                        setImportDesignCheck({status: "ok", warnings: validation.warnings});
+                                    } else {
+                                        setImportDesignCheck({status: "error", message: "The design check was inconclusive."});
+                                    }
+                                });
+                            })
+                            .catch((error: unknown) => {
+                                if (designCheckRequest === importDesignCheckRequest.current) {
+                                    setImportDesignCheck({status: "error", message: errorMessage(error)});
+                                }
+                            });
+                    }
                 } else {
                     setImportView({status: "unrecognized", path: result.path});
                 }
@@ -439,7 +505,17 @@ export function ProjectsPanel({
         }
         const trimmedName = registerName.trim();
         setImportView({status: "registering", result});
-        registerProjectImport(fetchImpl, result.location, trimmedName.length > 0 ? trimmedName : result.suggestedName)
+        // A package directory can be recognized from package.json while its declared entry file is
+        // still missing (the common "not built yet" state). Opening it before registration gives the
+        // author the real load diagnostic instead of adding a project that cannot be opened.
+        const preflight = result.type === "tsPackage"
+            ? getContext(fetchImpl).then((context) => context.mode === "project"
+                ? undefined
+                : openProject(fetchImpl, result.location)
+                    .then(() => closeProject(fetchImpl, true).then(() => undefined).catch(() => undefined)))
+            : Promise.resolve();
+        preflight
+            .then(() => registerProjectImport(fetchImpl, result.location, trimmedName.length > 0 ? trimmedName : result.suggestedName))
             .then((registration) => {
                 registerGuard.end();
                 if (registration.status === "ok") {
@@ -452,7 +528,12 @@ export function ProjectsPanel({
             })
             .catch((error: unknown) => {
                 registerGuard.end();
-                setImportView({status: "error", message: describeWasmProjectRegistrationError(errorMessage(error))});
+                setImportView({
+                    status: "error",
+                    message: result.type === "tsPackage"
+                        ? "Studio found this package folder, but it could not load as a playable game. If its entry file is missing, run \"npm install && npm run build\" in the package folder, then try again."
+                        : describeWasmProjectRegistrationError(errorMessage(error)),
+                });
             });
     };
 
@@ -519,7 +600,9 @@ export function ProjectsPanel({
                     {entry.conversionEvidencePath && <Text size="xs" c="dimmed">Conversion evidence: {entry.conversionEvidencePath}</Text>}
                 </Group>
             </Table.Td>
-            <Table.Td data-label="Last opened">{formatTimestamp(entry.lastOpenedAt)}</Table.Td>
+            <Table.Td className="project-registry-date" data-label="Last opened" title={formatTimestamp(entry.lastOpenedAt)}>
+                {formatRegistryTimestamp(entry.lastOpenedAt)}
+            </Table.Td>
             <Table.Td className="project-registry-actions" data-label="Actions">
                 <QuickActions>
                     {entry.status === "ok" && isOpenable(entry) && (
@@ -697,7 +780,7 @@ export function ProjectsPanel({
                         )}
                         {bulkRemovalError && <ErrorState message={bulkRemovalError} />}
                         {filteredEntries.length === 0 ? (
-                            <EmptyState message={statusFilter === "ok" && missingEntries.length > 0 ? "No available projects. Review the missing entries above, or start a game." : "No projects match these filters."} />
+                            <EmptyState message={statusFilter === "ok" && missingEntries.length > 0 && searchNeedle.length === 0 && typeFilter === "all" ? "No available projects. Review the missing entries above, or start a game." : "No projects match these filters."} />
                         ) : (
                             <Table.ScrollContainer className="project-registry-scroll" minWidth={0}>
                                 <Table className="project-registry" style={{tableLayout: "fixed", width: "100%"}}>
@@ -713,11 +796,11 @@ export function ProjectsPanel({
                                                     />
                                                 )}
                                             </Table.Th>
-                                            <Table.Th style={{width: "30%"}}>Name</Table.Th>
+                                            <Table.Th style={{width: "26%"}}>Name</Table.Th>
                                             <Table.Th>Type</Table.Th>
                                             <Table.Th>Added to Studio</Table.Th>
                                             <Table.Th>Last opened</Table.Th>
-                                            <Table.Th style={{width: "14rem"}}>Actions</Table.Th>
+                                            <Table.Th style={{width: "26rem"}}>Actions</Table.Th>
                                         </Table.Tr>
                                     </Table.Thead>
                                     <Table.Tbody>
@@ -843,7 +926,13 @@ export function ProjectsPanel({
 
                 {importView.status === "error" && <ErrorState message={importView.message} />}
                 {importView.status === "unrecognized" && (
-                    <ErrorState message={`Studio couldn't identify "${importView.path}" as a game it can open. Choose another game folder or game-design file, then try again.`} />
+                    <ErrorState
+                        message={/\.wasm$/i.test(importView.path.trim())
+                            ? `Studio couldn't open "${importView.path}" as a playable WASM game. The artifact may be corrupt or missing its POKIE metadata; rebuild it and try again.`
+                            : !/\.(?:json|xlsx)$/i.test(importView.path.trim())
+                                ? `Studio couldn't open "${importView.path}" as a game. If this is a POKIE package folder, check that "package.json" has a non-empty "pokie.entry" and run "npm install && npm run build"; otherwise choose a game folder, saved game design, or PAR spreadsheet.`
+                                : `Studio couldn't identify "${importView.path}" as a game it can open. Choose another game folder or game-design file, then try again.`}
+                    />
                 )}
                 {importView.status === "registered" && (
                     <Text size="sm">Added &quot;{importView.name}&quot; to Your projects. Select Open to continue working on it.</Text>
@@ -852,9 +941,43 @@ export function ProjectsPanel({
                 {(importView.status === "recognized" || importView.status === "registering") && (
                     <div>
                         <Text size="sm" mb="sm">
-                            Found a {importView.result.type === "wasm" ? describeProjectType(importView.result.type, importView.result.wasmPresentation) : describeProjectType(importView.result.type)} at{" "}
+                            Found {importView.result.type === "wasm" ? describeProjectTypeWithArticle(importView.result.type, importView.result.wasmPresentation) : describeProjectTypeWithArticle(importView.result.type)} at{" "}
                             <strong style={{overflowWrap: "anywhere"}}>{importView.result.location}</strong>.
                         </Text>
+                        {importView.result.type === "blueprint" && importDesignCheck?.status === "loading" && (
+                            <Text role="status" size="sm" c="dimmed" mb="sm">Checking the design structure…</Text>
+                        )}
+                        {importView.result.type === "blueprint" && importDesignCheck?.status === "invalid" && (
+                            <Alert color="red" variant="light" title={`This game design has ${importDesignCheck.errors.length} structural error${importDesignCheck.errors.length === 1 ? "" : "s"}`} mb="sm" data-pokie-import-design-errors="true">
+                                <Text size="sm" mb={4}>Open will fail until these are fixed. Add it to repair it through Edit design, or fix it here without registering it.</Text>
+                                {importDesignCheck.errors.slice(0, 3).map((issue, index) => (
+                                    <Text key={`${index}-${issue.message}`} size="xs" c="red.9">{issue.message}</Text>
+                                ))}
+                                <Button
+                                    variant="default"
+                                    size="xs"
+                                    mt="xs"
+                                    onClick={() => {
+                                        guardedDesignNavigation(() => {
+                                            navigate("/home/design", {state: {initialBlueprintPath: importView.result.location}});
+                                            return Promise.resolve();
+                                        }).catch(() => undefined);
+                                    }}
+                                >
+                                    Fix in design editor
+                                </Button>
+                            </Alert>
+                        )}
+                        {importView.result.type === "blueprint" && importDesignCheck?.status === "ok" && importDesignCheck.warnings.length > 0 && (
+                            <Alert color="yellow" variant="light" title={`This game design has ${importDesignCheck.warnings.length} warning${importDesignCheck.warnings.length === 1 ? "" : "s"}`} mb="sm">
+                                {importDesignCheck.warnings.slice(0, 2).map((issue, index) => (
+                                    <Text key={`${index}-${issue.message}`} size="xs">{issue.message}</Text>
+                                ))}
+                            </Alert>
+                        )}
+                        {importView.result.type === "blueprint" && importDesignCheck?.status === "error" && (
+                            <Text size="xs" c="orange" mb="sm">Couldn't check the design structure: {importDesignCheck.message} You can still add it and use Edit design.</Text>
+                        )}
                         {importView.result.existing !== undefined ? (
                             <>
                                 <Text size="sm" mb="sm">
