@@ -49,12 +49,13 @@ export function buildSimulationConvergence(
  */
 export function resolveSimulationExecution(input: {
     readonly singleWorker: boolean;
+    readonly fixedBudget?: boolean;
     readonly targetPpHalfWidth: number | undefined;
     readonly rounds: number;
     readonly capturedConvergence: SimulationConvergenceOptions | undefined;
     readonly requestedWorkers: number;
 }): {readonly workers: number; readonly convergence: SimulationConvergenceOptions | undefined} {
-    if (input.singleWorker) {
+    if (input.singleWorker || input.fixedBudget === true) {
         return {workers: 1, convergence: undefined};
     }
     return {

@@ -674,6 +674,23 @@ test("a removed outcome mode is reported as a stale choice, not a server error",
     }
 });
 
+test("an outcome-table Simulation uses one Worker and a fixed budget", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const root = path.join(process.cwd(), "tests/e2e/fixtures/outcomelibrary");
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: root, confirmActiveJobs: true}})).ok()).toBe(true);
+        await page.goto(`/#/project/${encodeURIComponent(root)}/simulation`);
+        await expect(page.getByRole("combobox", {name: "Outcome table mode"})).toBeVisible({timeout: 60_000});
+        await expect(page.getByLabel(/Target precision/)).toBeDisabled();
+        await expect(page.getByText(/Outcome-table simulations use a fixed spin budget/)).toBeVisible();
+        await page.getByLabel(/^Spins \(paid \+ free\)/).fill("1000");
+        await page.getByRole("button", {name: "Run Simulation"}).click();
+        await expect(page.getByText(/Simulation completed — /)).toBeVisible({timeout: 60_000});
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+    }
+});
+
 test("a broken outcome table names the missing outcome file instead of only an issue count", async ({page, request}) => {
     test.setTimeout(120_000);
     const source = path.join(process.cwd(), "tests/e2e/fixtures/outcomelibrary");

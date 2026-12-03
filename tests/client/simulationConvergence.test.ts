@@ -11,6 +11,17 @@ describe("simulation target precision", () => {
         })).toEqual({workers: 1, convergence: undefined});
     });
 
+    it("uses one Worker and no adaptive policy for a fixed-budget outcome source", () => {
+        expect(resolveSimulationExecution({
+            singleWorker: false,
+            fixedBudget: true,
+            targetPpHalfWidth: 1,
+            rounds: 10_000,
+            capturedConvergence: {minRounds: 5_000, rtpTolerance: 0.01, checkIntervalRounds: 500, stableChecks: 3},
+            requestedWorkers: 4,
+        })).toEqual({workers: 1, convergence: undefined});
+    });
+
     it("uses one Worker for a target precision and keeps parallel workers otherwise", () => {
         expect(resolveSimulationExecution({
             singleWorker: false,

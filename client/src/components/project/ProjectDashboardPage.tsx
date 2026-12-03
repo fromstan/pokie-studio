@@ -1821,6 +1821,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                                 <SimulationTab
                                     key={projectKey ?? "no-project"}
                                     singleWorker={header.status === "loaded" && header.type === "wasm"}
+                                    fixedBudget={header.status === "outcome-source"}
                                     progress={simulation.progress}
                                     error={simulation.error}
                                     restorationMessage={simulationRestorationMessage}
