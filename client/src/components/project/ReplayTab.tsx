@@ -1828,6 +1828,13 @@ export function ReplayTab({
                                             {describeReplayEntryLabel(entry)}
                                         </Text>
                                         <Anchor
+                                            href={buildReplayDownloadUrl(entry.id)}
+                                            download
+                                            aria-label={`Download replay JSON for record ${entry.id}`}
+                                        >
+                                            Download replay JSON
+                                        </Anchor>
+                                        <Anchor
                                             component="button"
                                             type="button"
                                             aria-label={`Inspect record ${entry.id}: ${describeReplayEntryLabel(entry)}`}

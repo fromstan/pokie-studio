@@ -1226,6 +1226,36 @@ test("completed report and replay downloads survive another tab switching projec
     }
 });
 
+test("a completed Replay remains downloadable from its recent list after reopening the project", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const file = writeExactMathProject("replay-reopen-download", 5, 5, 4);
+    const parent = path.dirname(file);
+    const gameId = (JSON.parse(fs.readFileSync(file, "utf8")) as {info: {id: string}}).info.id;
+    let replayId: string | undefined;
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file, confirmActiveJobs: true}})).ok()).toBe(true);
+        const replay = await request.post("/api/project/replays", {data: {round: 1, seed: "replay-reopen-download"}});
+        expect(replay.status()).toBe(202);
+        replayId = (await replay.json() as {id: string}).id;
+        await expect.poll(async () => (await (await request.get(`/api/project/replays/${replayId}`)).json() as {status?: string}).status, {timeout: 60_000}).toBe("completed");
+        expect((await request.post("/api/projects/close", {data: {confirmActiveJobs: true}})).ok()).toBe(true);
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file, confirmActiveJobs: true}})).ok()).toBe(true);
+
+        await page.goto(`/#/project/${encodeURIComponent(file)}/replay`);
+        const download = page.getByRole("link", {name: `Download replay JSON for record ${replayId}`});
+        await expect(download).toBeVisible({timeout: 60_000});
+        const downloadPromise = page.waitForEvent("download");
+        await download.click();
+        const downloaded = await downloadPromise;
+        const replayJson = JSON.parse(fs.readFileSync((await downloaded.path())!, "utf8")) as {round?: number; seed?: string; game?: {id: string}};
+        expect(replayJson).toMatchObject({round: 1, seed: "replay-reopen-download", game: {id: gameId}});
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);
+        fs.rmSync(parent, {recursive: true, force: true});
+    }
+});
+
 test("a completed certification pack stays downloadable after another tab switches projects", async ({request}) => {
     test.setTimeout(180_000);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-stale-cert-"));
