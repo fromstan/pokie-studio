@@ -23,7 +23,7 @@
             "analysis": {
                 "totalWeight": 16807,
                 "rtp": 0.5647646813827405,
-                "hitFrequency": 0.11953352769679304,
+                "hitFrequency": 0.119533527696793,
                 "zeroWinFrequency": 0.880466472303207,
                 "variance": 5.872270699371095,
                 "standardDeviation": 2.4232768515733185,
@@ -32,39 +32,39 @@
                 "payoutDistribution": [
                     {
                         "payoutMultiplier": 0,
-                        "probability": 0.8804664723030312
+                        "probability": 0.880466472303207
                     },
                     {
                         "payoutMultiplier": 1,
-                        "probability": 0.04789670970428989
+                        "probability": 0.04789670970428988
                     },
                     {
                         "payoutMultiplier": 2,
-                        "probability": 0.010947819360980547
+                        "probability": 0.010947819360980543
                     },
                     {
                         "payoutMultiplier": 4,
-                        "probability": 0.012494793835901711
+                        "probability": 0.012494793835901708
                     },
                     {
                         "payoutMultiplier": 5,
-                        "probability": 0.0020824656393169517
+                        "probability": 0.0020824656393169513
                     },
                     {
                         "payoutMultiplier": 6,
-                        "probability": 0.020943654429701915
+                        "probability": 0.02094365442970191
                     },
                     {
                         "payoutMultiplier": 8,
-                        "probability": 0.01427976438388767
+                        "probability": 0.014279764383887665
                     },
                     {
                         "payoutMultiplier": 10,
-                        "probability": 0.0004164931278633903
+                        "probability": 0.00041649312786339027
                     },
                     {
                         "payoutMultiplier": 12,
-                        "probability": 0.004283929315166301
+                        "probability": 0.0042839293151663
                     },
                     {
                         "payoutMultiplier": 14,
@@ -72,11 +72,11 @@
                     },
                     {
                         "payoutMultiplier": 16,
-                        "probability": 0.0035699410959719176
+                        "probability": 0.0035699410959719163
                     },
                     {
                         "payoutMultiplier": 32,
-                        "probability": 0.0024394597489141435
+                        "probability": 0.002439459748914143
                     },
                     {
                         "payoutMultiplier": 38,
