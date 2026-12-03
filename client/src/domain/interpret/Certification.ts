@@ -51,6 +51,38 @@ export function describeCertificationOutcome(view: {errors: readonly ValidationI
     return "success";
 }
 
+function stripTrailingSeparators(value: string): string {
+    const trimmed = value.trim();
+    if (trimmed === "/" || /^[A-Za-z]:[\\/]?$/.test(trimmed)) return trimmed;
+    return trimmed.replace(/[\\/]+$/, "");
+}
+
+function isAbsolutePath(value: string): boolean {
+    return /^(?:[A-Za-z]:[\\/]|[\\/])/.test(value.trim());
+}
+
+// An outcome-library project's own root is the source bundle. Certification's pack writer refuses
+// overlapping source/output paths, so the default project-relative "certification" folder would land
+// inside the source. Detect that case and offer a sibling folder outside the bundle instead.
+export function certificationSourceIsProjectRoot(source: string, projectRoot: string | undefined): boolean {
+    if (projectRoot === undefined) return false;
+    const normalizedSource = stripTrailingSeparators(source).replace(/\\/g, "/");
+    if (normalizedSource === ".") return true;
+    if (normalizedSource.length === 0) return false;
+    return normalizedSource === stripTrailingSeparators(projectRoot).replace(/\\/g, "/");
+}
+
+export function defaultCertificationOutputDirectory(source: string, currentOutDir: string, projectRoot: string | undefined): string | undefined {
+    if (!certificationSourceIsProjectRoot(source, projectRoot)) return undefined;
+    const outDir = currentOutDir.trim();
+    if (isAbsolutePath(outDir) || outDir === ".." || /^\.\.[\\/]/.test(outDir)) return undefined;
+    const root = stripTrailingSeparators(projectRoot!);
+    const lastSeparator = Math.max(root.lastIndexOf("/"), root.lastIndexOf("\\"));
+    if (lastSeparator < 0) return undefined;
+    const separator = root.includes("\\") && !root.includes("/") ? "\\" : "/";
+    return `${root.slice(0, lastSeparator)}${separator}certification`;
+}
+
 // A one-line, plain-language summary of a built certification/evidence bundle's own recorded identity
 // -- purely a human-readable restatement of fields the manifest already carries.
 export function describeCertificationProvenanceSummary(index: CertificationPackIndex): string {

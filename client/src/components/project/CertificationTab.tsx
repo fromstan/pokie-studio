@@ -6,6 +6,8 @@ import {browseFilesystem, downloadCertificationPack, buildCertificationPack, val
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {errorMessage} from "../../domain/errorMessage";
 import {
+    certificationSourceIsProjectRoot,
+    defaultCertificationOutputDirectory,
     describeCertificationBuildResult,
     describeCertificationOutcome,
     describeCertificationProvenanceSummary,
@@ -173,7 +175,10 @@ export function CertificationTab({projectRoot, recoveryRequest}: {projectRoot?: 
 
     // ---- Select/configure ----
     const [libraryDir, setBundleDir] = useState(() => persistedFields?.libraryDir ?? "");
-    const [outDir, setOutDir] = useState(() => persistedFields?.outDir ?? "certification");
+    const [outDir, setOutDir] = useState(() => {
+        const saved = persistedFields?.outDir ?? "certification";
+        return defaultCertificationOutputDirectory(persistedFields?.libraryDir ?? "", saved, projectRoot) ?? saved;
+    });
     const [modes, setModes] = useState<ModeFields[]>(() => persistedFields?.modes ?? [EMPTY_MODE]);
     const [packFields, setPackFields] = useState<PackFields>(() => persistedFields?.packFields ?? EMPTY_PACK_FIELDS);
     const [downloadError, setDownloadError] = useState("");
@@ -282,8 +287,10 @@ export function CertificationTab({projectRoot, recoveryRequest}: {projectRoot?: 
     }
 
     function handleBundleDirChange(value: string): void {
+        const nextOutDir = defaultCertificationOutputDirectory(value, outDir, projectRoot) ?? outDir;
         setBundleDir(value);
-        savePersistedCertificationFields(projectRoot, {libraryDir: value, outDir, modes, packFields});
+        if (nextOutDir !== outDir) setOutDir(nextOutDir);
+        savePersistedCertificationFields(projectRoot, {libraryDir: value, outDir: nextOutDir, modes, packFields});
         if (validateView.status !== "idle") {
             invalidateValidate();
         }
@@ -538,6 +545,11 @@ export function CertificationTab({projectRoot, recoveryRequest}: {projectRoot?: 
                     onPathSelected={handleOutDirChange}
                     mb="sm"
                 />
+                {certificationSourceIsProjectRoot(libraryDir, projectRoot) && (
+                    <Text size="xs" c="dimmed" mb="sm">
+                        This source is the project root, so the pack is written outside it to keep the source and output separate.
+                    </Text>
+                )}
                 {hasIncompleteModeRow && (
                     <WarningState message="One or more mode rows on Select/configure are incomplete. Fill in mode name, seed, and a positive sample count, or remove the row, before building." />
                 )}

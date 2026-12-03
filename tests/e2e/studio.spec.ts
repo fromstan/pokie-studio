@@ -770,6 +770,88 @@ test("regenerating one mode over an edited multi-mode outcome table names the pr
     }
 });
 
+test("a multi-mode certification pack keeps both modes, downloads, and survives a reload", async ({page, request}) => {
+    test.setTimeout(240_000);
+    const file = writeTwoModeProject(`cert-two-mode-${Date.now()}`);
+    const projectRoot = path.dirname(file);
+    const bundleRoot = path.join(projectRoot, "outcomelibrary");
+    const root = encodeURIComponent(file);
+    const openTableCard = async () => {
+        await page.locator("#studio-navigation-panel").getByRole("button", {name: "Build/Export", exact: true}).click();
+        const card = page.locator('[data-pokie-outcome-table-card="true"]');
+        await expect(card).toBeVisible({timeout: 60_000});
+        const toggle = card.getByRole("button", {name: /^(Configure|Hide options)/});
+        if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+        const advanced = card.getByRole("button", {name: /advanced generation controls/i});
+        if (await advanced.count() > 0 && (await advanced.getAttribute("aria-expanded")) !== "true") await advanced.click();
+        return card;
+    };
+    const generateMode = async (mode: string) => {
+        const card = await openTableCard();
+        const input = card.getByRole("textbox", {name: "Mode", exact: true});
+        await input.fill(mode);
+        await input.blur();
+        await page.waitForTimeout(1_000);
+        const generateButton = card.getByRole("button", {name: /Generate exact outcome table/});
+        await expect(generateButton).toBeEnabled({timeout: 60_000});
+        await generateButton.click();
+        await expect(page.getByText(new RegExp(`Generated [\\d,]+ outcomes for mode "${mode}"`))).toBeVisible({timeout: 180_000});
+    };
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file, confirmActiveJobs: true}})).ok()).toBe(true);
+        await page.goto(`/#/project/${root}/exportDeploy`);
+        await generateMode("base");
+        await generateMode("ante");
+
+        await page.getByRole("button", {name: "Inspect library"}).click();
+        await expect(page.getByText("Outcome Source", {exact: true})).toBeVisible({timeout: 60_000});
+        await page.locator("#studio-navigation-panel").getByRole("button", {name: "Certification", exact: true}).click();
+        await expect(page.getByLabel("Source outcome table directory")).toBeVisible({timeout: 60_000});
+
+        await page.getByLabel("Source outcome table directory").fill(".");
+        await page.waitForTimeout(1_000);
+        await page.getByLabel("Mode name").fill("base");
+        await page.getByLabel("Seed").fill("cert-base");
+        await page.getByRole("button", {name: "Add mode"}).click();
+        await page.getByLabel("Mode name").nth(1).fill("ante");
+        await page.getByLabel("Seed").nth(1).fill("cert-ante");
+        await page.getByRole("button", {name: "Continue to Validate"}).click();
+        await page.getByRole("button", {name: "Validate source outcome table"}).click();
+        await page.getByRole("button", {name: "Continue to Build pack"}).waitFor({state: "visible", timeout: 120_000});
+        await page.getByRole("button", {name: "Continue to Build pack"}).click();
+
+        // The default project-relative "certification" folder would sit inside this bundle project's
+        // own source. The tab must put the pack outside it instead.
+        await expect(page.getByLabel("Output directory")).toHaveValue(path.join(projectRoot, "certification"));
+        await expect(page.getByText(/pack is written outside it/)).toBeVisible();
+        await page.getByRole("button", {name: "Build certification pack"}).click();
+        await page.getByRole("button", {name: "Continue to Inspect"}).waitFor({state: "visible", timeout: 180_000});
+        await page.getByRole("button", {name: "Continue to Inspect"}).click();
+        await expect(page.getByText("Per-mode evidence")).toBeVisible();
+        await expect(page.getByRole("cell", {name: "base", exact: true})).toBeVisible();
+        await expect(page.getByRole("cell", {name: "ante", exact: true})).toBeVisible();
+
+        await page.getByRole("button", {name: "Continue to Export"}).click();
+        const downloadPromise = page.waitForEvent("download");
+        await page.getByRole("button", {name: "Download package info", exact: true}).click();
+        const download = await downloadPromise;
+        const pack = JSON.parse(fs.readFileSync((await download.path())!, "utf8")) as {modes?: {modeName: string}[]; evidenceContentHash?: string};
+        expect(pack.modes?.map((mode) => mode.modeName)).toEqual(["base", "ante"]);
+        expect(pack.evidenceContentHash).toBeTruthy();
+
+        await page.reload({waitUntil: "domcontentloaded"});
+        await expect(page.getByLabel("Source outcome table directory")).toHaveValue(".");
+        expect(await page.getByLabel("Mode name").evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value))).toEqual(["base", "ante"]);
+        expect(await page.getByLabel("Seed").evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value))).toEqual(["cert-base", "cert-ante"]);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        for (const location of [file, bundleRoot]) {
+            await request.post("/api/home/projects/registry/remove", {data: {location}}).catch(() => undefined);
+        }
+        fs.rmSync(projectRoot, {recursive: true, force: true});
+    }
+});
+
 test("relocating the open missing project moves the active project to the new path", async ({page, request}) => {
     test.setTimeout(120_000);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-relocate-active-"));

@@ -4,7 +4,7 @@
 // StudioFsBrowseService's own `StudioFsBrowseErrorReason` naming so a caller's remediation copy stays
 // consistent with PathInput's own resolved-path hint. `schema` covers the one category browse never
 // produces: a missing/malformed value rejected before any filesystem access is even attempted.
-export type PathActionErrorReason = "network" | "absent" | "permission" | "type" | "schema" | "json" | "destination" | "name" | "too-long" | "workbook" | "suffix" | "workbook-suffix" | "outside-project" | "other";
+export type PathActionErrorReason = "network" | "absent" | "permission" | "type" | "schema" | "json" | "destination" | "name" | "too-long" | "workbook" | "suffix" | "workbook-suffix" | "outside-project" | "overlap" | "occupied" | "other";
 
 type PathActionIssue = {status: string; remediation: string};
 
@@ -41,6 +41,12 @@ export function classifyPathActionErrorReason(message: string): PathActionErrorR
     }
     if ((/resolves outside the project root|leads outside the project|outside the project root/i).test(message)) {
         return "outside-project";
+    }
+    if ((/source\/output overlap|overlaps? (?:the )?source|source and output.*overlap/i).test(message)) {
+        return "overlap";
+    }
+    if ((/already exists and is not an empty|choose a new or empty .*out directory|existing evidence and user files are never replaced|already exists.*not (?:an )?empty/i).test(message)) {
+        return "occupied";
     }
     if ((/no free managed project name|no available managed project name|Game id .* already exists|already exists.*Choose a different Game id/i).test(message)) {
         return "name";
@@ -90,6 +96,14 @@ const PATH_ACTION_ISSUE_COPY: Record<PathActionErrorReason, (subject: string) =>
     "outside-project": (subject) => ({
         status: `${subject} is outside the open project.`,
         remediation: "Choose a folder inside the open project, or move the outcome table into it, then try again.",
+    }),
+    overlap: (subject) => ({
+        status: `${subject} overlaps the source outcome table.`,
+        remediation: "Choose a folder outside the source bundle, then try again.",
+    }),
+    occupied: (subject) => ({
+        status: `${subject} already contains files.`,
+        remediation: "Choose a new or empty folder so existing evidence is not replaced, then try again.",
     }),
     other: (subject) => ({
         status: `${subject} could not be completed.`,
