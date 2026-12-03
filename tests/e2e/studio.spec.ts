@@ -43,6 +43,39 @@ function writeExactMathProject(label: string, reels: number, stripLength: number
     return file;
 }
 
+function writeTwoModeProject(label: string): string {
+    const root = path.join(
+        process.env.POKIE_E2E_HOME ?? path.join(os.homedir(), ".pokie-e2e-home"),
+        "tmp",
+        label,
+    );
+    fs.mkdirSync(root, {recursive: true});
+    const symbols = ["A", "K", "Q", "J"];
+    const strips = Array.from({length: 5}, (_, reel) =>
+        Array.from({length: 4}, (_, index) => symbols[(index + reel) % symbols.length]!),
+    );
+    const paytable = Object.fromEntries(symbols.map((symbol, rank) => [
+        symbol,
+        Object.fromEntries([3, 4, 5].map((matchCount) => [String(matchCount), (4 - rank) * (matchCount - 2)])),
+    ]));
+    const file = path.join(root, `${label}.blueprint.json`);
+    fs.writeFileSync(file, JSON.stringify({
+        info: {id: label, name: "Two Mode E2E", version: "0.1.0"},
+        reels: 5,
+        rows: 3,
+        symbols,
+        paytable,
+        reelStrips: strips,
+        availableBets: [1, 2],
+        paylines: [[0, 0, 0, 0, 0], [1, 1, 1, 1, 1], [2, 2, 2, 2, 2]],
+        betModes: [
+            {id: "base", label: "Base", isDefault: true, runtimeType: "base"},
+            {id: "ante", label: "Ante", costMultiplier: 1.25, runtimeType: "ante"},
+        ],
+    }, null, 2));
+    return file;
+}
+
 function exactProgressJob(id: string, durationMs: number, current: number, total: number) {
     return {
         id,
@@ -671,6 +704,69 @@ test("a broken outcome table names the missing outcome file instead of only an i
         await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
         await request.post("/api/home/projects/registry/remove", {data: {location: dir}}).catch(() => undefined);
         fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test("regenerating one mode over an edited multi-mode outcome table names the preserved sibling", async ({page, request}) => {
+    test.setTimeout(240_000);
+    const file = writeTwoModeProject(`two-mode-${Date.now()}`);
+    const root = encodeURIComponent(file);
+    const openTableCard = async () => {
+        await page.locator("#studio-navigation-panel").getByRole("button", {name: "Build/Export", exact: true}).click();
+        const card = page.locator('[data-pokie-outcome-table-card="true"]');
+        await expect(card).toBeVisible({timeout: 60_000});
+        const toggle = card.getByRole("button", {name: /^(Configure|Hide options)/});
+        if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+        const advanced = card.getByRole("button", {name: /advanced generation controls/i});
+        if (await advanced.count() > 0 && (await advanced.getAttribute("aria-expanded")) !== "true") await advanced.click();
+        return card;
+    };
+    const setMode = async (card: ReturnType<typeof page.locator>, mode: string) => {
+        const input = card.getByRole("textbox", {name: "Mode", exact: true});
+        await input.fill(mode);
+        await input.blur();
+        await page.waitForTimeout(1_000);
+    };
+    const generate = async (card: ReturnType<typeof page.locator>, expected: RegExp) => {
+        const generateButton = card.getByRole("button", {name: /Generate exact outcome table/});
+        await expect(generateButton).toBeEnabled({timeout: 60_000});
+        await generateButton.click();
+        await expect(page.getByText(expected)).toBeVisible({timeout: 180_000});
+    };
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file, confirmActiveJobs: true}})).ok()).toBe(true);
+        await page.goto(`/#/project/${root}/exportDeploy`);
+
+        const baseCard = await openTableCard();
+        await setMode(baseCard, "base");
+        await generate(baseCard, /Generated [\d,]+ outcomes for mode "base"/);
+
+        const anteCard = await openTableCard();
+        await setMode(anteCard, "ante");
+        await generate(anteCard, /Generated [\d,]+ outcomes for mode "ante"/);
+
+        // Change the saved design so every mode in the existing table is now stale.
+        await page.locator("#studio-navigation-panel").getByRole("button", {name: "Game design", exact: true}).click();
+        await page.getByRole("button", {name: "Edit full design", exact: true}).click();
+        await page.getByRole("tab", {name: /Paytable/}).click();
+        const payout = page.getByRole("textbox", {name: "A, 3 symbols payout"});
+        await expect(payout).toHaveValue("4");
+        await payout.fill("5");
+        await payout.blur();
+        await page.getByRole("button", {name: /^Save to source file$/}).click();
+        await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
+
+        const staleCard = await openTableCard();
+        await setMode(staleCard, "base");
+        await generate(staleCard, /destination already contains mode "ante" generated from an earlier design/);
+        await expect(page.getByText(/Outcome table validation issues/)).toBeVisible();
+        await expect(page.getByText(/mode "ante" has different provenance/)).toBeVisible();
+        await expect(page.getByText(/did not pass validation\. Review the game configuration/)).toHaveCount(0);
+        await expect(page.getByText(/Choose a new output destination, then generate each mode there/)).toBeVisible();
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);
+        fs.rmSync(path.dirname(file), {recursive: true, force: true});
     }
 });
 
