@@ -4,6 +4,7 @@ import {useNavigate} from "react-router-dom";
 import {
     duplicateProjectRegistryEntry,
     listProjectRegistry,
+    loadBlueprint,
     previewProjectImport,
     ProjectOpenError,
     ProjectOpenInProgressError,
@@ -11,9 +12,10 @@ import {
     relocateProjectRegistryEntry,
     removeMissingProjectRegistryEntries,
     removeProjectRegistryEntry,
+    validateBlueprint,
     type FetchLike,
 } from "../../api/apiClient";
-import type {StudioProjectImportPreviewResult, StudioProjectRegistryView, StudioProjectType} from "../../api/types";
+import type {StudioProjectImportPreviewResult, StudioProjectRegistryView, StudioProjectType, ValidationIssue} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {useGuardedAction} from "../../context/DesignNavigationGuardContext";
 import {migratePersistedProjectBlueprintDraft} from "../../domain/blueprintDraftStorage";
@@ -56,6 +58,12 @@ type ImportView =
     | {status: "recognized"; result: RecognizedPreview}
     | {status: "registering"; result: RecognizedPreview}
     | {status: "registered"; name: string};
+
+type ImportDesignCheck =
+    | {status: "loading"}
+    | {status: "ok"; warnings: ValidationIssue[]}
+    | {status: "invalid"; errors: ValidationIssue[]; warnings: ValidationIssue[]}
+    | {status: "error"; message: string};
 
 // Detection only reads a small package manifest and its project shape, so an interactive request
 // should never leave Import Project waiting indefinitely.  A bounded failure keeps the next action
@@ -141,6 +149,8 @@ export function ProjectsPanel({
     const [refreshVersion, setRefreshVersion] = useState(0);
     const [location, setLocation] = useState("");
     const [importView, setImportView] = useState<ImportView>({status: "idle"});
+    const [importDesignCheck, setImportDesignCheck] = useState<ImportDesignCheck>();
+    const importDesignCheckRequest = useRef(0);
     const [registerName, setRegisterName] = useState("");
     const [removeError, setRemoveError] = useState<string | undefined>(undefined);
     const [duplicateError, setDuplicateError] = useState<string | undefined>(undefined);
@@ -373,6 +383,8 @@ export function ProjectsPanel({
 
     const handleLocationChange = (value: string): void => {
         setLocation(value);
+        importDesignCheckRequest.current++;
+        setImportDesignCheck(undefined);
         if (importView.status !== "idle") {
             setImportView({status: "idle"});
         }
@@ -413,12 +425,41 @@ export function ProjectsPanel({
             return;
         }
         setImportView({status: "detecting"});
+        importDesignCheckRequest.current++;
+        const designCheckRequest = importDesignCheckRequest.current;
+        setImportDesignCheck(undefined);
         previewProjectImportWithTimeout(fetchImpl, trimmed)
             .then((result) => {
                 detectGuard.end();
                 if (result.status === "recognized") {
                     setRegisterName(result.suggestedName);
                     setImportView({status: "recognized", result});
+                    if (result.type === "blueprint") {
+                        setImportDesignCheck({status: "loading"});
+                        loadBlueprint(fetchImpl, result.location)
+                            .then((loaded) => {
+                                if (designCheckRequest !== importDesignCheckRequest.current) return;
+                                if (loaded.status !== "ok") {
+                                    setImportDesignCheck({status: "error", message: loaded.error});
+                                    return;
+                                }
+                                return validateBlueprint(fetchImpl, loaded.blueprint).then((validation) => {
+                                    if (designCheckRequest !== importDesignCheckRequest.current) return;
+                                    if (validation.status === "invalid") {
+                                        setImportDesignCheck({status: "invalid", errors: validation.errors, warnings: validation.warnings});
+                                    } else if (validation.status === "ok") {
+                                        setImportDesignCheck({status: "ok", warnings: validation.warnings});
+                                    } else {
+                                        setImportDesignCheck({status: "error", message: "The design check was inconclusive."});
+                                    }
+                                });
+                            })
+                            .catch((error: unknown) => {
+                                if (designCheckRequest === importDesignCheckRequest.current) {
+                                    setImportDesignCheck({status: "error", message: errorMessage(error)});
+                                }
+                            });
+                    }
                 } else {
                     setImportView({status: "unrecognized", path: result.path});
                 }
@@ -879,6 +920,40 @@ export function ProjectsPanel({
                             Found a {importView.result.type === "wasm" ? describeProjectType(importView.result.type, importView.result.wasmPresentation) : describeProjectType(importView.result.type)} at{" "}
                             <strong style={{overflowWrap: "anywhere"}}>{importView.result.location}</strong>.
                         </Text>
+                        {importView.result.type === "blueprint" && importDesignCheck?.status === "loading" && (
+                            <Text role="status" size="sm" c="dimmed" mb="sm">Checking the design structure…</Text>
+                        )}
+                        {importView.result.type === "blueprint" && importDesignCheck?.status === "invalid" && (
+                            <Alert color="red" variant="light" title={`This game design has ${importDesignCheck.errors.length} structural error${importDesignCheck.errors.length === 1 ? "" : "s"}`} mb="sm" data-pokie-import-design-errors="true">
+                                <Text size="sm" mb={4}>Open will fail until these are fixed. Add it to repair it through Edit design, or fix it here without registering it.</Text>
+                                {importDesignCheck.errors.slice(0, 3).map((issue, index) => (
+                                    <Text key={`${index}-${issue.message}`} size="xs" c="red.9">{issue.message}</Text>
+                                ))}
+                                <Button
+                                    variant="default"
+                                    size="xs"
+                                    mt="xs"
+                                    onClick={() => {
+                                        guardedDesignNavigation(() => {
+                                            navigate("/home/design", {state: {initialBlueprintPath: importView.result.location}});
+                                            return Promise.resolve();
+                                        }).catch(() => undefined);
+                                    }}
+                                >
+                                    Fix in design editor
+                                </Button>
+                            </Alert>
+                        )}
+                        {importView.result.type === "blueprint" && importDesignCheck?.status === "ok" && importDesignCheck.warnings.length > 0 && (
+                            <Alert color="yellow" variant="light" title={`This game design has ${importDesignCheck.warnings.length} warning${importDesignCheck.warnings.length === 1 ? "" : "s"}`} mb="sm">
+                                {importDesignCheck.warnings.slice(0, 2).map((issue, index) => (
+                                    <Text key={`${index}-${issue.message}`} size="xs">{issue.message}</Text>
+                                ))}
+                            </Alert>
+                        )}
+                        {importView.result.type === "blueprint" && importDesignCheck?.status === "error" && (
+                            <Text size="xs" c="orange" mb="sm">Couldn't check the design structure: {importDesignCheck.message} You can still add it and use Edit design.</Text>
+                        )}
                         {importView.result.existing !== undefined ? (
                             <>
                                 <Text size="sm" mb="sm">

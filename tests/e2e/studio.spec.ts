@@ -267,6 +267,34 @@ test("loading a malformed game-design file explains the JSON syntax problem", as
     }
 });
 
+test("importing an invalid game design warns before registration and offers the editor", async ({page}) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-invalid-import-"));
+    const file = path.join(dir, "invalid.blueprint.json");
+    fs.writeFileSync(file, JSON.stringify({
+        info: {id: "invalid-import", name: "Invalid Import", version: "0.1.0"},
+        reels: -3,
+        rows: 3,
+        symbols: ["A", "A"],
+        paytable: {A: {"3": 1}},
+        availableBets: [1],
+    }, null, 2));
+    try {
+        await page.goto("/#/home/projects");
+        await page.getByLabel("Game location").fill(file);
+        await page.getByRole("button", {name: "Check game"}).click();
+        const warning = page.locator('[data-pokie-import-design-errors="true"]');
+        await expect(warning).toBeVisible({timeout: 30_000});
+        await expect(warning).toContainText("structural errors");
+        await expect(warning).toContainText('"reels" must be a positive integer.');
+        await expect(page.getByRole("button", {name: "Add to projects"})).toBeEnabled();
+        await page.getByRole("button", {name: "Fix in design editor"}).click();
+        await expect(page.getByText("Edit Game Design")).toBeVisible({timeout: 30_000});
+        await expect(page.getByText(/Fix the highlighted design errors before saving/)).toBeVisible({timeout: 30_000});
+    } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 test("Design Game previews exact math from the draft without saving a project", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Preview exact math"}).click();
