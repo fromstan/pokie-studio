@@ -60,6 +60,10 @@ function describeScenarioSummary(summary: PlayScenarioSummary): {title: string; 
     };
 }
 
+function formatCreditAmount(value: number): string {
+    return value.toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
+
 function describePendingAction(action: "newSession" | "spin" | "findAnyWin" | "findSymbolWin" | "findFreeGames" | "findWinningFreeGames"): string {
     switch (action) {
         case "newSession":
@@ -178,6 +182,7 @@ export function PlayTab({
     onFindFreeGames,
     onFindWinningFreeGames,
     availableModes,
+    betModeInfo,
     onRestore,
     canSetStartingCredits = true,
 }: {
@@ -202,6 +207,8 @@ export function PlayTab({
     // notion of an outcome-library mode at all. When present, New session/Reset draw against whichever
     // of these real modes is selected below, never the manifest's own first mode by default silently.
     availableModes?: string[];
+    /** Runtime bet-mode labels/costs from the project's game model, keyed by mode id. */
+    betModeInfo?: Readonly<Record<string, {label?: string; costMultiplier?: number}>>;
     onRestore?: (state: unknown) => void;
     /**
      * Preview-only starting balance control. Native game sessions can start a fresh Play session with
@@ -287,6 +294,11 @@ export function PlayTab({
             : availableBetModes[0];
     const mode =
         selectedBetMode !== null && availableBetModes.includes(selectedBetMode) ? selectedBetMode : defaultMode;
+    const selectedModeInfo = mode === undefined ? undefined : betModeInfo?.[mode];
+    const modeCostMultiplier = selectedModeInfo?.costMultiplier !== undefined && Number.isFinite(selectedModeInfo.costMultiplier) && selectedModeInfo.costMultiplier > 0
+        ? selectedModeInfo.costMultiplier
+        : 1;
+    const entryBet = bet === undefined ? undefined : bet * modeCostMultiplier;
     // Outcome-source actions never submit a bet/mode; their session view reports the actual artifact
     // stake after each draw. Ordinary runtime actions keep sending the visible selection.
     const actionBet = fixedStake ? undefined : bet;
@@ -294,8 +306,8 @@ export function PlayTab({
     // A pending round is a continuation: its entry stake was already paid, so a low balance must not
     // disable Continue/Finish. The preflight only guards a new paid spin or scenario search.
     const creditPreflightApplies = !fixedStake && !pendingRound;
-    const spinCreditShortfall = creditPreflightApplies ? getPlayCreditShortfall(activeSession?.credits, bet, "spin") : undefined;
-    const scenarioCreditShortfall = creditPreflightApplies ? getPlayCreditShortfall(activeSession?.credits, bet, "scenario") : undefined;
+    const spinCreditShortfall = creditPreflightApplies ? getPlayCreditShortfall(activeSession?.credits, bet, "spin", modeCostMultiplier) : undefined;
+    const scenarioCreditShortfall = creditPreflightApplies ? getPlayCreditShortfall(activeSession?.credits, bet, "scenario", modeCostMultiplier) : undefined;
     const describeScenarioTitle = (unavailableReason: string | undefined, defaultTitle: string): string | undefined => {
         if (pendingRound) return "Finish the current paid round before starting a scenario search.";
         if (unavailableReason !== undefined) return unavailableReason;
@@ -557,6 +569,14 @@ export function PlayTab({
             <PageSection legend="Play" action={mathPreviewBadge}>
                 {mathPreviewNotice}
                 {deliveryField}
+                {selectedModeInfo !== undefined && modeCostMultiplier !== 1 && entryBet !== undefined && (
+                    <Alert color="blue" variant="light" mb="sm" role="status" data-pokie-mode-entry-cost="true">
+                        <Text size="sm">
+                            {selectedModeInfo.label ?? `Mode "${mode}"`} charges {modeCostMultiplier}× the selected bet —{" "}
+                            {formatCreditAmount(entryBet)} credits per paid spin.
+                        </Text>
+                    </Alert>
+                )}
                 <QuickActions>
                     <Button
                         loading={loading}
@@ -679,8 +699,8 @@ export function PlayTab({
                     ) : (
                         <>Scenario searches play real paid spins at the selected bet until they find a match, up to 2,000
                         spins. Every paid spin is charged to Play credits; free spins are not. At the selected bet of{" "}
-                        {bet.toLocaleString("en-US")}, a full search charges at most{" "}
-                        {(bet * 2_000).toLocaleString("en-US")} Play credits, so keep enough credits for the round you
+                        {bet.toLocaleString("en-US")}{modeCostMultiplier === 1 ? "" : ` in this ${modeCostMultiplier}× mode`}, a full search charges at most{" "}
+                        {(bet * modeCostMultiplier * 2_000).toLocaleString("en-US")} Play credits, so keep enough credits for the round you
                         want to inspect. The final round stays in this Play session.</>
                     )}
                 </Text>

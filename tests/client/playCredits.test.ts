@@ -18,6 +18,17 @@ describe("getPlayCreditShortfall", () => {
         expect(getPlayCreditShortfall(2, 1, "scenario")).toBeUndefined();
     });
 
+    it("preflights the real cost of a buy-feature or ante mode", () => {
+        const spin = getPlayCreditShortfall(10, 1, "spin", 50);
+        expect(spin?.requiredCredits).toBe(50);
+        expect(spin?.message).toMatch(/50× mode costs 50\.00 credits/);
+        expect(getPlayCreditShortfall(50, 1, "spin", 50)).toBeUndefined();
+
+        const scenario = getPlayCreditShortfall(50, 1, "scenario", 50);
+        expect(scenario?.requiredCredits).toBe(100);
+        expect(scenario?.message).toMatch(/50× mode \(100\.00 credits\)/);
+    });
+
     it("does not guess when the session does not report credits", () => {
         expect(getPlayCreditShortfall(undefined, 1, "spin")).toBeUndefined();
         expect(getPlayCreditShortfall(10, undefined, "scenario")).toBeUndefined();

@@ -25,6 +25,7 @@ export function getPlayCreditShortfall(
     credits: number | undefined,
     bet: number | undefined,
     action: PlayCreditAction,
+    modeCostMultiplier = 1,
 ): PlayCreditShortfall | undefined {
     if (credits === undefined || bet === undefined) {
         return undefined;
@@ -32,19 +33,27 @@ export function getPlayCreditShortfall(
     if (!Number.isFinite(credits) || !Number.isFinite(bet) || credits < 0 || bet <= 0) {
         return undefined;
     }
+    // A buy-feature or ante mode can charge more than the visible base bet. Preflight the actual entry
+    // cost, not just the bet chip, or the UI offers a spin the server must reject.
+    const multiplier = Number.isFinite(modeCostMultiplier) && modeCostMultiplier > 0 ? modeCostMultiplier : 1;
+    const entryCost = bet * multiplier;
     const attempts = action === "scenario" ? SCENARIO_MINIMUM_ATTEMPTS : 1;
-    const requiredCredits = bet * attempts;
+    const requiredCredits = entryCost * attempts;
     if (credits >= requiredCredits) {
         return undefined;
     }
     if (action === "scenario") {
         return {
             requiredCredits,
-            message: `Not enough Play credits for a scenario search. A search needs at least ${attempts} paid spins at the selected bet (${formatCredits(requiredCredits)} credits), and this session has ${formatCredits(credits)}. Reset Play with more starting credits before searching.`,
+            message: multiplier === 1
+                ? `Not enough Play credits for a scenario search. A search needs at least ${attempts} paid spins at the selected bet (${formatCredits(requiredCredits)} credits), and this session has ${formatCredits(credits)}. Reset Play with more starting credits before searching.`
+                : `Not enough Play credits for a scenario search. A search needs at least ${attempts} paid spins at the selected bet in this ${multiplier}× mode (${formatCredits(requiredCredits)} credits), and this session has ${formatCredits(credits)}. Reset Play with more starting credits before searching.`,
         };
     }
     return {
         requiredCredits,
-        message: `Not enough Play credits for this spin. The selected bet is ${formatCredits(bet)} credits, and this session has ${formatCredits(credits)}. Reset Play with more starting credits.`,
+        message: multiplier === 1
+            ? `Not enough Play credits for this spin. The selected bet is ${formatCredits(bet)} credits, and this session has ${formatCredits(credits)}. Reset Play with more starting credits.`
+            : `Not enough Play credits for this spin. The selected ${formatCredits(bet)} bet in this ${multiplier}× mode costs ${formatCredits(requiredCredits)} credits, and this session has ${formatCredits(credits)}. Reset Play with more starting credits.`,
     };
 }

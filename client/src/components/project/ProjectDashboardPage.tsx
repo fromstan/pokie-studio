@@ -22,7 +22,7 @@ import {
     validateProject,
     ProjectTransitionConflict,
 } from "../../api/apiClient";
-import type {GamePackageInspectionReport, RoundRecordJson, StudioJobView, StudioProjectCapability, StudioSimulationReportListEntry} from "../../api/types";
+import type {GameModelBetMode, GamePackageInspectionReport, RoundRecordJson, StudioJobView, StudioProjectCapability, StudioSimulationReportListEntry} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {errorMessage} from "../../domain/errorMessage";
 import {
@@ -672,6 +672,30 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
         };
     }, [activeTab, simulationProjectRoot, fetchImpl]);
     const simulationModes = outcomeLibraryModes ?? (packageSimulationModes?.projectRoot === simulationProjectRoot ? packageSimulationModes?.modes : undefined);
+
+    // Play needs the runtime mode costs before the first spin, not only after the server charges one.
+    // The session exposes mode ids but not their cost multipliers, so read the project's own game model
+    // while Play is active and pass the labels/costs to the runtime mode picker.
+    const [playBetModes, setPlayBetModes] = useState<{projectRoot: string; modes: GameModelBetMode[]}>();
+    const playBetModeProjectRoot = header.status === "loaded" && header.type !== "wasm" ? header.projectRoot : undefined;
+    useEffect(() => {
+        if (activeTab !== "play" || playBetModeProjectRoot === undefined) return undefined;
+        const controller = new AbortController();
+        getGameModel(fetchImpl, undefined, controller.signal).then((model) => {
+            if (controller.signal.aborted) return;
+            const section = model.betsAndModes;
+            const modes = section.status === "available"
+                ? section.data.betModes.filter(mode => mode.runtimeType !== undefined)
+                : [];
+            setPlayBetModes({projectRoot: playBetModeProjectRoot, modes});
+        }).catch(() => {
+            if (!controller.signal.aborted) setPlayBetModes(undefined);
+        });
+        return () => controller.abort();
+    }, [activeTab, playBetModeProjectRoot, fetchImpl]);
+    const playBetModeInfo = playBetModes !== undefined && playBetModes.projectRoot === playBetModeProjectRoot
+        ? Object.fromEntries(playBetModes.modes.map((mode) => [mode.id, {label: mode.label, costMultiplier: mode.costMultiplier}]))
+        : undefined;
 
     // Replacing the whole state on every attempt (not just a summary + a separate loading bool) is what
     // makes a failed re-validation correctly clear a stale successful result instead of silently leaving
@@ -1780,6 +1804,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                                     onFindFreeGames={play.findFreeGames}
                                     onFindWinningFreeGames={play.findWinningFreeGames}
                                     availableModes={outcomeLibraryModes}
+                                    betModeInfo={playBetModeInfo}
                                     canSetStartingCredits={header.status === "loaded" && header.type !== "wasm"}
                                 />
                             )}

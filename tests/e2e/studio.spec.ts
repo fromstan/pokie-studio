@@ -1533,6 +1533,34 @@ test("profile targets keep the last valid snapshot when a range is impossible", 
     }
 });
 
+test("a buy-feature Play mode preflights its real entry cost", async ({page, request}) => {
+    test.setTimeout(180_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-mode-cost-e2e-"));
+    const blueprint = path.join(dir, "free-games-modes.blueprint.json");
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-modes.json"), blueprint);
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: blueprint, confirmActiveJobs: true}})).ok()).toBe(true);
+        await page.goto(`/#/project/${encodeURIComponent(blueprint)}/play`);
+        await page.getByLabel("Starting credits (optional)").fill("10");
+        await page.getByRole("button", {name: "Start playing"}).click();
+        await expect(page.getByRole("button", {name: "Select mode buy"})).toBeVisible({timeout: 60_000});
+        await page.getByRole("button", {name: "Select mode buy"}).click();
+
+        await expect(page.locator('[data-pokie-mode-entry-cost="true"]')).toContainText("50× the selected bet");
+        await expect(page.locator('[data-pokie-mode-entry-cost="true"]')).toContainText("50.00 credits per paid spin");
+        await expect(page.getByRole("button", {name: "Spin", exact: true})).toBeDisabled();
+        await expect(page.locator('[data-pokie-insufficient-credits="spin"]')).toContainText("costs 50.00 credits");
+
+        await page.getByRole("button", {name: "Select mode ante"}).click();
+        await expect(page.locator('[data-pokie-mode-entry-cost="true"]')).toContainText("1.25× the selected bet");
+        await expect(page.getByRole("button", {name: "Spin", exact: true})).toBeEnabled();
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: blueprint}}).catch(() => undefined);
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 let starterProjectUrl: string | undefined;
 
 test.describe.serial("managed project labels", () => {
