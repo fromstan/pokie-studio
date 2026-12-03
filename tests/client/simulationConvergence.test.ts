@@ -32,7 +32,7 @@ describe("simulation target precision", () => {
         expect(buildSimulationConvergence(200_000, 1)).toEqual({
             minRounds: 5_000,
             rtpTolerance: 0.01,
-            checkIntervalRounds: 10_000,
+            checkIntervalRounds: 1_000,
             stableChecks: 3,
         });
     });
@@ -44,6 +44,16 @@ describe("simulation target precision", () => {
             checkIntervalRounds: 500,
             stableChecks: 3,
         });
+    });
+
+    it("caps adaptive chunks so a long run keeps reporting progress and can be cancelled", () => {
+        expect(buildSimulationConvergence(5_000_000, 2)).toEqual({
+            minRounds: 5_000,
+            rtpTolerance: 0.02,
+            checkIntervalRounds: 1_000,
+            stableChecks: 3,
+        });
+        expect(buildSimulationConvergence(10_000_000, 2).checkIntervalRounds).toBe(1_000);
     });
 
     it("returns no adaptive policy when the target is empty or invalid", () => {

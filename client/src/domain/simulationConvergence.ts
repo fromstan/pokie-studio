@@ -6,6 +6,10 @@ const MIN_TARGET_PP = 0.01;
 const MAX_TARGET_PP = 20;
 const MIN_CONVERGENCE_ROUNDS = 5_000;
 const STABLE_CHECKS = 3;
+// The engine uses the check interval as its in-process chunk size. Without a cap, a 5M-spin budget
+// becomes a 250k-spin uninterruptible chunk: progress stops updating and Cancel cannot be observed
+// until that whole chunk ends. A smaller chunk still preserves the convergence policy.
+const MAX_CHECK_INTERVAL_ROUNDS = 1_000;
 
 export function getSimulationPrecisionError(value: unknown): string | null {
     if (value === "" || value === undefined || value === null) return null;
@@ -32,7 +36,7 @@ export function buildSimulationConvergence(
     return {
         minRounds: Math.min(rounds, MIN_CONVERGENCE_ROUNDS),
         rtpTolerance: targetPpHalfWidth / 100,
-        checkIntervalRounds: Math.max(1, Math.min(rounds, Math.ceil(rounds / 20))),
+        checkIntervalRounds: Math.max(1, Math.min(rounds, Math.ceil(rounds / 20), MAX_CHECK_INTERVAL_ROUNDS)),
         stableChecks: STABLE_CHECKS,
     };
 }

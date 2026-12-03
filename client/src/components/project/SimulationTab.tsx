@@ -1182,6 +1182,11 @@ export function SimulationTab({
                             Open completed simulation report
                         </Button>
                     )}
+                    {(resultStatus === "cancelled" || resultStatus === "failed") && activeStep !== 1 && (
+                        <Button id="simulation-retry" data-pokie-lifecycle="recovery" data-pokie-transaction-state="recovery-operation" data-pokie-lifecycle-operation="simulation-retry" variant="default" size="xs" onClick={onRetry}>
+                            Retry
+                        </Button>
+                    )}
                 </div>
             )}
 

@@ -2116,6 +2116,75 @@ test.describe.serial("managed project labels", () => {
         await expect(table.getByRole("row", {name: /RTP/})).toContainText("%");
     });
 
+    test("a restored cancelled simulation offers Retry with its captured adaptive settings", async ({page, request}) => {
+        let tempFile: string | undefined;
+        let projectUrl = starterProjectUrl;
+        if (projectUrl === undefined) {
+            tempFile = writeTwoModeProject(`cancelled-retry-${Date.now()}`);
+            expect((await request.post("/api/home/projects/open", {data: {projectRoot: tempFile, confirmActiveJobs: true}})).ok()).toBe(true);
+            projectUrl = `/#/project/${encodeURIComponent(tempFile)}/overview`;
+        }
+        const convergence = {minRounds: 5_000, rtpTolerance: 0.001, checkIntervalRounds: 1_000, stableChecks: 3};
+        const cancelled = {
+            id: "cancelled-sim-e2e",
+            status: "cancelled",
+            progress: {stage: "cancelled", unit: "rounds", current: 6_000, total: 50_000},
+            convergence,
+            requestedRounds: 50_000,
+            rounds: 50_000,
+            seed: "cancelled-retry-e2e",
+            workers: 1,
+            roundsCompleted: 6_000,
+            durationMs: 2_800,
+            sourceCurrent: true,
+        };
+        let retryRequest: Record<string, unknown> | undefined;
+        await page.route("**/api/project/jobs**", (route) => route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({jobs: [{
+                id: cancelled.id,
+                projectId: "cancelled-project",
+                operation: "simulation",
+                request: {rounds: cancelled.rounds, seed: cancelled.seed, workers: cancelled.workers, convergence},
+                conflictKey: "simulation:cancelled-project",
+                status: "cancelled",
+                createdAt: 1,
+                completedAt: 2,
+                durationMs: cancelled.durationMs,
+            }]}),
+        }));
+        await page.route("**/api/project/simulations**", (route) => {
+            const request = route.request();
+            if (request.method() === "POST") {
+                retryRequest = request.postDataJSON() as Record<string, unknown>;
+            }
+            const retryJob = {...cancelled, id: "retry-sim-e2e", status: "queued", progress: {stage: "queued", unit: "rounds", current: 0, total: 50_000}, roundsCompleted: 0, durationMs: 0};
+            const body = request.method() === "POST" || request.url().endsWith("/retry-sim-e2e") ? retryJob : cancelled;
+            return route.fulfill({status: request.method() === "POST" ? 202 : 200, contentType: "application/json", body: JSON.stringify(body)});
+        });
+
+        try {
+            await page.goto(projectUrl);
+            await page.getByRole("button", {name: "Simulation", exact: true}).click();
+            const restored = page.locator('[data-pokie-lifecycle-result="simulation"]');
+            await expect(restored.getByText(/Simulation cancelled — 6,000\/50,000 spins/)).toBeVisible({timeout: 30_000});
+            const retry = restored.getByRole("button", {name: "Retry", exact: true});
+            await expect(retry).toBeVisible();
+            await retry.click();
+            await expect.poll(() => retryRequest?.rounds).toBe(50_000);
+            expect(retryRequest?.seed).toBe("cancelled-retry-e2e");
+            expect(retryRequest?.convergence).toEqual(convergence);
+            await expect(page.getByText(/Simulation retry queued — 0\/50,000 spins/)).toBeVisible({timeout: 30_000});
+        } finally {
+            if (tempFile !== undefined) {
+                await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+                await request.post("/api/home/projects/registry/remove", {data: {location: tempFile}}).catch(() => undefined);
+                fs.rmSync(path.dirname(tempFile), {recursive: true, force: true});
+            }
+        }
+    });
+
     test("Play uses singular round wording for a single spin and one screen", async ({page}) => {
         if (starterProjectUrl === undefined) throw new Error("The starter project was not created.");
         await page.goto(starterProjectUrl);
