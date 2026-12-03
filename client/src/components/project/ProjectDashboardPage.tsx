@@ -24,7 +24,7 @@ import {
 } from "../../api/apiClient";
 import type {GameModelBetMode, GamePackageInspectionReport, RoundRecordJson, StudioJobView, StudioProjectCapability, StudioSimulationReportListEntry} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
-import {errorMessage} from "../../domain/errorMessage";
+import {errorMessage, isAbortedRequestMessage} from "../../domain/errorMessage";
 import {
     BLUEPRINT_BUILD_CAPABILITY,
     describeCapability,
@@ -668,7 +668,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
             const modes = section.status === "available" ? section.data.betModes.filter(mode => mode.runtimeType !== undefined).map(mode => mode.id) : [];
             setPackageSimulationModes({projectRoot: simulationProjectRoot, modes});
         }).catch((error: unknown) => {
-            if (!controller.signal.aborted) setSimulationModesError(errorMessage(error));
+            if (!controller.signal.aborted && !isAbortedRequestMessage(error)) setSimulationModesError(errorMessage(error));
         });
         return () => {
             controller.abort();
@@ -691,8 +691,8 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                 ? section.data.betModes.filter(mode => mode.runtimeType !== undefined)
                 : [];
             setPlayBetModes({projectRoot: playBetModeProjectRoot, modes});
-        }).catch(() => {
-            if (!controller.signal.aborted) setPlayBetModes(undefined);
+        }).catch((error: unknown) => {
+            if (!controller.signal.aborted && !isAbortedRequestMessage(error)) setPlayBetModes(undefined);
         });
         return () => controller.abort();
     }, [activeTab, playBetModeProjectRoot, fetchImpl]);

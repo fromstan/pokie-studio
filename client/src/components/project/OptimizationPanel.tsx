@@ -1,3 +1,4 @@
+import {isAbortedRequestMessage} from "../../domain/errorMessage";
 import {JobObservationNotice} from "../common/JobObservationNotice";
 import {OptimizationPreview} from "./OptimizationPreview";
 import {AdvancedDisclosure} from "../common/AdvancedDisclosure";
@@ -561,7 +562,7 @@ export function OptimizationPanel({
                 }
             })
             .catch((failure: unknown) => {
-                if (read.signal.aborted) return;
+                if (read.signal.aborted || isAbortedRequestMessage(failure)) return;
                 setModelLoading(false);
                 setModelError(failure instanceof Error ? failure.message : String(failure));
             });

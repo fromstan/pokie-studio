@@ -5,6 +5,7 @@ import {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {getExactMath, getGameModel} from "../../api/apiClient";
 import type {GameModelProjection, StudioExactMathView, StudioSimulationReportListEntry} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
+import {isAbortedRequestMessage} from "../../domain/errorMessage";
 import {formatAnalysisNumber} from "../../domain/formatAnalysisNumber.js";
 import {describeDesignCompatibility, describeReportListEntry, describeRunDesignState, shortSourceRevision, type ReportListView} from "../../domain/interpret/Reports";
 import {formatConfidenceInterval} from "../../domain/interpret/formatConfidenceInterval";
@@ -503,8 +504,8 @@ export function SimulationTab({
             .then((model) => {
                 if (!controller.signal.aborted) setGameModel(model);
             })
-            .catch(() => {
-                if (!controller.signal.aborted) setGameModel(undefined);
+            .catch((error: unknown) => {
+                if (!controller.signal.aborted && !isAbortedRequestMessage(error)) setGameModel(undefined);
             });
         return () => controller.abort();
     }, [fetchImpl]);

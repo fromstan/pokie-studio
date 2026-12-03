@@ -691,6 +691,28 @@ test("an outcome-table Simulation uses one Worker and a fixed budget", async ({p
     }
 });
 
+test("an aborted game-model read does not surface as a Simulation mode-discovery error", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const file = writeTwoModeProject(`aborted-game-model-${Date.now()}`);
+    const root = encodeURIComponent(file);
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file, confirmActiveJobs: true}})).ok()).toBe(true);
+        await page.route("**/api/project/gameModel**", (route) => route.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({error: "This operation was aborted"}),
+        }));
+        await page.goto(`/#/project/${root}/simulation`);
+        await expect(page.getByText("Simulation workspace")).toBeVisible({timeout: 60_000});
+        await expect(page.getByText(/Cannot discover bet modes/)).toHaveCount(0);
+        await expect(page.getByText("This operation was aborted")).toHaveCount(0);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);
+        fs.rmSync(path.dirname(file), {recursive: true, force: true});
+    }
+});
+
 test("a broken outcome table names the missing outcome file instead of only an issue count", async ({page, request}) => {
     test.setTimeout(120_000);
     const source = path.join(process.cwd(), "tests/e2e/fixtures/outcomelibrary");

@@ -10,7 +10,7 @@ import {BlueprintFieldIssuesProvider} from "../../context/BlueprintFieldIssuesCo
 import {setReelGenerationMode} from "../../domain/blueprintFormOps";
 import {clearPersistedProjectBlueprintDraft, createProjectBlueprintDraftWriter, loadPersistedProjectBlueprintDraft, type ProjectBlueprintDraftWriter} from "../../domain/blueprintDraftStorage";
 import {describeValidation, type BlueprintValidationView} from "../../domain/interpret/BlueprintEditor";
-import {errorMessage} from "../../domain/errorMessage";
+import {errorMessage, isAbortedRequestMessage} from "../../domain/errorMessage";
 import {describePathActionError} from "../../domain/pathActionError";
 import {useBlueprintEditor, type BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {useConfirm} from "../../hooks/useConfirm";
@@ -198,7 +198,7 @@ export function GameModelTab({
                 }
             })
             .catch((error: unknown) => {
-                if (!controller.signal.aborted && requestId === refreshRequestIdRef.current) {
+                if (!controller.signal.aborted && !isAbortedRequestMessage(error) && requestId === refreshRequestIdRef.current) {
                     const failure = describeGameModelLoadFailure(errorMessage(error));
                     setState((previous) => previous.status === "loaded" ? {...previous, refreshing: false, failure} : {status: "error", failure});
                 }
