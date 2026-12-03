@@ -2785,20 +2785,27 @@ test("Play scenario searches complete features and keep the triggering bet", asy
     }
 });
 
-test("a corrupt WASM artifact is rejected with a WASM-specific import error", async ({page, request}) => {
-    test.setTimeout(60_000);
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-broken-wasm-"));
-    const wasm = path.join(dir, "broken.wasm");
-    fs.writeFileSync(wasm, "not a wasm file\n");
+test("invalid WASM artifacts are rejected with a WASM-specific import error", async ({page, request}) => {
+    test.setTimeout(90_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-invalid-wasm-"));
+    const invalidBytes = path.join(dir, "invalid-bytes.wasm");
+    const missingSidecar = path.join(dir, "missing-sidecar.wasm");
+    const corruptSidecar = path.join(dir, "corrupt-sidecar.wasm");
+    fs.writeFileSync(invalidBytes, "not a wasm file\n");
+    fs.writeFileSync(missingSidecar, Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]));
+    fs.writeFileSync(corruptSidecar, Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]));
+    fs.writeFileSync(`${corruptSidecar}.pokie-wasm.json`, "not json\n");
     try {
-        await page.goto("/#/home/projects");
-        await page.getByLabel("Game location").fill(wasm);
-        await page.getByRole("button", {name: "Check game"}).click();
-        await expect(page.getByText(/couldn't open .* as a playable WASM game/)).toBeVisible({timeout: 30_000});
-        await expect(page.getByText(/corrupt or missing its POKIE metadata/)).toBeVisible();
-        await expect(page.getByRole("button", {name: "Add to projects"})).toHaveCount(0);
+        for (const wasm of [invalidBytes, missingSidecar, corruptSidecar]) {
+            await page.goto("/#/home/projects");
+            await page.getByLabel("Game location").fill(wasm);
+            await page.getByRole("button", {name: "Check game"}).click();
+            await expect(page.getByText(/couldn't open .* as a playable WASM game/)).toBeVisible({timeout: 30_000});
+            await expect(page.getByText(/corrupt or missing its POKIE metadata/)).toBeVisible();
+            await expect(page.getByRole("button", {name: "Add to projects"})).toHaveCount(0);
+        }
         const registry = await (await request.get("/api/home/projects/registry")).json() as {location: string}[];
-        expect(registry.some((entry) => entry.location === wasm)).toBe(false);
+        expect(registry.some((entry) => [invalidBytes, missingSidecar, corruptSidecar].includes(entry.location))).toBe(false);
     } finally {
         fs.rmSync(dir, {recursive: true, force: true});
     }
