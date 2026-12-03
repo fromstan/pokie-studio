@@ -278,7 +278,7 @@ test("an authored max-win cap is saved and works in exact math and Play", async 
     await page.getByRole("button", {name: "Start playing", exact: true}).click();
     await page.getByRole("button", {name: "Spin", exact: true}).click();
     await expect(page.getByText(/couldn't be completed/i)).toHaveCount(0);
-    await expect(page.getByText(/Paid round complete/i).first()).toBeVisible({timeout: 30_000});
+    await expect(page.getByText(/This paid round is complete/i).first()).toBeVisible({timeout: 30_000});
 });
 
 test("Create game design keeps the first click that blurs an edited field", async ({page}) => {

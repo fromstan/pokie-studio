@@ -16,6 +16,7 @@ import {
     PAYLINE_PRESETS,
     type PaylinePresetShapeGroup,
 } from "../../domain/paylinePresets";
+import {useConfirm} from "../../hooks/useConfirm";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {BufferedTextInput} from "../common/BufferedTextInput";
 import {QuickActions} from "../common/QuickActions";
@@ -64,11 +65,13 @@ function PresetShapeGroupSection({
     group,
     reels,
     rows,
+    currentLineCount,
     onApply,
 }: {
     group: PaylinePresetShapeGroup;
     reels: number;
     rows: number;
+    currentLineCount: number;
     onApply: (lines: number[][], mode: "replace" | "append") => void;
 }) {
     const compatibility = describePaylineSetCompatibility(group.reels, group.rows, reels, rows);
@@ -99,13 +102,29 @@ function PresetShapeGroupSection({
                                 </Text>
                             </Table.Td>
                             <Table.Td>
-                                <Group gap="xs" wrap="nowrap">
-                                    <Button size="xs" variant="default" disabled={!compatibility.compatible} onClick={() => onApply(preset.lines, "replace")}>
-                                        Replace
+                                <Group gap="xs" wrap="wrap">
+                                    <Button
+                                        size="xs"
+                                        variant={currentLineCount > 0 ? "light" : "default"}
+                                        color={currentLineCount > 0 ? "red" : undefined}
+                                        disabled={!compatibility.compatible}
+                                        onClick={() => onApply(preset.lines, "replace")}
+                                        title={`Replace all ${lineCountLabel(currentLineCount)} with ${lineCountLabel(preset.lines.length)}`}
+                                    >
+                                        Replace all lines
                                     </Button>
-                                    <Button size="xs" variant="default" disabled={!compatibility.compatible} onClick={() => onApply(preset.lines, "append")}>
-                                        Append
+                                    <Button
+                                        size="xs"
+                                        variant="default"
+                                        disabled={!compatibility.compatible}
+                                        onClick={() => onApply(preset.lines, "append")}
+                                        title={`Append ${lineCountLabel(preset.lines.length)} to the current ${lineCountLabel(currentLineCount)}`}
+                                    >
+                                        Append lines
                                     </Button>
+                                    <Text size="xs" c="dimmed">
+                                        Current {currentLineCount} → {preset.lines.length}
+                                    </Text>
                                 </Group>
                             </Table.Td>
                         </Table.Tr>
@@ -134,6 +153,7 @@ export function PaylinePresetsModal({
     blueprint: Record<string, unknown>;
     mutate: BlueprintMutate;
 }) {
+    const confirm = useConfirm();
     const reels = typeof blueprint.reels === "number" ? blueprint.reels : 1;
     const rows = typeof blueprint.rows === "number" ? blueprint.rows : 1;
     const currentLines = asPaylines(blueprint.paylines);
@@ -158,8 +178,20 @@ export function PaylinePresetsModal({
     });
 
     function applyLines(lines: number[][], mode: "replace" | "append"): void {
-        mutate((b) => applyPaylineSet(b, lines, mode));
-        onClose();
+        const apply = (): void => {
+            mutate((b) => applyPaylineSet(b, lines, mode));
+            onClose();
+        };
+        if (mode === "replace" && currentLines.length > 0) {
+            confirm(
+                `Replace all ${currentLines.length} authored payline${currentLines.length === 1 ? "" : "s"} with ${lines.length} preset line${lines.length === 1 ? "" : "s"}?`,
+                apply,
+                undefined,
+                {confirmColor: "red", operation: "payline-preset-replace", title: "Replace all paylines"},
+            );
+            return;
+        }
+        apply();
     }
 
     function handleSave(): void {
@@ -197,7 +229,7 @@ export function PaylinePresetsModal({
                 <ScrollArea.Autosize mah={320}>
                     <Stack gap="md">
                         {shapeGroups.map((group) => (
-                            <PresetShapeGroupSection key={`${group.reels}x${group.rows}`} group={group} reels={reels} rows={rows} onApply={applyLines} />
+                            <PresetShapeGroupSection key={`${group.reels}x${group.rows}`} group={group} reels={reels} rows={rows} currentLineCount={currentLines.length} onApply={applyLines} />
                         ))}
                     </Stack>
                 </ScrollArea.Autosize>
@@ -241,20 +273,26 @@ export function PaylinePresetsModal({
                                                     <Group gap="xs" wrap="nowrap">
                                                         <Button
                                                             size="xs"
-                                                            variant="default"
+                                                            variant={currentLines.length > 0 ? "light" : "default"}
+                                                            color={currentLines.length > 0 ? "red" : undefined}
                                                             disabled={!compatibility.compatible}
                                                             onClick={() => applyLines(set.lines, "replace")}
+                                                            title={`Replace all ${lineCountLabel(currentLines.length)} with ${lineCountLabel(set.lines.length)}`}
                                                         >
-                                                            Replace
+                                                            Replace all lines
                                                         </Button>
                                                         <Button
                                                             size="xs"
                                                             variant="default"
                                                             disabled={!compatibility.compatible}
                                                             onClick={() => applyLines(set.lines, "append")}
+                                                            title={`Append ${lineCountLabel(set.lines.length)} to the current ${lineCountLabel(currentLines.length)}`}
                                                         >
-                                                            Append
+                                                            Append lines
                                                         </Button>
+                                                        <Text size="xs" c="dimmed">
+                                                            Current {currentLines.length} → {set.lines.length}
+                                                        </Text>
                                                         <ActionIcon variant="subtle" color="red" aria-label={`Delete custom set "${set.name}"`} onClick={() => handleDelete(set)}>
                                                             <IconTrash size={16} />
                                                         </ActionIcon>

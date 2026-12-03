@@ -144,7 +144,9 @@ type ProjectTabDescriptor = NavTabItem<ProjectTab> & {
 // of GET /api/project/gameModel's own resolved-project-type-aware projection (see buildProjectGameModel's
 // own doc comment), which is meaningful (if only to truthfully report "not available") for every loaded
 // project type, not gated behind BLUEPRINT_BUILD_CAPABILITY/RUNTIME_EXECUTE_CAPABILITY the way the
-// runtime-operation tabs below are.
+// runtime-operation tabs below are. The one exception is a resolved outcome source: an outcome library
+// and a Stake Engine export have no editable game design at all, so isTabSupported below omits the tab
+// instead of repeating the same unavailable card seven times.
 //
 // "play"/PlayTab is Studio's own -- and only -- game mode -- materializes/loads the project as needed
 // and creates a real session directly in Studio's own backend, no server/host/port/API to set up. It's
@@ -254,6 +256,12 @@ export function LegacyProjectDashboardRoute() {
 // "stakeAdapter" project reach the same capability-gated tab set every other project type does, rather
 // than a special-cased page of its own.
 function isTabSupported(tab: ProjectTabDescriptor, header: ProjectHeaderView): boolean {
+    // An outcome library/Stake Engine export is a saved set of generated outcomes, not an editable
+    // GameBlueprint. Showing Game design there rendered the same "isn't available" card seven times;
+    // Build/Export is the correct place to inspect or republish that source.
+    if (tab.value === "gameModel" && header.status === "outcome-source") {
+        return false;
+    }
     if (tab.requiredCapabilities === undefined) {
         return true;
     }
@@ -275,7 +283,10 @@ function visibleProjectTabs(header: ProjectHeaderView): NavTabItem<ProjectTab>[]
 // describeUnsupportedProjectOperation.ts) but for a frontend tab rather than a PokieOperation, since
 // studio-client has no dependency on that package (same convention as BLUEPRINT_BUILD_CAPABILITY's own
 // doc comment).
-function describeUnsupportedTabMessage(tab: ProjectTabDescriptor): string {
+function describeUnsupportedTabMessage(tab: ProjectTabDescriptor, header: ProjectHeaderView): string {
+    if (tab.value === "gameModel" && header.status === "outcome-source") {
+        return `"${tab.label}" isn't available for this outcome source. These projects store generated outcomes, not an editable game design; use Build/Export to inspect or republish the source.`;
+    }
     const need = (tab.requiredCapabilities ?? []).map(describeCapability).join(" or ");
     return `"${tab.label}" isn't available for this project -- it requires: ${need}.`;
 }
@@ -1347,9 +1358,17 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     // its operation-specific retained result and recovery actions. The common
     // durable projection remains visible on every other tab, and on this tab
     // for every Outcome Library job the feature workflow does not own.
-    const visibleCommonJobs = activeTab === "exportDeploy"
-        ? commonJobs.jobs.filter((job) => job.id !== featureOwnedOutcomeLibraryJobId)
-        : commonJobs.jobs;
+    // The Simulation tab's own Run step is the single source of progress and Cancel for a simulation.
+    // Repeating the same durable job under Project work produced a second progress bar with its own
+    // unit and sample time (and a second Cancel). Other tabs keep the durable receipt visible.
+    const visibleCommonJobs = commonJobs.jobs.filter((job) => {
+        if (activeTab === "exportDeploy" && job.id === featureOwnedOutcomeLibraryJobId) return false;
+        if (activeTab === "simulation" && job.operation.includes("simulation") &&
+            (job.status === "queued" || job.status === "running" || job.status === "cancelling")) {
+            return false;
+        }
+        return true;
+    });
     // Keep work that can still change or needs attention visible; tuck completed/cancelled receipts
     // into one collapsed disclosure instead of stacking them under every tab.
     const attentionCommonJobs = visibleCommonJobs.filter((job) =>
@@ -1745,7 +1764,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                     </Text>
                     {!activeTabSupported && activeTabDescriptor !== undefined && (
                         <>
-                            <ErrorState message={describeUnsupportedTabMessage(activeTabDescriptor)} />
+                            <ErrorState message={describeUnsupportedTabMessage(activeTabDescriptor, header)} />
                             <Button variant="default" size="xs" mt="sm" onClick={() => setActiveTab("overview")}>
                                 Go to Overview
                             </Button>

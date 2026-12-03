@@ -1058,6 +1058,11 @@ function TargetCard({
                         >
                             {artifactBuildLabel}
                         </Button>
+                        {!canBuildArtifact && (
+                            <Text size="xs" c="dimmed" mt={4} data-pokie-build-disabled-reason="true">
+                                {artifactBuildDisabledReason}
+                            </Text>
+                        )}
                         {artifactBuildRun.status === "running" && (
                             <Button size="xs" mt="sm" ml="xs" color="red" variant="light" disabled={artifactBuildRun.cancellationRequested} onClick={() => onCancelArtifactBuild(card.artifactTarget!)}>
                                 Cancel
@@ -2285,6 +2290,7 @@ export function ExportDeployTab({capabilities: _capabilities, deployment, recove
                                     {primaryCards.map((card) => renderTargetCard(card))}
                                     {technicalCards.length > 0 && (
                                         <CollapsiblePageSection
+                                            variant="plain"
                                             legend="Technical outputs"
                                             summary={`TypeScript game package, Stake Engine export and portably compiled WASM (${technicalCards.length}) — not needed for a math review.`}
                                         >

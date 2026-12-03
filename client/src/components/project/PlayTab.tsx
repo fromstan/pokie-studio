@@ -126,6 +126,7 @@ function PlaySessionSetup({
                                 <Button
                                     key={value}
                                     size="xs"
+                                    className="studio-bet-option"
                                     variant={value === selectedBet ? "filled" : "default"}
                                     aria-label={`Select bet ${value}`}
                                     aria-pressed={value === selectedBet}

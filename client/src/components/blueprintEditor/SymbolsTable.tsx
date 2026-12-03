@@ -139,6 +139,7 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                                 </Table.Td>
                                 <Table.Td>
                                     <Checkbox
+                                        size="lg"
                                         aria-label={`Symbol ${index + 1} is wild`}
                                         checked={wilds.includes(symbolId)}
                                         onChange={() => {
@@ -149,6 +150,7 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                                 </Table.Td>
                                 <Table.Td>
                                     <Checkbox
+                                        size="lg"
                                         aria-label={`Symbol ${index + 1} is scatter`}
                                         checked={scatters.includes(symbolId)}
                                         onChange={() => {

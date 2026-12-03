@@ -115,7 +115,8 @@ export function AppShellLayout({
                             <BrandLink onHomeClick={onHomeClick} underline="never" c="inherit">
                                 <Group gap={8} wrap="nowrap">
                                     <BrandMark />
-                                    <Text component="span" className="studio-brand-title" fw={700} fz="1.25rem">FromStan/POKIE Studio</Text>
+                                    <Text component="span" className="studio-brand-title studio-brand-title-full" fw={700} fz="1.25rem">FromStan/POKIE Studio</Text>
+                                    <Text component="span" className="studio-brand-title studio-brand-title-short" fw={700} fz="1.25rem">POKIE</Text>
                                 </Group>
                             </BrandLink>
                         ) : (
@@ -123,7 +124,8 @@ export function AppShellLayout({
                                 <BrandLink onHomeClick={onHomeClick} underline="hover" size="sm" fw={700}>
                                     <Group gap={6} wrap="nowrap">
                                         <BrandMark size={22} />
-                                        <span className="studio-brand-title">FromStan/POKIE Studio</span>
+                                        <span className="studio-brand-title studio-brand-title-full">FromStan/POKIE Studio</span>
+                                        <span className="studio-brand-title studio-brand-title-short">POKIE</span>
                                     </Group>
                                 </BrandLink>
                                 {breadcrumbs.map((crumb, index) =>

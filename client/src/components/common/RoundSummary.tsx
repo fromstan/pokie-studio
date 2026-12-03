@@ -1,5 +1,4 @@
-import {Alert, Table, Text} from "@mantine/core";
-import {IconCircleCheck} from "@tabler/icons-react";
+import {Table, Text} from "@mantine/core";
 import {useState} from "react";
 import {deriveBetModeId} from "@fromstan/pokie-core/client/player";
 import type {StudioRuntimeSessionView} from "../../api/types";
@@ -111,14 +110,19 @@ export function RoundSummary({
     const roundPending = session.logicalRound?.status === "pending";
     const [artifactInspectorOpen, setArtifactInspectorOpen] = useState(false);
     const roundWin = session.logicalRound?.totalWin ?? session.debug?.artifact?.totalWin ?? session.win;
-    const roundOutcome = roundWin !== undefined && roundWin > 0 ? (
-        <Alert className="studio-success-alert" color="green" variant="light" icon={<IconCircleCheck size={16} />} title={roundTitle} mb="md">
-            {session.logicalRound ? `Paid-round win ${roundWin.toFixed(2)}. Payout ${session.logicalRound.totalPayout.toFixed(2)}.` : `You won ${roundWin.toFixed(2)}.`}
-        </Alert>
-    ) : (
-        <Text size="sm" c="dimmed" mb="md">
-            {roundTitle} — {session.logicalRound ? `no win ${session.logicalRound.status === "completed" ? "in" : "so far in"} this paid round. Payout ${session.logicalRound.totalPayout.toFixed(2)}.` : "no win this round."}
-        </Text>
+    // Play already shows one visible result line ("This paid round is complete: ..."). Announcing the
+    // same result again as a second banner made a zero-win round say "no win" twice. Keep the banner
+    // text as a polite live region for screen readers, where the player's visual totals are not read
+    // automatically, and let the single visible progress line remain the result.
+    const roundOutcomeText = roundWin !== undefined && roundWin > 0
+        ? session.logicalRound
+            ? `${roundTitle}. Paid-round win ${roundWin.toFixed(2)}. Payout ${session.logicalRound.totalPayout.toFixed(2)}.`
+            : `${roundTitle}. You won ${roundWin.toFixed(2)}.`
+        : `${roundTitle} — ${session.logicalRound ? `no win ${session.logicalRound.status === "completed" ? "in" : "so far in"} this paid round. Payout ${session.logicalRound.totalPayout.toFixed(2)}.` : "no win this round."}`;
+    const roundOutcome = (
+        <span className="studio-visually-hidden" role="status" aria-live="polite">
+            {roundOutcomeText}
+        </span>
     );
     if (session.debug?.artifact) {
         const artifact = describeRoundRecord(session.debug.artifact);

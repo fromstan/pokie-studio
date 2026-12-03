@@ -9,17 +9,24 @@ export function PageSection({
     legend,
     action,
     hidden,
+    variant = "card",
     children,
 }: {
     id?: string;
     legend: string;
     action?: ReactNode;
     hidden?: boolean;
+    /**
+     * `"card"` is the primary surface. `"plain"` is a supporting group inside another card or a
+     * disclosure: same semantics and legend, but no second frame competing with its parent.
+     */
+    variant?: "card" | "plain";
     children: ReactNode;
 }) {
     return (
         <Fieldset
             className="studio-section"
+            data-variant={variant}
             id={id}
             legend={
                 action ? (

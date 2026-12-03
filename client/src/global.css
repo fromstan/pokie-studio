@@ -171,6 +171,23 @@ body,
     border-color: light-dark(#e4e3da, var(--mantine-color-dark-4));
 }
 
+/* Explicit supporting surface: same fieldset semantics and legend, but no
+   third frame. Used inside another card or an opened disclosure. */
+.studio-page .studio-section[data-variant="plain"] {
+    padding: 0;
+    border: 0;
+    border-top: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    padding-top: var(--mantine-spacing-sm);
+}
+
+/* A nested plain group already owns a divider; do not stack a second one. */
+.studio-page .studio-section[data-variant="plain"] .studio-section[data-variant="plain"] {
+    border-top-color: light-dark(#ecebe3, var(--mantine-color-dark-5));
+}
+
 .studio-page .mantine-Button-root {
     /* Compact text actions must remain practical pointer/touch targets. */
     min-height: 30px;
@@ -1289,4 +1306,225 @@ body,
    shares the page shell. */
 .studio-narrow-section {
     max-width: 48rem;
+}
+
+/* Dark-scheme text links need more luminance than the filled copper accent. #dc7653 is
+   reserved for fills and rules; #f0bfa4 keeps ordinary 12–15px links at AA on both the
+   dark card surface and the navy tinted alerts. */
+:root[data-mantine-color-scheme="dark"] {
+    --mantine-color-anchor: #f0bfa4;
+}
+
+/* The provider's scheme variable is resolved at the root, where a later inline declaration can
+   still win. Scope the readable copper directly to the content column; the navy masthead keeps
+   its own lighter link colour. */
+html[data-mantine-color-scheme="dark"] .studio-page .mantine-Anchor-root {
+    color: #f0bfa4;
+}
+
+html[data-mantine-color-scheme="dark"] .studio-page .studio-exact-disclosure > .mantine-Text-root > .mantine-Anchor-root,
+html[data-mantine-color-scheme="dark"] .studio-page .studio-exact-disclosure.mantine-Text-root > .mantine-Anchor-root {
+    color: var(--mantine-color-text);
+}
+
+.docs-content a {
+    color: light-dark(#8b3214, #f0bfa4);
+}
+
+/* The brand keeps its full name while there is room. On a 320px header only the short
+   mark avoids a two-line squeeze without dropping the link's accessible name. */
+.studio-brand-title {
+    white-space: nowrap;
+}
+
+.studio-brand-title-short {
+    display: none;
+}
+
+@media (max-width: 22em) {
+    .studio-brand-title-full {
+        display: none;
+    }
+
+    .studio-brand-title-short {
+        display: inline;
+    }
+}
+
+.studio-app-masthead .mantine-Burger-root {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+/* Row action icons keep their 16px artwork but get a comfortable touch target. The group
+   wraps instead of overlapping neighbouring rows or clipping the field it belongs to. */
+.studio-row-actions .mantine-ActionIcon-root {
+    width: 44px;
+    height: 44px;
+}
+
+/* Destructive row action sits apart from duplicate/duplicate-adjacent controls. */
+.studio-row-actions .mantine-ActionIcon-root:last-child {
+    margin-inline-start: var(--mantine-spacing-md);
+}
+
+.studio-page .mantine-Checkbox-root {
+    min-height: 44px;
+    align-items: center;
+}
+
+.project-registry-selection .mantine-Checkbox-input {
+    width: 24px;
+    height: 24px;
+}
+
+/* Payline painting is a grid of targets, not a row of 24px chips. */
+.studio-payline-picker .mantine-Button-root {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+/* Player bet/mode choices are real controls on Play, so they need touch-sized targets too. */
+.studio-page .player-bet-option,
+.studio-page .player-mode-option,
+.studio-page .studio-bet-option {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+/* A recorded round row is a table-like scan pattern: aligned fields instead of a sentence.
+   The row itself stays one link/button; the inner grid only arranges its text. */
+.studio-replay-row-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(4.5rem, 0.5fr) minmax(5.5rem, 0.5fr) auto;
+    flex: 1;
+    min-width: 0;
+    align-items: baseline;
+    gap: 2px var(--mantine-spacing-md);
+}
+
+.studio-replay-row-session,
+.studio-replay-row-spin,
+.studio-replay-row-result,
+.studio-replay-row-time {
+    min-width: 0;
+}
+
+.studio-replay-row-spin,
+.studio-replay-row-time {
+    white-space: nowrap;
+}
+
+.studio-replay-row-result {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.studio-replay-row-time {
+    color: var(--mantine-color-dimmed);
+    font-variant-numeric: tabular-nums;
+}
+
+.studio-replay-row-operation {
+    color: var(--mantine-color-dimmed);
+}
+
+@media (max-width: 40em) {
+    .studio-replay-row-grid {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .studio-replay-row-session {
+        grid-column: 1 / -1;
+    }
+
+    .studio-replay-row-result {
+        text-align: left;
+    }
+}
+
+/* Overview's RTP card keeps its title intact on a 320px screen; the secondary action moves
+   under it instead of squeezing "RTP summary" into three lines. */
+@media (max-width: 30em) {
+    .studio-overview-summary-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
+/* Reel strips are a board to compare, not five full-width stacks. */
+.studio-reel-board {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: var(--mantine-spacing-md);
+    align-items: start;
+}
+
+.studio-reel-board > .studio-section {
+    height: 100%;
+    margin-bottom: 0;
+}
+
+/* Outcome-table modes become labelled cards below the table breakpoint. Six columns in
+   380px reduced every heading and value to one character per line. */
+.studio-outcome-mode-cards {
+    display: none;
+}
+
+.studio-outcome-mode-card {
+    min-width: 0;
+    padding: var(--mantine-spacing-sm);
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(var(--mantine-color-white), var(--mantine-color-dark-6));
+}
+
+.studio-outcome-mode-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+    margin: var(--mantine-spacing-sm) 0;
+}
+
+.studio-outcome-mode-metrics dt {
+    font-size: var(--mantine-font-size-xs);
+    color: var(--mantine-color-dimmed);
+}
+
+.studio-outcome-mode-metrics dd {
+    margin: 0;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 48em) {
+    .studio-outcome-mode-table {
+        display: none;
+    }
+
+    .studio-outcome-mode-cards {
+        display: flex;
+        flex-direction: column;
+        gap: var(--mantine-spacing-sm);
+        margin-top: var(--mantine-spacing-sm);
+    }
+}
+
+/* The replay player's grid was 280px inside a ~690px card. Fill the available grid panel;
+   the packaged player still steps down to 2.25rem cells on phones. */
+.studio-page .pokie-player-card {
+    --player-cell-size: clamp(3rem, 8vw, 7rem);
+}
+
+@media (max-width: 480px) {
+    .studio-page .pokie-player-card {
+        --player-cell-size: 2.25rem;
+    }
+}
+
+/* Disabled primary actions keep readable text; the nearby explanation carries the reason. */
+.studio-page .mantine-Button-root:disabled,
+.studio-page .mantine-Button-root[data-disabled] {
+    color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-gray-3));
 }

@@ -9,7 +9,7 @@ import {BlueprintFieldIssuesProvider} from "../../context/BlueprintFieldIssuesCo
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {clearPersistedBlueprintDraft, loadPersistedBlueprintDraft, savePersistedBlueprintDraft} from "../../domain/blueprintDraftStorage";
 import {createRecommendedBlueprint} from "../../domain/blueprintEditorState";
-import type {BlueprintSectionId} from "../../domain/interpret/BlueprintSections";
+import {BLUEPRINT_SECTIONS, sectionForFieldIssueKey, type BlueprintSectionId} from "../../domain/interpret/BlueprintSections";
 import {errorMessage} from "../../domain/errorMessage";
 import {balanceMetricsFromView, type PaytableBalanceNotice, type PaytableBalanceScope} from "../../domain/paytableBalance";
 import {
@@ -233,6 +233,21 @@ export function BlueprintEditorPage({
     const [fieldIssues, setFieldIssues] = useState<Record<string, string>>({});
     const fieldIssuesRef = useRef<Record<string, string>>({});
     const hasFieldIssues = Object.keys(fieldIssues).length > 0;
+    const fieldIssueEntries = (() => {
+        const seen = new Set<BlueprintSectionId>();
+        const entries: {section?: BlueprintSectionId; label: string; message: string}[] = [];
+        for (const [key, message] of Object.entries(fieldIssues)) {
+            const section = sectionForFieldIssueKey(key);
+            if (section !== undefined && seen.has(section)) continue;
+            if (section !== undefined) seen.add(section);
+            entries.push({
+                section,
+                label: section === undefined ? "Form" : BLUEPRINT_SECTIONS.find((candidate) => candidate.id === section)?.label ?? "Form",
+                message,
+            });
+        }
+        return entries;
+    })();
     const reportFieldIssue = useCallback((key: string, message: string | undefined): void => {
         const current = fieldIssuesRef.current;
         if (message === undefined) {
@@ -1531,6 +1546,7 @@ export function BlueprintEditorPage({
             modeDrafts={editor.modeDrafts}
             revision={revision}
             validationView={validationView}
+            fieldIssues={fieldIssues}
             gameIdConflict={gameIdConflict}
             onGameIdChanged={dismissSaveFailureOnGameIdEdit}
             onSequenceDirtyChange={setSequenceDraftDirty}
@@ -1901,8 +1917,19 @@ export function BlueprintEditorPage({
                         )}
                         {hasFieldIssues && (
                             <Alert color="red" variant="light" mb="sm" title="Fix the highlighted field values before saving" data-pokie-field-issues="true">
-                                {Object.values(fieldIssues).slice(0, 3).map((message, index) => (
-                                    <Text key={`${index}-${message}`} size="sm">{message}</Text>
+                                {fieldIssueEntries.slice(0, 3).map((entry) => (
+                                    <Text key={entry.label} size="sm">
+                                        {entry.section === undefined ? (
+                                            <strong>{entry.label}:</strong>
+                                        ) : (
+                                            <Anchor component="button" type="button" onClick={() => {
+                                                if (entry.section !== undefined) setActiveDesignSection(entry.section);
+                                            }}>
+                                                {entry.label}:
+                                            </Anchor>
+                                        )}{" "}
+                                        {entry.message}
+                                    </Text>
                                 ))}
                             </Alert>
                         )}
@@ -2079,7 +2106,7 @@ export function BlueprintEditorPage({
                             {shapeBalanceNotice.message}
                         </Alert>
                     )}
-                    <ReadinessChecklist validationView={validationView} mathPreviewStatus={mathPreviewStatus} savedDesign={savingBackToSource} />
+                    <ReadinessChecklist validationView={validationView} mathPreviewStatus={mathPreviewStatus} savedDesign={savingBackToSource} fieldIssues={fieldIssues} />
                     <GettingStartedGuide />
                 </>
             )}
@@ -2102,11 +2129,13 @@ export function BlueprintEditorPage({
             )}
 
             {guided && (
-                <Text size="sm" mb="sm">
-                    <Anchor component="button" type="button" onClick={toggleAdvanced}>
-                        {advancedOpened ? "Hide" : "Show"} advanced options (file and JSON tools)
-                    </Anchor>
-                </Text>
+                <div className="studio-exact-disclosure">
+                    <Text size="sm" mb="sm">
+                        <Anchor component="button" type="button" aria-expanded={advancedOpened} onClick={toggleAdvanced}>
+                            {advancedOpened ? "Hide" : "Show"} advanced options (file and JSON tools)
+                        </Anchor>
+                    </Text>
+                </div>
             )}
 
             <BlueprintLoadSaveControls

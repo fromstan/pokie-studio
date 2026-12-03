@@ -12,6 +12,7 @@ export function CollapsiblePageSection({
     summary,
     defaultOpened = false,
     detailsLabel = "details",
+    variant = "card",
     children,
 }: {
     legend: string;
@@ -19,12 +20,14 @@ export function CollapsiblePageSection({
     defaultOpened?: boolean;
     /** Visible link noun, e.g. "field list"; the accessible name keeps the stable "Show <legend> details" form. */
     detailsLabel?: string;
+    /** See PageSection's own variant contract. */
+    variant?: "card" | "plain";
     children: ReactNode;
 }) {
     const [opened, {toggle}] = useDisclosure(defaultOpened);
     const contentId = useId();
     return (
-        <PageSection legend={legend}>
+        <PageSection legend={legend} variant={variant}>
             <Text size="sm" c="dimmed">
                 {summary}
             </Text>

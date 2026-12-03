@@ -133,9 +133,6 @@ export function OverviewTab({
 
     return (
         <div>
-            <div style={{marginBottom: "var(--mantine-spacing-sm)"}}>
-                <VolatilityBandsControl compact />
-            </div>
             {/* An author reads whole-round behaviour first. The exact card below remains the proven
                 paid-spin reference; this summary defaults to the latest current simulation so the first
                 metrics on the page are the ones a player actually experiences. */}
@@ -202,6 +199,11 @@ export function OverviewTab({
                 <Text size="md" c="dimmed" mb="sm">The structural check covers the project format. It does not establish mathematical balance or certification. Math is checked separately through exact math and simulation.</Text>
                 <ValidationDiagnostics view={validation} onRevalidate={onRevalidate} />
             </CollapsiblePageSection>
+            {/* A portfolio-wide display preference belongs below the game's own result and checks,
+                not between the reader and the one next action. */}
+            <div style={{marginTop: "var(--mantine-spacing-md)"}}>
+                <VolatilityBandsControl compact />
+            </div>
         </div>
     );
 }

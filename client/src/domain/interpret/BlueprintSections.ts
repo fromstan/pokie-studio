@@ -64,6 +64,38 @@ export function classifyIssuesBySection(issues: ValidationIssue[]): {
 
 export type SectionStatus = {tone: "neutral" | "success" | "warning" | "error"; errorCount: number; warningCount: number};
 
+// Numeric inputs keep an invalid draft visible until the author fixes it. Those drafts are not in the
+// Blueprint yet, so they carry their own page-level keys rather than validation issue paths. Map the
+// known key families back to the section that owns the field so the tab badge, readiness checklist and
+// save-error banner all describe the same problem.
+export function sectionForFieldIssueKey(key: string): BlueprintSectionId | undefined {
+    if (key.startsWith("bet-")) return "bets";
+    if (key.startsWith("paytable-")) return "paytable";
+    return undefined;
+}
+
+export function fieldIssueCountsBySection(fieldIssues: Record<string, string>): Partial<Record<BlueprintSectionId, number>> {
+    const counts: Partial<Record<BlueprintSectionId, number>> = {};
+    for (const key of Object.keys(fieldIssues)) {
+        const section = sectionForFieldIssueKey(key);
+        if (section !== undefined) {
+            counts[section] = (counts[section] ?? 0) + 1;
+        }
+    }
+    return counts;
+}
+
+// Field errors block saving just like validation errors. A section that was otherwise valid must not
+// keep its green check/dot while one of its inputs is still showing an unaccepted value.
+export function withFieldErrors(status: SectionStatus, fieldErrorCount: number): SectionStatus {
+    if (fieldErrorCount <= 0) return status;
+    return {
+        tone: "error",
+        errorCount: status.errorCount + fieldErrorCount,
+        warningCount: status.warningCount,
+    };
+}
+
 // "neutral" before Validate has ever produced a result (idle/loading), after it failed outright (error,
 // e.g. a network failure), or once a previously-completed result has gone "stale" (the draft changed
 // since -- see BlueprintValidationView's own doc comment) -- never show a false "valid"/issue-count

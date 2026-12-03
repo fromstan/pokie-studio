@@ -39,7 +39,7 @@ export function AdvancedDisclosure({
                     {opened ? "Hide" : "Show"} {label}{detail ? ` (${detail})` : ""}
                 </Anchor>
             </Text>
-            <PageSection id={contentId} legend="Advanced details" hidden={!opened}>
+            <PageSection id={contentId} legend="Advanced details" hidden={!opened} variant="plain">
                 {children}
             </PageSection>
         </div>

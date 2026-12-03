@@ -1038,6 +1038,7 @@ export function ReplayTab({
                                                                     className="studio-replay-row"
                                                                     onClick={() => inspectSpin(entry)}
                                                                     aria-current={isSelectedSpin(entry) ? "true" : undefined}
+                                                                    aria-label={`${describeSpinSession(entry.sessionId)} — Spin ${entry.studioRound ?? "?"} — ${describeStudioRoundOperation(entry.studioOperation ?? "spin")} — win ${(entry.win ?? 0).toFixed(2)} — ${entry.studioRecordedAt ? formatTimestamp(entry.studioRecordedAt) : "time unavailable"}`}
                                                                     data-pokie-recorded-spin-round-id={roundId}
                                                                     data-pokie-recorded-spin-stake={recordedSpinStake(entry)}
                                                                     style={{
@@ -1047,8 +1048,17 @@ export function ReplayTab({
                                                                         fontWeight: isSelectedSpin(entry) ? 700 : undefined,
                                                                     }}
                                                                 >
-                                                                    {describeSpinSession(entry.sessionId)} — Spin {entry.studioRound ?? "?"} — {describeStudioRoundOperation(entry.studioOperation ?? "spin")} —
-                                                                win {(entry.win ?? 0).toFixed(2)} — {entry.studioRecordedAt ? formatTimestamp(entry.studioRecordedAt) : "time unavailable"}
+                                                                    <span className="studio-replay-row-grid">
+                                                                        <span className="studio-replay-row-session">
+                                                                            {describeSpinSession(entry.sessionId)}
+                                                                            <span className="studio-replay-row-operation"> · {describeStudioRoundOperation(entry.studioOperation ?? "spin")}</span>
+                                                                        </span>
+                                                                        <span className="studio-replay-row-spin">Spin {entry.studioRound ?? "?"}</span>
+                                                                        <span className="studio-replay-row-result">Win {(entry.win ?? 0).toFixed(2)}</span>
+                                                                        <span className="studio-replay-row-time">
+                                                                            {entry.studioRecordedAt ? formatTimestamp(entry.studioRecordedAt) : "time unavailable"}
+                                                                        </span>
+                                                                    </span>
                                                                     {isSelectedSpin(entry) && (
                                                                         <Badge size="xs" variant="light" ml={6}>
                                                                         Selected
@@ -1138,7 +1148,7 @@ export function ReplayTab({
                         (() => {
                             const card: LoadedReplayCardView = loadedReplayCard;
                             return (
-                                <PageSection legend="Loaded replay">
+                                <PageSection legend="Loaded replay" variant="plain">
                                     <Text size="sm"><strong>Source:</strong> {card.source}</Text>
                                     <Text size="sm"><strong>Seed:</strong> {card.seed}</Text>
                                     <Text size="sm"><strong>Recorded:</strong> {card.timestamp}</Text>
@@ -1291,8 +1301,16 @@ export function ReplayTab({
                                 // raw-JSON view. `credits` is passed through separately since it's a wallet/session
                                 // concept RoundRecord itself never carries.
                                 <div>
+                                    <RoundRecordInspector
+                                        artifact={describeRoundRecord(selectedSpin.debug.artifact)}
+                                        recordScope="step"
+                                        stateBefore={selectedSpin.debug.stateBefore}
+                                        stateAfter={selectedSpin.debug.stateAfter}
+                                        credits={selectedSpin.credits}
+                                        paytable={projectPaytable}
+                                    />
                                     {selectedSpin.logicalRound && (
-                                        <PageSection legend="Paid-round context">
+                                        <PageSection legend="Paid-round context" variant="plain">
                                             <Table withRowBorders={false} mb="xs" aria-label="Paid-round context">
                                                 <Table.Tbody>
                                                     <Table.Tr><Table.Th>Round id</Table.Th><Table.Td style={{overflowWrap: "anywhere"}}>{selectedSpin.logicalRound.roundId}</Table.Td></Table.Tr>
@@ -1318,7 +1336,7 @@ export function ReplayTab({
                                         </PageSection>
                                     )}
                                     {(selectedSpin.studioSource || selectedSpin.studioOperation) && (
-                                        // RoundRecordInspector below shows the artifact's own provenance, but
+                                        // RoundRecordInspector above shows the artifact's own provenance, but
                                         // never which Studio tab/action recorded it -- an artifact-backed round
                                         // found via Play tab's Find any win/Find symbol win/Find free games would
                                         // otherwise show no visible trace of that at all.
@@ -1339,14 +1357,6 @@ export function ReplayTab({
                                             </Table.Tbody>
                                         </Table>
                                     )}
-                                    <RoundRecordInspector
-                                        artifact={describeRoundRecord(selectedSpin.debug.artifact)}
-                                        recordScope="step"
-                                        stateBefore={selectedSpin.debug.stateBefore}
-                                        stateAfter={selectedSpin.debug.stateAfter}
-                                        credits={selectedSpin.credits}
-                                        paytable={projectPaytable}
-                                    />
                                 </div>
                             ) : (
                                 <div>
@@ -1362,6 +1372,24 @@ export function ReplayTab({
                                             <Text size="sm">{selectedSpin.debug.artifactUnavailableReason}</Text>
                                         </Alert>
                                     )}
+                                    {selectedSpin.screen ? (
+                                        <GameScreenView
+                                            sequenceSelections={selectedSpin.sequenceSelections} sequenceStatistics={selectedSpin.sequenceStatistics}
+                                            screen={describeRuntimeScreen(selectedSpin.screen) ?? []}
+                                            credits={selectedSpin.credits}
+                                            totalWin={selectedSpin.win}
+                                            payoutMultiplier={
+                                                selectedSpin.win !== undefined && selectedSpin.bet !== undefined && selectedSpin.bet !== 0
+                                                    ? selectedSpin.win / selectedSpin.bet
+                                                    : undefined
+                                            }
+                                        />
+                                    ) : (
+                                        <Text size="sm" c="dimmed">
+                                            No screen available.
+                                        </Text>
+                                    )}
+
                                     <Table withRowBorders={false} mb="sm">
                                         <Table.Tbody>
                                             <Table.Tr>
@@ -1414,24 +1442,6 @@ export function ReplayTab({
                                             </Table.Tr>
                                         </Table.Tbody>
                                     </Table>
-
-                                    {selectedSpin.screen ? (
-                                        <GameScreenView
-                                            sequenceSelections={selectedSpin.sequenceSelections} sequenceStatistics={selectedSpin.sequenceStatistics}
-                                            screen={describeRuntimeScreen(selectedSpin.screen) ?? []}
-                                            credits={selectedSpin.credits}
-                                            totalWin={selectedSpin.win}
-                                            payoutMultiplier={
-                                                selectedSpin.win !== undefined && selectedSpin.bet !== undefined && selectedSpin.bet !== 0
-                                                    ? selectedSpin.win / selectedSpin.bet
-                                                    : undefined
-                                            }
-                                        />
-                                    ) : (
-                                        <Text size="sm" c="dimmed">
-                                            No screen available.
-                                        </Text>
-                                    )}
 
                                     <AdvancedDisclosure detail="technical data">
                                         {selectedSpin.debug?.debugData && (
@@ -1801,9 +1811,14 @@ export function ReplayTab({
                     </Button>
                 )}
                 {!exportReady && (
-                    <Button variant="default" disabled>
+                    <Button variant="default" disabled title="Choose a recorded spin or finish a replay to enable its JSON export.">
                         Download JSON
                     </Button>
+                )}
+                {!exportReady && (
+                    <Text size="xs" c="dimmed">
+                        Select a recorded spin or finish a replay to enable its JSON export.
+                    </Text>
                 )}
             </QuickActions>
 

@@ -45,12 +45,12 @@ export function StartingPointPanel({
             <Stack gap={6} data-pokie-standard-shapes="true">
                 <Group gap="xs" wrap="wrap" align="center" data-pokie-starting-point-actions>
                     <Text size="xs" c="dimmed" fw={700} tt="uppercase">Standard shapes</Text>
+                    <Text component="span" size="xs" c="dimmed" fs="italic" data-pokie-structural-demo="templates">structural demo</Text>
                     <Button variant="default" onClick={onStartLines20}>5×3 · 20 lines</Button>
                     <Button variant="default" onClick={onStartWays}>5×3 · 243 ways</Button>
                     <Button variant="default" onClick={onStartWays6x5}>6×5 · ways</Button>
                     <Button variant="default" onClick={onStartClusters}>Clusters</Button>
                     <Button variant="default" onClick={onStartClusters6x5}>6×5 · clusters</Button>
-                    <Badge size="xs" color="yellow" variant="light" data-pokie-structural-demo="templates">structural demo</Badge>
                 </Group>
                 <Text size="xs" c="dimmed">
                     The 20-line option is a separate standard shape; all standard shapes are structure-only demos.

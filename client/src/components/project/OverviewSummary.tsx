@@ -322,7 +322,7 @@ export function OverviewSummary({
             data-pokie-overview-summary="whole-round"
             data-pokie-overview-summary-state={state.status}
         >
-            <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
+            <Group className="studio-overview-summary-header" justify="space-between" align="flex-start" wrap="wrap" gap="sm">
                 <div style={{flex: 1, minWidth: 0}}>
                     <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
                         Round summary
@@ -331,7 +331,7 @@ export function OverviewSummary({
                         {exact?.freeGames === undefined ? "RTP summary" : "Whole round (incl. free games)"}
                     </Title>
                 </div>
-                <Button size="sm" variant="default" onClick={onOpenSimulation}>
+                <Button size="sm" variant={exact !== undefined && state.status === "empty" ? "filled" : "default"} onClick={onOpenSimulation}>
                     Open Simulation
                 </Button>
             </Group>

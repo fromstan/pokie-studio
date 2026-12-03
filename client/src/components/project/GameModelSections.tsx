@@ -657,7 +657,7 @@ function FullStripsView({reels}: {reels: GameModelReel[]}) {
         return <EmptyState message="No reels configured yet." />;
     }
     return (
-        <div>
+        <div className="studio-reel-board">
             {reels.map((reel) => (
                 <PageSection key={reel.reelIndex} legend={`Reel ${reel.reelIndex + 1}`}>
                     {reel.weightedVariants && (
@@ -840,7 +840,7 @@ function ReelsSection({
                 </div>
             )}
             <Tabs defaultValue="gameWindow" mt="sm">
-                <Tabs.List>
+                <Tabs.List style={{flexWrap: "wrap"}}>
                     <Tabs.Tab value="gameWindow">Game window</Tabs.Tab>
                     <Tabs.Tab value="fullStrips">Full strips</Tabs.Tab>
                     <Tabs.Tab value="analysis">Analysis</Tabs.Tab>

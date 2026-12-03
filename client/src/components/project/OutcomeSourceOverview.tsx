@@ -63,9 +63,17 @@ export function OutcomeSourceOverview({header, onRoundRecorded}: {header: Outcom
     return (
         <div>
             <Title order={4}>Outcome Source</Title>
+            <Text size="xs" c="dimmed" className="studio-technical-text" mt={2} style={{overflowWrap: "anywhere"}} data-pokie-outcome-source-location>
+                {report.rootPath}
+            </Text>
             <Group gap="xs" mt="xs">
                 <Badge>{report.descriptor.kind === "native" ? "Native exact library" : "Stake Engine export"}</Badge>
                 <Badge color={report.descriptor.streaming ? "teal" : "gray"}>{report.descriptor.streaming ? "streams outcomes" : "reads source fully"}</Badge>
+                {report.modes.map((mode) => (
+                    <Badge key={mode.modeName} variant="light" tt="none">
+                        {mode.modeName}
+                    </Badge>
+                ))}
             </Group>
 
             <Alert color="blue" mt="sm" title="Fixed snapshot">
@@ -97,36 +105,64 @@ export function OutcomeSourceOverview({header, onRoundRecorded}: {header: Outcom
             )}
 
             {!hasErrors && (
-                <Table mt="sm" data-testid="outcome-source-mode-table">
-                    <Table.Thead>
-                        <Table.Tr>
-                            <Table.Th>Mode</Table.Th>
-                            <Table.Th>RTP</Table.Th>
-                            <Table.Th>Hit frequency</Table.Th>
-                            <Table.Th>Volatility (std. deviation, bet units)</Table.Th>
-                            <Table.Th>Max win (× bet)</Table.Th>
-                            {canSample && <Table.Th></Table.Th>}
-                        </Table.Tr>
-                    </Table.Thead>
-                    <Table.Tbody>
+                <>
+                    <div className="studio-outcome-mode-table">
+                        <Table.ScrollContainer minWidth={680}>
+                            <Table mt="sm" data-testid="outcome-source-mode-table">
+                                <Table.Thead>
+                                    <Table.Tr>
+                                        <Table.Th>Mode</Table.Th>
+                                        <Table.Th>RTP</Table.Th>
+                                        <Table.Th>Hit frequency</Table.Th>
+                                        <Table.Th>Volatility (std. deviation, bet units)</Table.Th>
+                                        <Table.Th>Max win (× bet)</Table.Th>
+                                        {canSample && <Table.Th>Actions</Table.Th>}
+                                    </Table.Tr>
+                                </Table.Thead>
+                                <Table.Tbody>
+                                    {report.modes.map((mode) => (
+                                        <Table.Tr key={mode.modeName}>
+                                            <Table.Td>{mode.modeName}</Table.Td>
+                                            <Table.Td>{formatAnalysisNumber(mode.analysis.rtp * 100, 2)}%</Table.Td>
+                                            <Table.Td>{formatAnalysisNumber(mode.analysis.hitFrequency * 100, 2)}%</Table.Td>
+                                            <Table.Td>{formatAnalysisNumber(mode.analysis.standardDeviation, 2)}</Table.Td>
+                                            <Table.Td>{mode.analysis.maxWin ?? mode.analysis.maxRatio}</Table.Td>
+                                            {canSample && (
+                                                <Table.Td>
+                                                    <Button size="xs" loading={drawing} onClick={() => onDraw(mode.modeName)}>
+                                                        {`Draw an outcome (${mode.modeName})`}
+                                                    </Button>
+                                                </Table.Td>
+                                            )}
+                                        </Table.Tr>
+                                    ))}
+                                </Table.Tbody>
+                            </Table>
+                        </Table.ScrollContainer>
+                    </div>
+                    {/* Same data as labelled cards at phone widths: six table columns cannot share
+                        380px without reducing every label to one letter per line. */}
+                    <div className="studio-outcome-mode-cards" data-testid="outcome-source-mode-cards">
                         {report.modes.map((mode) => (
-                            <Table.Tr key={mode.modeName}>
-                                <Table.Td>{mode.modeName}</Table.Td>
-                                <Table.Td>{formatAnalysisNumber(mode.analysis.rtp * 100, 2)}%</Table.Td>
-                                <Table.Td>{formatAnalysisNumber(mode.analysis.hitFrequency * 100, 2)}%</Table.Td>
-                                <Table.Td>{formatAnalysisNumber(mode.analysis.standardDeviation, 2)}</Table.Td>
-                                <Table.Td>{mode.analysis.maxWin ?? mode.analysis.maxRatio}</Table.Td>
+                            <article className="studio-outcome-mode-card" key={mode.modeName}>
+                                <Group justify="space-between" align="center" gap="xs">
+                                    <Text fw={600}>{mode.modeName}</Text>
+                                </Group>
+                                <dl className="studio-outcome-mode-metrics">
+                                    <div><dt>RTP</dt><dd>{formatAnalysisNumber(mode.analysis.rtp * 100, 2)}%</dd></div>
+                                    <div><dt>Hit frequency</dt><dd>{formatAnalysisNumber(mode.analysis.hitFrequency * 100, 2)}%</dd></div>
+                                    <div><dt>Volatility (σ)</dt><dd>{formatAnalysisNumber(mode.analysis.standardDeviation, 2)}</dd></div>
+                                    <div><dt>Max win (× bet)</dt><dd>{mode.analysis.maxWin ?? mode.analysis.maxRatio}</dd></div>
+                                </dl>
                                 {canSample && (
-                                    <Table.Td>
-                                        <Button size="xs" loading={drawing} onClick={() => onDraw(mode.modeName)}>
-                                            {`Draw an outcome (${mode.modeName})`}
-                                        </Button>
-                                    </Table.Td>
+                                    <Button size="xs" fullWidth loading={drawing} onClick={() => onDraw(mode.modeName)}>
+                                        {`Draw an outcome (${mode.modeName})`}
+                                    </Button>
                                 )}
-                            </Table.Tr>
+                            </article>
                         ))}
-                    </Table.Tbody>
-                </Table>
+                    </div>
+                </>
             )}
 
             {canSample && !hasErrors && (

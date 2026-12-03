@@ -3,6 +3,8 @@ import {useEffect, useId, useState} from "react";
 import {
     BLUEPRINT_SECTIONS,
     describeSectionStatus,
+    fieldIssueCountsBySection,
+    withFieldErrors,
     type BlueprintSectionId,
 } from "../../domain/interpret/BlueprintSections";
 import type {BlueprintValidationView} from "../../domain/interpret/BlueprintEditor";
@@ -23,9 +25,10 @@ type ChecklistItem = {
 const TONE_COLOR: Record<ChecklistTone, string> = {done: "green", pending: "gray", optional: "gray", later: "gray", checking: "blue", warning: "yellow", error: "red"};
 const TONE_LABEL: Record<ChecklistTone, string> = {done: "Ready", pending: "To do", optional: "Optional", later: "After save", checking: "Checking", warning: "Review", error: "Blocked"};
 
-function sectionItems(view: BlueprintValidationView): ChecklistItem[] {
+function sectionItems(view: BlueprintValidationView, fieldIssues: Record<string, string>): ChecklistItem[] {
+    const fieldErrorCounts = fieldIssueCountsBySection(fieldIssues);
     return BLUEPRINT_SECTIONS.map((section) => {
-        const status = describeSectionStatus(section.id, view);
+        const status = withFieldErrors(describeSectionStatus(section.id, view), fieldErrorCounts[section.id] ?? 0);
         if (status.tone === "success") {
             return {id: section.id, label: section.label, tone: "done", detail: "Valid in the current design."};
         }
@@ -102,16 +105,18 @@ export function ReadinessChecklist({
     validationView,
     mathPreviewStatus,
     savedDesign = false,
+    fieldIssues = {},
 }: {
     validationView: BlueprintValidationView;
     mathPreviewStatus: BlueprintMathPreviewStatus;
     savedDesign?: boolean;
+    fieldIssues?: Record<string, string>;
 }) {
-    const items = [...sectionItems(validationView), ...mathItems(mathPreviewStatus, savedDesign)];
+    const items = [...sectionItems(validationView, fieldIssues), ...mathItems(mathPreviewStatus, savedDesign)];
     const remaining = items.filter((item) => item.tone !== "done" && item.tone !== "later" && item.tone !== "optional");
     const remainingNames = remaining.map((item) => item.label).join(", ");
     const checking = validationView.status === "loading" || validationView.status === "stale";
-    const blocked = validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive";
+    const blocked = Object.keys(fieldIssues).length > 0 || validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive";
     const [opened, setOpened] = useState(false);
     const [elapsedSeconds, setElapsedSeconds] = useState(0);
     const contentId = useId();

@@ -10,6 +10,8 @@ import {
     crossFieldOnly,
     describeSectionStatus,
     describeSectionStatusText,
+    fieldIssueCountsBySection,
+    withFieldErrors,
     type BlueprintSectionId,
 } from "../../domain/interpret/BlueprintSections";
 import type {BlueprintValidationView} from "../../domain/interpret/BlueprintEditor";
@@ -48,6 +50,7 @@ export function SectionedFormEditor({
     modeDrafts,
     revision,
     validationView,
+    fieldIssues,
     gameIdConflict,
     onGameIdChanged,
     onSequenceDirtyChange,
@@ -61,6 +64,8 @@ export function SectionedFormEditor({
     modeDrafts: ReelGenerationModeDraftsRef;
     revision: number;
     validationView: BlueprintValidationView;
+    /** Visible numeric drafts that cannot be saved yet, keyed by their field issue id. */
+    fieldIssues?: Record<string, string>;
     gameIdConflict?: {suggestedGameId?: string; onUseSuggested?: () => void};
     onGameIdChanged?: () => void;
     onSequenceDirtyChange?: (dirty: boolean) => void;
@@ -71,6 +76,7 @@ export function SectionedFormEditor({
     onFreeGamesAdded?: () => void;
 }) {
     const [activeSection, setActiveSection] = useState<BlueprintSectionId>(initialSection ?? "basics");
+    const fieldErrorCounts = useMemo(() => fieldIssueCountsBySection(fieldIssues ?? {}), [fieldIssues]);
     // Mantine's keepMounted mode preserves local field state, but mounting every heavy editor panel on
     // first paint makes even the basic screen pay for Reels, Paytable, and the remaining hidden forms.
     // Mount each section on first visit and keep it from then on: startup stays small without losing an
@@ -83,6 +89,17 @@ export function SectionedFormEditor({
         onSectionChange?.(section);
         setVisitedSections((visited) => visited.has(section) ? visited : new Set([...visited, section]));
     }, [onSectionChange]);
+
+    // The page-level save-error banner can name a section and open it directly. Only react to an
+    // external change of this prop: a normal tab click already updates the local state and lifts the
+    // same value, so treating every prop render as a command would fight the tab's own selection.
+    const lastExternalSection = useRef(initialSection);
+    useEffect(() => {
+        if (initialSection !== undefined && initialSection !== lastExternalSection.current) {
+            lastExternalSection.current = initialSection;
+            activateSection(initialSection);
+        }
+    }, [activateSection, initialSection]);
 
     // A Game-id collision is a field-level problem in Game basics, not a page-level dead end. Bring that
     // section into view as soon as the server offers a replacement id, so the author can fix it here.
@@ -144,7 +161,7 @@ export function SectionedFormEditor({
                     rail still open. Every section and its status stays visible without scrolling. */}
                 <Tabs.List aria-label="Game design sections" style={{flexWrap: "wrap"}}>
                     {BLUEPRINT_SECTIONS.map((section) => {
-                        const status = describeSectionStatus(section.id, validationView);
+                        const status = withFieldErrors(describeSectionStatus(section.id, validationView), fieldErrorCounts[section.id] ?? 0);
                         const statusText = describeSectionStatusText(status);
                         return (
                             <Tabs.Tab

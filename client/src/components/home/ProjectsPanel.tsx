@@ -560,6 +560,7 @@ export function ProjectsPanel({
         <Table.Tr key={entry.location} className="project-registry-entry">
             <Table.Td className="project-registry-selection" data-label="Select for removal">
                 <Checkbox
+                    size="lg"
                     aria-label={`Select project ${entry.name}`}
                     checked={selectedLocations.has(entry.location)}
                     onChange={(event) => toggleSelection(entry.location, event.currentTarget.checked)}

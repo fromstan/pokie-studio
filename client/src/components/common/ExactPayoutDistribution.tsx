@@ -25,7 +25,7 @@ export function ExactPayoutDistribution({buckets, label = "payout distribution"}
     const totalProbability = buckets.reduce((sum, bucket) => sum + Number(bucket.probability), 0);
     const visibleProbability = visible.reduce((sum, bucket) => sum + Number(bucket.probability), 0);
     return (
-        <AdvancedDisclosure label={label}>
+        <AdvancedDisclosure className="studio-exact-disclosure" label={label}>
             <Text size="sm" c="dimmed" mb="xs">
                 Exact probability mass function: one row per distinct payout multiplier, never a sampled histogram.
                 Probabilities across all {buckets.length} payouts sum to {formatAnalysisNumber(totalProbability * 100, 4)}%.
