@@ -2811,6 +2811,40 @@ test("invalid WASM artifacts are rejected with a WASM-specific import error", as
     }
 });
 
+test("a tampered canonical WASM artifact is rejected without registration", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const source = writeExactMathProject("wasm-integrity-source", 5, 5, 4);
+    const parent = path.dirname(source);
+    const canonical = path.join(parent, "canonical.wasm");
+    const tampered = path.join(parent, "tampered.wasm");
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: source, confirmActiveJobs: true}})).ok()).toBe(true);
+        const build = await request.post("/api/project/build/build", {data: {target: "wasm", outDir: canonical}});
+        expect(build.status()).toBe(202);
+        const jobId = (await build.json() as {job: {id: string}}).job.id;
+        await expect.poll(async () => (await (await request.get(`/api/project/build/build/${jobId}`)).json() as {status?: string}).status, {timeout: 120_000}).toBe("completed");
+        expect(fs.existsSync(`${canonical}.pokie-wasm.json`)).toBe(true);
+        fs.copyFileSync(canonical, tampered);
+        fs.copyFileSync(`${canonical}.pokie-wasm.json`, `${tampered}.pokie-wasm.json`);
+        const bytes = fs.readFileSync(tampered);
+        bytes[bytes.length - 1] ^= 0xff;
+        fs.writeFileSync(tampered, bytes);
+
+        await page.goto("/#/home/projects");
+        await page.getByLabel("Game location").fill(tampered);
+        await page.getByRole("button", {name: "Check game"}).click();
+        await expect(page.getByText(/couldn't open .* as a playable WASM game/)).toBeVisible({timeout: 30_000});
+        await expect(page.getByText(/corrupt or missing its POKIE metadata/)).toBeVisible();
+        await expect(page.getByRole("button", {name: "Add to projects"})).toHaveCount(0);
+        const registry = await (await request.get("/api/home/projects/registry")).json() as {location: string}[];
+        expect(registry.some((entry) => entry.location === tampered)).toBe(false);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: source}}).catch(() => undefined);
+        fs.rmSync(parent, {recursive: true, force: true});
+    }
+});
+
 test("WASM Play rejects starting credits and completes a scenario search", async ({request}) => {
     test.setTimeout(180_000);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-wasm-play-e2e-"));
