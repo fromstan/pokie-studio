@@ -641,6 +641,39 @@ test("a removed outcome mode is reported as a stale choice, not a server error",
     }
 });
 
+test("a broken outcome table names the missing outcome file instead of only an issue count", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const source = path.join(process.cwd(), "tests/e2e/fixtures/outcomelibrary");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-broken-library-"));
+    fs.copyFileSync(path.join(source, "index.json"), path.join(dir, "index.json"));
+    fs.copyFileSync(path.join(source, "index_base.json"), path.join(dir, "index_base.json"));
+    try {
+        await page.goto("/#/home/projects");
+        await page.getByLabel("Game location").fill(dir);
+        await page.getByRole("button", {name: "Check game"}).click();
+        await expect(page.getByText(/Found an Outcome table at/)).toBeVisible({timeout: 30_000});
+        await page.getByRole("button", {name: "Add to projects"}).click();
+        await expect(page.getByText(/Added .* to Your projects/)).toBeVisible({timeout: 30_000});
+
+        await page.locator(`[data-pokie-project-location="${dir}"]`).click();
+        await expect(page.getByText("Outcome Source", {exact: true})).toBeVisible({timeout: 60_000});
+        await expect(page.getByText(/1 issue found while reading this source/)).toBeVisible();
+        await expect(page.getByText('mode "base": outcomes file is missing.')).toBeVisible();
+        await expect(page.getByText("1 issue(s) found while reading this source.")).toHaveCount(0);
+
+        // Play cannot repair a missing outcomes file, so its own failure must name the table rather
+        // than the old generic "try again" advice.
+        await page.locator("#studio-navigation-panel").getByRole("button", {name: "Play", exact: true}).click();
+        await page.getByRole("button", {name: "Start playing"}).click();
+        await page.getByRole("button", {name: "Spin", exact: true}).click();
+        await expect(page.getByText(/saved outcome table changed or can't be read/)).toBeVisible({timeout: 30_000});
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: dir}}).catch(() => undefined);
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 test("relocating the open missing project moves the active project to the new path", async ({page, request}) => {
     test.setTimeout(120_000);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-relocate-active-"));

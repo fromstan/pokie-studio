@@ -205,6 +205,13 @@ export function describeProjectType(type: StudioProjectType, wasmPresentation?: 
     return type === "wasm" ? wasmPresentation?.label ?? "Playable WASM game" : PROJECT_TYPE_LABEL[type];
 }
 
+// Import previews read "Found <article> <type> at ..." -- derive the article from the label's own
+// leading sound instead of hard-coding "a", which turns "Outcome table" into "a Outcome table".
+export function describeProjectTypeWithArticle(type: StudioProjectType, wasmPresentation?: StudioWasmPresentation): string {
+    const label = type === "wasm" ? describeProjectType(type, wasmPresentation) : describeProjectType(type);
+    return `${/^[aeiou]/i.test(label) ? "an" : "a"} ${label}`;
+}
+
 const CAPABILITY_LABEL: Record<string, string> = {
     "blueprint.build": "Edit and build this game",
     "runtime.execute": "Play, test, and export this game",

@@ -10,6 +10,7 @@ import {describeRoundRecord} from "../../domain/interpret/Replay";
 import {OUTCOME_SOURCE_SAMPLE_CAPABILITY, type ProjectHeaderView} from "../../domain/interpret/ProjectDashboard";
 import {ErrorState} from "../common/ErrorState";
 import {ExactPayoutDistribution} from "../common/ExactPayoutDistribution";
+import {IssueList} from "../common/IssueList";
 import {RoundRecordInspector} from "../common/RoundRecordInspector";
 
 type OutcomeSourceHeader = Extract<ProjectHeaderView, {status: "outcome-source"}>;
@@ -41,7 +42,8 @@ export function OutcomeSourceOverview({header, onRoundRecorded}: {header: Outcom
     const [drawing, setDrawing] = useState(false);
 
     const {report} = header;
-    const hasErrors = report.issues.some((issue) => issue.severity === "error");
+    const errorIssues = report.issues.filter((issue) => issue.severity === "error");
+    const hasErrors = errorIssues.length > 0;
     const canSample = header.capabilities.includes(OUTCOME_SOURCE_SAMPLE_CAPABILITY);
 
     const onDraw = (modeName: string) => {
@@ -85,7 +87,12 @@ export function OutcomeSourceOverview({header, onRoundRecorded}: {header: Outcom
 
             {hasErrors && (
                 <div style={{marginTop: "0.75rem"}}>
-                    <ErrorState message={`${report.issues.filter((issue) => issue.severity === "error").length} issue(s) found while reading this source.`} />
+                    <ErrorState
+                        message={`${errorIssues.length === 1 ? "1 issue" : `${errorIssues.length} issues`} found while reading this source. Fix or regenerate its outcome files, then reopen this project.`}
+                    />
+                    <div style={{marginTop: "0.5rem"}}>
+                        <IssueList title="Outcome source issues" issues={report.issues} />
+                    </div>
                 </div>
             )}
 
@@ -122,7 +129,7 @@ export function OutcomeSourceOverview({header, onRoundRecorded}: {header: Outcom
                 </Table>
             )}
 
-            {canSample && (
+            {canSample && !hasErrors && (
                 <TextInput mt="sm" label="Seed (optional)" placeholder="deterministic seed" value={seed} onChange={(event) => setSeed(event.currentTarget.value)} style={{maxWidth: 320}} />
             )}
 

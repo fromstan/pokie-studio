@@ -25,7 +25,7 @@ import {PROJECT_CONTEXT_CHANGED_EVENT} from "../../domain/projectContextEvents";
 import {describeProjectActionError} from "../../domain/projectActionError";
 import {migrateProfileTargetsStorage} from "../../domain/profileTargets";
 import {describeWasmProjectPathError, describeWasmProjectRegistrationError} from "../../domain/wasmProjectActionError";
-import {describeProjectType, PROJECT_TYPE_LABEL} from "../../domain/interpret/ProjectDashboard";
+import {describeProjectType, describeProjectTypeWithArticle, PROJECT_TYPE_LABEL} from "../../domain/interpret/ProjectDashboard";
 import {useConfirm} from "../../hooks/useConfirm";
 import {useDesignFocusVisibility} from "../../hooks/useDesignFocusVisibility";
 import {useDoubleSubmitGuard} from "../../hooks/useDoubleSubmitGuard";
@@ -917,7 +917,7 @@ export function ProjectsPanel({
                 {(importView.status === "recognized" || importView.status === "registering") && (
                     <div>
                         <Text size="sm" mb="sm">
-                            Found a {importView.result.type === "wasm" ? describeProjectType(importView.result.type, importView.result.wasmPresentation) : describeProjectType(importView.result.type)} at{" "}
+                            Found {importView.result.type === "wasm" ? describeProjectTypeWithArticle(importView.result.type, importView.result.wasmPresentation) : describeProjectTypeWithArticle(importView.result.type)} at{" "}
                             <strong style={{overflowWrap: "anywhere"}}>{importView.result.location}</strong>.
                         </Text>
                         {importView.result.type === "blueprint" && importDesignCheck?.status === "loading" && (
