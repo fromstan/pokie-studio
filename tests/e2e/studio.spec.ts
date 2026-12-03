@@ -843,6 +843,21 @@ test("a multi-mode certification pack keeps both modes, downloads, and survives 
         await expect(page.getByLabel("Source outcome table directory")).toHaveValue(".");
         expect(await page.getByLabel("Mode name").evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value))).toEqual(["base", "ante"]);
         expect(await page.getByLabel("Seed").evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value))).toEqual(["cert-base", "cert-ante"]);
+
+        // The build result is not part of the saved form fields, but the retained durable job still
+        // carries the pack's index. Reopen it instead of leaving the evidence reachable only by
+        // rebuilding into a new folder.
+        await expect(page.locator('[data-pokie-certification-restored="true"]')).toBeVisible({timeout: 60_000});
+        await page.getByRole("button", {name: "Inspect saved pack"}).click();
+        await expect(page.getByText("Per-mode evidence")).toBeVisible();
+        await expect(page.getByRole("cell", {name: "base", exact: true})).toBeVisible();
+        await expect(page.getByRole("cell", {name: "ante", exact: true})).toBeVisible();
+        await page.getByRole("button", {name: "Continue to Export"}).click();
+        const restoredDownloadPromise = page.waitForEvent("download");
+        await page.getByRole("button", {name: "Download package info", exact: true}).click();
+        const restoredDownload = await restoredDownloadPromise;
+        const restoredPack = JSON.parse(fs.readFileSync((await restoredDownload.path())!, "utf8")) as {modes?: {modeName: string}[]};
+        expect(restoredPack.modes?.map((mode) => mode.modeName)).toEqual(["base", "ante"]);
     } finally {
         await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
         for (const location of [file, bundleRoot]) {

@@ -487,6 +487,9 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     }, [projectKey]);
     const commonJobs = useProjectJobs(fetchImpl, projectKey, projectGeneration);
     const projectJobs = commonJobs.jobs;
+    const completedCertificationBuild = projectJobs
+        .filter((job) => job.operation === "certification-build" && job.status === "completed" && job.result?.provenance !== undefined)
+        .sort((left, right) => (right.completedAt ?? right.createdAt) - (left.completedAt ?? left.createdAt))[0];
     const dismissProjectJob = commonJobs.dismiss;
     // An interrupted exact-table receipt can outlive the table it failed to report: the generator may
     // have published successfully, or another Studio process may have completed the same saved design.
@@ -1915,7 +1918,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                             {activeTab === "certification" && (
                                 // Same reasoning as GameModelTab's own key above -- CertificationTab owns
                                 // all of its own stepper state locally (no page-level hook).
-                                <CertificationTab key={projectKey ?? "no-project"} projectRoot={projectKey} recoveryRequest={recoveryJob?.operation.includes("certification") ? recoveryJob.request : undefined} />
+                                <CertificationTab key={projectKey ?? "no-project"} projectRoot={projectKey} recoveryRequest={recoveryJob?.operation.includes("certification") ? recoveryJob.request : undefined} completedBuild={completedCertificationBuild} />
                             )}
                             {activeTab === "provablyFair" && (
                                 // Same reasoning as GameModelTab's own key above -- ProvablyFairTab owns

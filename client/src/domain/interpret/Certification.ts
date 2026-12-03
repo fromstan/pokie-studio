@@ -2,6 +2,7 @@ import type {
     CertificationPackIndex,
     StudioCertificationBuildView,
     StudioCertificationSourceValidateView,
+    StudioJobView,
     ValidationIssue,
 } from "../../api/types";
 
@@ -33,6 +34,61 @@ export type CertificationBuildRequestView =
 
 export function describeCertificationBuildResult(result: StudioCertificationBuildView): CertificationBuildRequestView {
     return result;
+}
+
+export type RestoredCertificationBuild = {
+    libraryDir: string;
+    outDir: string;
+    modes: {modeName: string; seed: string; sampleCount: number}[];
+    build: Extract<CertificationBuildRequestView, {status: "ok"}>;
+};
+
+function isCertificationModeInput(value: unknown): value is {modeName: string; seed: string; sampleCount: number} {
+    if (typeof value !== "object" || value === null) return false;
+    const record = value as Record<string, unknown>;
+    return typeof record.modeName === "string" && typeof record.seed === "string" && typeof record.sampleCount === "number";
+}
+
+function stringRecord(value: unknown): Record<string, string> | undefined {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+    const entries = Object.entries(value);
+    return entries.every(([, entry]) => typeof entry === "string")
+        ? Object.fromEntries(entries) as Record<string, string>
+        : undefined;
+}
+
+// A completed certification job is durable server history, while the Certification tab itself only
+// restores its form fields after a reload or project switch. Rebuild the Inspect/Export view from the
+// job's retained provenance so a built evidence pack does not become unreachable until it is rebuilt.
+export function describeCompletedCertificationBuild(job: StudioJobView | undefined): RestoredCertificationBuild | undefined {
+    if (job === undefined || job.operation !== "certification-build" || job.status !== "completed") return undefined;
+    const libraryDir = typeof job.request.libraryDir === "string" ? job.request.libraryDir : undefined;
+    const outDir = typeof job.request.outDir === "string" ? job.request.outDir : undefined;
+    const provenance = job.result?.provenance;
+    const index = provenance?.index as CertificationPackIndex | undefined;
+    if (libraryDir === undefined || outDir === undefined || index === undefined || !Array.isArray(index.modes) || typeof index.evidenceContentHash !== "string") {
+        return undefined;
+    }
+    const requestedModes = Array.isArray(job.request.modes)
+        ? job.request.modes.filter(isCertificationModeInput)
+        : [];
+    const modes = requestedModes.length > 0
+        ? requestedModes
+        : index.modes.map((mode) => ({modeName: mode.modeName, seed: mode.sampleSeed, sampleCount: mode.sampleCount}));
+    const files = (job.result?.outputs ?? []).flatMap((output) => typeof output.path === "string" ? [output.path] : []);
+    const fileHashes = stringRecord(provenance?.fileHashes);
+    return {
+        libraryDir,
+        outDir,
+        modes,
+        build: {
+            status: "ok",
+            index,
+            files,
+            ...(fileHashes === undefined ? {} : {fileHashes}),
+            warnings: [],
+        },
+    };
 }
 
 // Every outcome a Validate/Build step can end up in, in the language a non-technical user would
