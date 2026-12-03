@@ -101,7 +101,7 @@ function CurrentProjectJobs({projectRoot, onRefreshContext}: {projectRoot: strin
     );
     return (
         <Stack gap="xs" mt="lg" role="region" aria-label="Current project operations">
-            <Title order={3}>Project operations</Title>
+            <Title order={2} size="h3">Project operations</Title>
             <Text size="sm" c="dimmed">Your project stays open while you visit Home. Server-owned work continues here. Return to the project to review results or configure an explicit retry.</Text>
             <Text className="studio-technical-text" size="xs">{projectRoot}</Text>
             <Button variant="default" onClick={() => navigate(`/project/${encodeURIComponent(projectRoot)}/overview`)}>Return to project</Button>

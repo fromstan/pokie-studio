@@ -323,15 +323,15 @@ export function OverviewSummary({
             data-pokie-overview-summary-state={state.status}
         >
             <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
-                <div>
+                <div style={{flex: 1, minWidth: 0}}>
                     <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
                         Round summary
                     </Text>
-                    <Title order={3}>
+                    <Title order={2} size="h3">
                         {exact?.freeGames === undefined ? "RTP summary" : "Whole round (incl. free games)"}
                     </Title>
                 </div>
-                <Button size="sm" variant="light" onClick={onOpenSimulation}>
+                <Button size="sm" variant="default" onClick={onOpenSimulation}>
                     Open Simulation
                 </Button>
             </Group>

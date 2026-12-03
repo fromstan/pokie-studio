@@ -112,7 +112,7 @@ export function RoundSummary({
     const [artifactInspectorOpen, setArtifactInspectorOpen] = useState(false);
     const roundWin = session.logicalRound?.totalWin ?? session.debug?.artifact?.totalWin ?? session.win;
     const roundOutcome = roundWin !== undefined && roundWin > 0 ? (
-        <Alert color="green" variant="light" icon={<IconCircleCheck size={16} />} title={roundTitle} mb="md">
+        <Alert className="studio-success-alert" color="green" variant="light" icon={<IconCircleCheck size={16} />} title={roundTitle} mb="md">
             {session.logicalRound ? `Paid-round win ${roundWin.toFixed(2)}. Payout ${session.logicalRound.totalPayout.toFixed(2)}.` : `You won ${roundWin.toFixed(2)}.`}
         </Alert>
     ) : (

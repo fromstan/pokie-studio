@@ -303,7 +303,7 @@ export function BlueprintMathPreviewPanel({
                 </Alert>
             )}
             {balancePaytableNotice?.status === "ok" && (
-                <Alert color="teal" variant="light" title="Paytable scaled" mt="sm" data-pokie-balance-paytable-result="true">
+                <Alert className="studio-success-alert" color="teal" variant="light" title="Paytable scaled" mt="sm" data-pokie-balance-paytable-result="true">
                     <Text size="sm">
                         Target {describePaytableBalanceScope(balancePaytableNotice.scope)} RTP{" "}
                         <strong>{formatAnalysisNumber(balancePaytableNotice.targetRtp * 100, 4)}%</strong>; exact result{" "}

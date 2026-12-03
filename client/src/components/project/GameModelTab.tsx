@@ -581,13 +581,10 @@ export function GameModelTab({
                 </Alert>
             )}
             {editable && projectRoot !== undefined && (
-                <Alert color="blue" variant="light" title="Import a PAR sheet or edit with the full design editor" mb="sm" data-pokie-game-model-open-editor>
+                <Alert color="blue" variant="light" title="Edit sections here or open the full design editor" mb="sm" data-pokie-game-model-open-editor>
                     <Text size="sm">
-                        Use <strong>Edit</strong> next to a section for a focused change. PAR import, symbols, reels,
-                        mechanics and the draft preview live in the full design editor; open this saved design there,
-                        then open <strong>Show advanced options → PAR Sheet Import</strong> to import and compare a
-                        workbook. Saving writes back to this project; nothing is replaced until you apply the import
-                        and save.
+                        Use <strong>Edit</strong> next to a section for a focused change. PAR import, symbols, reels
+                        and mechanics live in the full design editor; saving there writes back to this project.
                     </Text>
                     <Button
                         variant="default"

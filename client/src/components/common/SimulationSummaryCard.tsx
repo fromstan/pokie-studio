@@ -172,13 +172,6 @@ export function SimulationSummaryCard({outcome}: {outcome: SimulationOutcome}) {
             <SimulationFeatureSummary view={report} />
             <Text size="sm" className="studio-simulation-run-facts">Duration: {formatElapsedMs(report.durationMs)}</Text>
             <Text size="xs" c="dimmed">Volatility is the standard deviation of payout per completed paid round, in bet units. The largest observed win is a sample maximum, not the theoretical game maximum.{scopeSuffix === "" ? "" : " These metrics include free games and other observed features; exact math reports paid-spin figures separately."}</Text>
-            {roughSample && (
-                <Text size="xs" c="dimmed" mt={4} data-pokie-rough-sample-note="true">
-                    Rough sample: the 95% RTP interval is wider than ±1 percentage point. Use exact math when the
-                    design can be enumerated, or raise Target precision before treating this RTP as a sign-off
-                    number.
-                </Text>
-            )}
             {precisionNearMiss && report.convergence !== undefined && report.diagnostics?.achievedRtpHalfWidth !== null && report.diagnostics?.achievedRtpHalfWidth !== undefined && (
                 <Text size="xs" c="dimmed" mt={4} data-pokie-precision-near-miss="true">
                     The final 95% interval is within the requested ±{(report.convergence.rtpTolerance * 100).toFixed(2)} pp

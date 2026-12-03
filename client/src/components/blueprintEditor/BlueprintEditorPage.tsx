@@ -1710,7 +1710,7 @@ export function BlueprintEditorPage({
                     <Text c="dimmed" size="sm" mb="md">
                         {savingBackToSource
                             ? "You are editing the saved game design. Studio checks it as you work; Save to source file writes back to the same project."
-                            : "Start with the ready-to-edit starter, then make it your own. Studio checks the design as you work; Create game design saves it and opens the workspace."}
+                            : "Start with the ready-to-edit starter, then make it your own. Studio checks the design as you work; Create game design saves it and opens the workspace. No code needed for those steps."}
                     </Text>
                     {!savingBackToSource && (
                         <Text c="dimmed" size="xs" mb="md">
@@ -2063,7 +2063,7 @@ export function BlueprintEditorPage({
                         </Alert>
                     )}
                     {blueprintPath === undefined && shapeBalanceNotice.status === "ok" && (
-                        <Alert color="teal" variant="light" title="Paytable scaled for a demo" mb="md" data-pokie-balanced-shape-result="true">
+                        <Alert className="studio-success-alert" color="teal" variant="light" title="Paytable scaled for a demo" mb="md" data-pokie-balanced-shape-result="true">
                             <Text size="sm">
                                 Exact RTP after paytable scaling: <strong>{(shapeBalanceNotice.rtp * 100).toFixed(4)}%</strong>.
                                 The paytable was scaled uniformly from the structural demo; retune reels and shape before

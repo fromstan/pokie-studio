@@ -101,18 +101,10 @@ function describeAvailability(entry: StudioProjectRegistryView): string {
 
 const PROJECTS_PER_PAGE = 10;
 
-// The registry is a comparison table, not a forensic log. Keep the current
-// year's date compact enough for one row; the full timestamp remains available
-// on hover/focus through the cell title.
+// The registry is a comparison table, not a forensic log. Use the same unambiguous local
+// day.month.year, 24-hour format as the rest of Studio.
 function formatRegistryTimestamp(value: string | number): string {
-    const date = new Date(value);
-    const sameYear = date.getFullYear() === new Date().getFullYear();
-    const day = date.toLocaleDateString(undefined, {
-        month: "short",
-        day: "numeric",
-        ...(sameYear ? {} : {year: "numeric"}),
-    });
-    return `${day}, ${date.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"})}`;
+    return formatTimestamp(value);
 }
 
 type ProjectTypeFilter = "all" | StudioProjectType;
@@ -566,7 +558,7 @@ export function ProjectsPanel({
     };
     const renderEntryRow = (entry: StudioProjectRegistryView): ReactNode => (
         <Table.Tr key={entry.location} className="project-registry-entry">
-            <Table.Td className="project-registry-selection" data-label="Select">
+            <Table.Td className="project-registry-selection" data-label="Select for removal">
                 <Checkbox
                     aria-label={`Select project ${entry.name}`}
                     checked={selectedLocations.has(entry.location)}
@@ -683,18 +675,20 @@ export function ProjectsPanel({
                         {removeError !== undefined && <ErrorState message={removeError} />}
                         {duplicateError !== undefined && <ErrorState message={duplicateError} />}
                         {duplicateNotice !== undefined && (
-                            <Alert color="green" variant="light" onClose={() => setDuplicateNotice(undefined)} withCloseButton>
+                            <Alert className="studio-success-alert" color="green" variant="light" onClose={() => setDuplicateNotice(undefined)} withCloseButton>
                                 {duplicateNotice}
                             </Alert>
                         )}
                         <QuickActions>
                             <TextInput
+                                className="studio-filter-field"
                                 label="Search projects"
                                 placeholder="Name or location"
                                 value={search}
                                 onChange={(event) => setFilters(event.currentTarget.value, typeFilter, statusFilter)}
                             />
                             <Select
+                                className="studio-filter-field"
                                 label="Game type"
                                 data={[
                                     {value: "all", label: "All game types"},
@@ -705,12 +699,14 @@ export function ProjectsPanel({
                                 onChange={(value) => setFilters(search, (value ?? "all") as ProjectTypeFilter, statusFilter)}
                             />
                             <Select
+                                className="studio-filter-field"
                                 label="Availability"
                                 data={[{value: "all", label: "All projects"}, {value: "ok", label: "Available"}, {value: "missing", label: "Missing"}, {value: "unavailable", label: "Unavailable"}]}
                                 value={statusFilter}
                                 onChange={(value) => setFilters(search, typeFilter, (value ?? "all") as ProjectStatusFilter)}
                             />
                             <Select
+                                className="studio-filter-field"
                                 label="Sort"
                                 aria-label="Sort projects"
                                 data={[{value: "recent", label: "Recently opened"}, {value: "name", label: "Name"}]}
@@ -849,6 +845,7 @@ export function ProjectsPanel({
                         </Text>
                         <QuickActions>
                             <PathInput
+                                className="studio-filter-field"
                                 label="New location"
                                 placeholder="/path/to/moved-project"
                                 kind="any"
@@ -887,6 +884,7 @@ export function ProjectsPanel({
                 <QuickActions>
                     <PathInput
                         id="project-import-location"
+                        className="studio-filter-field"
                         label="Game location"
                         placeholder="./my-game"
                         kind="any"

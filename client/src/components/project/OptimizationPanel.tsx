@@ -1144,7 +1144,7 @@ export function OptimizationPanel({
 
     return (
         <Stack mt="lg" data-pokie-optimize-math="true" tabIndex={-1} aria-labelledby="project-optimize-math-heading">
-            <Title order={3} id="project-optimize-math-heading">Optimize math</Title>
+            <Title order={2} size="h3" id="project-optimize-math-heading">Optimize math</Title>
             <Text size="md">
                 Pick a target and candidate values, review the settings, then run. The search evaluates only the values
                 you list, and nothing is written until you apply a reviewed candidate.
@@ -1985,7 +1985,7 @@ export function OptimizationPanel({
                 </>
             )}
             {appliedToSource && undoNotice === undefined && (
-                <Alert color="green" title="Applied — changes saved to the game design">
+                <Alert className="studio-success-alert" color="green" title="Applied — changes saved to the game design">
                     <Text size="sm">
                         The reviewed values are now part of the saved design. Check settings and run a fresh preview
                         before applying again.
@@ -2013,7 +2013,7 @@ export function OptimizationPanel({
                     )}
                 </Alert>
             )}
-            {undoNotice !== undefined && <Alert color="teal">{undoNotice}</Alert>}
+            {undoNotice !== undefined && <Alert className="studio-success-alert" color="teal">{undoNotice}</Alert>}
             {backup !== undefined && (
                 <Alert color="gray" variant="light" title="Portable pre-apply backup" mt="sm">
                     <Text size="sm">
@@ -2048,7 +2048,7 @@ export function OptimizationPanel({
                     before applying again.
                 </Alert>
             )}
-            {saved && <Alert color="green">Candidate saved: {saved}</Alert>}
+            {saved && <Alert className="studio-success-alert" color="green">Candidate saved: {saved}</Alert>}
             {error && (
                 <Alert color="red" role="alert">
                     {error}

@@ -110,6 +110,17 @@ body,
     line-height: 1.6;
 }
 
+/* Documentation is part of Studio, not a raw browser page. Use the same copper link family as
+   the rest of the product instead of the browser-default blue/purple (which becomes lavender
+   and clashes in dark mode). */
+.docs-content a {
+    color: light-dark(#8b3214, #e69b78);
+}
+
+.docs-content a:visited {
+    color: light-dark(#6e250e, #f0bfa4);
+}
+
 .docs-content table {
     border-collapse: collapse;
     width: 100%;
@@ -166,13 +177,13 @@ body,
 }
 
 .studio-page .mantine-Button-root[data-variant="default"]:not(:disabled):not([data-disabled]) {
-    background: light-dark(#e8e9df, var(--mantine-color-dark-6));
-    border-color: transparent;
+    background: light-dark(#e8e9df, var(--mantine-color-dark-5));
+    border-color: light-dark(transparent, var(--mantine-color-dark-3));
     color: var(--mantine-color-text);
 }
 
 .studio-page .mantine-Button-root[data-variant="default"]:hover:not(:disabled) {
-    background: light-dark(#d5d6cf, var(--mantine-color-dark-5));
+    background: light-dark(#d5d6cf, var(--mantine-color-dark-4));
 }
 
 .studio-page .mantine-Tabs-list {
@@ -576,13 +587,15 @@ body,
 }
 
 #studio-navigation-panel .mantine-NavLink-root[data-active] {
-    background: light-dark(#172d3b, #dc7653);
-    color: light-dark(#fff9ed, #172d3b);
+    background: light-dark(#172d3b, #22343f);
+    color: #fff9ed;
+    box-shadow: inset 3px 0 0 light-dark(transparent, #dc7653);
 }
 
 .studio-simulation-stepper .mantine-Stepper-steps {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
     gap: var(--mantine-spacing-sm);
 }
 
@@ -603,6 +616,37 @@ body,
 }
 
 .studio-simulation-stepper .mantine-Stepper-step[aria-current="step"] {
+    border-bottom: 3px solid var(--mantine-primary-color-filled);
+    padding-bottom: var(--mantine-spacing-xs);
+}
+
+/* Certification and Provably Fair use the same stepper treatment as Simulation. Their default
+   horizontal Mantine stepper wraps into a broken timeline on phones: steps stack, but the
+   connector lines keep pointing into empty space. */
+.studio-audit-stepper .mantine-Stepper-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    align-items: start;
+    gap: var(--mantine-spacing-sm);
+}
+
+.studio-audit-stepper .mantine-Stepper-separator {
+    display: none;
+}
+
+.studio-audit-stepper .mantine-Stepper-step {
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--mantine-spacing-xs);
+    text-align: start;
+}
+
+.studio-audit-stepper .mantine-Stepper-stepBody {
+    margin: 0;
+}
+
+.studio-audit-stepper .mantine-Stepper-step[aria-current="step"] {
     border-bottom: 3px solid var(--mantine-primary-color-filled);
     padding-bottom: var(--mantine-spacing-xs);
 }
@@ -751,6 +795,12 @@ body,
     padding-inline-start: var(--mantine-spacing-sm);
 }
 
+.studio-simulation-rough {
+    margin-top: var(--mantine-spacing-sm);
+    padding-inline-start: var(--mantine-spacing-sm);
+    border-inline-start: 3px solid var(--mantine-color-yellow-8);
+}
+
 .studio-simulation-intervals { margin-block: var(--mantine-spacing-xs); }
 .studio-simulation-intervals :is(th, td) {
     padding: .2rem 0;
@@ -824,11 +874,166 @@ body,
     font-variant-numeric: tabular-nums;
 }
 
+/* At-a-glance metrics are a tinted group inside the section, not another bordered card nested in
+   two more frames. */
+.studio-key-number-group {
+    min-width: 0;
+    padding: var(--mantine-spacing-sm);
+    border-radius: var(--mantine-radius-sm);
+    background: light-dark(#f7f5ee, #202f38);
+}
+
+/* Exact math's supporting disclosures read as one quiet list of full-width rows instead of six
+   ragged inline links floating in the right half of the card. */
+.studio-page .studio-exact-disclosure > .mantine-Text-root {
+    max-width: none;
+    width: 100%;
+    margin: 0;
+}
+
+.studio-exact-disclosure > .mantine-Text-root > .mantine-Anchor-root {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    max-width: none;
+    padding: 8px 4px;
+    border-top: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
+    color: var(--mantine-color-text);
+    text-decoration: none;
+}
+
+.studio-exact-disclosure > .mantine-Text-root > .mantine-Anchor-root::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin-inline-start: var(--mantine-spacing-xs);
+    border: solid var(--mantine-color-dimmed);
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+    transition: transform 120ms ease;
+}
+
+.studio-exact-disclosure > .mantine-Text-root > .mantine-Anchor-root[aria-expanded="true"]::after {
+    transform: rotate(45deg);
+}
+
 /* Studio's small status badges are part of the information architecture, not decoration.
    Keep their text readable in both schemes; the pastel/dark fill still carries the status. */
 .studio-page .mantine-Badge-label {
-    font-size: 11px;
-    line-height: 1.15;
+    font-size: 12px;
+    line-height: 1.2;
+}
+
+/* Disclosure toggles are rendered as buttons so they are keyboard-operable. Buttons centre
+   their content by default, which leaves a wrapped "Show ..." label visibly centred while
+   every neighbouring paragraph is left-aligned. Keep the text aligned with the page grid. */
+.studio-page button.mantine-Anchor-root {
+    text-align: start;
+}
+
+.studio-close-project .mantine-Button-label {
+    font-weight: 500;
+}
+
+/* The light-mode success/danger text tokens are chosen for filled surfaces, not for the cream
+   canvas. These semantic colours keep their meaning while clearing 4.5:1 on both schemes. */
+.studio-text-success {
+    color: light-dark(#0b6b3a, #8ce99a);
+}
+
+.studio-text-warning {
+    color: light-dark(#9a3412, #ffc078);
+}
+
+/* Studio's dark success surface used to be a saturated green block that read as an alarm. Keep a
+   quiet green tint and let the title/icon carry the status. Every green light alert carries the
+   shared class so this never depends on Mantine's generated colour classes. */
+.studio-success-alert {
+    background: light-dark(var(--mantine-color-green-0), #1d2a23);
+}
+
+.studio-success-alert .mantine-Alert-title {
+    color: light-dark(#0b6b3a, #b2f2bb);
+}
+
+/* Footer documentation links are not inline prose; give them a real pointer target. */
+.studio-page .mantine-List-item .mantine-Anchor-root {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding-block: 5px;
+}
+
+/* Replay's source picker becomes vertical on phones. Inactive options previously read as plain
+   rows of text with one floating active card. Frame every row so the control reads as a radio
+   group, not an accordion. */
+@media (max-width: 48em) {
+    /* Four source labels become a compact 2×2 radio grid. A single vertical column made the
+       inactive options read as an accordion with one floating active card. */
+    .studio-replay-source {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 2px;
+    }
+
+    .studio-replay-source .mantine-SegmentedControl-indicator {
+        display: none;
+    }
+
+    .studio-replay-source .mantine-SegmentedControl-control {
+        border: 1px solid var(--mantine-color-default-border);
+        border-radius: var(--mantine-radius-sm);
+        background: light-dark(var(--mantine-color-white), var(--mantine-color-dark-6));
+    }
+
+    .studio-replay-source .mantine-SegmentedControl-control[data-active] {
+        background: light-dark(var(--mantine-color-copper-0), var(--mantine-color-dark-5));
+        border-color: var(--mantine-color-copper-4);
+    }
+
+    .studio-replay-source .mantine-SegmentedControl-label {
+        justify-content: flex-start;
+        text-align: start;
+        padding-inline: var(--mantine-spacing-sm);
+        min-height: 44px;
+    }
+}
+
+/* Replay's clickable recorded rounds are links, but a link that wraps across two lines reads
+   as a warning. Give every row a card surface and a clear selected state. */
+.studio-replay-row {
+    display: flex;
+    align-items: baseline;
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-sm);
+    background: light-dark(var(--mantine-color-white), var(--mantine-color-dark-6));
+    color: var(--mantine-color-text);
+    text-decoration: none;
+}
+
+.studio-replay-row::after {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin-inline-start: auto;
+    margin-inline-end: 4px;
+    border: solid var(--mantine-color-dimmed);
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+}
+
+.studio-replay-row:hover {
+    background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-5));
+    border-color: var(--mantine-color-copper-4);
+}
+
+.studio-replay-row[aria-current="true"] {
+    background: light-dark(var(--mantine-color-copper-0), var(--mantine-color-dark-6));
+    border-color: var(--mantine-color-copper-4);
 }
 
 .studio-page .mantine-Badge-root[data-variant="light"] .mantine-Badge-label {
@@ -946,7 +1151,16 @@ body,
 
 /* Disclosure links and toolbar-style buttons are interactive controls, not body copy. */
 .studio-page :where(button, summary) {
-    min-height: 28px;
+    min-height: 32px;
+}
+
+@media (max-width: 48em) {
+    /* Recommendation for primary touch targets; disclosures still read as links because the
+       extra height is mostly padding around the label. */
+    .studio-page :where(button, summary),
+    .studio-page .mantine-List-item .mantine-Anchor-root {
+        min-height: 44px;
+    }
 }
 
 /* Breadcrumb links are real navigation controls; give them a full-height hit
@@ -997,4 +1211,82 @@ body,
 /* NumberInput's two stacked stepper buttons are already icon-sized controls. */
 .studio-page .mantine-NumberInput-control {
     min-height: 0;
+}
+
+/* Shared form rhythm: short fields take a real column instead of collapsing to their content
+   width, and the grid fills the available card without turning every text field into a 1,000px
+   line. */
+.studio-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: var(--mantine-spacing-sm);
+    align-items: start;
+}
+
+.studio-form-grid > * {
+    min-width: 0;
+}
+
+.studio-form-grid .studio-form-field-wide {
+    grid-column: 1 / -1;
+}
+
+/* Simulation's configure controls sit in one deliberate row: a short numeric field, the seed,
+   target precision and the submit action. Previously the first two fields and the button were
+   three separate islands on a 1,148px card. */
+.studio-simulation-form {
+    display: grid;
+    grid-template-columns: minmax(13rem, 16rem) minmax(14rem, 1fr) minmax(12rem, 15rem) auto;
+    align-items: end;
+    gap: var(--mantine-spacing-sm);
+    width: 100%;
+}
+
+.studio-simulation-form > * {
+    min-width: 0;
+    width: 100%;
+}
+
+@media (max-width: 75em) {
+    .studio-simulation-form {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .studio-simulation-form > :last-child {
+        justify-self: start;
+        width: auto;
+    }
+}
+
+@media (max-width: 48em) {
+    .studio-simulation-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-simulation-form > * {
+        width: 100%;
+    }
+}
+
+.studio-filter-field {
+    flex: 1 1 12rem;
+    min-width: min(100%, 10rem);
+}
+
+.studio-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* A form-only card should not stretch to the full 76rem report canvas just because its section
+   shares the page shell. */
+.studio-narrow-section {
+    max-width: 48rem;
 }

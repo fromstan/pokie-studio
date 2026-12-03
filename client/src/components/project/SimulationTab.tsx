@@ -7,6 +7,7 @@ import type {GameModelProjection, StudioExactMathView, StudioSimulationReportLis
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {isAbortedRequestMessage} from "../../domain/errorMessage";
 import {formatAnalysisNumber} from "../../domain/formatAnalysisNumber.js";
+import {formatTimestamp} from "../../domain/formatTimestamp";
 import {describeDesignCompatibility, describeReportListEntry, describeRunDesignState, shortSourceRevision, type ReportListView} from "../../domain/interpret/Reports";
 import {formatConfidenceInterval} from "../../domain/interpret/formatConfidenceInterval";
 import {simulationScopeSuffix, type SimulationProgressView, type SimulationReportView, type SingleSimulationReportView} from "../../domain/interpret/Simulation";
@@ -795,10 +796,10 @@ export function SimulationTab({
                             The review reports the interval actually achieved.
                         </Text>
                     </AdvancedDisclosure>
-                    <QuickActions>
+                    <QuickActions className="studio-simulation-form">
                         <BufferedNumberInput
                             label="Spins (paid + free)"
-                            description={`Total spins per simulation, including free spins. A paid round is one paid spin plus its free spins; the report shows completed paid rounds separately. Range 1–${MAX_STUDIO_SIMULATION_ROUNDS.toLocaleString("en-US")}. Whole numbers only. Scientific notation is accepted (1e3 = 1,000).${lastRunHint}`}
+                            description={`Total spins per run, including free spins. Whole numbers; scientific notation is accepted. Maximum ${MAX_STUDIO_SIMULATION_ROUNDS.toLocaleString("en-US")}.${lastRunHint}`}
                             required
                             data-pokie-lifecycle-field="simulation-rounds"
                             value={currentRounds}
@@ -811,7 +812,7 @@ export function SimulationTab({
                                     formRef.current.setFieldValue("rounds", value);
                                 }
                             }}
-                            style={{width: 230}}
+                            style={{width: "100%"}}
                         />
                         <TextInput
                             label="Seed"
@@ -832,35 +833,35 @@ export function SimulationTab({
                                 </Button>
                             )}
                             rightSectionWidth={78}
-                            style={{flex: "1 1 300px", minWidth: 260}}
+                            style={{width: "100%"}}
+                        />
+                        <NumberInput
+                            label="Target precision (± pp, optional)"
+                            description={singleWorker
+                                ? "WASM browser simulation uses one Worker and a fixed spin budget; target precision is unavailable for this artifact."
+                                : fixedBudget
+                                    ? "Outcome-table simulations use a fixed spin budget; target precision is unavailable for this source."
+                                    : "Stop when the 95% RTP interval half-width is at or below this value for three consecutive checks. The spin budget remains the maximum."}
+                            placeholder={singleWorker ? "Unavailable for WASM" : fixedBudget ? "Unavailable for outcome tables" : "e.g. 1"}
+                            min={0.01}
+                            max={20}
+                            step={0.1}
+                            decimalScale={2}
+                            allowDecimal
+                            disabled={singleWorker || fixedBudget}
+                            value={singleWorker || fixedBudget ? "" : targetPrecisionPp}
+                            onChange={(value) => {
+                                setTargetPrecisionPp(value);
+                                if (value !== "" && value !== undefined) setCapturedConvergence(undefined);
+                            }}
+                            error={precisionError}
+                            data-pokie-lifecycle-field="simulation-precision"
+                            style={{width: "100%"}}
                         />
                         <Button id="simulation-run" type="submit" data-pokie-lifecycle="operation" data-pokie-transaction-state="editable-submission" data-pokie-lifecycle-operation="simulation" loading={progress?.status === "queued"} disabled={roundsDraftError !== undefined || restorationMessage !== undefined || precisionError !== undefined || active || !form.isValid()} title={roundsDraftError}>
                             Run Simulation
                         </Button>
                     </QuickActions>
-                    <NumberInput
-                        label="Target precision (± pp, optional)"
-                        description={singleWorker
-                            ? "WASM browser simulation uses one Worker and a fixed spin budget; target precision is unavailable for this artifact."
-                            : fixedBudget
-                                ? "Outcome-table simulations use a fixed spin budget; target precision is unavailable for this source."
-                                : "Stop when the 95% RTP interval half-width is at or below this value for three consecutive checks. The spin budget remains the maximum."}
-                        placeholder={singleWorker ? "Unavailable for WASM" : fixedBudget ? "Unavailable for outcome tables" : "e.g. 1"}
-                        min={0.01}
-                        max={20}
-                        step={0.1}
-                        decimalScale={2}
-                        allowDecimal
-                        disabled={singleWorker || fixedBudget}
-                        value={singleWorker || fixedBudget ? "" : targetPrecisionPp}
-                        onChange={(value) => {
-                            setTargetPrecisionPp(value);
-                            if (value !== "" && value !== undefined) setCapturedConvergence(undefined);
-                        }}
-                        error={precisionError}
-                        data-pokie-lifecycle-field="simulation-precision"
-                        style={{maxWidth: 320, marginTop: 12}}
-                    />
                     {targetPrecisionNumber !== undefined && precisionError === undefined ? (
                         <PrecisionBudgetHint
                             view={exactMathView?.status === "ok" ? exactMathView : undefined}
@@ -1188,7 +1189,7 @@ export function SimulationTab({
                             Dismiss interrupted record
                         </Button>
                     )}
-                    {resultStatus === "completed" && (!historicalResult || reviewedDetail.status === "loaded") && (
+                    {resultStatus === "completed" && activeStep !== 2 && (!historicalResult || reviewedDetail.status === "loaded") && (
                         <Button data-pokie-lifecycle-artifact="simulation-report" variant="subtle" size="xs" onClick={() => setActiveStep(2)}>
                             Open completed simulation report
                         </Button>
@@ -1204,7 +1205,7 @@ export function SimulationTab({
             <PageSection legend="Recent runs">
                 <QuickActions>
                     <Button id="simulation-refresh-reports" data-pokie-lifecycle="operation" data-pokie-transaction-state="read-only-operation" data-pokie-lifecycle-operation="simulation-reports" variant="default" size="xs" onClick={onRefreshRecentRuns}>
-                        Refresh
+                        Refresh runs
                     </Button>
                 </QuickActions>
                 {recentRunsError && <ErrorState message={describeProjectActionError("The recent runs list", recentRunsError)} />}
@@ -1216,19 +1217,6 @@ export function SimulationTab({
                             <Text role="status" aria-live="polite" size="xs" c="dimmed">
                                 Loaded {recentRunEntries.length} simulation report{recentRunEntries.length === 1 ? "" : "s"}.
                             </Text>
-                            {recentRunEntries.length > 0 && (
-                                <Button
-                                    data-pokie-lifecycle-artifact="simulation-report"
-                                    size="xs"
-                                    variant="subtle"
-                                    onClick={() => {
-                                        onOpenHistoric(recentRunEntries[0]);
-                                        setActiveStep(2);
-                                    }}
-                                >
-                                    Open latest report
-                                </Button>
-                            )}
                         </div>
                         <BoundedListPager
                             itemLabel="runs"
@@ -1245,7 +1233,7 @@ export function SimulationTab({
                                         <Group gap="xs" wrap="wrap" align="baseline">
                                             <Text size="sm" style={{overflowWrap: "anywhere"}}>
                                                 {entry.game.id} v{entry.game.version} — {entry.modeName ? `mode ${entry.modeName}, ` : ""}{entry.actualRounds ?? "per-mode"} paid rounds / {entry.requestedRounds} spins, RTP{" "}
-                                                {entry.rtp === undefined ? "per-mode" : `${(entry.rtp * 100).toFixed(2)}%`}, seed {entry.seed ?? "none"}, {new Date(entry.startedAt).toLocaleString()},{" "}
+                                                {entry.rtp === undefined ? "per-mode" : `${(entry.rtp * 100).toFixed(2)}%`}, seed {entry.seed ?? "none"}, {formatTimestamp(entry.startedAt)},{" "}
                                                 {describeRunDesignState(entry.sourceRevision, gameModel?.sourceRevision)}
                                                 {entry.hasWarnings ? " (has warnings)" : ""}
                                             </Text>

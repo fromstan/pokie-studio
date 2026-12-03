@@ -245,13 +245,13 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
         const hasBackgroundDetails = archivedHomeJobs.length > 0 || hasUnavailableOutput;
         homeJobsPanel = (
             <Stack gap="xs" mt="lg" aria-label="Home jobs">
-                {activeHomeJobs.length > 0 && <Title order={3}>Active jobs</Title>}
+                {activeHomeJobs.length > 0 && <Title order={2} size="h3">Active jobs</Title>}
                 <JobObservationNotice discoveryStatus={homeJobs.discoveryStatus} connectionError={homeJobs.connectionError} actionError={homeJobs.actionError} onReattach={homeJobs.refresh} />
                 {recoveryOpeningError !== undefined && <Alert role="alert" color="red">{recoveryOpeningError}</Alert>}
                 {activeHomeJobs.map(renderHomeJob)}
                 {needsAttentionHomeJobs.length > 0 && (
                     <>
-                        <Title order={3}>Needs attention</Title>
+                        <Title order={2} size="h3">Needs attention</Title>
                         {needsAttentionHomeJobs.length === 1 ? (
                             <>
                                 <Text size="sm" c="dimmed">
@@ -330,11 +330,6 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
             breadcrumbs={[]}
         >
             <Stack className="studio-page" gap="lg">
-                <Text className="studio-intro" size="sm" c="dimmed">
-                    Design slot games, check exact RTP, simulate, play, inspect replays and export a PAR sheet — no
-                    code needed for those steps. POKIE Studio runs locally; it does not deploy or certify a game for
-                    real-money use. TypeScript and WASM are technical outputs.
-                </Text>
                 <div id="home-design-panel" ref={designRef} role="region" aria-labelledby="design-game-heading" tabIndex={-1} style={{display: activeTab === "design" ? undefined : "none"}}>
                     <BlueprintEditorPage
                         guided

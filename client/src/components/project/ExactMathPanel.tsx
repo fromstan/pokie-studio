@@ -1,4 +1,4 @@
-import {Alert, Anchor, Badge, Button, Group, Paper, SimpleGrid, Stack, Table, Text, Title} from "@mantine/core";
+import {Alert, Anchor, Badge, Button, Group, SimpleGrid, Stack, Table, Text, Title} from "@mantine/core";
 import {useEffect, useRef, useState, type ReactNode} from "react";
 import {formatAnalysisNumber} from "../../domain/formatAnalysisNumber.js";
 import type {AdvancedModelValidationReport} from "@fromstan/pokie-core";
@@ -656,6 +656,8 @@ export function ExactMathPanel({
                     }}
                     simulationHref={`#/project/${encodeURIComponent(projectRoot)}/simulation`}
                     onOpenPlay={onOpenPlay}
+                    onRebuild={start}
+                    rebuilding={starting || active}
                 />
                 {rtpWarning !== undefined && (
                     <Alert color="red" variant="light" title="RTP looks unusual">
@@ -663,7 +665,7 @@ export function ExactMathPanel({
                     </Alert>
                 )}
                 {(hasFreeGamesCaveat || featureScopeWarning !== undefined) && (
-                    <AdvancedDisclosure label="free-games and RTP caveats">
+                    <AdvancedDisclosure className="studio-exact-disclosure" label="free-games and RTP caveats">
                         {hasFreeGamesCaveat && (
                             <Alert color="yellow" variant="light" title="Free games have no hard cap">
                                 <Text size="md">
@@ -699,7 +701,7 @@ export function ExactMathPanel({
                         )}
                     </AdvancedDisclosure>
                 )}
-                <AdvancedDisclosure label="all exact math figures">
+                <AdvancedDisclosure className="studio-exact-disclosure" label="all exact math figures">
                     <SimpleGrid cols={{base: 2, md: freeGamesTotal === undefined ? 5 : 4}} spacing="sm">
                         {freeGamesTotal !== undefined && (
                             <Metric
@@ -756,7 +758,7 @@ export function ExactMathPanel({
                         {view.strategy === undefined ? "" : ` · ${view.strategy}`}
                     </Text>
                 </AdvancedDisclosure>
-                <AdvancedDisclosure label="how to read these figures">
+                <AdvancedDisclosure className="studio-exact-disclosure" label="how to read these figures">
                     <Text size="sm" c="dimmed">
                         Volatility and max win here are paid-spin figures. A paid spin is the spin that starts a
                         round. Volatility is the standard deviation of payout per paid spin, in bet units. Max win is
@@ -779,6 +781,7 @@ export function ExactMathPanel({
                 />
                 {view.events.entries.length > 0 && (
                     <AdvancedDisclosure
+                        className="studio-exact-disclosure"
                         label={
                             freeGamesTotal !== undefined
                                 ? "paid-spin win event probabilities"
@@ -805,6 +808,7 @@ export function ExactMathPanel({
                 )}
                 {(contribution.line.entries.length > 0 || contribution.symbol.entries.length > 0) && (
                     <AdvancedDisclosure
+                        className="studio-exact-disclosure"
                         label={
                             freeGamesTotal !== undefined
                                 ? "paid-spin line and symbol contributions"
@@ -851,6 +855,7 @@ export function ExactMathPanel({
                 )}
                 {view.featureEvents !== undefined && view.featureEvents.length > 0 && (
                     <AdvancedDisclosure
+                        className="studio-exact-disclosure"
                         label={
                             freeGamesTotal !== undefined
                                 ? "feature triggers and free-games RTP derivation"
@@ -971,11 +976,6 @@ export function ExactMathPanel({
                         </Table>
                     </AdvancedDisclosure>
                 )}
-                <Group>
-                    <Button variant="default" size="xs" onClick={start} loading={starting || active}>
-                        Rebuild saved exact table
-                    </Button>
-                </Group>
             </Stack>
         );
     } else if (active && (view?.status === "missing" || view?.status === "stale")) {
@@ -1045,7 +1045,7 @@ export function ExactMathPanel({
                             while for a large game; progress is shown below. The Game design preview is capped at 25,000
                             outcomes for responsiveness; this saved action reports the coverage it actually achieved.
                         </Text>
-                        <AdvancedDisclosure label="where this is saved">
+                        <AdvancedDisclosure className="studio-exact-disclosure" label="where this is saved">
                             <Text size="xs" c="dimmed">
                                 This writes into the project&apos;s outcome-table folder (<code>outcomelibrary</code>, or a
                                 per-game sibling when another design in the same folder already owns that name). The
@@ -1083,10 +1083,10 @@ export function ExactMathPanel({
 
     return (
         <PageSection legend="Exact math">
-            <Title order={4}>Exact math for this saved design</Title>
+            <Title order={2} size="h4">Exact math for this saved design</Title>
             {error !== undefined && <ErrorState message={error} />}
             {notice !== undefined && (
-                <Alert color="green" mb="sm">
+                <Alert className="studio-success-alert" color="green" mb="sm">
                     {notice}
                 </Alert>
             )}
@@ -1160,6 +1160,8 @@ function KeyNumbersCard({
     freeGames,
     simulationHref,
     onOpenPlay,
+    onRebuild,
+    rebuilding = false,
 }: {
     totalRtp?: number;
     paidRtp: number;
@@ -1181,6 +1183,8 @@ function KeyNumbersCard({
     /** Inline link to the Simulation tab for whole-round hit frequency/volatility, which exact math cannot derive. */
     simulationHref?: string;
     onOpenPlay?: () => void;
+    onRebuild?: () => void;
+    rebuilding?: boolean;
 }) {
     const headline = totalRtp ?? paidRtp;
     const wholeRoundUnavailableHeadline = totalRtp === undefined && wholeRoundUnavailable !== undefined;
@@ -1205,9 +1209,9 @@ function KeyNumbersCard({
             }`;
     }
     return (
-        <Paper withBorder p="md" radius="md" className="studio-key-numbers" data-pokie-overview-summary="true">
+        <div className="studio-key-numbers" data-pokie-overview-summary="true">
             <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
-                <div>
+                <div style={{flex: 1, minWidth: 0}}>
                     <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
                         At a glance
                     </Text>
@@ -1253,12 +1257,12 @@ function KeyNumbersCard({
                             {formatAnalysisNumber(freeRtp * 100, 4)}%
                         </Text>
                     )}
-                    <SimpleGrid cols={{base: 1, sm: 2}} spacing="sm" mt="sm">
-                        <Paper withBorder p="sm" radius="sm" data-pokie-exact-paid-column="true">
+                    <SimpleGrid cols={totalRtp === undefined ? {base: 1} : {base: 1, sm: 2}} spacing="sm" mt="sm">
+                        <div className="studio-key-number-group" data-pokie-exact-paid-column="true">
                             <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
                                 Paid spin
                             </Text>
-                            <Stack gap="xs" mt="xs">
+                            <SimpleGrid cols={{base: 1, xs: 3}} spacing="xs" mt="xs">
                                 <KeyStat
                                     label={freeRtp === undefined ? "Hit frequency" : "Hit frequency (paid spins)"}
                                     value={`${formatAnalysisNumber(hitFrequency * 100, 4)}%`}
@@ -1274,10 +1278,10 @@ function KeyNumbersCard({
                                     value={formatAnalysisNumber(maxWin, 4)}
                                     title="Largest paid-spin payout in bet units. Feature wins that settle later are not included here."
                                 />
-                            </Stack>
-                        </Paper>
+                            </SimpleGrid>
+                        </div>
                         {totalRtp !== undefined && (
-                            <Paper withBorder p="sm" radius="sm" data-pokie-exact-whole-round-column="true">
+                            <div className="studio-key-number-group" data-pokie-exact-whole-round-column="true">
                                 <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
                                     Whole round (incl. free games)
                                 </Text>
@@ -1338,7 +1342,7 @@ function KeyNumbersCard({
                                                 feature. Simulation remains a behavioural estimate, not a second exact result.</>}
                                     </Text>
                                 </Stack>
-                            </Paper>
+                            </div>
                         )}
                     </SimpleGrid>
                     {uncapped && (
@@ -1382,13 +1386,22 @@ function KeyNumbersCard({
                         See “how to read these figures” for portfolio bands.
                     </Text>
                 </div>
-                {onOpenPlay !== undefined && (
-                    <Button size="md" onClick={onOpenPlay}>
-                        Open Play
-                    </Button>
+                {(onOpenPlay !== undefined || onRebuild !== undefined) && (
+                    <Group gap="xs" align="flex-start" wrap="wrap">
+                        {onRebuild !== undefined && (
+                            <Button variant="default" size="md" onClick={onRebuild} loading={rebuilding}>
+                                Rebuild saved exact table
+                            </Button>
+                        )}
+                        {onOpenPlay !== undefined && (
+                            <Button size="md" onClick={onOpenPlay}>
+                                Open Play
+                            </Button>
+                        )}
+                    </Group>
                 )}
             </Group>
-        </Paper>
+        </div>
     );
 }
 

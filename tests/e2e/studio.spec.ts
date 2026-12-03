@@ -1403,7 +1403,7 @@ test("the slot-math primer explains exact vs sampled and the math-review path", 
     await page.getByText(/New to slot math\?/).click();
     await expect(page.getByText(/Exact math enumerates every outcome/)).toBeVisible();
     await expect(page.getByText(/Studio never presents a sample as exact/)).toBeVisible();
-    await expect(page.getByText(/No code needed/)).toBeVisible();
+    await expect(page.getByText("No code needed", {exact: true})).toBeVisible();
     await expect(page.getByText("PAR sheet (.xlsx)", {exact: true})).toBeVisible();
 });
 

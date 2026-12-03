@@ -1,4 +1,5 @@
 import type {StudioSimulationReportListEntry} from "../../api/types";
+import {formatTimestamp} from "../formatTimestamp.js";
 
 // Pure view-model transform for the Reports tab's list — same role as interpretSimulation.ts's own
 // helpers. Every field the Reports list needs to show (id, game id/version, requested/actual rounds,
@@ -47,5 +48,5 @@ export function describeReportListEntry(entry: StudioSimulationReportListEntry):
     // A run list should stay scannable. When the source snapshot was not recorded, saying so in
     // every row is noise; the detail view still reports that the version is unknown.
     const design = revision === undefined ? "" : ` — design ${revision}`;
-    return `${entry.game.id} v${entry.game.version} — ${rounds} paid rounds / ${entry.requestedRounds} spins — seed ${seed}${mode}${design} — ${new Date(entry.startedAt).toLocaleString()}`;
+    return `${entry.game.id} v${entry.game.version} — ${rounds} paid rounds / ${entry.requestedRounds} spins — seed ${seed}${mode}${design} — ${formatTimestamp(entry.startedAt)}`;
 }

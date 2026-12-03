@@ -1,7 +1,7 @@
-import {Anchor, NavLink, Stack, Text, Title} from "@mantine/core";
+import {Anchor, NavLink, Stack, Text, TextInput, Title} from "@mantine/core";
 import {useDocumentTitle} from "@mantine/hooks";
 import {useEffect, useMemo, useState, type MouseEvent} from "react";
-import {Link, useLocation, useParams} from "react-router-dom";
+import {Link, useLocation, useNavigate, useParams} from "react-router-dom";
 import {renderMarkdownToHtml} from "../../domain/markdown";
 import {AppShellLayout} from "../layout/AppShellLayout";
 
@@ -11,10 +11,25 @@ function slugOf(filePath: string): string {
     return filePath.split("/").pop()?.replace(/\.md$/i, "") ?? "README";
 }
 
+// A slug-to-title map keeps the navigation in product language. Deriving the label from the
+// filename produced lowercase fragments such as "External connector sdk" and "Wasm compatibility
+// boundary" next to properly cased product names.
+const DOCUMENT_TITLES: Record<string, string> = {
+    README: "POKIE documentation",
+    cli: "CLI reference",
+    "external-connector-sdk": "External connector SDK",
+    "wasm-compatibility-boundary": "WASM compatibility boundary",
+    "stake-engine-export": "Stake Engine export",
+    "stake-engine-import": "Stake Engine import",
+    "stake-engine-standalone": "Stake Engine standalone",
+    "outcome-library-folder": "Outcome library folder",
+    "round-records": "Round records",
+    "provably-fair": "Provably Fair",
+};
+
 function titleOf(slug: string): string {
-    if (slug === "README") return "POKIE documentation";
-    if (slug === "cli") return "CLI reference";
-    if (slug === "getting-started") return "Getting started";
+    const curated = DOCUMENT_TITLES[slug];
+    if (curated !== undefined) return curated;
     return slug.replace(/-/g, " ").replace(/^./, (letter) => letter.toUpperCase());
 }
 
@@ -39,11 +54,19 @@ function documentBody(markdown: string): string {
 export function DocsPage() {
     const {doc = "README"} = useParams<{doc: string}>();
     const location = useLocation();
+    const navigate = useNavigate();
     const requested = DOCUMENTS.find((entry) => entry.slug.toLowerCase() === doc.toLowerCase());
     const selected = requested ?? DOCUMENTS[0];
     const notFound = requested === undefined;
     const [source, setSource] = useState<string>();
+    const [navSearch, setNavSearch] = useState("");
     useDocumentTitle(`${notFound ? "Documentation not found" : selected.title} · POKIE Studio`);
+    const visibleDocuments = useMemo(() => {
+        const needle = navSearch.trim().toLocaleLowerCase();
+        return needle.length === 0
+            ? DOCUMENTS
+            : DOCUMENTS.filter((entry) => entry.title.toLocaleLowerCase().includes(needle));
+    }, [navSearch]);
 
     useEffect(() => {
         if (notFound) return undefined;
@@ -100,15 +123,26 @@ export function DocsPage() {
 
     return (
         <AppShellLayout
+            breadcrumbs={[
+                {label: "Documentation", onClick: () => navigate("/docs/README")},
+                {label: notFound ? "Not found" : selected.title},
+            ]}
             navbar={(
                 <Stack gap="xs">
                     <Text className="docs-nav-title" fw={700}>Documentation</Text>
                     <Anchor className="docs-nav-back" component={Link} to="/home/design" size="sm">
                         ← Back to Studio
                     </Anchor>
+                    <TextInput
+                        size="xs"
+                        placeholder="Search documentation"
+                        aria-label="Search documentation"
+                        value={navSearch}
+                        onChange={(event) => setNavSearch(event.currentTarget.value)}
+                    />
                     <nav aria-label="Documentation sections">
                         <Stack gap={2}>
-                            {DOCUMENTS.map((entry) => (
+                            {visibleDocuments.map((entry) => (
                                 <NavLink
                                     key={entry.slug}
                                     component={Link}
@@ -117,6 +151,11 @@ export function DocsPage() {
                                     active={!notFound && entry.slug === selected.slug}
                                 />
                             ))}
+                            {visibleDocuments.length === 0 && (
+                                <Text size="sm" c="dimmed" px="xs">
+                                    No documents match “{navSearch.trim()}”.
+                                </Text>
+                            )}
                             <NavLink
                                 component="a"
                                 href="https://github.com/fromstan/pokie-examples"

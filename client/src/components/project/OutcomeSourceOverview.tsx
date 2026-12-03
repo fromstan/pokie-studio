@@ -148,7 +148,7 @@ export function OutcomeSourceOverview({header, onRoundRecorded}: {header: Outcom
             )}
 
             {result && result.supported && (
-                <Alert color="teal" mt="sm" title={`Drew outcome "${result.selection.outcome.id}"`}>
+                <Alert className="studio-success-alert" color="teal" mt="sm" title={`Drew outcome "${result.selection.outcome.id}"`}>
                     <Text size="sm" mb="sm">
                         {`library "${result.selection.libraryId}" · weight ${result.selection.outcome.weight} of ${result.selection.totalWeight}`}
                     </Text>

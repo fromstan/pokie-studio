@@ -1,6 +1,7 @@
 import type {RoundRecord as CanonicalRoundRecord} from "@fromstan/pokie-core";
 import {toCanonicalJson} from "@fromstan/pokie-core/browser";
 import {PublicRoundRecordProjector} from "@fromstan/pokie-core/browser";
+import {formatTimestamp} from "../formatTimestamp.js";
 import type {
     OutcomeSourceReplayDescriptorView,
     ReplayDescriptor,
@@ -311,7 +312,7 @@ function describeComparisonSide(role: "recorded" | "recreated", side: Comparable
         identities: side.identity?.label ?? "(identity not recorded)",
         seed: side.identity?.seed ?? "(none)",
         versionHash: versionHashParts.length > 0 ? versionHashParts.join(", ") : "(not recorded)",
-        timestamp: side.identity?.timestamp !== undefined ? new Date(side.identity.timestamp).toLocaleString() : "(unknown)",
+        timestamp: side.identity?.timestamp !== undefined ? formatTimestamp(side.identity.timestamp) : "(unknown)",
         completeness,
     };
 }
@@ -983,7 +984,7 @@ function describeLoadedSpin(spin: StudioRuntimeSessionView, canExport: boolean):
         identities: identityParts.join(", "),
         seed: spin.studioSeed !== undefined ? String(spin.studioSeed) : "(no seed was given for this session)",
         versionHash: `${spin.game.id} v${spin.game.version}`,
-        timestamp: spin.studioRecordedAt ? new Date(spin.studioRecordedAt).toLocaleString() : "(unknown)",
+        timestamp: spin.studioRecordedAt ? formatTimestamp(spin.studioRecordedAt) : "(unknown)",
         completeness,
         capabilities,
     };
@@ -1113,7 +1114,7 @@ function describeLoadedArtifact(
         identities: result ? `replay session ${result.sessionId}, replay job ${result.id}` : "(assigned once reproduced)",
         seed: expected.seed ?? "(none)",
         versionHash: versionHashParts.length > 0 ? versionHashParts.join(", ") : "(not recorded)",
-        timestamp: result ? new Date(result.timestamp).toLocaleString() : "(not yet reproduced)",
+        timestamp: result ? formatTimestamp(result.timestamp) : "(not yet reproduced)",
         completeness,
         capabilities: describeReplayCapabilities({
             source: "artifact",
@@ -1161,7 +1162,7 @@ function describeLoadedFreshReplay(
         identities: result ? `replay session ${result.sessionId}, replay job ${result.id}` : "(assigned once reproduced)",
         seed: hasSeed ? String(seed) : result ? "(none recorded)" : "(not set)",
         versionHash: versionHashParts.length > 0 ? versionHashParts.join(", ") : "(unknown)",
-        timestamp: result ? new Date(result.timestamp).toLocaleString() : "(not yet reproduced)",
+        timestamp: result ? formatTimestamp(result.timestamp) : "(not yet reproduced)",
         completeness,
         capabilities: describeReplayCapabilities({
             source,

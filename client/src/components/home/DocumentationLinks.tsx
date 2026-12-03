@@ -9,7 +9,7 @@ const CLI_REFERENCE = "https://github.com/fromstan/pokie-cli/blob/master/docs/cl
 export function DocumentationLinks() {
     return (
         <div>
-            <Title order={4} mb="xs">
+            <Title order={2} size="h4" mb="xs">
                 Documentation
             </Title>
             <List size="sm">

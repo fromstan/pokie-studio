@@ -1581,7 +1581,10 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     if (navigationLifecycle.tab === activeTab && navigationLifecycle.status === "error") {
         navigationMessage = "Project navigation needs a retry";
     } else if (navigationStatus === "rendered") {
-        navigationMessage = activeTab === "simulation" ? "Simulation workspace" : `${activeTabLabel} ready`;
+        // The visible line is useful only for Simulation, where the section name also frames the
+        // workflow. For other tabs the page title and breadcrumb already say where we are; keep the
+        // live-region text for assistive technology without painting a debug-style "Overview ready".
+        navigationMessage = activeTab === "simulation" ? "Simulation workspace" : activeTabLabel;
     }
 
     if (activeTab === "simulation" && simulationRestorationMessage !== undefined) {
@@ -1662,7 +1665,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                         {copyPathNotice && <Text size="xs" c="dimmed" aria-live="polite">{copyPathNotice}</Text>}
                     </AdvancedDisclosure>
                 )}
-                <Button variant="subtle" size="xs" mt="xs" onClick={handleClose} loading={closeGuard.isBlocked()}>
+                <Button className="studio-close-project" variant="subtle" size="xs" mt="xs" px={0} c="dimmed" onClick={handleClose} loading={closeGuard.isBlocked()}>
                     Close project
                 </Button>
                 {closeError && (
@@ -1734,6 +1737,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                         data-pokie-lifecycle-result-control={`project-tab:${activeTab}`}
                         data-pokie-lifecycle-result-state="navigation"
                         data-pokie-lifecycle-terminal={navigationStatus}
+                        className={activeTab === "simulation" ? undefined : "studio-visually-hidden"}
                         size="xs"
                         c="dimmed"
                     >
@@ -1939,9 +1943,15 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                         its controls while a user presses them. */}
                     <JobObservationNotice discoveryStatus={commonJobs.discoveryStatus} connectionError={commonJobs.connectionError} actionError={commonJobs.actionError ?? (activeTab !== "simulation" && simulation.error !== undefined ? `Simulation control failed. Try again or reattach to saved work. ${simulation.error}` : undefined)} onReattach={commonJobs.refresh} />
                     {visibleCommonJobs.length > 0 && (
-                        <Stack gap="xs" mb="md" aria-labelledby="studio-operations-heading">
-                            <Title id="studio-operations-heading" order={3}>Project work</Title>
-                            <Text size="sm" c="dimmed">Current and saved work stays available here while you continue through this project.</Text>
+                        <Stack
+                            gap="xs"
+                            mb="md"
+                            aria-labelledby={attentionCommonJobs.length > 0 ? "studio-operations-heading" : undefined}
+                            aria-label={attentionCommonJobs.length > 0 ? undefined : "Finished operations"}
+                        >
+                            {attentionCommonJobs.length > 0 && (
+                                <Title id="studio-operations-heading" order={2} size="h3">Project work</Title>
+                            )}
                             {attentionCommonJobs.map(renderCommonJob)}
                             {finishedCommonJobs.length > 0 && (
                                 <details className="studio-finished-jobs">

@@ -25,6 +25,7 @@ import {
 import type {ReportListView} from "../../domain/interpret/Reports";
 import {describeRuntimeScreen, type RecentSpinsListView} from "../../domain/interpret/Runtime";
 import {formatCount} from "../../domain/formatCount";
+import {formatTimestamp} from "../../domain/formatTimestamp";
 import {getReplayRoundError, MAX_STUDIO_REPLAY_ROUND} from "../../domain/replayRounds";
 import {describeReplayActionError} from "../../domain/replayActionError";
 import {useConfirm} from "../../hooks/useConfirm";
@@ -701,6 +702,7 @@ export function ReplayTab({
             )}
 
             <SegmentedControl
+                className="studio-replay-source"
                 value={findMethod}
                 onChange={(value) => switchSource(value as FindMethod)}
                 // Four source labels exceed a phone's width. Mobile Chromium
@@ -743,7 +745,7 @@ export function ReplayTab({
                                 }
                             }}
                         />
-                        <TextInput label="Seed (optional)" {...form.getInputProps("seed")} key={form.key("seed")} />
+                        <TextInput className="studio-filter-field" label="Seed (optional)" {...form.getInputProps("seed")} key={form.key("seed")} />
                         <Button
                             id="replay-load"
                             type="button"
@@ -807,7 +809,7 @@ export function ReplayTab({
                     <PageSection legend="Or pick from recent replays to reproduce & compare">
                         <QuickActions>
                             <Button variant="default" size="xs" onClick={onRefreshList}>
-                                Refresh
+                                Refresh recent replays
                             </Button>
                         </QuickActions>
                         {listError && <ErrorState message={describeReplayActionError("The replay list", listError)} />}
@@ -857,7 +859,7 @@ export function ReplayTab({
                 <div ref={spinListRef} data-pokie-spin-list tabIndex={-1}>
                     <QuickActions>
                         <Button variant="default" size="xs" onClick={onRefreshRecentSpins}>
-                            Refresh
+                            Refresh played rounds
                         </Button>
                     </QuickActions>
                     {recentSpins.status === "loading" && recentSpinsError === undefined && <LoadingState label="Loading recent spins…" />}
@@ -1013,7 +1015,7 @@ export function ReplayTab({
                                                                 </Group>
                                                                 {paidEntry !== undefined && (
                                                                     <Text size="xs" c="dimmed" mt={4}>
-                                                                        {describeSpinSession(paidEntry.sessionId)} · {paidEntry.studioRecordedAt ? new Date(paidEntry.studioRecordedAt).toLocaleString() : "time unavailable"}
+                                                                        {describeSpinSession(paidEntry.sessionId)} · {paidEntry.studioRecordedAt ? formatTimestamp(paidEntry.studioRecordedAt) : "time unavailable"}
                                                                     </Text>
                                                                 )}
                                                                 <Text size="xs" c="dimmed" mt={4}>
@@ -1033,6 +1035,7 @@ export function ReplayTab({
                                                                 <Anchor
                                                                     component="button"
                                                                     type="button"
+                                                                    className="studio-replay-row"
                                                                     onClick={() => inspectSpin(entry)}
                                                                     aria-current={isSelectedSpin(entry) ? "true" : undefined}
                                                                     data-pokie-recorded-spin-round-id={roundId}
@@ -1045,7 +1048,7 @@ export function ReplayTab({
                                                                     }}
                                                                 >
                                                                     {describeSpinSession(entry.sessionId)} — Spin {entry.studioRound ?? "?"} — {describeStudioRoundOperation(entry.studioOperation ?? "spin")} —
-                                                                win {(entry.win ?? 0).toFixed(2)} — {entry.studioRecordedAt ? new Date(entry.studioRecordedAt).toLocaleString() : "time unavailable"}
+                                                                win {(entry.win ?? 0).toFixed(2)} — {entry.studioRecordedAt ? formatTimestamp(entry.studioRecordedAt) : "time unavailable"}
                                                                     {isSelectedSpin(entry) && (
                                                                         <Badge size="xs" variant="light" ml={6}>
                                                                         Selected
@@ -1070,7 +1073,7 @@ export function ReplayTab({
                 <div>
                     <QuickActions>
                         <Button variant="default" size="xs" onClick={onRefreshRecentRuns}>
-                            Refresh
+                            Refresh simulation runs
                         </Button>
                     </QuickActions>
                     {recentRunsError && <ErrorState message={describeReplayActionError("The simulation list", recentRunsError)} />}
@@ -1082,6 +1085,7 @@ export function ReplayTab({
                                     <Anchor
                                         component="button"
                                         type="button"
+                                        className="studio-replay-row"
                                         onClick={() => {
                                             setLoadedForMethod(undefined);
                                             setJobLoaded(false);
@@ -1093,7 +1097,7 @@ export function ReplayTab({
                                         style={{overflowWrap: "anywhere", whiteSpace: "normal", textAlign: "left"}}
                                     >
                                         {entry.game.id} v{entry.game.version} — seed {entry.seed ?? "(none)"}, {entry.actualRounds ?? "per-mode"} {entry.sampling ? `paid rounds, ${entry.sampling.acceptedSubrounds} spins` : "paid rounds"}
-                                        {entry.modeName ? `, mode ${entry.modeName}` : ""}, {new Date(entry.startedAt).toLocaleString()}
+                                        {entry.modeName ? `, mode ${entry.modeName}` : ""}, {formatTimestamp(entry.startedAt)}
                                     </Anchor>
                                 </List.Item>
                             ))}
@@ -1383,7 +1387,7 @@ export function ReplayTab({
                                             {selectedSpin.studioRecordedAt && (
                                                 <Table.Tr>
                                                     <Table.Th>Recorded</Table.Th>
-                                                    <Table.Td>{new Date(selectedSpin.studioRecordedAt).toLocaleString()}</Table.Td>
+                                                    <Table.Td>{formatTimestamp(selectedSpin.studioRecordedAt)}</Table.Td>
                                                 </Table.Tr>
                                             )}
                                             {selectedSpin.studioSource && (
@@ -1705,7 +1709,7 @@ export function ReplayTab({
                                         )}
                                         <Table.Tr>
                                             <Table.Th>Run at</Table.Th>
-                                            <Table.Td>{new Date(result.timestamp).toLocaleString()}</Table.Td>
+                                            <Table.Td>{formatTimestamp(result.timestamp)}</Table.Td>
                                         </Table.Tr>
                                         <Table.Tr>
                                             <Table.Th>Reproducibility</Table.Th>
@@ -1806,7 +1810,7 @@ export function ReplayTab({
             <PageSection legend="Recent replays">
                 <QuickActions>
                     <Button variant="default" size="xs" onClick={onRefreshList}>
-                        Refresh
+                        Refresh saved replays
                     </Button>
                 </QuickActions>
                 {listError && <ErrorState message={describeReplayActionError("The replay list", listError)} />}

@@ -1,5 +1,4 @@
-import {Alert, List, Table, Text} from "@mantine/core";
-import {IconAlertTriangle} from "@tabler/icons-react";
+import {List, Table, Text} from "@mantine/core";
 import {describeSimulationDiagnostics, describeSimulationPrecision} from "@fromstan/pokie-core/browser";
 import type {SingleSimulationReportView} from "../../domain/interpret/Simulation";
 import {formatConfidenceInterval} from "../../domain/interpret/formatConfidenceInterval";
@@ -59,11 +58,13 @@ export function SimulationAssessment({view, compact = false}: {view: SingleSimul
                 <Text size="xs" c="dimmed">95% intervals use a normal approximation: 1.96 × standard deviation ÷ √completed paid rounds.</Text>
                 <Text size="sm" c="dimmed">Empirical estimates · exact RTP and unseen-event coverage are not established.</Text>
                 {roughEstimate && (
-                    <Alert color="yellow" icon={<IconAlertTriangle size={16} />} title="Rough RTP estimate" mt="sm">
+                    <div data-pokie-rough-estimate="true" className="studio-simulation-rough">
+                        <Text size="sm" className="studio-text-warning" fw={600}>
+                            Rough RTP estimate: {requestedTargetPp === undefined
+                                ? "this interval is wider than ±1 percentage point."
+                                : `this interval is wider than the requested ±${requestedTargetPp.toFixed(2)} pp.`}
+                        </Text>
                         <Text size="sm">
-                            {requestedTargetPp === undefined
-                                ? "This interval is wider than ±1 percentage point."
-                                : `This interval is wider than the requested ±${requestedTargetPp.toFixed(2)} pp.`}{" "}
                             Use exact math for RTP when the design can be enumerated completely, or run more spins before
                             treating this sample as final.
                         </Text>
@@ -90,7 +91,7 @@ export function SimulationAssessment({view, compact = false}: {view: SingleSimul
                                 )}
                             </>
                         )}
-                    </Alert>
+                    </div>
                 )}
             </section>
             <section aria-label="Report notes" className="studio-simulation-notes" data-has-warnings={view.warnings.length > 0 || undefined}>

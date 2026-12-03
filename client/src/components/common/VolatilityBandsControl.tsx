@@ -88,11 +88,11 @@ export function VolatilityBandsControl({compact = false}: {compact?: boolean}) {
                         ? "Volatility bands are optional: set your portfolio's Low/Medium/High boundaries."
                         : `Portfolio volatility bands: ${formatVolatilityBands(bands)}`}
                 </Text>
-                <Button variant="subtle" size={compact ? "compact-xs" : "xs"} onClick={open}>
+                <Button variant="default" size={compact ? "compact-xs" : "xs"} onClick={open}>
                     {bands === undefined ? "Set portfolio bands" : "Edit bands"}
                 </Button>
                 {bands !== undefined && (
-                    <Button variant="subtle" color="gray" size={compact ? "compact-xs" : "xs"} onClick={clearBands}>
+                    <Button variant="default" color="gray" size={compact ? "compact-xs" : "xs"} onClick={clearBands}>
                         Clear
                     </Button>
                 )}

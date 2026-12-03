@@ -144,7 +144,7 @@ export function ReadinessChecklist({
             <div data-pokie-readiness-checklist data-pokie-validation-state={validationView.status}>
                 <BlueprintValidationScopeBadges view={validationView} mathStatus={mathPreviewStatus} />
                 {remaining.length === 0 ? (
-                    <Alert color={mathWarning ? "yellow" : "green"} variant="light" title={savedDesign ? "Saved design is ready to update" : "Draft is ready to save"} mt="xs" mb="sm">
+                    <Alert className={mathWarning ? undefined : "studio-success-alert"} color={mathWarning ? "yellow" : "green"} variant="light" title={savedDesign ? "Saved design is ready to update" : "Draft is ready to save"} mt="xs" mb="sm">
                         <Text size="sm">
                             Structure is valid{mathWarning ? " (review the math warning above)" : ""}.{" "}
                             {savedDesign

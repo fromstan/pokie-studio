@@ -536,10 +536,10 @@ function TargetCard({
         ["likely duration", operationalEstimates.likelyDuration],
     ].filter(([, value]) => value !== "unknown" && !String(value).startsWith("unknown"));
     let artifactBuildLabel: string;
-    if (artifactPreview.status === "loading") {
-        artifactBuildLabel = "Checking…";
-    } else if (artifactBuildRun.status === "running") {
+    if (artifactBuildRun.status === "running") {
         artifactBuildLabel = "Building…";
+    } else if (artifactBuildRun.status === "ok") {
+        artifactBuildLabel = card.artifactTarget === "parWorkbook" ? "Rebuild PAR sheet" : "Rebuild";
     } else if (card.artifactTarget === "blueprint" && artifactPreview.status === "ok" && artifactPreview.result.plan?.packageExtraction) {
         artifactBuildLabel = "Save game design";
     } else if (card.artifactTarget === "parWorkbook") {
@@ -552,8 +552,11 @@ function TargetCard({
     if (artifactBuildRun.status === "running") {
         destinationStatusText = "Building this output…";
         destinationStatusColor = "blue";
+    } else if (artifactBuildRun.status === "ok") {
+        destinationStatusText = "Built";
+        destinationStatusColor = "teal";
     } else if (artifactPreview.status === "ok") {
-        destinationStatusText = "Ready to build";
+        destinationStatusText = "Destination checked";
         destinationStatusColor = "teal";
     }
 
@@ -716,7 +719,7 @@ function TargetCard({
                                 </Text>
                             )}
                             {outcomeLibraryPreflight.status === "ok" && outcomeLibraryPreflight.result.requiresBounded && outcomeLibraryGenerationOptions.generation !== "sampled" && outcomeLibraryGenerationOptions.generation !== "capped" && (
-                                <Text size="sm" c="orange">Choose sampled or exact-until-cap coverage with a sample size and seed, or raise the exact limit before generating.</Text>
+                                <Text size="sm" className="studio-text-warning">Choose sampled or exact-until-cap coverage with a sample size and seed, or raise the exact limit before generating.</Text>
                             )}
                         </div>
                         <Button
@@ -847,7 +850,7 @@ function TargetCard({
                                         <Button size="xs" variant="default" onClick={() => onOpenFolder(outcomeLibraryRun.result.resolvedBundleDir)}>Open output folder</Button>
                                         <Button size="xs" variant="default" onClick={() => onRevealOutput(outcomeLibraryRun.result.resolvedBundleDir)}>Reveal output</Button>
                                     </>}
-                                    {outcomeLibraryRun.result.warnings.map((warning) => <Text size="xs" c="orange" key={`${warning.code}:${warning.message}`}>{warning.message}</Text>)}
+                                    {outcomeLibraryRun.result.warnings.map((warning) => <Text size="xs" className="studio-text-warning" key={`${warning.code}:${warning.message}`}>{warning.message}</Text>)}
                                     <AdvancedDisclosure label="Inspect completed library">
                                         <Text size="xs">Hash: {outcomeLibraryRun.result.mode.hash}. Library: {outcomeLibraryRun.result.mode.libraryId}. Total weight: {outcomeLibraryRun.result.mode.totalWeight.toLocaleString()}.</Text>
                                         <Text size="xs">Coverage: {outcomeLibraryRun.result.generator.strategy}; raw work {String(outcomeLibraryRun.result.generator.sampledRawCount)} / {String(outcomeLibraryRun.result.generator.totalOutcomeSpaceSize)}.</Text>
@@ -859,7 +862,7 @@ function TargetCard({
                         )}
                         {outcomeLibraryRun.status === "cancelled" && (
                             <>
-                                <Text size="sm" c="orange" mt="sm">
+                                <Text size="sm" className="studio-text-warning" mt="sm">
                                     Generation was cancelled at {outcomeLibraryRun.result.processedRawIndex} / {outcomeLibraryRun.result.progressTotal}. No incomplete library was published. {outcomeLibraryRun.result.checkpoint === undefined
                                         ? "Bounded coverage has no exact checkpoint; retry the same request to start a fresh deterministic sample."
                                         : "The exact checkpoint is saved safely; resume while the displayed source and configuration remain unchanged."}
@@ -898,14 +901,9 @@ function TargetCard({
                                 onPathSelected={(destination) => onArtifactDestinationChange(card.artifactTarget!, destination)}
                             />
                         </fieldset>
-                        {artifactPreview.status === "loading" && (
-                            <Text size="sm" c="dimmed" mt={4}>
-                                Checking destination…
-                            </Text>
-                        )}
                         {(artifactPreview.status === "ok" || artifactPreview.status === "conflict") && (
                             <div style={{marginTop: "0.5rem"}}>
-                                <Text size="sm" fw={600} c={destinationStatusColor}>
+                                <Text size="sm" fw={600} c={destinationStatusColor === "teal" ? undefined : destinationStatusColor} className={destinationStatusColor === "teal" ? "studio-text-success" : undefined}>
                                     {destinationStatusText}
                                 </Text>
                                 <Text size="sm" style={{overflowWrap: "anywhere"}}>Saves to: {artifactPreview.result.destination}</Text>
@@ -938,8 +936,8 @@ function TargetCard({
                                 </AdvancedDisclosure>
                                 {"stakePreflight" in artifactPreview.result && artifactPreview.result.stakePreflight !== undefined && (
                                     <>
-                                        {artifactPreview.result.stakePreflight.complexityWarning !== undefined && <Text size="sm" c="orange">{artifactPreview.result.stakePreflight.complexityWarning}</Text>}
-                                        {artifactPreview.result.stakePreflight.warnings.map((warning, index) => <Text key={index} size="sm" c="orange">{warning}</Text>)}
+                                        {artifactPreview.result.stakePreflight.complexityWarning !== undefined && <Text size="sm" className="studio-text-warning">{artifactPreview.result.stakePreflight.complexityWarning}</Text>}
+                                        {artifactPreview.result.stakePreflight.warnings.map((warning, index) => <Text key={index} size="sm" className="studio-text-warning">{warning}</Text>)}
                                     </>
                                 )}
                                 {card.artifactTarget === "blueprint" && artifactPreview.result.plan?.packageExtraction && (
@@ -948,8 +946,8 @@ function TargetCard({
                                 {artifactPreview.result.plan?.packageExtraction && artifactPreview.result.plan.source.configurationProvenance?.inputBindingHash && <Text size="sm">Source link: {artifactPreview.result.plan.source.configurationProvenance.inputBindingHash}</Text>}
                                 <PackageExtractionDiagnostics extraction={artifactPreview.result.plan?.packageExtraction} />
                                 <ParConversionDiagnostics report={artifactPreview.result.plan?.parConversion} />
-                                {artifactPreview.result.plan?.preflight.losses.map((loss, index) => <Text key={index} size="sm" c="orange">Data boundary: {loss}</Text>)}
-                                {artifactPreview.result.plan?.steps.filter((step) => step.kind === "importParWorkbook").flatMap((step) => step.losses ?? []).map((loss, index) => <Text key={index} size="sm" c="orange">PAR import boundary: {loss}</Text>)}
+                                {artifactPreview.result.plan?.preflight.losses.map((loss, index) => <Text key={index} size="sm" className="studio-text-warning">Data boundary: {loss}</Text>)}
+                                {artifactPreview.result.plan?.steps.filter((step) => step.kind === "importParWorkbook").flatMap((step) => step.losses ?? []).map((loss, index) => <Text key={index} size="sm" className="studio-text-warning">PAR import boundary: {loss}</Text>)}
                                 {artifactPreview.status === "conflict" && (
                                     <div>
                                         {existingBuildJobLookup === "loading" && (
@@ -1051,7 +1049,7 @@ function TargetCard({
                             data-pokie-lifecycle="operation"
                             data-pokie-transaction-state="editable-submission"
                             data-pokie-lifecycle-operation={card.artifactTarget === "parWorkbook" ? "artifact-build" : `artifact-build-${card.artifactTarget}`}
-                            size="xs"
+                            size="sm"
                             mt="sm"
                             onClick={() => onBuildArtifact(card.artifactTarget!)}
                             loading={artifactBuildRun.status === "running"}
@@ -1202,6 +1200,11 @@ function TargetCard({
                                         </Button>
                                     )}
                                 </QuickActions>
+                                <Text size="xs" c="dimmed" mt={4}>
+                                    <strong>Open as Project</strong> opens this output in Studio now.{" "}
+                                    <strong>Add to Projects</strong> keeps it in Your projects without leaving this
+                                    page.
+                                </Text>
                             </div>
                         )}
                     </>

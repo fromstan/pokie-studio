@@ -397,7 +397,7 @@ export function PlayTab({
             error={startingCreditsError}
             inputMode="numeric"
             mb="sm"
-            style={{maxWidth: 320}}
+            style={{maxWidth: 480}}
             data-pokie-starting-credits="true"
         />
     ) : undefined;
@@ -460,31 +460,33 @@ export function PlayTab({
                 )}
                 {loading && <LoadingState label="Starting…" />}
                 {errorNotice}
-                <PageSection legend="Play session" action={mathPreviewBadge}>
-                    {mathPreviewNotice}
-                    {modeField}
-                    {deliveryField}
-                    {startingCreditsField}
-                    <AdvancedDisclosure detail="seed">
-                        {seedField}
-                        <Text size="xs" c="dimmed" mb="sm">
-                            A seed is optional. Recorded spins without one can still be audit-replayed; set a seed if
-                            you want a seeded forward replay later.
-                        </Text>
-                    </AdvancedDisclosure>
-                    <QuickActions>
-                        <Button
-                            loading={loading}
-                            disabled={startingCreditsError !== undefined}
-                            onClick={() => {
-                                setPendingAction("newSession");
-                                onNewSession(seed.trim() || undefined, selectedMode ?? undefined, parsedStartingCredits);
-                            }}
-                        >
-                            Start playing
-                        </Button>
-                    </QuickActions>
-                </PageSection>
+                <div className="studio-narrow-section">
+                    <PageSection legend="Play session" action={mathPreviewBadge}>
+                        {mathPreviewNotice}
+                        {modeField}
+                        {deliveryField}
+                        {startingCreditsField}
+                        <AdvancedDisclosure detail="seed">
+                            {seedField}
+                            <Text size="xs" c="dimmed" mb="sm">
+                                A seed is optional. Recorded spins without one can still be audit-replayed; set a seed if
+                                you want a seeded forward replay later.
+                            </Text>
+                        </AdvancedDisclosure>
+                        <QuickActions>
+                            <Button
+                                loading={loading}
+                                disabled={startingCreditsError !== undefined}
+                                onClick={() => {
+                                    setPendingAction("newSession");
+                                    onNewSession(seed.trim() || undefined, selectedMode ?? undefined, parsedStartingCredits);
+                                }}
+                            >
+                                Start playing
+                            </Button>
+                        </QuickActions>
+                    </PageSection>
+                </div>
             </div>
         );
     }

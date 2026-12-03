@@ -613,7 +613,7 @@ export function CertificationTab({projectRoot, recoveryRequest, completedBuild}:
             </Text>
 
             <Alert color="blue" mb="sm">Preparation only. Verification is not regulatory approval, independent RNG certification, compliance sign-off or a guarantee that the game runs correctly.</Alert>
-            <Stepper active={activeStep} onStepClick={setActiveStep} mb="md" size="sm">
+            <Stepper className="studio-audit-stepper" active={activeStep} onStepClick={setActiveStep} mb="md" size="sm">
                 <Stepper.Step label="Select/configure" description="Bundle & modes" aria-current={activeStep === 0 ? "step" : undefined} />
                 <Stepper.Step
                     label="Validate"
@@ -734,9 +734,11 @@ export function CertificationTab({projectRoot, recoveryRequest, completedBuild}:
                     </PageSection>
                     <PageSection legend="Model and audit sources">
                         <Text size="sm">For model-bound packs, keep the runtime package open, select its generated outcome-library directory above, and use . as the model source. An outcome-library directory is not an executable model. Omitted model, simulation or runtime replay evidence stays visibly unavailable. Audit inputs belong to the opened project. When the package itself is the model, choose an absolute, new or empty output directory outside that package.</Text>
-                        {([
-                            ["modelSource", "Model source path"], ["reportFiles", "Simulation report paths (comma separated)"], ["replayFiles", "Audit replay paths (comma separated)"], ["sourceRevision", "Source revision"], ["candidateRevision", "Candidate revision"], ["templateFile", "Presentation template path (optional)"], ["formats", "Output formats (comma separated; empty means all)"],
-                        ] as const).map(([key, label]) => <TextInput key={key} label={label} value={packFields[key]} onChange={event => changePackField(key, event.currentTarget.value)} mb="xs" />)}
+                        <div className="studio-form-grid">
+                            {([
+                                ["modelSource", "Model source path"], ["reportFiles", "Simulation report paths (comma separated)"], ["replayFiles", "Audit replay paths (comma separated)"], ["sourceRevision", "Source revision"], ["candidateRevision", "Candidate revision"], ["templateFile", "Presentation template path (optional)"], ["formats", "Output formats (comma separated; empty means all)"],
+                            ] as const).map(([key, label]) => <TextInput key={key} className={key === "reportFiles" || key === "replayFiles" ? "studio-form-field-wide" : undefined} label={label} value={packFields[key]} onChange={event => changePackField(key, event.currentTarget.value)} />)}
+                        </div>
                         <Text size="xs">The default output includes JSON, console text, Markdown, HTML and a local PDF. Templates customize presentation and retain every required disclosure. YAML is optional and unimplemented.</Text>
                     </PageSection>
                     <Text size="sm" fw={600} mb={4}>

@@ -1259,12 +1259,12 @@ export function ReelStripGenerationEditor({
                             </Alert>
                         )}
                         {reelPreview !== undefined && reelPreview.type === "literal" && (
-                            <Alert color="green" variant="light" icon={<IconCircleCheck size={16} />} title="Literal strip" mb="sm">
+                            <Alert className="studio-success-alert" color="green" variant="light" icon={<IconCircleCheck size={16} />} title="Literal strip" mb="sm">
                                 Sequence: {reelPreview.strip.join(", ")}
                             </Alert>
                         )}
                         {reelPreview !== undefined && reelPreview.type === "generated" && reelPreview.success && (
-                            <Alert color="green" variant="light" icon={<IconCircleCheck size={16} />} title="Generated successfully" mb="sm">
+                            <Alert className="studio-success-alert" color="green" variant="light" icon={<IconCircleCheck size={16} />} title="Generated successfully" mb="sm">
                                 Satisfied every constraint after {reelPreview.attemptsUsed} attempt(s).
                             </Alert>
                         )}

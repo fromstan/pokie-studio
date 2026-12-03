@@ -154,7 +154,7 @@ export function FreeGamesFieldset({
                     </Text>
                 </Alert>
             ) : (
-                <Alert color="green" variant="light" title={`Capped at ${freeGames.maxFreeGames} free games per feature`} mb="sm">
+                <Alert className="studio-success-alert" color="green" variant="light" title={`Capped at ${freeGames.maxFreeGames} free games per feature`} mb="sm">
                     <Text size="xs">
                         The cap covers the trigger award and every retrigger, so the feature cannot exceed it. Exact total RTP remains finite even when the retrigger factor is 1 or higher.
                     </Text>

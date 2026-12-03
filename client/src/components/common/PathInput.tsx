@@ -134,6 +134,7 @@ export const PathInput = forwardRef<HTMLInputElement, PathInputProps>(({
     defaultValue,
     onFocus,
     onChange,
+    className,
     ...rest
 }: PathInputProps, ref) => {
     const fetchImpl = useStudioApi();
@@ -286,7 +287,7 @@ export const PathInput = forwardRef<HTMLInputElement, PathInputProps>(({
 
     const issue = hint.status === "error" ? describePathIssue(hint.reason, hint.path, kind) : undefined;
     return (
-        <Stack gap={4}>
+        <Stack className={className} gap={4}>
             <Group align="flex-end" gap="xs" wrap="wrap">
                 <TextInput
                     ref={ref}
