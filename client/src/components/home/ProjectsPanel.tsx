@@ -908,7 +908,11 @@ export function ProjectsPanel({
 
                 {importView.status === "error" && <ErrorState message={importView.message} />}
                 {importView.status === "unrecognized" && (
-                    <ErrorState message={`Studio couldn't identify "${importView.path}" as a game it can open. Choose another game folder or game-design file, then try again.`} />
+                    <ErrorState
+                        message={/\.wasm$/i.test(importView.path.trim())
+                            ? `Studio couldn't open "${importView.path}" as a playable WASM game. The artifact may be corrupt or missing its POKIE metadata; rebuild it and try again.`
+                            : `Studio couldn't identify "${importView.path}" as a game it can open. Choose another game folder or game-design file, then try again.`}
+                    />
                 )}
                 {importView.status === "registered" && (
                     <Text size="sm">Added &quot;{importView.name}&quot; to Your projects. Select Open to continue working on it.</Text>
