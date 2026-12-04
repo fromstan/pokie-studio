@@ -1176,6 +1176,7 @@ export function GameModelSections({
                             blueprint={edit.blueprint}
                             mutate={edit.mutate}
                             legend="Game basics"
+                            embedded
                             issues={sectionFieldIssues("basics", edit)}
                         />
                     </fieldset>

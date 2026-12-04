@@ -16,6 +16,7 @@ export function PageSection({
     action,
     hidden,
     variant = "card",
+    showLegend = true,
     children,
 }: {
     id?: string;
@@ -27,6 +28,8 @@ export function PageSection({
      * disclosure: same semantics and legend, but no second frame competing with its parent.
      */
     variant?: "card" | "plain";
+    /** Omit the visible legend when an enclosing section already supplies this heading. */
+    showLegend?: boolean;
     children: ReactNode;
 }) {
     const depth = useContext(PageSectionDepthContext);
@@ -35,10 +38,11 @@ export function PageSection({
     return (
         <Fieldset
             className="studio-section"
+            data-depth={depth}
             data-variant={variant}
             id={id}
             legend={
-                action ? (
+                !showLegend ? undefined : action ? (
                     <Group justify="space-between" wrap="wrap" gap="xs">
                         {heading}
                         {action}

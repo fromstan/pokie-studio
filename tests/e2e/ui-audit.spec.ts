@@ -107,20 +107,20 @@ test("mobile project paths keep their differentiating tail and every control is 
     await expect(row.getByText(/Game design|Playable game|Game export/, {exact: false}).first()).toBeVisible();
     const actions = await row.evaluate((element) => {
         const open = [...element.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Open");
-        const remove = [...element.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Remove");
+        const more = [...element.querySelectorAll("button")].find((button) => button.getAttribute("aria-label")?.startsWith("More actions for"));
         return {
             open: open?.getBoundingClientRect().toJSON() ?? null,
-            remove: remove?.getBoundingClientRect().toJSON() ?? null,
+            more: more?.getBoundingClientRect().toJSON() ?? null,
         };
     });
-    if (actions.open !== null && actions.remove !== null) {
-        const separated = actions.remove.x >= actions.open.x + actions.open.width + 8
-            || actions.remove.y >= actions.open.y + actions.open.height + 8
-            || actions.open.x >= actions.remove.x + actions.remove.width + 8
-            || actions.open.y >= actions.remove.y + actions.remove.height + 8;
+    if (actions.open !== null && actions.more !== null) {
+        const separated = actions.more.x >= actions.open.x + actions.open.width + 8
+            || actions.more.y >= actions.open.y + actions.open.height + 8
+            || actions.open.x >= actions.more.x + actions.more.width + 8
+            || actions.open.y >= actions.more.y + actions.more.height + 8;
         expect(separated).toBe(true);
         expect(actions.open.height).toBeGreaterThanOrEqual(44);
-        expect(actions.remove.height).toBeGreaterThanOrEqual(44);
+        expect(actions.more.height).toBeGreaterThanOrEqual(44);
     }
 });
 
@@ -129,6 +129,18 @@ test("Play announces the round result beside the grid and Simulation names its c
     await createStarterProject(page, "audit-outcome");
     await openProjectTab(page, "Play");
     await page.getByRole("button", {name: "Start playing"}).click();
+    await expect(page.locator(".player-bet-option").first()).toBeVisible({timeout: 60_000});
+    const betStyles = await page.evaluate(() => {
+        const options = [...document.querySelectorAll(".player-bet-option")];
+        const selected = options.find((option) => option.classList.contains("player-bet-option-selected"));
+        const other = options.find((option) => !option.classList.contains("player-bet-option-selected"));
+        return {
+            selectedBackground: selected === undefined ? "" : getComputedStyle(selected).backgroundColor,
+            otherBackground: other === undefined ? "" : getComputedStyle(other).backgroundColor,
+        };
+    });
+    expect(betStyles.selectedBackground).not.toBe("rgb(248, 249, 250)");
+    expect(betStyles.selectedBackground).not.toBe(betStyles.otherBackground);
     await page.getByRole("button", {name: "Spin", exact: true}).click();
     const banner = page.locator("[data-pokie-round-outcome]");
     await expect(banner).toBeVisible({timeout: 60_000});
@@ -360,7 +372,7 @@ test("mobile project surfaces fill the column and use touch-sized targets", asyn
     await expect.poll(() => page.locator(".project-registry-date").first().textContent())
         .toMatch(/\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}/);
     await expect.poll(() => page.locator(".project-registry-selection").first().getAttribute("data-label"))
-        .toBe("Select for removal");
+        .toBe("Select project");
     expect(projects.scrollWidth).toBe(390);
 });
 
@@ -620,4 +632,366 @@ test("mobile chrome and reel tabs stay inside the viewport without hiding a tab"
     });
     expect(board.columns).toBe(3);
     expect(Math.max(...board.widths)).toBeLessThan(500);
+});
+
+test("exact math, paytable headings and replay rows keep their desktop hierarchy", async ({page}) => {
+    test.setTimeout(300_000);
+    await createStarterProject(page, "audit-desktop-hierarchy");
+    await page.getByRole("button", {name: "Save exact outcome table"}).click();
+    await expect(page.getByText("At a glance", {exact: true})).toBeVisible({timeout: 120_000});
+
+    await page.setViewportSize({width: 1024, height: 900});
+    await page.waitForTimeout(300);
+    const exact = await page.evaluate(() => {
+        const key = document.querySelector(".studio-key-numbers");
+        if (key === null) throw new Error("Exact key numbers not found");
+        const copy = key.querySelector(".studio-key-numbers-copy");
+        const actions = key.firstElementChild?.lastElementChild;
+        const groups = [...key.querySelectorAll(".studio-key-number-group")];
+        const badge = [...key.querySelectorAll(".mantine-Badge-root")].find((element) =>
+            element.textContent?.includes("distinct payout outcomes"),
+        );
+        const heading = (text: string) => [...document.querySelectorAll("h2")].find((element) => element.textContent?.trim() === text);
+        const inner = [...document.querySelectorAll("h3")].find((element) => element.textContent?.trim() === "Exact math for this saved design");
+        const close = document.querySelector(".studio-close-project");
+        const main = document.querySelector(".studio-app-main");
+        return {
+            keyWidth: key.getBoundingClientRect().width,
+            copyWidth: copy?.getBoundingClientRect().width ?? 0,
+            copyBottom: copy?.getBoundingClientRect().bottom ?? 0,
+            actionsTop: actions?.getBoundingClientRect().top ?? 0,
+            groupWidths: groups.map((element) => element.getBoundingClientRect().width),
+            statWidths: groups[0] === undefined ? [] : [...groups[0].querySelectorAll(".mantine-SimpleGrid-root > *")].map((element) => element.getBoundingClientRect().width),
+            badgeWhiteSpace: badge === undefined ? "" : getComputedStyle(badge.querySelector(".mantine-Badge-label") ?? badge).whiteSpace,
+            badgeClipped: badge === undefined ? null : badge.scrollWidth > badge.clientWidth,
+            profileFont: heading("Profile targets") === undefined ? "" : getComputedStyle(heading("Profile targets")!).fontSize,
+            profileFamily: heading("Profile targets") === undefined ? "" : getComputedStyle(heading("Profile targets")!).fontFamily,
+            exactFont: heading("Exact math") === undefined ? "" : getComputedStyle(heading("Exact math")!).fontSize,
+            exactFamily: heading("Exact math") === undefined ? "" : getComputedStyle(heading("Exact math")!).fontFamily,
+            innerFont: inner === undefined ? "" : getComputedStyle(inner).fontSize,
+            innerFamily: inner === undefined ? "" : getComputedStyle(inner).fontFamily,
+            closeColor: close === undefined ? "" : getComputedStyle(close).color,
+            canvas: main === undefined ? "" : getComputedStyle(main).backgroundColor,
+        };
+    });
+    expect(exact.keyWidth).toBeGreaterThan(600);
+    expect(exact.copyWidth).toBeGreaterThan(550);
+    expect(exact.actionsTop).toBeGreaterThanOrEqual(exact.copyBottom - 1);
+    expect(Math.min(...exact.statWidths)).toBeGreaterThan(120);
+    expect(exact.badgeWhiteSpace).toBe("normal");
+    expect(exact.badgeClipped).toBe(false);
+    expect(exact.profileFont).toBe("20px");
+    expect(exact.profileFamily).toContain("Georgia");
+    expect(exact.exactFont).toBe("20px");
+    expect(exact.exactFamily).toContain("Georgia");
+    expect(exact.innerFont).toBe("15px");
+    expect(exact.innerFamily).toContain("system-ui");
+    expect(contrastRatio(exact.closeColor, exact.canvas)).toBeGreaterThanOrEqual(4.5);
+
+    await page.getByRole("button", {name: "Run optimization"}).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("button", {name: "Run optimization"})).toBeEnabled({timeout: 60_000});
+    const actionStyles = await page.evaluate(() => {
+        const check = [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Check settings");
+        const run = [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Run optimization");
+        const disclosure = [...document.querySelectorAll("button")].find((button) => /Show target fields/.test(button.textContent ?? ""));
+        return {
+            checkBackground: check === undefined ? "" : getComputedStyle(check).backgroundColor,
+            runBackground: run === undefined ? "" : getComputedStyle(run).backgroundColor,
+            disclosureWidth: disclosure?.getBoundingClientRect().width ?? 0,
+            disclosureChevron: disclosure === undefined ? "" : getComputedStyle(disclosure, "::after").content,
+        };
+    });
+    expect(actionStyles.runBackground).toBe("rgb(139, 50, 20)");
+    expect(actionStyles.checkBackground).not.toBe(actionStyles.runBackground);
+    expect(actionStyles.disclosureWidth).toBeGreaterThan(600);
+    expect(actionStyles.disclosureChevron).not.toBe("none");
+
+    await page.setViewportSize({width: 1440, height: 1000});
+    await openProjectTab(page, "Game design");
+    await expect(page.getByRole("heading", {name: "Paytable", exact: true})).toBeVisible({timeout: 60_000});
+    const paytable = await page.evaluate(() => {
+        const section = [...document.querySelectorAll(".studio-section")].find((element) =>
+            element.querySelector(".studio-section-heading")?.textContent === "Paytable",
+        );
+        if (section === undefined) throw new Error("Paytable section not found");
+        const table = section.querySelector("table");
+        const firstHeader = table?.querySelector("th");
+        return {
+            sectionWidth: section.getBoundingClientRect().width,
+            tableWidth: table?.getBoundingClientRect().width ?? 0,
+            headerWidth: firstHeader?.getBoundingClientRect().width ?? 0,
+            headerHeight: firstHeader?.getBoundingClientRect().height ?? 0,
+            whiteSpace: firstHeader === null || firstHeader === undefined ? "" : getComputedStyle(firstHeader).whiteSpace,
+        };
+    });
+    expect(paytable.sectionWidth).toBeGreaterThan(350);
+    expect(paytable.tableWidth).toBeLessThanOrEqual(paytable.sectionWidth);
+    expect(paytable.headerWidth).toBeGreaterThan(80);
+    expect(paytable.headerHeight).toBeLessThan(40);
+    expect(paytable.whiteSpace).toBe("nowrap");
+
+    await page.locator("#game-model-basics-edit").click();
+    await expect(page.getByLabel("Game id")).toBeVisible({timeout: 30_000});
+    const basics = await page.evaluate(() => {
+        const heading = [...document.querySelectorAll("h2,h3,h4")].find((element) => element.textContent?.trim() === "Game basics");
+        const section = heading?.closest(".studio-section");
+        return {
+            headings: [...document.querySelectorAll("h2,h3,h4")].filter((element) => element.textContent?.trim() === "Game basics").length,
+            nestedCards: section?.querySelectorAll(".studio-section[data-variant=\"card\"]").length ?? 0,
+        };
+    });
+    expect(basics.headings).toBe(1);
+    expect(basics.nestedCards).toBe(0);
+    await page.locator("#game-model-basics-cancel").click();
+
+    await openProjectTab(page, "Play");
+    await page.getByRole("button", {name: "Start playing"}).click();
+    await page.getByRole("button", {name: "Spin", exact: true}).click();
+    await expect(page.getByText(/This paid round is complete/).first()).toBeVisible({timeout: 60_000});
+    await openProjectTab(page, "Replay");
+    await page.locator(".studio-replay-source .mantine-SegmentedControl-label").filter({hasText: "Played rounds"}).click();
+    const row = page.locator(".studio-replay-row").first();
+    await expect(row).toBeVisible({timeout: 60_000});
+    const replay = await page.evaluate(() => {
+        const content = document.querySelector(".studio-page");
+        const row = document.querySelector(".studio-replay-row");
+        const filter = document.querySelector('[aria-label="Filter by session"]');
+        const refresh = [...document.querySelectorAll("button")].find((element) => element.textContent?.trim() === "Refresh played rounds");
+        return {
+            contentWidth: content?.getBoundingClientRect().width ?? 0,
+            rowWidth: row?.getBoundingClientRect().width ?? 0,
+            filter: filter?.getBoundingClientRect().toJSON() ?? null,
+            refresh: refresh?.getBoundingClientRect().toJSON() ?? null,
+        };
+    });
+    expect(replay.rowWidth).toBeGreaterThan(replay.contentWidth * 0.95);
+    expect(replay.filter).not.toBeNull();
+    expect(replay.refresh).not.toBeNull();
+    expect(Math.abs(replay.filter!.y - replay.refresh!.y)).toBeLessThan(10);
+    expect(replay.refresh!.x).toBeGreaterThan(replay.filter!.x + replay.filter!.width);
+});
+
+test("the mobile editor, projects and docs keep one compact hierarchy", async ({page}) => {
+    test.setTimeout(300_000);
+    await page.setViewportSize({width: 390, height: 844});
+    await createStarterProject(page, "audit-mobile-hierarchy");
+    await openProjectTab(page, "Game design");
+    await page.getByRole("button", {name: "Edit full design", exact: true}).click();
+    await page.getByRole("button", {name: /Save to source file/}).waitFor({timeout: 60_000});
+
+    const savePanel = await page.evaluate(() => {
+        const bar = document.querySelector("[data-pokie-primary-action-bar]");
+        const tabs = document.querySelector(".mantine-Tabs-list");
+        const source = document.querySelector("[data-pokie-source-file]");
+        const more = document.querySelector(".studio-save-more");
+        const secondary = document.querySelector(".studio-save-secondary-actions");
+        return {
+            height: bar?.getBoundingClientRect().height ?? 0,
+            sourceOpen: source?.hasAttribute("open") ?? false,
+            moreDisplay: more === null ? "" : getComputedStyle(more).display,
+            secondaryDisplay: secondary === null ? "" : getComputedStyle(secondary).display,
+            tabsTop: tabs?.getBoundingClientRect().top ?? 0,
+        };
+    });
+    expect(savePanel.height).toBeLessThan(200);
+    expect(savePanel.sourceOpen).toBe(false);
+    expect(savePanel.moreDisplay).not.toBe("none");
+    expect(savePanel.secondaryDisplay).toBe("none");
+    await page.locator(".studio-save-more").click();
+    await expect(page.getByRole("menuitem", {name: "Undo edit", exact: true})).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.evaluate(() => window.scrollTo(0, 700));
+    await page.waitForTimeout(250);
+    const scrolled = await page.evaluate(() => {
+        const bar = document.querySelector("[data-pokie-primary-action-bar]");
+        const tabs = document.querySelector(".mantine-Tabs-list");
+        return {barBottom: bar?.getBoundingClientRect().bottom ?? 0, tabsTop: tabs?.getBoundingClientRect().top ?? 0};
+    });
+    expect(scrolled.barBottom).toBeLessThan(260);
+    expect(scrolled.tabsTop).toBeGreaterThan(scrolled.barBottom);
+
+    await page.getByRole("tab", {name: /Paytable/}).click();
+    const editorPaytable = await page.evaluate(() => {
+        const section = [...document.querySelectorAll(".studio-section")].find((element) =>
+            element.querySelector(".studio-section-heading")?.textContent === "Paytable",
+        );
+        const table = section?.querySelector(".studio-paytable-editor-table");
+        const firstRow = table?.querySelector("tbody tr");
+        const firstCell = firstRow?.querySelector("td");
+        const sectionRect = section?.getBoundingClientRect();
+        const tableRect = table?.getBoundingClientRect();
+        return {
+            headerDisplay: table?.querySelector("thead") === null || table?.querySelector("thead") === undefined ? "" : getComputedStyle(table.querySelector("thead")!).display,
+            rowDisplay: firstRow === undefined || firstRow === null ? "" : getComputedStyle(firstRow).display,
+            label: firstCell?.getAttribute("data-label") ?? "",
+            labelText: firstCell === undefined || firstCell === null ? "" : getComputedStyle(firstCell, "::before").content,
+            fits: sectionRect === undefined || tableRect === undefined ? false : tableRect.right <= sectionRect.right + 1,
+        };
+    });
+    expect(editorPaytable.headerDisplay).toBe("none");
+    expect(editorPaytable.rowDisplay).toBe("block");
+    expect(editorPaytable.label).toBe("Symbol");
+    expect(editorPaytable.labelText).toContain("Symbol");
+    expect(editorPaytable.fits).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+    await page.getByRole("tab", {name: /Mechanics/}).click();
+    await page.waitForTimeout(300);
+    const mechanics = await page.evaluate(() =>
+        [...document.querySelectorAll(".studio-page button")]
+            .filter((element) => element.getBoundingClientRect().height > 0 && /^Add /.test(element.textContent?.trim() ?? ""))
+            .map((element) => ({
+                text: element.textContent?.trim(),
+                variant: element.getAttribute("data-variant"),
+                background: getComputedStyle(element).backgroundColor,
+            })),
+    );
+    expect(mechanics.length).toBeGreaterThanOrEqual(7);
+    expect(mechanics.every((button) => button.variant === "default")).toBe(true);
+    expect(mechanics.every((button) => button.background !== "rgb(139, 50, 20)")).toBe(true);
+
+    await page.goto("/#/home/projects");
+    await expect(page.getByRole("heading", {name: "Projects", exact: true})).toBeVisible({timeout: 60_000});
+    const firstProject = page.locator(".project-registry-entry").first();
+    await expect(firstProject).toBeVisible({timeout: 60_000});
+    await firstProject.getByRole("button", {name: "Open", exact: true}).click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
+    await openProjectTab(page, "Build/Export");
+    const parCard = page.locator(".studio-output-choice", {hasText: "PAR sheet (.xlsx)"}).first();
+    await expect(parCard).toBeVisible({timeout: 60_000});
+    const outputHeader = await parCard.evaluate((element) => {
+        const group = element.firstElementChild;
+        const title = [...element.querySelectorAll("*")].find((candidate) =>
+            candidate.children.length === 0 && candidate.textContent?.trim() === "PAR sheet (.xlsx)",
+        );
+        const button = group?.querySelector("button");
+        return {
+            groupHeight: group?.getBoundingClientRect().height ?? 0,
+            titleHeight: title?.getBoundingClientRect().height ?? 0,
+            titleBottom: title?.getBoundingClientRect().bottom ?? 0,
+            buttonTop: button?.getBoundingClientRect().top ?? 0,
+            buttonLeft: button?.getBoundingClientRect().left ?? 0,
+            titleLeft: title?.getBoundingClientRect().left ?? 0,
+        };
+    });
+    expect(outputHeader.groupHeight).toBeLessThan(90);
+    expect(outputHeader.titleHeight).toBeLessThan(30);
+    expect(outputHeader.buttonTop).toBeLessThan(outputHeader.titleBottom);
+    expect(outputHeader.buttonLeft).toBeGreaterThan(outputHeader.titleLeft);
+
+    const projectBreadcrumbs = await page.evaluate(() => {
+        const breadcrumbs = document.querySelector(".studio-app-breadcrumbs");
+        return {
+            text: breadcrumbs?.textContent ?? "",
+            separators: breadcrumbs === null
+                ? 0
+                : [...breadcrumbs.querySelectorAll(".mantine-Breadcrumbs-separator")].filter((element) => getComputedStyle(element).display !== "none").length,
+        };
+    });
+    expect(projectBreadcrumbs.text.trim().startsWith("/")).toBe(false);
+    expect(projectBreadcrumbs.separators).toBe(1);
+
+    await page.goto("/#/home/projects");
+    await expect(page.getByRole("heading", {name: "Projects", exact: true})).toBeVisible({timeout: 60_000});
+    const projectCard = page.locator(".project-registry-entry").first();
+    await expect(projectCard).toBeVisible({timeout: 60_000});
+    await expect(projectCard.locator(".project-registry-selection")).toHaveAttribute("data-label", "Select project");
+    const card = await projectCard.evaluate((element) => {
+        const project = element.querySelector('td[data-label="Project"]');
+        const selection = element.querySelector(".project-registry-selection");
+        const open = [...element.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Open");
+        const more = [...element.querySelectorAll("button")].find((button) => button.getAttribute("aria-label")?.startsWith("More actions for"));
+        return {
+            projectTop: project?.getBoundingClientRect().top ?? 0,
+            selectionTop: selection?.getBoundingClientRect().top ?? 0,
+            selectionPosition: selection === null ? "" : getComputedStyle(selection).position,
+            openBackground: open === undefined ? "" : getComputedStyle(open).backgroundColor,
+            moreVisible: more !== undefined && more.getBoundingClientRect().height > 0,
+        };
+    });
+    expect(card.projectTop).toBeLessThanOrEqual(card.selectionTop + 2);
+    expect(card.selectionPosition).toBe("absolute");
+    expect(card.openBackground).toBe("rgb(139, 50, 20)");
+    expect(card.moreVisible).toBe(true);
+    await projectCard.getByRole("button", {name: /More actions for/}).click();
+    await expect(page.getByRole("menuitem", {name: "Remove", exact: true})).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.goto("/#/docs/README");
+    await expect(page.getByRole("heading", {name: "POKIE documentation"})).toBeVisible({timeout: 60_000});
+    const toggle = page.getByRole("button", {name: "Toggle navigation"});
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await page.getByRole("navigation", {name: "Documentation sections"}).getByRole("link", {name: "Glossary"}).click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect.poll(() => page.url()).toContain("#/docs/glossary");
+    const docsCrumbs = await page.evaluate(() => {
+        const breadcrumbs = document.querySelector(".studio-app-breadcrumbs");
+        return {
+            text: breadcrumbs?.textContent ?? "",
+            separators: breadcrumbs === null
+                ? 0
+                : [...breadcrumbs.querySelectorAll(".mantine-Breadcrumbs-separator")].filter((element) => getComputedStyle(element).display !== "none").length,
+        };
+    });
+    expect(docsCrumbs.text.trim().startsWith("/")).toBe(false);
+    expect(docsCrumbs.separators).toBe(0);
+
+    await page.goto("/#/docs/README");
+    await expect(page.getByRole("heading", {name: "POKIE documentation"})).toBeVisible({timeout: 60_000});
+    await expect(page.locator(".docs-content table").first()).toBeVisible({timeout: 60_000});
+    const docsTable = await page.evaluate(() => {
+        const table = document.querySelector(".docs-content table");
+        const rows = table === null ? [] : [...table.querySelectorAll("tbody tr")];
+        const code = table?.querySelector("td code");
+        return {
+            codeFont: code === undefined || code === null ? "" : getComputedStyle(code).fontFamily,
+            borderWidth: rows[0] === undefined ? "" : getComputedStyle(rows[0].querySelector("td")!).borderBottomWidth,
+            evenBackground: rows[1] === undefined ? "" : getComputedStyle(rows[1]).backgroundColor,
+            oddBackground: rows[0] === undefined ? "" : getComputedStyle(rows[0]).backgroundColor,
+        };
+    });
+    expect(docsTable.codeFont).toContain("monospace");
+    expect(docsTable.borderWidth).not.toBe("0px");
+    expect(docsTable.evenBackground).not.toBe(docsTable.oddBackground);
+});
+
+test("Simulation KPI values share a baseline and the starter game window has cells", async ({page}) => {
+    test.setTimeout(300_000);
+    await createStarterProject(page, "audit-kpi-window");
+    await openProjectTab(page, "Simulation");
+    await page.getByLabel("Spins (paid + free)").fill("100000");
+    await page.getByLabel("Spins (paid + free)").blur();
+    await page.getByRole("button", {name: "Run Simulation"}).click();
+    await expect(page.locator(".studio-simulation-primary-metrics").first()).toBeVisible({timeout: 180_000});
+    const metrics = await page.evaluate(() => {
+        const table = document.querySelector(".studio-simulation-primary-metrics");
+        const rows = table === null ? [] : [...table.querySelectorAll("tbody > tr")];
+        return rows.map((row) => {
+            const header = row.querySelector("th");
+            const value = row.querySelector("td");
+            return {
+                label: header?.textContent?.trim() ?? "",
+                headerHeight: header?.getBoundingClientRect().height ?? 0,
+                valueTop: value?.getBoundingClientRect().top ?? 0,
+            };
+        });
+    });
+    expect(metrics).toHaveLength(4);
+    expect(Math.max(...metrics.map((metric) => metric.headerHeight)) - Math.min(...metrics.map((metric) => metric.headerHeight))).toBeLessThan(1);
+    expect(Math.max(...metrics.map((metric) => metric.valueTop)) - Math.min(...metrics.map((metric) => metric.valueTop))).toBeLessThan(1);
+
+    await openProjectTab(page, "Game design");
+    await expect(page.getByRole("heading", {name: "Reels", exact: true})).toBeVisible({timeout: 60_000});
+    await page.getByRole("tab", {name: "Game window"}).click();
+    await expect(page.getByText(/5 reel column\(s\) × 3 row\(s\)/)).toBeVisible();
+    const windowTable = await page.evaluate(() => {
+        const table = document.querySelector('table[aria-label="Inspected game window"]');
+        const rows = table === null ? [] : [...table.querySelectorAll("tbody tr")];
+        return rows.map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent?.trim() ?? ""));
+    });
+    expect(windowTable).toHaveLength(3);
+    expect(windowTable.every((row) => row.length === 5)).toBe(true);
+    expect(windowTable.flat().every((cell) => cell.length > 0 && cell !== "—")).toBe(true);
 });

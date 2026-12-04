@@ -33,7 +33,7 @@ export function AdvancedDisclosure({
     const [opened, {toggle}] = useDisclosure(defaultOpened);
     const contentId = useId();
     return (
-        <div className={className}>
+        <div className={className === undefined ? "studio-disclosure" : `studio-disclosure ${className}`}>
             <Text size="sm" mt="sm">
                 <Anchor component="button" type="button" aria-expanded={opened} aria-controls={contentId} onClick={toggle}>
                     {opened ? "Hide" : "Show"} {label}{detail ? ` (${detail})` : ""}

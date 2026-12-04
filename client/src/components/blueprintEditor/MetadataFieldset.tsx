@@ -41,6 +41,7 @@ export function MetadataFieldset({
     issues = [],
     gameIdConflict,
     onGameIdChanged,
+    embedded = false,
 }: {
     blueprint: Record<string, unknown>;
     mutate: BlueprintMutate;
@@ -48,6 +49,8 @@ export function MetadataFieldset({
     issues?: ValidationIssue[];
     gameIdConflict?: {suggestedGameId?: string; onUseSuggested?: () => void};
     onGameIdChanged?: () => void;
+    /** The enclosing section already owns the heading and card frame. */
+    embedded?: boolean;
 }) {
     const info = toRecordCopy(blueprint.info);
     const gameIdRef = useRef<HTMLInputElement>(null);
@@ -94,7 +97,7 @@ export function MetadataFieldset({
     };
 
     return (
-        <PageSection legend={legend}>
+        <PageSection legend={legend} variant={embedded ? "plain" : "card"} showLegend={!embedded}>
             <Text size="sm" c="dimmed" mb="sm">
                 Required: Game id, Game name, and Version. Description and Author are optional.
             </Text>

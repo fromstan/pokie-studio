@@ -8,6 +8,7 @@ import {useProjectJobs} from "../../hooks/useProjectJobs";
 import {useOpenProject} from "../../hooks/useOpenProject";
 import {useDoubleSubmitGuard} from "../../hooks/useDoubleSubmitGuard";
 import {PROJECT_CONTEXT_CHANGED_EVENT} from "../../domain/projectContextEvents";
+import {shortPathTail} from "../../domain/shortPath";
 import {JobCard} from "../common/JobCard";
 import {JobObservationNotice} from "../common/JobObservationNotice";
 
@@ -102,10 +103,10 @@ function CurrentProjectJobs({projectRoot, onRefreshContext}: {projectRoot: strin
     return (
         <Paper withBorder p="sm" mt="lg" radius="md" component="section" aria-label="Current project operations" className="studio-project-operations">
             <Group justify="space-between" align="center" wrap="wrap" gap="xs">
-                <div>
+                <div className="studio-project-operations-summary">
                     <Text fw={600}>Project operations</Text>
                     <Text size="sm" c="dimmed">Your project stays open while you visit Home. Server-owned work continues here.</Text>
-                    <Text className="studio-technical-text" size="xs">{projectRoot}</Text>
+                    <Text className="studio-path-tail" size="xs" title={projectRoot}>{shortPathTail(projectRoot)}</Text>
                 </div>
                 <Button variant="default" size="sm" onClick={() => navigate(`/project/${encodeURIComponent(projectRoot)}/overview`)}>Return to project</Button>
             </Group>

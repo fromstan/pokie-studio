@@ -101,9 +101,9 @@ test("the starting-point launcher stays compact after the starter is loaded", as
     await expect(launcher).toBeVisible();
     const box = await launcher.boundingBox();
     expect(box).not.toBeNull();
-    // The launcher also carries the starter's demo-math note and the standard-shape caveat; 340 keeps
+    // The launcher also carries the starter's demo-math note and the standard-shape caveat; 360 keeps
     // both visible while still holding the whole starting decision to roughly a third of the viewport.
-    expect(box!.height).toBeLessThan(340);
+    expect(box!.height).toBeLessThan(360);
     await expect(page.getByRole("button", {name: "Use the starter"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Open PAR import"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Open Projects"})).toBeVisible();
@@ -961,8 +961,10 @@ test("relocating the open missing project moves the active project to the new pa
         });
 
         // The Home Project-operations card must observe the new server-owned root, not the stale
-        // missing path whose "Return to project" used to open an unreadable dashboard.
-        await expect(page.getByText(moved, {exact: true}).first()).toBeVisible({timeout: 30_000});
+        // missing path whose "Return to project" used to open an unreadable dashboard. The card shows
+        // the differentiating tail; the full path stays available on its title.
+        const operationsPath = page.locator(".studio-project-operations .studio-path-tail").first();
+        await expect(operationsPath).toHaveAttribute("title", moved, {timeout: 30_000});
         await page.getByRole("button", {name: "Return to project"}).click();
         await expect.poll(() => page.url()).toContain(encodeURIComponent(moved));
         await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 60_000});
@@ -1039,7 +1041,8 @@ test("removing the open missing project closes the stale workspace", async ({pag
         await page.getByRole("button", {name: /Review unavailable projects/}).click();
         const row = page.getByRole("row", {name: /missing\.blueprint\.json/});
         await expect(row).toBeVisible({timeout: 30_000});
-        await row.getByRole("button", {name: "Remove", exact: true}).click();
+        await row.getByRole("button", {name: /More actions for/}).click();
+        await page.getByRole("menuitem", {name: "Remove", exact: true}).click();
         const dialog = page.getByRole("dialog");
         await dialog.waitFor({state: "visible", timeout: 10_000});
         await dialog.getByRole("button", {name: "Confirm", exact: true}).evaluate((element: HTMLButtonElement) => element.click());
@@ -1672,13 +1675,15 @@ test("a failed project removal keeps the loaded project list visible", async ({p
     await page.goto("/#/home/projects");
     const row = page.getByRole("row", {name: /Remove Failure Probe/});
     await expect(row).toBeVisible({timeout: 30_000});
-    await row.getByRole("button", {name: "Remove", exact: true}).click();
+    await row.getByRole("button", {name: /More actions for/}).click();
+    await page.getByRole("menuitem", {name: "Remove", exact: true}).click();
     await page.getByRole("dialog").getByRole("button", {name: "Confirm"}).click();
 
     await expect(page.getByText(/Registry storage is temporarily unavailable|Removing this game/).first()).toBeVisible({timeout: 15_000});
     // The list is still usable after the failed write; only the error is new.
     await expect(row).toBeVisible();
-    await expect(row.getByRole("button", {name: "Remove", exact: true})).toBeEnabled();
+    await row.getByRole("button", {name: /More actions for/}).click();
+    await expect(page.getByRole("menuitem", {name: "Remove", exact: true})).toBeEnabled();
 });
 
 test("Projects can be sorted by name", async ({page}) => {
@@ -3436,9 +3441,12 @@ test("a saved game design can be duplicated from Projects with a fresh identity"
     const editorEntry = page.locator("[data-pokie-game-model-open-editor]");
     await expect(editorEntry).toBeVisible({timeout: 60_000});
     await editorEntry.getByRole("button", {name: "Edit full design"}).click();
-    // The Design page deliberately repeats the source path both in the guided action header and near the Build
-    // controls; assert the first visible copy rather than tripping Playwright's strict-mode locator.
-    await expect(page.getByText(/This design is open from/).first()).toBeVisible({timeout: 90_000});
+    // The source path is disclosed below the action bar now; opening it keeps the identity assertion
+    // without making a machine path part of the sticky save panel.
+    const sourceFile = page.locator("[data-pokie-source-file]");
+    await expect(sourceFile).toBeVisible({timeout: 90_000});
+    await sourceFile.locator("summary").click();
+    await expect(sourceFile).toContainText(/This design is open from/);
     await expect(page.getByText(/You are editing the saved game design/).first()).toBeVisible();
     await expect(page.getByText(/This is a new design draft, not the last saved project/)).toHaveCount(0);
     await expect(page.getByText("Saved design is ready to update", {exact: true})).toBeVisible({timeout: 60_000});

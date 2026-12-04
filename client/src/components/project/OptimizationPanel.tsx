@@ -1788,7 +1788,6 @@ export function OptimizationPanel({
                                 Check settings
                             </Button>
                             <Button
-                                variant="default"
                                 disabled={busy || active || discoveryUnresolved || parsed.error !== undefined || request === undefined || request.policy.tunables.length === 0 || (support !== undefined && !support.supported) || (requiresLargeSearchAcknowledgement && !largeSearchAcknowledged)}
                                 aria-describedby={runDisabledReason ? runExplanationId : undefined}
                                 onClick={() => {

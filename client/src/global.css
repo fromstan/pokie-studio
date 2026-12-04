@@ -75,7 +75,7 @@ body,
 }
 
 .studio-intro {
-    max-width: 75ch;
+    max-width: 70ch;
     padding-block: var(--mantine-spacing-xs);
 }
 
@@ -84,7 +84,13 @@ body,
 .studio-page .mantine-Alert-message,
 .studio-page .studio-section > .mantine-Text-root,
 .studio-page .mantine-Text-root {
-    max-width: 78ch;
+    max-width: 70ch;
+}
+
+/* A recorded-round row is a full-width card, not a paragraph. It uses Text's
+   anchor primitive for keyboard handling, so exempt it from the prose measure. */
+.studio-page .studio-replay-row.mantine-Text-root {
+    max-width: none;
 }
 
 .docs-page {
@@ -92,7 +98,7 @@ body,
 }
 
 .docs-content {
-    max-width: 75ch;
+    max-width: 70ch;
     /* The guides use long unbroken type names inside prose and table cells. Let them wrap on a
        phone instead of widening the whole page; fenced code blocks still scroll in their own <pre>. */
     overflow-wrap: anywhere;
@@ -129,10 +135,25 @@ body,
 
 .docs-content th,
 .docs-content td {
-    border-bottom: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-bottom: 1px solid light-dark(#c7cec9, var(--mantine-color-dark-4));
     padding: 6px 8px;
     text-align: left;
     vertical-align: top;
+}
+
+.docs-content tbody tr:nth-child(even) {
+    background: light-dark(#f3f1e8, var(--mantine-color-dark-7));
+}
+
+.docs-content :is(th, td) code {
+    white-space: nowrap;
+    font-size: 0.92em;
+}
+
+@media (max-width: 48em) {
+    .docs-content :is(th, td) code {
+        white-space: normal;
+    }
 }
 
 .docs-content pre {
@@ -160,6 +181,22 @@ body,
     font-weight: 600;
     letter-spacing: -0.01em;
     padding-inline: var(--mantine-spacing-xs);
+}
+
+/* One heading hierarchy across every workspace: a top-level section is a
+   Georgia section title; a card or grouping inside it is a smaller sans
+   heading. PageSection carries its nesting depth so this does not depend on
+   each page remembering the right Title size. */
+.studio-page .studio-section[data-depth="0"] .mantine-Fieldset-legend {
+    font-family: var(--mantine-font-family-headings);
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.studio-page .studio-section:not([data-depth="0"]) .mantine-Fieldset-legend {
+    font-family: var(--mantine-font-family);
+    font-size: var(--mantine-font-size-md);
+    font-weight: 600;
 }
 
 /* The legend owns the outline heading; it must look exactly like the legend text it replaced. */
@@ -241,6 +278,20 @@ body,
     padding: var(--mantine-spacing-sm);
     background: light-dark(#f7f5ee, var(--mantine-color-dark-8));
     border-radius: var(--mantine-radius-md);
+}
+
+/* Keep the output's name and Configure action on one row at phone width; the
+   badges and status wrap underneath instead of pushing the action below them. */
+.studio-output-choice > .mantine-Group-root:first-child {
+    align-items: flex-start;
+}
+
+.studio-output-choice > .mantine-Group-root:first-child > .mantine-Button-root {
+    flex: none;
+}
+
+.studio-output-choice > .mantine-Group-root:first-child > .mantine-Group-root {
+    min-width: 0;
 }
 
 .studio-output-status {
@@ -497,11 +548,33 @@ body,
     }
 
     .project-registry-entry {
+        position: relative;
         box-sizing: border-box;
         margin-block: var(--mantine-spacing-sm);
         padding: var(--mantine-spacing-sm);
         border: 1px solid var(--mantine-color-default-border);
         border-radius: var(--mantine-radius-sm);
+    }
+
+    /* The destructive bulk-selection control belongs in the card corner, not
+       as the first labelled row above the project name. */
+    .project-registry-entry > .project-registry-selection {
+        position: absolute;
+        top: var(--mantine-spacing-xs);
+        right: var(--mantine-spacing-xs);
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        width: auto;
+        padding: 0;
+    }
+
+    .project-registry-entry > .project-registry-selection::before {
+        display: none;
+    }
+
+    .project-registry-entry > td[data-label="Project"] {
+        padding-inline-end: 3.25rem;
     }
 
     .project-registry-entry > td {
@@ -811,6 +884,9 @@ body,
 }
 
 .studio-simulation-metrics > tbody > tr > th {
+    display: flex;
+    align-items: flex-start;
+    min-height: calc(2 * 1.55em);
     font-size: var(--mantine-font-size-sm);
     font-weight: 500;
 }
@@ -967,6 +1043,51 @@ body,
     margin-bottom: 0;
 }
 
+/* Desktop keeps the flat set of save/edit actions. Phones get one primary
+   Save plus a menu; the source path moves into a disclosure instead of
+   occupying half the sticky panel. */
+.studio-save-more {
+    display: none;
+}
+
+.studio-source-file {
+    margin-top: var(--mantine-spacing-xs);
+}
+
+.studio-source-file > summary {
+    cursor: pointer;
+    font-size: var(--mantine-font-size-xs);
+    color: var(--mantine-color-dimmed);
+}
+
+@media (max-width: 48em) {
+    .studio-create-action-bar .studio-save-actions {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+        column-gap: var(--mantine-spacing-sm);
+        row-gap: var(--mantine-spacing-xs);
+    }
+
+    .studio-create-action-bar .studio-save-secondary-actions {
+        display: none;
+    }
+
+    .studio-save-more {
+        display: inline-flex;
+        width: 44px;
+        min-width: 44px;
+        padding-inline: 0;
+        font-size: var(--mantine-font-size-lg);
+    }
+
+    .studio-source-file > summary {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+    }
+}
+
 @media (max-width: 36em) {
     .studio-create-action-bar {
         top: calc(60px + var(--mantine-spacing-xs));
@@ -985,24 +1106,62 @@ body,
     font-variant-numeric: tabular-nums;
 }
 
+/* The action group is 400px wide on its own. Let the copy keep a real measure
+   and wrap the actions underneath instead of squeezing the RTP card at 1024px. */
+.studio-key-numbers > .mantine-Group-root {
+    align-items: flex-start;
+}
+
+.studio-key-numbers-copy {
+    flex: 1 1 28rem;
+    min-width: 0;
+}
+
+.studio-key-numbers .mantine-Badge-root {
+    height: auto;
+    max-width: 100%;
+    padding-block: 2px;
+}
+
+.studio-key-numbers .mantine-Badge-label {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+}
+
 /* At-a-glance metrics are a tinted group inside the section, not another bordered card nested in
    two more frames. */
 .studio-key-number-group {
     min-width: 0;
+    container-type: inline-size;
     padding: var(--mantine-spacing-sm);
     border-radius: var(--mantine-radius-sm);
     background: light-dark(#f7f5ee, #202f38);
 }
 
-/* Exact math's supporting disclosures read as one quiet list of full-width rows instead of six
-   ragged inline links floating in the right half of the card. */
-.studio-page .studio-exact-disclosure > .mantine-Text-root {
+/* Three KPI columns need about 130px each to keep their labels intact.
+   Follow the group's own width, not the viewport's. */
+@container (max-width: 28rem) {
+    .studio-key-number-group .mantine-SimpleGrid-root {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 17rem) {
+    .studio-key-number-group .mantine-SimpleGrid-root {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Exact math and advanced disclosures read as one quiet list of full-width rows
+   with the same chevron, instead of a mix of links and 32px buttons. */
+.studio-page .studio-disclosure > .mantine-Text-root {
     max-width: none;
     width: 100%;
     margin: 0;
 }
 
-.studio-exact-disclosure > .mantine-Text-root > .mantine-Anchor-root {
+.studio-disclosure > .mantine-Text-root > .mantine-Anchor-root {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1014,7 +1173,7 @@ body,
     text-decoration: none;
 }
 
-.studio-exact-disclosure > .mantine-Text-root > .mantine-Anchor-root::after {
+.studio-disclosure > .mantine-Text-root > .mantine-Anchor-root::after {
     content: "";
     width: 7px;
     height: 7px;
@@ -1025,7 +1184,7 @@ body,
     transition: transform 120ms ease;
 }
 
-.studio-exact-disclosure > .mantine-Text-root > .mantine-Anchor-root[aria-expanded="true"]::after {
+.studio-disclosure > .mantine-Text-root > .mantine-Anchor-root[aria-expanded="true"]::after {
     transform: rotate(45deg);
 }
 
@@ -1045,6 +1204,13 @@ body,
 
 .studio-close-project .mantine-Button-label {
     font-weight: 500;
+}
+
+/* Subtle red text on the cream canvas was 4.14:1. Keep the destructive hue but
+   darken it enough for ordinary text contrast in light mode. */
+.studio-close-project:not(:disabled):not([data-disabled]) {
+    --button-color: light-dark(#b42318, var(--mantine-color-red-4)) !important;
+    color: light-dark(#b42318, var(--mantine-color-red-4));
 }
 
 /* The light-mode success/danger text tokens are chosen for filled surfaces, not for the cream
@@ -1164,6 +1330,13 @@ body,
     appearance: textfield;
 }
 
+/* Desktop payout headers are short labels, never words split down the middle. */
+.studio-paytable-table th {
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
 /* Breadcrumbs keep their context on phones, but the repeated wordmark is noise.
    The mark plus the last crumbs fit on one line without clipping the page identity. */
 @media (max-width: 48em) {
@@ -1204,8 +1377,8 @@ body,
         max-width: 100%;
     }
 
-    /* The Paytable is a three-column reference table. Let the header wrap inside
-       the available width instead of clipping the last column. */
+    /* The Paytable is a three-column reference table. Let the header wrap between
+       words inside the available width instead of clipping the last column. */
     .studio-paytable-table {
         table-layout: fixed;
         width: 100%;
@@ -1215,6 +1388,62 @@ body,
         padding-inline: 6px;
         overflow-wrap: anywhere;
     }
+
+    .studio-paytable-table th {
+        white-space: normal;
+    }
+
+    /* The editor's four-column payout table becomes one card per payout. A
+       horizontally clipped table hid the actions and cut headings at the
+       viewport edge. */
+    .studio-paytable-editor-table,
+    .studio-paytable-editor-table tbody,
+    .studio-paytable-editor-table tr,
+    .studio-paytable-editor-table td {
+        display: block;
+        width: 100%;
+    }
+
+    .studio-paytable-editor-table {
+        table-layout: auto;
+    }
+
+    .studio-paytable-editor-table thead {
+        display: none;
+    }
+
+    .studio-paytable-editor-table tr {
+        margin-bottom: var(--mantine-spacing-sm);
+        padding: var(--mantine-spacing-sm);
+        border: 1px solid var(--mantine-color-default-border);
+        border-radius: var(--mantine-radius-md);
+        background: light-dark(var(--mantine-color-white), var(--mantine-color-dark-6));
+    }
+
+    .studio-paytable-editor-table td {
+        display: grid;
+        grid-template-columns: minmax(6rem, 38%) minmax(0, 1fr);
+        gap: var(--mantine-spacing-xs);
+        align-items: center;
+        padding: 4px 0;
+        border: 0;
+    }
+
+    .studio-paytable-editor-table td::before {
+        content: attr(data-label);
+        color: var(--mantine-color-dimmed);
+        font-size: var(--mantine-font-size-sm);
+        font-weight: 600;
+    }
+
+    .studio-paytable-editor-table td[data-label="Actions"] {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: end;
+    }
+
+    .studio-paytable-editor-table td[data-label="Actions"]::before {
+        display: none;
+    }
 }
 
 /* The project registry is a comparison table on wide screens. Keep dates and the
@@ -1222,6 +1451,14 @@ body,
 .project-registry-date {
     white-space: nowrap;
     font-size: var(--mantine-font-size-xs);
+}
+
+/* The retained Home project card shows a long source path next to its action.
+   Keep that flex item shrinkable so a nowrap path tail cannot widen the page. */
+.studio-project-operations-summary {
+    flex: 1 1 16rem;
+    min-width: 0;
+    max-width: 100%;
 }
 
 @media (min-width: 75.01em) {
@@ -1251,13 +1488,14 @@ body,
 }
 
 /* Several report subsections are semantic h3 elements rendered through Text for
-   compactness. Give that level a real heading voice instead of matching body copy. */
+   compactness. They are card headings, so use the sans card voice rather than a
+   second Georgia display size below the section title. */
 .studio-page h3.mantine-Text-root {
     margin: 0 0 var(--mantine-spacing-xs);
-    font-family: var(--mantine-font-family-headings);
-    font-size: var(--mantine-font-size-lg);
+    font-family: var(--mantine-font-family);
+    font-size: var(--mantine-font-size-md);
     font-weight: 600;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
 }
 
 /* Disclosure links and toolbar-style buttons are interactive controls, not body copy. */
@@ -1315,6 +1553,12 @@ body,
     }
 
     .studio-app-breadcrumbs > .mantine-Breadcrumbs-separator:first-of-type {
+        display: none;
+    }
+
+    /* The hidden registry crumb must take its separator with it; otherwise the
+       phone header shows an orphan slash before the project name. */
+    .studio-app-breadcrumbs [data-breadcrumb-index="0"] + .mantine-Breadcrumbs-separator {
         display: none;
     }
 }
@@ -1455,8 +1699,8 @@ html[data-mantine-color-scheme="dark"] .studio-page .mantine-Anchor-root {
     color: #f0bfa4;
 }
 
-html[data-mantine-color-scheme="dark"] .studio-page .studio-exact-disclosure > .mantine-Text-root > .mantine-Anchor-root,
-html[data-mantine-color-scheme="dark"] .studio-page .studio-exact-disclosure.mantine-Text-root > .mantine-Anchor-root {
+html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure > .mantine-Text-root > .mantine-Anchor-root,
+html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-Text-root > .mantine-Anchor-root {
     color: var(--mantine-color-text);
 }
 
@@ -1523,6 +1767,21 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-exact-disclosure.man
 .studio-page .studio-bet-option {
     min-width: 44px;
     min-height: 44px;
+}
+
+/* The core player ships neutral white chips; Studio's active choice must read
+   as selected, not as an empty field. */
+.studio-page .pokie-player .player-bet-option-selected,
+.studio-page .pokie-player .player-mode-option-selected {
+    background: light-dark(var(--mantine-color-copper-8), var(--mantine-color-copper-4));
+    border-color: light-dark(var(--mantine-color-copper-8), var(--mantine-color-copper-4));
+    color: light-dark(var(--mantine-color-white), var(--mantine-color-dark-9));
+    font-weight: 700;
+}
+
+.studio-page .pokie-player .player-bet-option-selected:hover,
+.studio-page .pokie-player .player-mode-option-selected:hover {
+    background: light-dark(var(--mantine-color-copper-9), var(--mantine-color-copper-3));
 }
 
 /* A recorded round row is a table-like scan pattern: aligned fields instead of a sentence.
@@ -1690,7 +1949,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-exact-disclosure.man
 
 @media (min-width: 75em) {
     .studio-game-model-pair {
-        grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
         align-items: start;
     }
 

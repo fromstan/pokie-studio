@@ -857,11 +857,6 @@ export function ReplayTab({
 
             {findMethod === "spin" && (
                 <div ref={spinListRef} data-pokie-spin-list tabIndex={-1}>
-                    <QuickActions>
-                        <Button variant="default" size="xs" onClick={onRefreshRecentSpins}>
-                            Refresh played rounds
-                        </Button>
-                    </QuickActions>
                     {recentSpins.status === "loading" && recentSpinsError === undefined && <LoadingState label="Loading recent spins…" />}
                     {recentSpinsError && <ErrorState message={describeReplayActionError("The spin list", recentSpinsError)} />}
                     {recentSpins.status === "empty" && (
@@ -873,23 +868,27 @@ export function ReplayTab({
                                 newest-first, so this naturally lists the most recently active session first
                                 too. Rendered even with a single session so the control never disappears out
                                 from under an already-picked filter value (see the reset effect above). */}
-                            <SegmentedControl
-                                value={spinSessionFilter}
-                                onChange={setSpinSessionFilter}
-                                data={[
-                                    {label: "All sessions", value: "all"},
-                                    ...spinSessionIds.map((sessionId) => ({
-                                        // The inspector's Loaded replay card is the one persistent
-                                        // place that exposes the full session UUID. Repeating it in a
-                                        // filter and every round row made the actual round/scenario
-                                        // information hard to scan.
-                                        label: describeSpinSession(sessionId),
-                                        value: sessionId,
-                                    })),
-                                ]}
-                                mb="sm"
-                                aria-label="Filter by session"
-                            />
+                            <Group className="studio-replay-spin-toolbar" justify="space-between" align="center" wrap="wrap" gap="sm" mb="sm">
+                                <SegmentedControl
+                                    value={spinSessionFilter}
+                                    onChange={setSpinSessionFilter}
+                                    data={[
+                                        {label: "All sessions", value: "all"},
+                                        ...spinSessionIds.map((sessionId) => ({
+                                            // The inspector's Loaded replay card is the one persistent
+                                            // place that exposes the full session UUID. Repeating it in a
+                                            // filter and every round row made the actual round/scenario
+                                            // information hard to scan.
+                                            label: describeSpinSession(sessionId),
+                                            value: sessionId,
+                                        })),
+                                    ]}
+                                    aria-label="Filter by session"
+                                />
+                                <Button variant="default" size="xs" onClick={onRefreshRecentSpins}>
+                                    Refresh played rounds
+                                </Button>
+                            </Group>
                             {(() => {
                                 let emptyMessage = "No spins recorded for the selected session.";
                                 if (winsOnly) {

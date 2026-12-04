@@ -49,7 +49,7 @@ export function FeatureChainsFieldset({blueprint, mutate}: {blueprint: Record<st
                         value={presets[key]}
                         onChange={(preset) => setPresets((current) => ({...current, [key]: preset}))}
                     />
-                    <Button onClick={() => set(key, featureChainPreset(key, symbols, presets[key]) as FeatureChains[typeof key])}>Add {key}</Button>
+                    <Button variant="default" style={{alignSelf: "flex-start"}} onClick={() => set(key, featureChainPreset(key, symbols, presets[key]) as FeatureChains[typeof key])}>Add {key}</Button>
                 </Stack> : <Stack>
                     {invalid ? <Text>Correct mechanics.{key} in JSON and Apply JSON. The current draft is saved.</Text> : <>
                         {key === "cascade" && cascade && numeric("Maximum winning cascades", cascade.maxCascades, maxCascades => set("cascade", {...cascade, maxCascades}))}

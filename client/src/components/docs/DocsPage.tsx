@@ -3,7 +3,7 @@ import {useDocumentTitle} from "@mantine/hooks";
 import {useEffect, useMemo, useState, type MouseEvent} from "react";
 import {Link, useLocation, useNavigate, useParams} from "react-router-dom";
 import {renderMarkdownToHtml} from "../../domain/markdown";
-import {AppShellLayout} from "../layout/AppShellLayout";
+import {AppShellLayout, useCloseNavbar} from "../layout/AppShellLayout";
 
 const sources = import.meta.glob("../../../../docs/*.md", {query: "?raw", import: "default"}) as Record<string, () => Promise<string>>;
 
@@ -40,6 +40,37 @@ const DOCUMENTS = Object.entries(sources)
         if (right.slug === "README") return 1;
         return left.title.localeCompare(right.title);
     });
+
+// Docs navigation is rendered inside AppShellLayout's navbar slot, so it can
+// close the mobile drawer through the same context the project tabs use. A
+// selected document must reveal its content immediately instead of leaving the
+// full-screen drawer in front of it.
+function DocsSectionLink({to, label, active}: {to: string; label: string; active: boolean}) {
+    const closeNavbar = useCloseNavbar();
+    return (
+        <NavLink
+            component={Link}
+            to={to}
+            label={label}
+            active={active}
+            onClick={closeNavbar}
+        />
+    );
+}
+
+function DocsExternalLink() {
+    const closeNavbar = useCloseNavbar();
+    return (
+        <NavLink
+            component="a"
+            href="https://github.com/fromstan/pokie-examples"
+            target="_blank"
+            rel="noreferrer"
+            label="Example games"
+            onClick={closeNavbar}
+        />
+    );
+}
 
 // Every document owns its own H1 and often starts with a "back to index" link
 // that duplicates Studio's persistent docs navigation. Keep the page title in
@@ -143,9 +174,8 @@ export function DocsPage() {
                     <nav aria-label="Documentation sections">
                         <Stack gap={2}>
                             {visibleDocuments.map((entry) => (
-                                <NavLink
+                                <DocsSectionLink
                                     key={entry.slug}
-                                    component={Link}
                                     to={`/docs/${entry.slug}`}
                                     label={entry.title}
                                     active={!notFound && entry.slug === selected.slug}
@@ -156,13 +186,7 @@ export function DocsPage() {
                                     No documents match “{navSearch.trim()}”.
                                 </Text>
                             )}
-                            <NavLink
-                                component="a"
-                                href="https://github.com/fromstan/pokie-examples"
-                                target="_blank"
-                                rel="noreferrer"
-                                label="Example games"
-                            />
+                            <DocsExternalLink />
                         </Stack>
                     </nav>
                 </Stack>

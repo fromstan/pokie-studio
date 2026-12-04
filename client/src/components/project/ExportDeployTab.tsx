@@ -586,20 +586,8 @@ function TargetCard({
             data-pokie-lifecycle-form={lifecycleForm}
             data-pokie-outcome-table-card={card.kind === "outcomeLibrary" ? "true" : undefined}
         >
-            <Group justify="space-between" align="center" wrap="wrap" gap="xs">
-                <Group gap="xs" wrap="wrap">
-                    <Text fw={600}>{card.label}</Text>
-                    <Badge size="sm" color={card.locality === "local" ? "blue" : "grape"} variant="light">
-                        {card.locality === "local" ? "This computer" : "Remote"}
-                    </Badge>
-                    {card.artifactTarget === "parWorkbook" && (
-                        <Badge size="sm" color="green" variant="light">Math review</Badge>
-                    )}
-                    {(card.artifactTarget === "tsPackage" || card.artifactTarget === "wasm") && (
-                        <Badge size="sm" color="gray" variant="light">Technical</Badge>
-                    )}
-                    <Text className="studio-output-status" data-status={summaryStatus} size="xs" c="dimmed">{summaryStatus}</Text>
-                </Group>
+            <Group className="studio-output-choice-title" justify="space-between" align="center" wrap="nowrap" gap="xs">
+                <Text fw={600}>{card.label}</Text>
                 <Button
                     id={`export-configure-${card.id}`}
                     size="xs"
@@ -613,6 +601,18 @@ function TargetCard({
                 >
                     {opened ? "Hide options" : "Configure"}
                 </Button>
+            </Group>
+            <Group className="studio-output-choice-meta" gap="xs" wrap="wrap" mt={4}>
+                <Badge size="sm" color={card.locality === "local" ? "blue" : "grape"} variant="light">
+                    {card.locality === "local" ? "This computer" : "Remote"}
+                </Badge>
+                {card.artifactTarget === "parWorkbook" && (
+                    <Badge size="sm" color="green" variant="light">Math review</Badge>
+                )}
+                {(card.artifactTarget === "tsPackage" || card.artifactTarget === "wasm") && (
+                    <Badge size="sm" color="gray" variant="light">Technical</Badge>
+                )}
+                <Text className="studio-output-status" data-status={summaryStatus} size="xs" c="dimmed">{summaryStatus}</Text>
             </Group>
             {!card.supported && (
                 <>

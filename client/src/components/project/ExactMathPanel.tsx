@@ -1,4 +1,4 @@
-import {Alert, Anchor, Badge, Button, Group, SimpleGrid, Stack, Table, Text, Title} from "@mantine/core";
+import {Alert, Anchor, Badge, Button, Group, SimpleGrid, Stack, Table, Text} from "@mantine/core";
 import {useEffect, useRef, useState, type ReactNode} from "react";
 import {formatAnalysisNumber} from "../../domain/formatAnalysisNumber.js";
 import type {AdvancedModelValidationReport} from "@fromstan/pokie-core";
@@ -1083,7 +1083,7 @@ export function ExactMathPanel({
 
     return (
         <PageSection legend="Exact math">
-            <Title order={2} size="h4">Exact math for this saved design</Title>
+            <Text component="h3" fw={600}>Exact math for this saved design</Text>
             {error !== undefined && <ErrorState message={error} />}
             {notice !== undefined && (
                 <Alert className="studio-success-alert" color="green" mb="sm">
@@ -1211,7 +1211,7 @@ function KeyNumbersCard({
     return (
         <div className="studio-key-numbers" data-pokie-overview-summary="true">
             <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
-                <div style={{flex: 1, minWidth: 0}}>
+                <div className="studio-key-numbers-copy">
                     <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
                         At a glance
                     </Text>

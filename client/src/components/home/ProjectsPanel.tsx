@@ -1,4 +1,4 @@
-import {Alert, Anchor, Badge, Button, Checkbox, Group, Select, Table, Text, TextInput, Tooltip} from "@mantine/core";
+import {Alert, Anchor, Badge, Button, Checkbox, Group, Menu, Select, Table, Text, TextInput, Tooltip} from "@mantine/core";
 import {useCallback, useEffect, useRef, useState, type ReactNode} from "react";
 import {useNavigate} from "react-router-dom";
 import {
@@ -569,7 +569,7 @@ export function ProjectsPanel({
     };
     const renderEntryRow = (entry: StudioProjectRegistryView): ReactNode => (
         <Table.Tr key={entry.location} className="project-registry-entry">
-            <Table.Td className="project-registry-selection" data-label="Select for removal">
+            <Table.Td className="project-registry-selection" data-label="Select project">
                 <Checkbox
                     size="lg"
                     aria-label={`Select project ${entry.name}`}
@@ -622,7 +622,7 @@ export function ProjectsPanel({
             <Table.Td className="project-registry-actions" data-label="Actions">
                 <QuickActions>
                     {entry.status === "ok" && isOpenable(entry) && (
-                        <Button type="button" id={`project-open:${entry.location}`} data-pokie-project-location={entry.location} variant="default" size="xs" disabled={openingLocation !== undefined} loading={openingLocation === entry.location} onClick={() => handleOpen(entry)}>{entry.type === "wasm" && entry.wasmPresentation !== undefined ? entry.wasmPresentation.inspectActionLabel : "Open"}</Button>
+                        <Button type="button" id={`project-open:${entry.location}`} data-pokie-project-location={entry.location} variant="filled" size="xs" disabled={openingLocation !== undefined} loading={openingLocation === entry.location} onClick={() => handleOpen(entry)}>{entry.type === "wasm" && entry.wasmPresentation !== undefined ? entry.wasmPresentation.inspectActionLabel : "Open"}</Button>
                     )}
                     {entry.status === "ok" && entry.type === "parWorkbook" && (
                         <Button variant="default" size="xs" onClick={() => {
@@ -670,7 +670,24 @@ export function ProjectsPanel({
                             Duplicate
                         </Button>
                     )}
-                    <Button variant="subtle" color="red" size="xs" onClick={() => handleRemove(entry)}>Remove</Button>
+                    <Menu shadow="md" position="bottom-end" withinPortal>
+                        <Menu.Target>
+                            <Button
+                                variant="subtle"
+                                size="xs"
+                                px={6}
+                                aria-label={`More actions for ${entry.name}`}
+                                title={`More actions for ${entry.name}`}
+                            >
+                                <span aria-hidden="true">…</span>
+                            </Button>
+                        </Menu.Target>
+                        <Menu.Dropdown>
+                            <Menu.Item color="red" onClick={() => handleRemove(entry)}>
+                                Remove
+                            </Menu.Item>
+                        </Menu.Dropdown>
+                    </Menu>
                 </QuickActions>
             </Table.Td>
         </Table.Tr>

@@ -48,7 +48,7 @@ export function ExistingMechanicsFieldset({blueprint, mutate}: {blueprint: Recor
                     onChange={setHoldPreset}
                     description="Demo starter: collect 1 symbol, 3 respins, 1× values. Conservative: 2 symbols, 2 respins. Generous: 3 respins, 2× values."
                 />
-                <Button onClick={() => set("lockAndSpin", lockAndSpinPreset(symbols, holdPreset))}>Add Lock & Spin</Button>
+                <Button variant="default" style={{alignSelf: "flex-start"}} onClick={() => set("lockAndSpin", lockAndSpinPreset(symbols, holdPreset))}>Add Lock & Spin</Button>
             </Stack>}
             {hold !== undefined && !holdEditable && <Stack>
                 <Text>The Lock & Spin draft is incomplete or malformed. Correct mechanics.lockAndSpin in JSON and Apply JSON, or remove the mechanic. Your draft is saved.</Text>
@@ -82,7 +82,7 @@ export function ExistingMechanicsFieldset({blueprint, mutate}: {blueprint: Recor
                     onChange={setJackpotPresetValue}
                     description="Demo starter: 10× fixed pool, 1% contribution, 1 trigger symbol. Conservative: 25×, 0.5%, 2 symbols. Generous: 100×, 1%, 1 symbol."
                 />
-                <Button onClick={() => set("jackpot", jackpotPreset(symbols, jackpotPresetValue))}>Add jackpot</Button>
+                <Button variant="default" style={{alignSelf: "flex-start"}} onClick={() => set("jackpot", jackpotPreset(symbols, jackpotPresetValue))}>Add jackpot</Button>
             </Stack>}
             {jackpot !== undefined && !jackpotEditable && <Stack>
                 <Text>The jackpot draft is incomplete or malformed. Correct mechanics.jackpot in JSON and Apply JSON, or remove the mechanic. Your draft is saved.</Text>

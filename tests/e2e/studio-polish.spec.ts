@@ -87,7 +87,10 @@ test("the primary save waits for a running paytable scale", async ({page}) => {
     await page.getByRole("button", {name: "Edit full design"}).click();
     // The Design page mounts with its own starter before initialPath's saved source finishes loading.
     // Assert the loaded source identity first so this check always inspects the saved project's paytable.
-    await expect(page.getByText(/This design is open from/).first()).toBeVisible({timeout: 90_000});
+    const sourceFile = page.locator("[data-pokie-source-file]");
+    await expect(sourceFile).toBeVisible({timeout: 90_000});
+    await sourceFile.locator("summary").click();
+    await expect(sourceFile).toContainText(/This design is open from/);
     await page.getByRole("tab", {name: /Paytable/}).click();
     const a3 = page.getByRole("textbox", {name: "A, 3 symbols payout"});
     expect(Number(await a3.inputValue())).toBeLessThan(2);

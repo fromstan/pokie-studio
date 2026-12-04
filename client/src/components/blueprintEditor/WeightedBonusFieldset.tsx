@@ -64,7 +64,7 @@ export function WeightedBonusFieldset({
             {raw === undefined ? (
                 <Stack gap="xs">
                     <MechanicPresetSelect mechanic="weighted-bonus" value={preset} onChange={setPreset} />
-                    <Button onClick={() => set(weightedBonusPreset(symbols, preset))}>Add weighted bonus</Button>
+                    <Button variant="default" style={{alignSelf: "flex-start"}} onClick={() => set(weightedBonusPreset(symbols, preset))}>Add weighted bonus</Button>
                 </Stack>
             ) : (
                 <Stack>

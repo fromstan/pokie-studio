@@ -31,18 +31,20 @@ export function CollapsiblePageSection({
             <Text size="sm" c="dimmed">
                 {summary}
             </Text>
-            <Text size="sm" mt="xs">
-                <Anchor
-                    component="button"
-                    type="button"
-                    aria-expanded={opened}
-                    aria-controls={contentId}
-                    aria-label={`${opened ? "Hide" : "Show"} ${legend} details`}
-                    onClick={toggle}
-                >
-                    {opened ? "Hide" : "Show"} {detailsLabel}
-                </Anchor>
-            </Text>
+            <div className="studio-disclosure">
+                <Text size="sm" mt="xs">
+                    <Anchor
+                        component="button"
+                        type="button"
+                        aria-expanded={opened}
+                        aria-controls={contentId}
+                        aria-label={`${opened ? "Hide" : "Show"} ${legend} details`}
+                        onClick={toggle}
+                    >
+                        {opened ? "Hide" : "Show"} {detailsLabel}
+                    </Anchor>
+                </Text>
+            </div>
             <div id={contentId} hidden={!opened}>
                 {children}
             </div>

@@ -150,8 +150,8 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
 
     return (
         <PageSection legend="Paytable">
-            <Table.ScrollContainer minWidth={480}>
-                <Table>
+            <Table.ScrollContainer minWidth={0}>
+                <Table className="studio-paytable-editor-table">
                     <Table.Thead>
                         <Table.Tr>
                             <Table.Th>Symbol</Table.Th>
@@ -163,9 +163,9 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
                     <Table.Tbody>
                         {rows.map((row) => (
                             <Table.Tr key={`${row.symbolId}-${row.matchCount}`}>
-                                <Table.Td><SymbolPresentation symbolId={row.symbolId} artwork={artwork} /></Table.Td>
-                                <Table.Td>{row.matchCount}</Table.Td>
-                                <Table.Td>
+                                <Table.Td data-label="Symbol"><SymbolPresentation symbolId={row.symbolId} artwork={artwork} /></Table.Td>
+                                <Table.Td data-label="Match count">{row.matchCount}</Table.Td>
+                                <Table.Td data-label="Payout (x bet)">
                                     <PayoutInput
                                         label={`${row.symbolId}, ${row.matchCount} symbols payout`}
                                         value={row.payout}
@@ -173,7 +173,7 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
                                         onCommit={(value) => mutate((b) => setPaytablePayout(b, row.symbolId, row.matchCount, value))}
                                     />
                                 </Table.Td>
-                                <Table.Td>
+                                <Table.Td data-label="Actions">
                                     <RowActions
                                         itemLabel={`${row.symbolId}, ${row.matchCount} symbols payout`}
                                         onDuplicate={() => mutate((b) => duplicatePaytablePayout(b, row.symbolId, row.matchCount, maxMatchCount))}

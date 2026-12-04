@@ -1,4 +1,4 @@
-import {Alert, Anchor, Badge, Button, Collapse, Group, SegmentedControl, Text, Title} from "@mantine/core";
+import {Alert, Anchor, Badge, Button, Collapse, Group, Menu, SegmentedControl, Text, Title} from "@mantine/core";
 import {useDisclosure} from "@mantine/hooks";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
@@ -1831,7 +1831,7 @@ export function BlueprintEditorPage({
                         </Alert>
                     )}
                     <div className="studio-create-action-bar" data-pokie-primary-action-bar>
-                        <QuickActions>
+                        <QuickActions className="studio-save-actions">
                             <Button
                                 id="blueprint-create-game"
                                 data-pokie-validation-state={validationView.status}
@@ -1844,39 +1844,83 @@ export function BlueprintEditorPage({
                             >
                                 {guidedActionLabel}
                             </Button>
-                            <Button
-                                variant="default"
-                                onClick={() => restoreEditSnapshot("undo")}
-                                disabled={!canUndoEdit}
-                                title={canUndoEdit ? "Undo the last edit" : editHistoryBlockedReason ?? "Nothing to undo yet."}
-                                data-pokie-undo-edit="true"
-                            >
-                                Undo edit
-                            </Button>
-                            <Button
-                                variant="default"
-                                onClick={() => restoreEditSnapshot("redo")}
-                                disabled={!canRedoEdit}
-                                title={canRedoEdit ? "Redo the last undone edit" : editHistoryBlockedReason ?? "Nothing to redo yet."}
-                                data-pokie-redo-edit="true"
-                            >
-                                Redo edit
-                            </Button>
-                            {savingBackToSource && (
+                            <Menu shadow="md" position="bottom-end" withinPortal>
+                                <Menu.Target>
+                                    <Button
+                                        className="studio-save-more"
+                                        variant="default"
+                                        aria-label="More save actions"
+                                        title="More save actions"
+                                    >
+                                        <span aria-hidden="true">…</span>
+                                    </Button>
+                                </Menu.Target>
+                                <Menu.Dropdown>
+                                    <Menu.Item
+                                        onClick={() => restoreEditSnapshot("undo")}
+                                        disabled={!canUndoEdit}
+                                        title={canUndoEdit ? "Undo the last edit" : editHistoryBlockedReason ?? "Nothing to undo yet."}
+                                    >
+                                        Undo edit
+                                    </Menu.Item>
+                                    <Menu.Item
+                                        onClick={() => restoreEditSnapshot("redo")}
+                                        disabled={!canRedoEdit}
+                                        title={canRedoEdit ? "Redo the last undone edit" : editHistoryBlockedReason ?? "Nothing to redo yet."}
+                                    >
+                                        Redo edit
+                                    </Menu.Item>
+                                    {savingBackToSource && <Menu.Divider />}
+                                    {savingBackToSource && (
+                                        <Menu.Item
+                                            onClick={() => setSaveAsNewProjectOpen(true)}
+                                            title="Create a separate managed project from this draft with a fresh Game id. The current project is not changed."
+                                        >
+                                            Save as new project
+                                        </Menu.Item>
+                                    )}
+                                    {savingBackToSource && (
+                                        <Menu.Item onClick={openAdvanced}>
+                                            Save JSON copy
+                                        </Menu.Item>
+                                    )}
+                                </Menu.Dropdown>
+                            </Menu>
+                            <Group className="studio-save-secondary-actions" gap="xs" wrap="wrap">
                                 <Button
                                     variant="default"
-                                    onClick={() => setSaveAsNewProjectOpen(true)}
-                                    title="Create a separate managed project from this draft with a fresh Game id. The current project is not changed."
-                                    data-pokie-save-as-new-project="true"
+                                    onClick={() => restoreEditSnapshot("undo")}
+                                    disabled={!canUndoEdit}
+                                    title={canUndoEdit ? "Undo the last edit" : editHistoryBlockedReason ?? "Nothing to undo yet."}
+                                    data-pokie-undo-edit="true"
                                 >
-                                    Save as new project
+                                    Undo edit
                                 </Button>
-                            )}
-                            {savingBackToSource && (
-                                <Button variant="default" onClick={openAdvanced}>
-                                Save JSON copy
+                                <Button
+                                    variant="default"
+                                    onClick={() => restoreEditSnapshot("redo")}
+                                    disabled={!canRedoEdit}
+                                    title={canRedoEdit ? "Redo the last undone edit" : editHistoryBlockedReason ?? "Nothing to redo yet."}
+                                    data-pokie-redo-edit="true"
+                                >
+                                    Redo edit
                                 </Button>
-                            )}
+                                {savingBackToSource && (
+                                    <Button
+                                        variant="default"
+                                        onClick={() => setSaveAsNewProjectOpen(true)}
+                                        title="Create a separate managed project from this draft with a fresh Game id. The current project is not changed."
+                                        data-pokie-save-as-new-project="true"
+                                    >
+                                        Save as new project
+                                    </Button>
+                                )}
+                                {savingBackToSource && (
+                                    <Button variant="default" onClick={openAdvanced}>
+                                    Save JSON copy
+                                    </Button>
+                                )}
+                            </Group>
                             {isDirty && (
                                 <Badge
                                     color="yellow"
@@ -1889,14 +1933,6 @@ export function BlueprintEditorPage({
                                 </Badge>
                             )}
                         </QuickActions>
-                        {savingBackToSource && (
-                            <Text size="xs" c="dimmed" mb="sm">
-                            This design is open from <strong style={{overflowWrap: "anywhere"}}>{blueprintPath}</strong>.
-                            Saving writes back to that file and keeps the previous version as <code>.bak</code> beside it.
-                            Use Save JSON copy for a raw file copy; to create another Studio project with a fresh
-                            Game id, use Projects → Duplicate.
-                            </Text>
-                        )}
                         {mathPreviewStatus === "ok" && !savingBackToSource && (
                             <Text size="xs" c="dimmed" mb="sm">
                             Exact math above is a preview of this draft only. After saving, the project will compute its own exact outcome table
@@ -2045,6 +2081,18 @@ export function BlueprintEditorPage({
                             <ErrorState message={describeManagedSaveFailure(managedSaveView.message)} />
                         )}
                     </div>
+
+                    {savingBackToSource && (
+                        <details className="studio-source-file" data-pokie-source-file>
+                            <summary>Source file</summary>
+                            <Text size="xs" c="dimmed" mt={4}>
+                                This design is open from <strong className="studio-path-tail">{blueprintPath}</strong>.
+                                Saving writes back to that file and keeps the previous version as <code>.bak</code> beside it.
+                                Use Save JSON copy for a raw file copy; to create another Studio project with a fresh
+                                Game id, use Projects → Duplicate.
+                            </Text>
+                        </details>
+                    )}
 
                     {persistedDraft && !draftRecoveryDismissed && (
                         <div data-pokie-draft-recovery="true">
