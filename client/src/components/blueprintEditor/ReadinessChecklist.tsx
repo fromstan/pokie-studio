@@ -126,11 +126,12 @@ export function ReadinessChecklist({
         return () => window.clearInterval(timer);
     }, [checking]);
 
-    // A structural error is a blocker; show its section detail immediately. A validation request that
-    // never completed has no section detail to reveal -- its retry lives in the validation panel below.
+    // A structural error is a blocker, but the detail table stays closed until the author asks for
+    // it. The compact summary above already names the blocked sections and the form shows the actual
+    // field errors, so auto-expanding this table on every invalid draft only adds a wall of rows.
     useEffect(() => {
         if (validationView.status === "invalid" || validationView.status === "inconclusive") {
-            setOpened(true);
+            setOpened(false);
         }
     }, [validationView.status]);
 

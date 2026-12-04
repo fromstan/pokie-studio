@@ -142,7 +142,9 @@ export function SectionedFormEditor({
             return;
         }
         activateSection(firstErrorSection.id);
-        tabRefs[firstErrorSection.id].current?.focus();
+        // Move focus without dragging the page down. On a fresh Blank design the first error is
+        // expected, and scrolling straight past the title/readiness summary reads like a crash.
+        tabRefs[firstErrorSection.id].current?.focus({preventScroll: true});
     }, [activateSection, tabRefs, validationView]);
 
     const errors: ValidationIssue[] = validationView.status === "invalid" ? validationView.errors : [];
