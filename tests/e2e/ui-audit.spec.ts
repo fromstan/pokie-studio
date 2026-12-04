@@ -82,11 +82,11 @@ test("mobile project paths keep their differentiating tail and every control is 
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
     await page.getByRole("button", {name: "Choose a different start"}).click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText("Start a new game", {exact: true})).toBeVisible();
+    const drawer = page.getByRole("dialog");
+    await expect(drawer.getByText("Choose a different start", {exact: true})).toBeVisible();
     const modal = await page.evaluate(() => {
-        const title = document.querySelector(".mantine-Modal-title");
-        const close = document.querySelector(".mantine-Modal-close");
+        const title = document.querySelector(".mantine-Drawer-title");
+        const close = document.querySelector(".mantine-Drawer-close");
         return {
             titleFont: title === null ? 0 : Number.parseFloat(getComputedStyle(title).fontSize),
             closeWidth: close?.getBoundingClientRect().width ?? 0,
@@ -96,8 +96,8 @@ test("mobile project paths keep their differentiating tail and every control is 
     expect(modal.titleFont).toBeGreaterThanOrEqual(20);
     expect(modal.closeWidth).toBeGreaterThanOrEqual(44);
     expect(modal.closeHeight).toBeGreaterThanOrEqual(44);
-    await dialog.locator(".mantine-Modal-close").click();
-    await expect(dialog).toBeHidden();
+    await drawer.locator(".mantine-Drawer-close").click();
+    await expect(drawer).toBeHidden();
 
     await page.goto("/#/home/projects");
     await expect(page.getByRole("heading", {name: "Projects", exact: true})).toBeVisible();
@@ -801,7 +801,7 @@ test("the mobile editor, projects and docs keep one compact hierarchy", async ({
     await expect(page.getByRole("menuitem", {name: "Save as new project", exact: true})).toBeVisible();
     await page.keyboard.press("Escape");
 
-    await page.evaluate(() => window.scrollTo(0, 700));
+    await page.evaluate(() => window.scrollTo(0, 450));
     await page.waitForTimeout(250);
     const scrolled = await page.evaluate(() => {
         const bar = document.querySelector("[data-pokie-primary-action-bar]");

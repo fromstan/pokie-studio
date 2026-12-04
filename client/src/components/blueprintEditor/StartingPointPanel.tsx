@@ -7,6 +7,7 @@ import {PageSection} from "../common/PageSection";
  * They all use the same card treatment; the standard shapes identify themselves as demos in copy.
  */
 export function StartingPointPanel({
+    legend = "Choose a starting point",
     onStartLine,
     onStartLines20,
     onStartWays,
@@ -18,6 +19,7 @@ export function StartingPointPanel({
     onStartBlank,
     onGenerateTemplate,
 }: {
+    legend?: string;
     onStartLine: () => void;
     onStartLines20: () => void;
     onStartWays: () => void;
@@ -38,7 +40,7 @@ export function StartingPointPanel({
     ];
 
     return (
-        <PageSection legend="Choose a starting point">
+        <PageSection legend={legend}>
             <SimpleGrid cols={{base: 1, sm: 2, lg: 5}} spacing="sm">
                 <Paper p="md" className="studio-starting-path studio-starting-path--fresh">
                     <Stack gap="xs" h="100%" justify="space-between">

@@ -1,4 +1,4 @@
-import {Anchor, Badge, Group, Loader, Table, Text} from "@mantine/core";
+import {Anchor, Badge, Button, Group, Loader, Table, Text} from "@mantine/core";
 import {useEffect, useId, useState} from "react";
 import {
     BLUEPRINT_SECTIONS,
@@ -98,11 +98,14 @@ export function ReadinessChecklist({
     mathPreviewStatus,
     savedDesign = false,
     fieldIssues = {},
+    onRetryValidation,
 }: {
     validationView: BlueprintValidationView;
     mathPreviewStatus: BlueprintMathPreviewStatus;
     savedDesign?: boolean;
     fieldIssues?: Record<string, string>;
+    /** Visible retry for a validation request that failed outright. */
+    onRetryValidation?: () => void;
 }) {
     const items = [...sectionItems(validationView, fieldIssues), ...mathItems(mathPreviewStatus, savedDesign)];
     const remaining = items.filter((item) => item.tone !== "done" && item.tone !== "later" && item.tone !== "optional");
@@ -206,7 +209,7 @@ export function ReadinessChecklist({
                         <Text size="xs" c="dimmed">{detail}</Text>
                     </div>
                 </Group>
-                <Text size="sm" mt="xs">
+                <Group gap="md" mt="xs" align="center" wrap="wrap">
                     <Anchor
                         component="button"
                         type="button"
@@ -217,7 +220,12 @@ export function ReadinessChecklist({
                     >
                         {opened ? "Hide details" : "Show details"}
                     </Anchor>
-                </Text>
+                    {state === "failed" && onRetryValidation !== undefined && (
+                        <Button variant="default" size="xs" onClick={onRetryValidation}>
+                            Retry validation
+                        </Button>
+                    )}
+                </Group>
                 <div id={contentId} hidden={!opened}>
                     <Table.ScrollContainer minWidth={560}>
                         <Table aria-label="Readiness checklist items">

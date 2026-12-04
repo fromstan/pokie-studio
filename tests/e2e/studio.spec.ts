@@ -1644,14 +1644,28 @@ test("developer tools open in a drawer with separate tabs", async ({page}) => {
     await expect(drawer).toHaveCount(0);
 });
 
+test("Choose a different start reopens the start cards over the current design", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Choose a different start"}).click();
+    const drawer = page.getByRole("dialog", {name: "Choose a different start"});
+    await expect(drawer.getByRole("button", {name: "Start blank", exact: true})).toBeVisible();
+    await expect(drawer.getByRole("button", {name: "Generate template", exact: true})).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(page.getByRole("tab", {name: /Game basics/})).toBeVisible();
+});
+
 test("a generated structural template is previewed before it replaces the draft", async ({page}) => {
     await page.goto("/#/home/design");
     await expect(page.getByText(/Keep the terminal window that started it open/)).toBeVisible();
     await page.getByRole("button", {name: "Use the starter"}).click();
     await page.getByRole("button", {name: "Choose a different start"}).click();
-    const dialog = page.getByRole("dialog");
-    await dialog.getByRole("button", {name: "Generate a structural template"}).click();
-    await dialog.getByRole("button", {name: "Generate"}).click();
+    const drawer = page.getByRole("dialog", {name: "Choose a different start"});
+    await drawer.getByRole("button", {name: "Generate template", exact: true}).click();
+    await expect(drawer).toBeHidden();
+    const dialog = page.getByRole("dialog", {name: "Start a new game"});
+    await dialog.getByRole("button", {name: "Generate", exact: true}).click();
     await expect(dialog.getByText(/Generated “/)).toBeVisible({timeout: 60_000});
     await expect(dialog.getByText("Board", {exact: true})).toBeVisible();
     await expect(dialog.getByText("Features", {exact: true})).toBeVisible();

@@ -306,6 +306,7 @@ export function BlueprintEditorPage({
     const saveGuard = useDoubleSubmitGuard();
     const {begin: beginValidate, end: endValidate, isBlocked: isValidateBlocked} = useDoubleSubmitGuard();
     const [developerToolsOpened, {open: openDeveloperToolsDrawer, close: closeDeveloperToolsDrawer}] = useDisclosure(Boolean(initialParSheetPath || recoveryRequest !== undefined));
+    const [startOverOpened, {open: openStartOver, close: closeStartOver}] = useDisclosure(false);
     const [developerTab, setDeveloperTab] = useState<DeveloperTab>(initialParSheetPath || recoveryRequest !== undefined ? "par" : "files");
     const openDeveloperTools = useCallback((tab: DeveloperTab = "files"): void => {
         setDeveloperTab(tab);
@@ -1011,6 +1012,30 @@ export function BlueprintEditorPage({
         closeNewDialog();
     };
 
+    // "Choose a different start" reopens the same start cards over the current design without
+    // discarding it. Nothing changes until one of these actions commits a replacement.
+    const startOver = (action: () => void): void => {
+        closeStartOver();
+        action();
+    };
+    const startOverWithStandardShape = (shape: "lines20" | "ways" | "clusters" | "ways6x5" | "clusters6x5"): void => {
+        const blueprint = createRecommendedBlueprint();
+        if (shape === "lines20") {
+            applyStandardBlueprintTemplate(blueprint, "lines-5x3-20");
+        } else if (shape === "ways6x5") {
+            applyStandardBlueprintTemplate(blueprint, "ways-6x5");
+        } else if (shape === "clusters6x5") {
+            applyStandardBlueprintTemplate(blueprint, "clusters-6x5");
+        } else {
+            Reflect.deleteProperty(blueprint, "paylines");
+            blueprint.winModel = shape === "ways"
+                ? {type: "ways"}
+                : {type: "clusters", minimumClusterSize: 5};
+        }
+        setStarterModeNotice(shape);
+        handleUseRandomBlueprint(blueprint);
+    };
+
     // Restores exactly what a New-flow replace overwrote -- see undoSnapshot's own doc comment for why
     // this is only ever offered for the revision the replace itself produced (any further edit hides it
     // instead of this needing its own dismiss). Only ever reachable while that condition holds, so
@@ -1640,7 +1665,7 @@ export function BlueprintEditorPage({
     } else if (validationView.status === "invalid") {
         validationGuidance = `Fix the highlighted design errors before ${savingBackToSource ? "saving" : "creating"} your game. Studio checks your changes automatically.`;
     } else if (validationView.status === "error") {
-        validationGuidance = "Studio couldn't check this design. It retries once automatically; if the error continues, use Retry validation below.";
+        validationGuidance = "Studio couldn't check this design. It retries once automatically; if the error continues, use Retry validation in the readiness checklist.";
     }
     let buildBlockedMessage: string | undefined;
     if (guided) {
@@ -2260,7 +2285,29 @@ export function BlueprintEditorPage({
                             {shapeBalanceNotice.message}
                         </Alert>
                     )}
-                    {!showStartingPoint && <ReadinessChecklist validationView={validationView} mathPreviewStatus={mathPreviewStatus} savedDesign={savingBackToSource} fieldIssues={fieldIssues} />}
+                    <Group gap="md" align="center" mb="sm" wrap="wrap">
+                        {!showStartingPoint && (
+                            <Button variant="default" size="xs" onClick={openStartOver}>
+                                Choose a different start
+                            </Button>
+                        )}
+                        <Anchor
+                            component="button"
+                            type="button"
+                            aria-haspopup="dialog"
+                            onClick={() => openDeveloperTools("files")}
+                        >
+                            Developer tools (JSON, files, builds)
+                        </Anchor>
+                    </Group>
+                    {undoSnapshot && undoSnapshot.validAtRevision === revision && (
+                        <RecoveryNotice
+                            message="Replaced the current game design."
+                            actionLabel="Undo"
+                            onAction={handleUndoReplace}
+                        />
+                    )}
+                    {!showStartingPoint && <ReadinessChecklist validationView={validationView} mathPreviewStatus={mathPreviewStatus} savedDesign={savingBackToSource} fieldIssues={fieldIssues} onRetryValidation={handleValidate} />}
                     {!showStartingPoint && validationPanel}
                 </>
             )}
@@ -2282,24 +2329,6 @@ export function BlueprintEditorPage({
                 </Group>
             )}
 
-            {guided && (
-                <Group gap="md" align="center" mb="sm" wrap="wrap">
-                    {!showStartingPoint && (
-                        <Button variant="default" size="xs" onClick={openNewDialog}>
-                            Choose a different start
-                        </Button>
-                    )}
-                    <Anchor
-                        component="button"
-                        type="button"
-                        aria-haspopup="dialog"
-                        onClick={() => openDeveloperTools("files")}
-                    >
-                        Developer tools (JSON, files, builds)
-                    </Anchor>
-                </Group>
-            )}
-
             {!guided && fileToolsPanel}
 
             <NewBlueprintDialog
@@ -2317,14 +2346,6 @@ export function BlueprintEditorPage({
                 onChooseBlank={handleChooseBlank}
                 onUseRandomBlueprint={handleUseRandomBlueprint}
             />
-
-            {undoSnapshot && undoSnapshot.validAtRevision === revision && (
-                <RecoveryNotice
-                    message="Replaced the current game design."
-                    actionLabel="Undo"
-                    onAction={handleUndoReplace}
-                />
-            )}
 
             {!guided && (
                 <Collapse expanded>
@@ -2399,6 +2420,37 @@ export function BlueprintEditorPage({
                 </PageSection>
             )}
             {!guided && buildPanel}
+            {guided && (
+                <Drawer
+                    opened={startOverOpened}
+                    onClose={closeStartOver}
+                    title="Choose a different start"
+                    position="right"
+                    size="100%"
+                    padding="md"
+                    closeButtonProps={{size: 44}}
+                >
+                    <Text size="sm" c="dimmed" mb="md">
+                        Choosing a start replaces the current draft. Undo is available afterwards.
+                    </Text>
+                    <StartingPointPanel
+                        legend="Starting options"
+                        onStartLine={() => startOver(handleChooseRecommended)}
+                        onStartLines20={() => startOver(() => startOverWithStandardShape("lines20"))}
+                        onStartWays={() => startOver(() => startOverWithStandardShape("ways"))}
+                        onStartClusters={() => startOver(() => startOverWithStandardShape("clusters"))}
+                        onStartWays6x5={() => startOver(() => startOverWithStandardShape("ways6x5"))}
+                        onStartClusters6x5={() => startOver(() => startOverWithStandardShape("clusters6x5"))}
+                        onImportPar={() => startOver(() => {
+                            setStartingPointDismissed(true);
+                            openDeveloperTools("par");
+                        })}
+                        onOpenProject={() => startOver(() => navigate("/home/projects"))}
+                        onStartBlank={() => startOver(handleChooseBlank)}
+                        onGenerateTemplate={() => startOver(openTemplateDialog)}
+                    />
+                </Drawer>
+            )}
             {guided && (
                 <Drawer
                     opened={developerToolsOpened}

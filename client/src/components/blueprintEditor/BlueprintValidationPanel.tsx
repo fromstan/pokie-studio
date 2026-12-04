@@ -52,7 +52,7 @@ export function BlueprintValidationPanel({
             key={view.status === "ok" && !hasWarnings ? "collapsed" : "expanded"}
             legend="Structural validation"
             summary={statusText(view, fieldIssueCount) ?? (view.status === "loading" ? "Checking structure…" : "Not checked yet.")}
-            defaultOpened={!automatic || view.status === "error"}
+            defaultOpened={!automatic}
         >
             {automatic ? (
                 view.status !== "error" && <Text c="dimmed" size="sm" mb="sm">
