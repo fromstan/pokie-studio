@@ -16,6 +16,11 @@ export function homeJobNeedsAttention(job: Pick<StudioJobView, "status">): boole
 export type HomeJobGroups = {
     readonly active: StudioJobView[];
     readonly needsAttention: StudioJobView[];
+    /**
+     * Completed jobs. Home currently keeps these records but does not render them: finished-job
+     * history is temporarily hidden pending a dedicated Jobs/History surface (see HomePage's own
+     * note). The group stays part of this split so that future UI does not have to re-derive it.
+     */
     readonly archived: StudioJobView[];
 };
 

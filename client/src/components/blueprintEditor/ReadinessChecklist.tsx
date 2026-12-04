@@ -1,4 +1,4 @@
-import {Alert, Anchor, Badge, Loader, Table, Text} from "@mantine/core";
+import {Anchor, Badge, Group, Loader, Table, Text} from "@mantine/core";
 import {useEffect, useId, useState} from "react";
 import {
     BLUEPRINT_SECTIONS,
@@ -10,8 +10,7 @@ import {
 import type {BlueprintValidationView} from "../../domain/interpret/BlueprintEditor";
 import type {BlueprintMathPreviewStatus} from "./BlueprintMathPreviewPanel";
 import {PageSection} from "../common/PageSection";
-import {BlueprintValidationScopeBadges} from "../common/ValidationScopeBadges";
-import {describeBlueprintValidationScopes} from "../../domain/validationScope";
+import {hasFeatureTerminationWarning} from "../../domain/validationScope";
 
 type ChecklistTone = "done" | "pending" | "optional" | "later" | "checking" | "warning" | "error";
 
@@ -113,8 +112,6 @@ export function ReadinessChecklist({
     const [opened, setOpened] = useState(false);
     const [elapsedSeconds, setElapsedSeconds] = useState(0);
     const contentId = useId();
-    const scopes = describeBlueprintValidationScopes(validationView, mathPreviewStatus, Object.keys(fieldIssues).length);
-    const mathWarning = scopes.some((scope) => scope.scope === "math" && scope.color === "yellow");
 
     useEffect(() => {
         if (!checking) {
@@ -129,47 +126,85 @@ export function ReadinessChecklist({
         return () => window.clearInterval(timer);
     }, [checking]);
 
-    // A structural error is a blocker; show the detail immediately. A merely incomplete draft (exact
-    // math not run yet) stays collapsed so the first screen is not a wall of TODOs.
+    // A structural error is a blocker; show its section detail immediately. A validation request that
+    // never completed has no section detail to reveal -- its retry lives in the validation panel below.
     useEffect(() => {
-        if (validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive") {
+        if (validationView.status === "invalid" || validationView.status === "inconclusive") {
             setOpened(true);
         }
     }, [validationView.status]);
 
+    const mathWarning = validationView.status === "ok" && hasFeatureTerminationWarning(validationView.advanced);
+    const state: "ready" | "warning" | "blocked" | "checking" | "review" | "failed" = validationView.status === "error"
+        ? "failed"
+        : validationView.status === "inconclusive"
+            ? "warning"
+            : remaining.length === 0
+                ? (mathWarning ? "warning" : "ready")
+                : blocked
+                    ? "blocked"
+                    : checking
+                        ? "checking"
+                        : "review";
+    const stateBadge = {
+        ready: {label: "Ready", color: "green"},
+        warning: {label: "Review", color: "yellow"},
+        blocked: {label: "Blocked", color: "red"},
+        checking: {label: "Checking", color: "blue"},
+        review: {label: "Review", color: "yellow"},
+        failed: {label: "Check failed", color: "red"},
+    }[state];
+    let headline: string;
+    let detail: string;
+    if (validationView.status === "error") {
+        headline = "Studio couldn't check this design.";
+        detail = "Retry validation, or restart Studio if it keeps failing.";
+    } else if (validationView.status === "inconclusive") {
+        headline = "Design check was inconclusive.";
+        detail = "Review the limits and retry.";
+    } else if (remaining.length === 0) {
+        headline = savedDesign ? "Saved design is ready to update" : "Draft is ready to save";
+        if (mathWarning) {
+            headline += ", with a math warning";
+            detail = "Free games can retrigger without a cap; review Math preview.";
+        } else {
+            const exactPreview = mathPreviewStatus === "ok"
+                ? " Exact preview calculated (not certified)."
+                : " Exact math optional.";
+            detail = savedDesign
+                ? `Structure is valid.${exactPreview} Save to source file updates this design.`
+                : `Structure is valid.${exactPreview}`;
+        }
+    } else if (blocked) {
+        headline = `Blocked by ${remainingNames}.`;
+        detail = "Fix the issues below.";
+    } else if (checking) {
+        headline = "Checking the design…";
+        detail = `You can keep editing; Studio rechecks after each change${elapsedSeconds > 0 ? ` — ${elapsedSeconds}s elapsed` : ""}.`;
+    } else {
+        headline = `Review before saving: ${remainingNames}.`;
+        detail = "Warnings do not block saving.";
+    }
+
     return (
         <PageSection legend="Readiness checklist">
             <div data-pokie-readiness-checklist data-pokie-validation-state={validationView.status}>
-                <BlueprintValidationScopeBadges view={validationView} mathStatus={mathPreviewStatus} fieldIssueCount={Object.keys(fieldIssues).length} />
-                {remaining.length === 0 ? (
-                    <Alert className={mathWarning ? undefined : "studio-success-alert"} color={mathWarning ? "yellow" : "green"} variant="light" title={savedDesign ? "Saved design is ready to update" : "Draft is ready to save"} mt="xs" mb="sm">
-                        <Text size="sm">
-                            Structure is valid{mathWarning ? " (review the math warning above)" : ""}.{" "}
-                            {savedDesign
-                                ? "Save to source file updates this saved design and opens its workspace."
-                                : "Create game design saves this draft and opens its workspace."}
-                        </Text>
-                        <Text size="xs" c="dimmed" mt={4}>
-                            Exact math is optional now. Simulation and PAR export come after saving.
-                        </Text>
-                    </Alert>
-                ) : blocked ? (
-                    <Text size="sm" c="red" mt="xs" mb="sm" data-pokie-readiness-blocked="true">
-                        Blocked by {remainingNames}. The action below explains how to fix it.
-                    </Text>
-                ) : checking ? (
-                    <div className="studio-inline-status" data-pokie-readiness-checking="true" role="status">
-                        <Loader size="xs" />
-                        <Text size="sm" c="dimmed">
-                            Checking structure{elapsedSeconds > 0 ? ` — ${elapsedSeconds}s elapsed` : ""}. You can keep editing;
-                            Studio rechecks after each change.
-                        </Text>
+                <Group
+                    gap="sm"
+                    align="flex-start"
+                    wrap="nowrap"
+                    data-pokie-readiness-summary="true"
+                    data-pokie-readiness-state={state}
+                    {...(checking ? {"data-pokie-readiness-checking": "true"} : {})}
+                >
+                    {state === "checking"
+                        ? <Loader size="xs" mt={6} aria-hidden="true" />
+                        : <Badge color={stateBadge.color} variant="light" style={{flexShrink: 0}}>{stateBadge.label}</Badge>}
+                    <div>
+                        <Text size="sm" fw={600}>{headline}</Text>
+                        <Text size="xs" c="dimmed">{detail}</Text>
                     </div>
-                ) : (
-                    <Text size="sm" c="dimmed" mt="xs" mb="sm">
-                        Review before saving: {remainingNames}. Create game design still runs the full check first.
-                    </Text>
-                )}
+                </Group>
                 <Text size="sm" mt="xs">
                     <Anchor
                         component="button"
@@ -179,7 +214,7 @@ export function ReadinessChecklist({
                         aria-label={`${opened ? "Hide" : "Show"} readiness checklist details`}
                         onClick={() => setOpened((value) => !value)}
                     >
-                        {opened ? "Hide" : "Show"} section-by-section details
+                        {opened ? "Hide details" : "Show details"}
                     </Anchor>
                 </Text>
                 <div id={contentId} hidden={!opened}>

@@ -1,5 +1,5 @@
 import {Alert, Button, Group, NumberInput, Progress, Select, SimpleGrid, Table, Text, Title} from "@mantine/core";
-import {useEffect, useRef, useState} from "react";
+import {useEffect, useRef, useState, type ReactNode} from "react";
 import {formatAnalysisNumber} from "../../domain/formatAnalysisNumber.js";
 import {describeRtpSanityWarning} from "@fromstan/pokie-core/browser";
 import {previewBlueprintMath} from "../../api/apiClient";
@@ -27,6 +27,12 @@ type PreviewState =
 
 export type BlueprintMathPreviewStatus = PreviewState["status"];
 
+function MathPreviewSection({embedded, children}: {embedded: boolean; children: ReactNode}) {
+    return embedded
+        ? <div data-pokie-math-preview="true">{children}</div>
+        : <PageSection legend="Game math preview">{children}</PageSection>;
+}
+
 /**
  * Design Game's on-demand exact math preview. This is deliberately separate from the structural Game
  * Model preview: exact enumeration is the expensive "show me the numbers" action, and a draft is never
@@ -48,10 +54,13 @@ export function BlueprintMathPreviewPanel({
     balancePaytableProgress,
     hasFreeGames = false,
     onSaveAsNewProject,
+    embedded = false,
 }: {
     blueprint: unknown;
     /** "saved" keeps the same preview mounted after a Game Model save; "draft" is Design Game. */
     mode?: "draft" | "saved";
+    /** Render inside a shared "Check model & math" card instead of its own PageSection. */
+    embedded?: boolean;
     /**
      * Present while the saved design's raw content is still being loaded (or could not be loaded).
      * Disables the action instead of sending an empty placeholder draft to the exact-math endpoint.
@@ -215,12 +224,12 @@ export function BlueprintMathPreviewPanel({
     }
 
     return (
-        <PageSection legend="Game math preview">
+        <MathPreviewSection embedded={embedded}>
             <Title order={3}>{mode === "saved" ? "Exact math preview for the saved design" : "Draft exact math preview"}</Title>
             <Text size="sm" c="dimmed" mb="sm">
                 {mode === "saved"
-                    ? "Calculate exact RTP, hit frequency and volatility from the saved design without writing the project's outcome table. Small designs are enumerated completely; nothing is written and no sampled estimate is presented as exact."
-                    : "Calculate exact RTP, hit frequency and volatility from this draft without saving a project. Small designs are enumerated completely; nothing is written and no sampled estimate is presented as exact."}
+                    ? "Exact RTP, hit frequency and volatility for the saved design. Exact, not sampled; nothing is written."
+                    : "Exact RTP, hit frequency and volatility for this draft. Exact, not sampled; nothing is saved."}
             </Text>
             <Group align="end" gap="sm" wrap="wrap">
                 <Button variant="default" onClick={calculate} loading={state.status === "loading"} disabled={disabledReason !== undefined}>
@@ -490,7 +499,7 @@ export function BlueprintMathPreviewPanel({
                     </Text>
                 </>
             )}
-        </PageSection>
+        </MathPreviewSection>
     );
 }
 

@@ -1024,6 +1024,38 @@ body,
 .studio-payline-edit > summary { cursor: pointer; font-weight: 600; font-size: var(--mantine-font-size-sm); padding-block: .4rem; }
 .studio-payline-edit[open] > summary { margin-bottom: .4rem; }
 
+/* Keep the reference footer at the bottom of the viewport when the page is short, while still
+   letting it flow after the content when the page is taller than the screen. */
+.studio-page:has(> .studio-home-footer) {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100dvh - var(--app-shell-header-offset, 60px) - 2 * var(--mantine-spacing-md));
+}
+
+.studio-home-footer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-xs);
+    margin-top: auto;
+    padding-top: var(--mantine-spacing-md);
+    border-top: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+}
+
+/* The starting paths are decisions, not a toolbar: equal-height cards give the starter, blank
+   design, generated template, PAR import and an existing game the same visual weight. Every
+   standard shape stays visible below them. */
+.studio-starting-path {
+    height: 100%;
+    min-width: 0;
+}
+
+/* The two create-from-scratch paths lead the list and share a warm surface with a copper top edge.
+   They are new work, while the other cards reuse a starter, a workbook or an existing game. */
+.studio-starting-path--fresh {
+    background: light-dark(var(--mantine-color-copper-0), #223038);
+    box-shadow: inset 0 3px 0 light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
 /* The guided editor's primary save action must stay reachable while the author scrolls the long
    starter form. It sits directly under the app masthead and never hides the design title at the top
    of the page. */

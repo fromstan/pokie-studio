@@ -1,5 +1,5 @@
 import {MathDefinitionDiffPreview} from "../common/MathDefinitionDiffPreview";
-import {Button, Text} from "@mantine/core";
+import {Button, Text, Title} from "@mantine/core";
 import {useEffect, useRef, useState} from "react";
 import {previewGameModel} from "../../api/apiClient";
 import type {GameModelProjection} from "../../api/types";
@@ -21,7 +21,7 @@ type PreviewState = {status: "idle"} | {status: "loading"} | {status: "error"; m
 // between). On-demand (a button, not auto-debounced like Validate) purely to avoid adding a second
 // debounced request alongside BlueprintEditorPage's existing auto-validate one -- the preview is a
 // deliberate "show me" action, not a live-as-you-type view.
-export function GameModelPreviewPanel({blueprint, sourcePath, revision}: {blueprint: unknown; sourcePath?: string; revision?: number}) {
+export function GameModelPreviewPanel({blueprint, sourcePath, revision, embedded = false}: {blueprint: unknown; sourcePath?: string; revision?: number; embedded?: boolean}) {
     const fetchImpl = useStudioApi();
     const [state, setState] = useState<PreviewState>({status: "idle"});
     const lifecycle = useRef({generation: 0, active: undefined as AbortController | undefined});
@@ -64,11 +64,11 @@ export function GameModelPreviewPanel({blueprint, sourcePath, revision}: {bluepr
         handlePreview(seed);
     }
 
-    return (
-        <PageSection legend="Design review">
+    const content = (
+        <>
+            {embedded && <Title order={3}>Model</Title>}
             <Text size="xs" c="dimmed" mb="xs">
-                This is a read-only review of the design fields, not a playable game. Save the design and open
-                Play for a real round with the grid, bets and wins.
+                Read-only preview of the fields that will be saved. Use Play after saving to try a round.
             </Text>
             <details>
                 <summary>Compare mathematical definitions</summary>
@@ -92,7 +92,7 @@ export function GameModelPreviewPanel({blueprint, sourcePath, revision}: {bluepr
             )}
             <QuickActions>
                 <Button variant="default" onClick={() => handlePreview()} loading={state.status === "loading"}>
-                    Review design data
+                    Show model
                 </Button>
             </QuickActions>
             {state.status === "error" && (
@@ -105,6 +105,9 @@ export function GameModelPreviewPanel({blueprint, sourcePath, revision}: {bluepr
             {state.status === "loaded" && (
                 <GameModelSections projection={state.projection} reelsSampleControls={{onNewSample: handleNewSample, loading: false}} />
             )}
-        </PageSection>
+        </>
     );
+    return embedded
+        ? <div data-pokie-model-preview="true">{content}</div>
+        : <PageSection legend="Design review">{content}</PageSection>;
 }

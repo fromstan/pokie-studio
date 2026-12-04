@@ -33,7 +33,7 @@ export function BlueprintLoadSaveControls({
     initialSavePath: string;
     // When omitted, Load/Save are always shown (BlueprintEditorPage's own non-guided mode). When
     // provided, Load/Save fields are only shown while `advancedOptionsOpened` is true -- the guided flow
-    // tucks them behind its own "Show advanced options" disclosure, since Build works directly off the
+    // tucks them behind its own "developer tools" disclosure, since Build works directly off the
     // in-memory blueprint and never strictly needs an explicit Load-by-path/Save.
     advancedOptionsOpened?: boolean;
     /** A draft-level field error that has not reached the Blueprint yet must not be bypassed by Save. */
@@ -81,7 +81,7 @@ export function BlueprintLoadSaveControls({
                 Save
             </Button>
             <Text size="xs" c="dimmed" style={{flexBasis: "100%"}}>
-                These are file tools for a game design JSON copy. Create game design stores the managed project under your POKIE Projects folder.
+                Raw .json copy tools. Save & open workspace stores the managed project in Projects.
             </Text>
         </QuickActions>
     );

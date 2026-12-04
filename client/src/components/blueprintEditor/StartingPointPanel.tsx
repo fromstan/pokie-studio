@@ -1,10 +1,10 @@
-import {Anchor, Badge, Button, Group, Paper, SimpleGrid, Stack, Text} from "@mantine/core";
+import {Button, Paper, SimpleGrid, Stack, Text} from "@mantine/core";
 import {PageSection} from "../common/PageSection";
 
 /**
- * The first thing a new author sees before the full editor. The compact row is the whole decision:
- * starter, Ways/Clusters, PAR import, existing project. The longer descriptions stay available under
- * one disclosure instead of pushing the editable sections below the fold.
+ * The first thing a new author sees before the full editor. Every start path is visible at once:
+ * starter, blank, generated, PAR import, existing game, and the five standard structural shapes.
+ * They all use the same card treatment; the standard shapes identify themselves as demos in copy.
  */
 export function StartingPointPanel({
     onStartLine,
@@ -15,7 +15,8 @@ export function StartingPointPanel({
     onStartClusters6x5,
     onImportPar,
     onOpenProject,
-    onMoreStarts,
+    onStartBlank,
+    onGenerateTemplate,
 }: {
     onStartLine: () => void;
     onStartLines20: () => void;
@@ -25,85 +26,95 @@ export function StartingPointPanel({
     onStartClusters6x5: () => void;
     onImportPar: () => void;
     onOpenProject: () => void;
-    onMoreStarts: () => void;
+    onStartBlank: () => void;
+    onGenerateTemplate: () => void;
 }) {
+    const standardShapes = [
+        {title: "20 lines", meta: "5×3 · structural demo", label: "5×3 · 20 lines", onSelect: onStartLines20},
+        {title: "243 ways", meta: "5×3 · structural demo", label: "5×3 · 243 ways", onSelect: onStartWays},
+        {title: "6×5 ways", meta: "6 reels × 5 rows · structural demo", label: "6×5 · ways", onSelect: onStartWays6x5},
+        {title: "Clusters", meta: "5×3 · structural demo", label: "Clusters", onSelect: onStartClusters},
+        {title: "6×5 clusters", meta: "6×5 · structural demo", label: "6×5 · clusters", onSelect: onStartClusters6x5},
+    ];
+
     return (
         <PageSection legend="Choose a starting point">
-            <Text size="sm" c="dimmed" mb="xs">
-                Pick a standard shape, switch the win model, or bring in a PAR sheet or existing project.
-            </Text>
-            <Stack gap={6} mb="xs" data-pokie-starter-choice="true">
-                <Group gap="xs" wrap="wrap" align="center" data-pokie-starting-point-actions>
-                    <Text size="xs" c="dimmed" fw={700} tt="uppercase">Starter</Text>
-                    <Button variant="light" onClick={onStartLine}>Use the starter</Button>
-                    <Badge size="xs" color="yellow" variant="light">5×3 · 3 lines · demo math</Badge>
-                </Group>
-                <Text size="xs" c="dimmed">
-                    Demo math: about 96.8% RTP and a 38× max win — structural demo, not a production balance.
-                </Text>
-            </Stack>
-            <Stack gap={6} data-pokie-standard-shapes="true">
-                <Group gap="xs" wrap="wrap" align="center" data-pokie-starting-point-actions>
-                    <Text size="xs" c="dimmed" fw={700} tt="uppercase">Standard shapes</Text>
-                    <Text component="span" size="xs" c="dimmed" fs="italic" data-pokie-structural-demo="templates">structural demo</Text>
-                    <Button variant="default" onClick={onStartLines20}>5×3 · 20 lines</Button>
-                    <Button variant="default" onClick={onStartWays}>5×3 · 243 ways</Button>
-                    <Button variant="default" onClick={onStartWays6x5}>6×5 · ways</Button>
-                    <Button variant="default" onClick={onStartClusters}>Clusters</Button>
-                    <Button variant="default" onClick={onStartClusters6x5}>6×5 · clusters</Button>
-                </Group>
-                <Text size="xs" c="dimmed">
-                    The 20-line option is a separate standard shape; all standard shapes are structure-only demos.
-                </Text>
-            </Stack>
-            <Group gap="xs" wrap="wrap" mt="xs" data-pokie-starting-point-actions>
-                <Button variant="default" onClick={onImportPar}>Open PAR import</Button>
-                <Button variant="default" onClick={onOpenProject}>Open Projects</Button>
-                <Anchor component="button" type="button" size="xs" onClick={onMoreStarts}>
-                    Blank or generated template
-                </Anchor>
-            </Group>
-            <details style={{marginTop: "var(--mantine-spacing-sm)"}}>
-                <summary style={{cursor: "pointer"}}>
-                    <Text span size="sm">Compare the three starting paths</Text>
-                </summary>
-                <SimpleGrid cols={{base: 1, sm: 3}} spacing="sm" mt="sm">
-                    <Paper withBorder p="sm" radius="md">
-                        <Stack gap="xs">
-                            <Text fw={600}>New slot</Text>
+            <SimpleGrid cols={{base: 1, sm: 2, lg: 5}} spacing="sm">
+                <Paper p="md" className="studio-starting-path studio-starting-path--fresh">
+                    <Stack gap="xs" h="100%" justify="space-between">
+                        <Stack gap={4}>
+                            <Text fw={700}>Blank game</Text>
+                            <Text size="xs" c="dimmed">5×3 · empty design</Text>
                             <Text size="xs" c="dimmed">
-                                Start from the ready-to-edit 5×3 starter: four symbols, three paylines and a
-                                working paytable. <strong>Lines</strong> is the demo-tuned starter. <strong>Ways</strong>{" "}
-                                and <strong>Clusters</strong> keep that same paytable and are structural demos only
-                                until you retune the math.
+                                No symbols, paytable or reels.
                             </Text>
                         </Stack>
-                    </Paper>
-                    <Paper withBorder p="sm" radius="md">
-                        <Stack gap="xs">
-                            <Text fw={600}>Import a PAR sheet</Text>
+                        <Button variant="default" onClick={onStartBlank}>Start blank</Button>
+                    </Stack>
+                </Paper>
+
+                <Paper p="md" className="studio-starting-path studio-starting-path--fresh">
+                    <Stack gap="xs" h="100%" justify="space-between">
+                        <Stack gap={4}>
+                            <Text fw={700}>Generated template</Text>
+                            <Text size="xs" c="dimmed">Random · structural draft</Text>
                             <Text size="xs" c="dimmed">
-                                A PAR sheet is the standard slot-math spreadsheet (.xlsx): paytable, reels and RTP
-                                in one exchange file. Bring one into the draft, compare its math first, then apply
-                                it only when you choose.
+                                Random layout from a seed. RTP not tuned.
                             </Text>
                         </Stack>
-                    </Paper>
-                    <Paper withBorder p="sm" radius="md">
-                        <Stack gap="xs">
-                            <Text fw={600}>Open an existing game</Text>
+                        <Button variant="default" onClick={onGenerateTemplate}>Generate template</Button>
+                    </Stack>
+                </Paper>
+
+                <Paper p="md" className="studio-starting-path" data-pokie-starter-choice="true">
+                    <Stack gap="xs" h="100%" justify="space-between">
+                        <Stack gap={4}>
+                            <Text fw={700}>5×3 starter</Text>
+                            <Text size="xs" c="dimmed">3 lines · demo math</Text>
                             <Text size="xs" c="dimmed">
-                                Continue a saved game design, or add a game package, an outcome table or a PAR
-                                workbook from your computer.
+                                Demo math: about 96.8% RTP · 38× max win.
                             </Text>
                         </Stack>
+                        <Button variant="default" onClick={onStartLine}>Use the starter</Button>
+                    </Stack>
+                </Paper>
+
+                <Paper p="md" className="studio-starting-path">
+                    <Stack gap="xs" h="100%" justify="space-between">
+                        <Stack gap={4}>
+                            <Text fw={700}>Import a PAR sheet</Text>
+                            <Text size="xs" c="dimmed">
+                                Paytable, reels and RTP from Excel.
+                            </Text>
+                        </Stack>
+                        <Button variant="default" onClick={onImportPar}>Open PAR import</Button>
+                    </Stack>
+                </Paper>
+
+                <Paper p="md" className="studio-starting-path">
+                    <Stack gap="xs" h="100%" justify="space-between">
+                        <Stack gap={4}>
+                            <Text fw={700}>Open an existing game</Text>
+                            <Text size="xs" c="dimmed">
+                                Continue a saved design or game package.
+                            </Text>
+                        </Stack>
+                        <Button variant="default" onClick={onOpenProject}>Open Projects</Button>
+                    </Stack>
+                </Paper>
+
+                {standardShapes.map((shape) => (
+                    <Paper key={shape.label} p="md" className="studio-starting-path">
+                        <Stack gap="xs" h="100%" justify="space-between">
+                            <Stack gap={4}>
+                                <Text fw={700}>{shape.title}</Text>
+                                <Text size="xs" c="dimmed">{shape.meta}</Text>
+                            </Stack>
+                            <Button variant="default" onClick={shape.onSelect}>{shape.label}</Button>
+                        </Stack>
                     </Paper>
-                </SimpleGrid>
-                <Text size="xs" c="dimmed" mt="sm">
-                    Standard shapes are structure-only demos; their RTP is expected to be far above 100% until you
-                    retune the paytable or reel weights.
-                </Text>
-            </details>
+                ))}
+            </SimpleGrid>
         </PageSection>
     );
 }

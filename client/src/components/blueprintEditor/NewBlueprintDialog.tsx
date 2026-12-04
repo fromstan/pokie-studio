@@ -33,6 +33,7 @@ type Step = "confirmDirty" | "choose" | "random" | "load";
 // of the one-way "Use this blueprint" commit that actually replaces the editor's draft.
 export function NewBlueprintDialog({
     opened,
+    initialStep = "choose",
     onClose,
     isDirty,
     blueprintPath,
@@ -46,6 +47,8 @@ export function NewBlueprintDialog({
     onUseRandomBlueprint,
 }: {
     opened: boolean;
+    /** Open on the generated-template form directly when the caller's action says "Generate template". */
+    initialStep?: "choose" | "random";
     onClose: () => void;
     isDirty: boolean;
     blueprintPath?: string;
@@ -80,7 +83,7 @@ export function NewBlueprintDialog({
 
     useEffect(() => {
         if (opened) {
-            setStep(isDirtyRef.current ? "confirmDirty" : "choose");
+            setStep(isDirtyRef.current ? "confirmDirty" : initialStep);
             setSavingToProceed(false);
             setSaveAsPath("");
             setLoadPath("");
@@ -92,7 +95,7 @@ export function NewBlueprintDialog({
         // Only re-seeds this dialog's own steps/forms the moment it actually opens -- `isDirty` moving
         // afterward (a Save this same dialog just triggered) must not re-run this and clobber the step
         // the save-success effect below is about to advance to.
-    }, [opened]);
+    }, [initialStep, opened]);
 
     // Mantine's modal autofocus runs after this component's effects. Each step has a useful first
     // control instead: cancelling preserves a dirty draft, the starter is the recommended first-use
@@ -206,7 +209,7 @@ export function NewBlueprintDialog({
                             <Button ref={cancelRef} data-autofocus variant="default" onClick={onClose}>
                                 Cancel
                             </Button>
-                            <Button variant="default" color="red" onClick={() => setStep("choose")}>
+                            <Button variant="default" color="red" onClick={() => setStep(initialStep)}>
                                 Discard
                             </Button>
                             <Button

@@ -1,4 +1,4 @@
-import {Alert, Anchor, Badge, Button, Collapse, Group, Menu, SegmentedControl, Text, Title} from "@mantine/core";
+import {Alert, Anchor, Badge, Button, Collapse, Divider, Drawer, Group, Menu, SegmentedControl, Tabs, Text, Title} from "@mantine/core";
 import {useDisclosure} from "@mantine/hooks";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
@@ -34,6 +34,7 @@ import {useDesignFocusVisibility} from "../../hooks/useDesignFocusVisibility";
 import {readFreeGames} from "../../domain/blueprintFormOps";
 import {ProjectSwitchCancelledError, useConfirmedProjectOpen, useOpenProject} from "../../hooks/useOpenProject";
 import {ErrorState} from "../common/ErrorState";
+import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
 import {RecoveryNotice} from "../common/RecoveryNotice";
 import {BetsList} from "./BetsList";
@@ -43,7 +44,6 @@ import {BlueprintLoadSaveControls} from "./BlueprintLoadSaveControls";
 import {BlueprintValidationPanel} from "./BlueprintValidationPanel";
 import {BlueprintMathPreviewPanel, type BlueprintMathPreviewStatus} from "./BlueprintMathPreviewPanel";
 import {GameModelPreviewPanel} from "./GameModelPreviewPanel";
-import {GettingStartedGuide} from "./GettingStartedGuide";
 import {ReadinessChecklist} from "./ReadinessChecklist";
 import {StartingPointPanel} from "./StartingPointPanel";
 import {LayoutFieldset} from "./LayoutFieldset";
@@ -58,6 +58,8 @@ import {SectionedFormEditor} from "./SectionedFormEditor";
 import {SymbolsTable} from "./SymbolsTable";
 
 type StarterModeNotice = "lines20" | "ways" | "clusters" | "ways6x5" | "clusters6x5";
+
+type DeveloperTab = "files" | "json" | "par" | "build";
 
 type ShapeBalanceNotice =
     | {status: "idle"}
@@ -134,7 +136,7 @@ import {applyStandardBlueprintTemplate} from "../../domain/standardBlueprintTemp
 // `guided`/`initialPath`/`initialParSheetPath` are purely additive -- omitted (the removed "Advanced
 // Tools" raw editor's own usage), this component renders exactly as it always has. `guided` adds a step
 // indicator + next-step hint and tucks JSON mode/Load-by-path/Save/PAR Sheet Import-Export/package builds
-// behind an "advanced options" disclosure. Create game design saves the draft and opens its workspace;
+// behind a "developer tools" disclosure. Save & open workspace saves the draft and opens its workspace;
 // exporting a package works directly off the draft without requiring a saved source. `initialPath`, when set, auto-loads that blueprint
 // on mount, reusing the exact same handleLoad a manual Load click would use. `initialParSheetPath` (set
 // when Home's own Projects "Import Project" action detects a PAR sheet -- see HomePage's own doc
@@ -215,7 +217,7 @@ export function BlueprintEditorPage({
     const [loadView, setLoadView] = useState<BlueprintLoadView>({status: "idle"});
     const [saveView, setSaveView] = useState<BlueprintSaveView>({status: "idle"});
     // The guided flow's own prominent "Save" action (see handleGuidedSave below) -- kept separate from
-    // `saveView` above since that one renders inside the advanced-options Collapse and would be invisible
+    // `saveView` above since that one renders inside the developer-tools drawer and would be invisible
     // whenever this action's own result needs to be seen.
     const [managedSaveView, setManagedSaveView] = useState<BlueprintSaveView>({status: "idle"});
     const [workspaceOpenError, setWorkspaceOpenError] = useState<string>();
@@ -303,7 +305,12 @@ export function BlueprintEditorPage({
     const loadGuard = useDoubleSubmitGuard();
     const saveGuard = useDoubleSubmitGuard();
     const {begin: beginValidate, end: endValidate, isBlocked: isValidateBlocked} = useDoubleSubmitGuard();
-    const [advancedOpened, {toggle: toggleAdvanced, open: openAdvanced}] = useDisclosure(Boolean(initialParSheetPath || recoveryRequest !== undefined));
+    const [developerToolsOpened, {open: openDeveloperToolsDrawer, close: closeDeveloperToolsDrawer}] = useDisclosure(Boolean(initialParSheetPath || recoveryRequest !== undefined));
+    const [developerTab, setDeveloperTab] = useState<DeveloperTab>(initialParSheetPath || recoveryRequest !== undefined ? "par" : "files");
+    const openDeveloperTools = useCallback((tab: DeveloperTab = "files"): void => {
+        setDeveloperTab(tab);
+        openDeveloperToolsDrawer();
+    }, [openDeveloperToolsDrawer]);
     // The guided landing's three launch cards disappear once the author has committed to a path or
     // started editing. They are a launcher, not a permanent banner on top of every later screen.
     const [startingPointDismissed, setStartingPointDismissed] = useState(false);
@@ -333,17 +340,25 @@ export function BlueprintEditorPage({
     // useDisclosure's own initial value above only ever covers a fresh mount -- Projects -> Design (both
     // under the same `/home/:tab` route, see HomePage's own routing doc comment) never remounts this page,
     // so a *second* "Import Project" -> "Open in Design Game" click while already on the Design tab would
-    // otherwise land on a PAR sheet the advanced-options Collapse (and therefore
-    // ParSheetImportExportPanel's own auto-import effect inside it -- Mantine's Collapse defers a hidden
-    // child's effects via React's Activity API) never actually reveals. Reacting to initialParSheetPath
-    // itself, not just reading it once, closes that gap the same way ParSheetImportExportPanel's own
-    // initialImportPath effect below now does.
+    // otherwise land on a PAR sheet hidden inside the developer-tools drawer (whose PAR tab is not the
+    // active one) and never reveal ParSheetImportExportPanel's auto-import effect. Reacting to
+    // initialParSheetPath itself, not just reading it once, closes that gap the same way
+    // ParSheetImportExportPanel's own initialImportPath effect below now does.
     useEffect(() => {
         if (initialParSheetPath || recoveryRequest !== undefined) {
-            openAdvanced();
+            openDeveloperTools("par");
         }
-    }, [initialParSheetPath, openAdvanced, recoveryRequest]);
-    const [newDialogOpened, {open: openNewDialog, close: closeNewDialog}] = useDisclosure(false);
+    }, [initialParSheetPath, openDeveloperTools, recoveryRequest]);
+    const [newDialogOpened, {open: openNewDialogRaw, close: closeNewDialog}] = useDisclosure(false);
+    const [newDialogInitialStep, setNewDialogInitialStep] = useState<"choose" | "random">("choose");
+    const openNewDialog = (): void => {
+        setNewDialogInitialStep("choose");
+        openNewDialogRaw();
+    };
+    const openTemplateDialog = (): void => {
+        setNewDialogInitialStep("random");
+        openNewDialogRaw();
+    };
     // A single-level "undo" for the New flow's own Blank/Generate random replace -- see
     // handleChooseBlank/handleUseRandomBlueprint below for where this is captured, and
     // handleUndoReplace for the restore itself. `validAtRevision` is the revision the replace itself
@@ -394,6 +409,22 @@ export function BlueprintEditorPage({
         jsonDraftDirtyRef.current = dirty;
         setJsonDraftDirty(dirty);
     }, []);
+    const closeDeveloperTools = useCallback((): void => {
+        if (!jsonDraftDirty) {
+            closeDeveloperToolsDrawer();
+            return;
+        }
+        confirm("Close developer tools? The unapplied JSON edit will be discarded.", () => {
+            reportJsonDraftDirty(false);
+            closeDeveloperToolsDrawer();
+        });
+    }, [closeDeveloperToolsDrawer, confirm, jsonDraftDirty, reportJsonDraftDirty]);
+    // A successful raw load/save returns the author to the design, not to a floating file drawer.
+    useEffect(() => {
+        if (loadView.status === "ok" || saveView.status === "ok") {
+            closeDeveloperToolsDrawer();
+        }
+    }, [closeDeveloperToolsDrawer, loadView.status, saveView.status]);
     // Save success mutates cleanRevisionRef from an async callback, which (being a ref) doesn't itself
     // trigger a re-render -- this forces one so `isDirty` below gets recomputed against whatever
     // editor.state.revision *actually* is by then (which may have moved past what was saved, if the user
@@ -924,6 +955,7 @@ export function BlueprintEditorPage({
     // `setBuiltSnapshot(undefined)` for the same reason -- the prior draft's own last build describes a
     // blueprint this one has nothing to do with (see builtSnapshot's own doc comment).
     const handleChooseBlank = (): void => {
+        setStartingPointDismissed(true);
         const snapshot = captureReplaceSnapshot();
         resetDraftIdentity();
         setPendingParSheetPath(undefined);
@@ -957,6 +989,7 @@ export function BlueprintEditorPage({
     // like Blank. Explicit `setValidationView`/`setBuiltSnapshot` resets for the same reason as
     // handleChooseBlank's own.
     const handleUseRandomBlueprint = (blueprint: unknown): void => {
+        setStartingPointDismissed(true);
         const snapshot = captureReplaceSnapshot();
         resetDraftIdentity();
         setPendingParSheetPath(undefined);
@@ -1537,34 +1570,6 @@ export function BlueprintEditorPage({
 
     const {blueprint, revision} = editor.state;
 
-    const formModeContent = guided ? (
-        <SectionedFormEditor
-            key={editor.formGeneration}
-            blueprint={blueprint}
-            mutate={mutateBlueprint}
-            drafts={editor.drafts}
-            modeDrafts={editor.modeDrafts}
-            revision={revision}
-            validationView={validationView}
-            fieldIssues={fieldIssues}
-            gameIdConflict={gameIdConflict}
-            onGameIdChanged={dismissSaveFailureOnGameIdEdit}
-            onSequenceDirtyChange={setSequenceDraftDirty}
-            initialSection={activeDesignSection}
-            onSectionChange={setActiveDesignSection}
-            onFreeGamesAdded={() => setFreeGamesBalanceOffer(true)}
-        />
-    ) : (
-        <div key={editor.formGeneration}>
-            <MetadataFieldset blueprint={blueprint} mutate={mutateBlueprint} />
-            <LayoutFieldset blueprint={blueprint} mutate={mutateBlueprint} />
-            <SymbolsTable blueprint={blueprint} mutate={mutateBlueprint} />
-            <BetsList blueprint={blueprint} mutate={mutateBlueprint} />
-            <PaylinesEditor blueprint={blueprint} mutate={mutateBlueprint} />
-            <PaytableEditor blueprint={blueprint} mutate={mutateBlueprint} />
-            <ReelGenerationModeSelector blueprint={blueprint} mutate={mutateBlueprint} drafts={editor.drafts} modeDrafts={editor.modeDrafts} revision={revision} onDirtyChange={setSequenceDraftDirty} />
-        </div>
-    );
     // A pending automatic validation is a prerequisite of the guided save, so the one conflicting
     // primary action must look and behave busy for that whole validation/save sequence. Editing stays
     // available: it is how an author corrects the model while the older validation becomes stale.
@@ -1615,7 +1620,7 @@ export function BlueprintEditorPage({
     } else if (workspaceOpenPending) {
         guidedActionLabel = "Opening…";
     } else {
-        guidedActionLabel = savingBackToSource ? "Save to source file" : "Create game design";
+        guidedActionLabel = savingBackToSource ? "Save to source file" : "Save & open workspace";
     }
     const validationDescriptionId = ["invalid", "error", "inconclusive"].includes(validationView.status) ? "blueprint-create-game-validation" : undefined;
     let guidedActionDescriptionId = validationDescriptionId;
@@ -1628,7 +1633,7 @@ export function BlueprintEditorPage({
     } else if (guidedSavePending) {
         guidedActionDescriptionId = "blueprint-create-game-queued";
     }
-    const saveActionLabel = savingBackToSource ? "Save to source file" : "Create game design";
+    const saveActionLabel = savingBackToSource ? "Save to source file" : "Save & open workspace";
     let validationGuidance = `Studio is checking this game design automatically — usually a few seconds. You can keep editing; ${saveActionLabel} will wait for the check and then continue.`;
     if (validationView.status === "inconclusive") {
         validationGuidance = `Analysis is inconclusive. Review its limits and retry validation before ${savingBackToSource ? "saving" : "creating"} the game.`;
@@ -1657,9 +1662,16 @@ export function BlueprintEditorPage({
         !isDirty &&
         persistedDraft === undefined &&
         importedFromParSheetPath === undefined &&
-        !advancedOpened &&
         initialParSheetPath === undefined &&
         recoveryRequest === undefined;
+    const validationPanel = (
+        <BlueprintValidationPanel view={validationView} fieldIssueCount={Object.keys(fieldIssues).length} onValidate={handleValidate} automatic={guided} onCancel={() => {
+            validateRequestIdRef.current++;
+            validationAbortRef.current?.abort();
+            completedValidationRef.current = undefined;
+            setValidationView({status: "error", message: "Validation cancelled. Retry to check the current design."});
+        }} />
+    );
     // A uniform paytable scale is exact for paytable-driven wins, including free-game wins. Fixed feature
     // awards do not scale, so the panel shows the exact before/after result and recommends reviewing it
     // instead of hiding the action whenever a mechanic exists (the old behavior forced feature games into
@@ -1715,6 +1727,141 @@ export function BlueprintEditorPage({
         });
     };
 
+    const hasEditHistory = editHistoryAvailability.canUndo || editHistoryAvailability.canRedo;
+    const editHistoryActions = hasEditHistory ? (
+        <>
+            <Button
+                variant="subtle"
+                size="xs"
+                onClick={() => restoreEditSnapshot("undo")}
+                disabled={!canUndoEdit}
+                title={canUndoEdit ? "Undo the last edit" : editHistoryBlockedReason ?? "Nothing to undo yet."}
+                data-pokie-undo-edit="true"
+            >
+                Undo edit
+            </Button>
+            <Button
+                variant="subtle"
+                size="xs"
+                onClick={() => restoreEditSnapshot("redo")}
+                disabled={!canRedoEdit}
+                title={canRedoEdit ? "Redo the last undone edit" : editHistoryBlockedReason ?? "Nothing to redo yet."}
+                data-pokie-redo-edit="true"
+            >
+                Redo edit
+            </Button>
+        </>
+    ) : undefined;
+
+    const formModeContent = guided ? (
+        <SectionedFormEditor
+            key={editor.formGeneration}
+            blueprint={blueprint}
+            mutate={mutateBlueprint}
+            drafts={editor.drafts}
+            modeDrafts={editor.modeDrafts}
+            revision={revision}
+            validationView={validationView}
+            fieldIssues={fieldIssues}
+            gameIdConflict={gameIdConflict}
+            onGameIdChanged={dismissSaveFailureOnGameIdEdit}
+            onSequenceDirtyChange={setSequenceDraftDirty}
+            initialSection={activeDesignSection}
+            onSectionChange={setActiveDesignSection}
+            onFreeGamesAdded={() => setFreeGamesBalanceOffer(true)}
+            historyActions={editHistoryActions}
+        />
+    ) : (
+        <div key={editor.formGeneration}>
+            <MetadataFieldset blueprint={blueprint} mutate={mutateBlueprint} />
+            <LayoutFieldset blueprint={blueprint} mutate={mutateBlueprint} />
+            <SymbolsTable blueprint={blueprint} mutate={mutateBlueprint} />
+            <BetsList blueprint={blueprint} mutate={mutateBlueprint} />
+            <PaylinesEditor blueprint={blueprint} mutate={mutateBlueprint} />
+            <PaytableEditor blueprint={blueprint} mutate={mutateBlueprint} />
+            <ReelGenerationModeSelector blueprint={blueprint} mutate={mutateBlueprint} drafts={editor.drafts} modeDrafts={editor.modeDrafts} revision={revision} onDirtyChange={setSequenceDraftDirty} />
+        </div>
+    );
+
+    const jsonPanel = (
+        // Keyed the same way ParSheetImportExportPanel is -- an uncontrolled Textarea would otherwise
+        // keep showing the previous blueprint's JSON after a wholesale replace (New/Random/Load).
+        <BlueprintJsonPanel
+            key={`json-${editor.formGeneration}`}
+            jsonText={editor.state.jsonText}
+            jsonError={editor.state.jsonError}
+            onApply={text => {
+                if (sequenceDraftDirty) confirm("Replace the game design and discard unapplied whole-sequence edits?", () => editor.applyJson(text));
+                else editor.applyJson(text);
+            }}
+            onDraftDirtyChange={reportJsonDraftDirty}
+        />
+    );
+
+    const parSheetPanel = (
+        <div id="par-sheet-import-export">
+            <ParSheetImportExportPanel
+                // A wholesale blueprint replace (New/Load/a successful JSON apply) must reset this
+                // panel's own in-progress import/export state entirely -- same "remount via a
+                // formGeneration-keyed ancestor" technique ReelStripGenerationEditor relies on.
+                key={editor.formGeneration}
+                blueprint={blueprint}
+                blueprintPath={blueprintPath}
+                allowExport={!guided}
+                revision={revision}
+                onApplyImportedBlueprint={handleApplyImportedBlueprint}
+                initialImportPath={recoverParImport ? undefined : pendingParSheetPath}
+                initialImportFieldPath={recoverParImport ? pendingParSheetPath : undefined}
+                initialExportPath={typeof recoveryRequest?.destinationPath === "string" && recoveryRequest.blueprint !== undefined ? recoveryRequest.destinationPath : undefined}
+                onImportSettled={onParImportSettled}
+            />
+        </div>
+    );
+
+    const buildPanel = (
+        <div>
+            {guided && (
+                <Text size="sm" c="dimmed" mb="sm">
+                    Build exports the validated draft to a new or empty directory. It does not save or write
+                    back to the source file.
+                </Text>
+            )}
+            <BlueprintBuildPanel
+                // Output directory/Build Preview/current build-attempt status are this panel's own
+                // local, transient state; `builtSnapshot` deliberately lives in the page so it survives
+                // this remount.
+                key={`build-${editor.formGeneration}`}
+                blueprint={blueprint}
+                sourcePath={blueprintPath}
+                initialOutDir={buildOutDir}
+                builtSnapshot={builtSnapshot}
+                isCurrentDraft={isCurrentDraft}
+                onBuilt={handleBuilt}
+                onRestoreBuilt={handleRestoreBuilt}
+                blocked={guided ? validationView.status !== "ok" || sourceDrift !== undefined || jsonDraftDirty || guidedActionPending : validationView.status === "invalid"}
+                blockedMessage={buildBlockedMessage}
+            />
+        </div>
+    );
+
+    const fileToolsPanel = (
+        <BlueprintLoadSaveControls
+            onNew={openNewDialog}
+            onLoad={handleLoad}
+            onSave={handleSave}
+            onOverwrite={handleOverwrite}
+            onReloadConflict={handleLoad}
+            // NewBlueprintDialog reuses these exact same handlers; suppress the page copy while it is
+            // open so a load/save error never renders twice.
+            loadView={newDialogOpened ? {status: "idle"} : loadView}
+            saveView={newDialogOpened ? {status: "idle"} : saveView}
+            initialLoadPath=""
+            initialSavePath=""
+            saveBlockedReason={hasFieldIssues ? "Fix the highlighted field values in the form before saving." : undefined}
+            showNewAction={!guided && !showStartingPoint}
+        />
+    );
+
     return (
         <BlueprintFieldIssuesProvider report={reportFieldIssue}>
         <div ref={designRegion} className="studio-design-editor">
@@ -1723,13 +1870,12 @@ export function BlueprintEditorPage({
                     <Title id="design-game-heading" order={1}>{savingBackToSource ? "Edit Game Design" : "Design Your Game"}</Title>
                     <Text c="dimmed" size="sm" mb="md">
                         {savingBackToSource
-                            ? "You are editing the saved game design. Studio checks it as you work; Save to source file writes back to the same project."
-                            : "Start with the ready-to-edit starter, then make it your own. Studio checks the design as you work; Create game design saves it and opens the workspace. No code needed for those steps."}
+                            ? "You are editing the saved game design. Save to source file writes back to the same project."
+                            : "Start with a template or from scratch. Studio checks the design as you work; Save & open workspace stores it in Projects and opens the project."}
                     </Text>
                     {!savingBackToSource && (
                         <Text c="dimmed" size="xs" mb="md">
-                            This is a new design draft. A refresh keeps a recovery copy in this tab; use Projects to
-                            reopen a saved game.
+                            Unsaved draft — refresh keeps a recovery copy in this tab.
                         </Text>
                     )}
                     {showStartingPoint && (
@@ -1782,20 +1928,17 @@ export function BlueprintEditorPage({
                                 }}
                                 onImportPar={() => {
                                     setStartingPointDismissed(true);
-                                    openAdvanced();
+                                    openDeveloperTools("par");
                                     window.setTimeout(() => {
                                         const panel = document.getElementById("par-sheet-import-export");
-                                        panel?.scrollIntoView({behavior: "smooth", block: "start"});
                                         // The launcher says "Open PAR import"; put the caret on the path field so
                                         // the next action is obvious instead of leaving the user to find Browse.
                                         panel?.querySelector<HTMLInputElement>("input")?.focus({preventScroll: true});
-                                    }, 120);
+                                    }, 250);
                                 }}
                                 onOpenProject={() => navigate("/home/projects")}
-                                onMoreStarts={() => {
-                                    setStartingPointDismissed(true);
-                                    openNewDialog();
-                                }}
+                                onStartBlank={handleChooseBlank}
+                                onGenerateTemplate={openTemplateDialog}
                             />
                         </div>
                     )}
@@ -1830,6 +1973,7 @@ export function BlueprintEditorPage({
                             </Text>
                         </Alert>
                     )}
+                    {!showStartingPoint && (
                     <div className="studio-create-action-bar" data-pokie-primary-action-bar>
                         <QuickActions className="studio-save-actions">
                             <Button
@@ -1844,68 +1988,33 @@ export function BlueprintEditorPage({
                             >
                                 {guidedActionLabel}
                             </Button>
-                            <Menu shadow="md" position="bottom-end" withinPortal>
-                                <Menu.Target>
-                                    <Button
-                                        className="studio-save-more"
-                                        variant="default"
-                                        aria-label="More save actions"
-                                        title="More save actions"
-                                    >
-                                        <span aria-hidden="true">…</span>
-                                    </Button>
-                                </Menu.Target>
-                                <Menu.Dropdown>
-                                    <Menu.Item
-                                        onClick={() => restoreEditSnapshot("undo")}
-                                        disabled={!canUndoEdit}
-                                        title={canUndoEdit ? "Undo the last edit" : editHistoryBlockedReason ?? "Nothing to undo yet."}
-                                    >
-                                        Undo edit
-                                    </Menu.Item>
-                                    <Menu.Item
-                                        onClick={() => restoreEditSnapshot("redo")}
-                                        disabled={!canRedoEdit}
-                                        title={canRedoEdit ? "Redo the last undone edit" : editHistoryBlockedReason ?? "Nothing to redo yet."}
-                                    >
-                                        Redo edit
-                                    </Menu.Item>
-                                    {savingBackToSource && <Menu.Divider />}
-                                    {savingBackToSource && (
+                            {savingBackToSource && (
+                                <Menu shadow="md" position="bottom-end" withinPortal>
+                                    <Menu.Target>
+                                        <Button
+                                            className="studio-save-more"
+                                            variant="default"
+                                            aria-label="More save actions"
+                                            title="More save actions"
+                                        >
+                                            <span aria-hidden="true">…</span>
+                                        </Button>
+                                    </Menu.Target>
+                                    <Menu.Dropdown>
                                         <Menu.Item
                                             onClick={() => setSaveAsNewProjectOpen(true)}
                                             title="Create a separate managed project from this draft with a fresh Game id. The current project is not changed."
                                         >
                                             Save as new project
                                         </Menu.Item>
-                                    )}
-                                    {savingBackToSource && (
-                                        <Menu.Item onClick={openAdvanced}>
+                                        <Menu.Item onClick={() => openDeveloperTools("files")}>
                                             Save JSON copy
                                         </Menu.Item>
-                                    )}
-                                </Menu.Dropdown>
-                            </Menu>
-                            <Group className="studio-save-secondary-actions" gap="xs" wrap="wrap">
-                                <Button
-                                    variant="default"
-                                    onClick={() => restoreEditSnapshot("undo")}
-                                    disabled={!canUndoEdit}
-                                    title={canUndoEdit ? "Undo the last edit" : editHistoryBlockedReason ?? "Nothing to undo yet."}
-                                    data-pokie-undo-edit="true"
-                                >
-                                    Undo edit
-                                </Button>
-                                <Button
-                                    variant="default"
-                                    onClick={() => restoreEditSnapshot("redo")}
-                                    disabled={!canRedoEdit}
-                                    title={canRedoEdit ? "Redo the last undone edit" : editHistoryBlockedReason ?? "Nothing to redo yet."}
-                                    data-pokie-redo-edit="true"
-                                >
-                                    Redo edit
-                                </Button>
-                                {savingBackToSource && (
+                                    </Menu.Dropdown>
+                                </Menu>
+                            )}
+                            {savingBackToSource && (
+                                <Group className="studio-save-secondary-actions" gap="xs" wrap="wrap">
                                     <Button
                                         variant="default"
                                         onClick={() => setSaveAsNewProjectOpen(true)}
@@ -1914,13 +2023,11 @@ export function BlueprintEditorPage({
                                     >
                                         Save as new project
                                     </Button>
-                                )}
-                                {savingBackToSource && (
-                                    <Button variant="default" onClick={openAdvanced}>
+                                    <Button variant="default" onClick={() => openDeveloperTools("files")}>
                                     Save JSON copy
                                     </Button>
-                                )}
-                            </Group>
+                                </Group>
+                            )}
                             {isDirty && (
                                 <Badge
                                     color="yellow"
@@ -1998,7 +2105,7 @@ export function BlueprintEditorPage({
                                         if (sourceDrift.kind === "changed" && blueprintPath !== undefined) {
                                             handleLoad(blueprintPath);
                                         } else {
-                                            openAdvanced();
+                                            openDeveloperTools("files");
                                         }
                                     }}
                                 />
@@ -2023,7 +2130,7 @@ export function BlueprintEditorPage({
                                     onSecondaryAction={() => setShowManagedConflictComparison((shown) => !shown)}
                                 />
                                 {managedSaveView.canSaveAs && (
-                                    <Button variant="default" size="xs" mb="sm" onClick={openAdvanced}>
+                                    <Button variant="default" size="xs" mb="sm" onClick={() => openDeveloperTools("files")}>
                                     Save JSON copy
                                     </Button>
                                 )}
@@ -2081,6 +2188,7 @@ export function BlueprintEditorPage({
                             <ErrorState message={describeManagedSaveFailure(managedSaveView.message)} />
                         )}
                     </div>
+                    )}
 
                     {savingBackToSource && (
                         <details className="studio-source-file" data-pokie-source-file>
@@ -2152,8 +2260,8 @@ export function BlueprintEditorPage({
                             {shapeBalanceNotice.message}
                         </Alert>
                     )}
-                    <ReadinessChecklist validationView={validationView} mathPreviewStatus={mathPreviewStatus} savedDesign={savingBackToSource} fieldIssues={fieldIssues} />
-                    <GettingStartedGuide />
+                    {!showStartingPoint && <ReadinessChecklist validationView={validationView} mathPreviewStatus={mathPreviewStatus} savedDesign={savingBackToSource} fieldIssues={fieldIssues} />}
+                    {!showStartingPoint && validationPanel}
                 </>
             )}
 
@@ -2175,38 +2283,28 @@ export function BlueprintEditorPage({
             )}
 
             {guided && (
-                <div className="studio-exact-disclosure">
-                    <Text size="sm" mb="sm">
-                        <Anchor component="button" type="button" aria-expanded={advancedOpened} onClick={toggleAdvanced}>
-                            {advancedOpened ? "Hide" : "Show"} advanced options (file and JSON tools)
-                        </Anchor>
-                    </Text>
-                </div>
+                <Group gap="md" align="center" mb="sm" wrap="wrap">
+                    {!showStartingPoint && (
+                        <Button variant="default" size="xs" onClick={openNewDialog}>
+                            Choose a different start
+                        </Button>
+                    )}
+                    <Anchor
+                        component="button"
+                        type="button"
+                        aria-haspopup="dialog"
+                        onClick={() => openDeveloperTools("files")}
+                    >
+                        Developer tools (JSON, files, builds)
+                    </Anchor>
+                </Group>
             )}
 
-            <BlueprintLoadSaveControls
-                onNew={openNewDialog}
-                onLoad={handleLoad}
-                onSave={handleSave}
-                onOverwrite={handleOverwrite}
-                onReloadConflict={handleLoad}
-                // NewBlueprintDialog reuses these exact same handleLoad/handleSave/handleOverwrite calls
-                // for its own Load existing/dirty-confirm Save steps (see its own doc comment), which
-                // otherwise means an in-dialog load-error/save-conflict would render *twice* -- once
-                // here, once inside the dialog itself, since both would be reading the same loadView/
-                // saveView. Suppressed to "idle" here while the dialog is open (its own copy stays live)
-                // -- the fields behind the modal overlay aren't reachable anyway while it's open.
-                loadView={newDialogOpened ? {status: "idle"} : loadView}
-                saveView={newDialogOpened ? {status: "idle"} : saveView}
-                initialLoadPath=""
-                initialSavePath=""
-                advancedOptionsOpened={guided ? advancedOpened : undefined}
-                saveBlockedReason={hasFieldIssues ? "Fix the highlighted field values in the form before saving." : undefined}
-                showNewAction={!showStartingPoint}
-            />
+            {!guided && fileToolsPanel}
 
             <NewBlueprintDialog
                 opened={newDialogOpened}
+                initialStep={newDialogInitialStep}
                 onClose={closeNewDialog}
                 isDirty={isDirty}
                 blueprintPath={blueprintPath}
@@ -2228,134 +2326,102 @@ export function BlueprintEditorPage({
                 />
             )}
 
-            <Collapse expanded={!guided || advancedOpened}>
-                <SegmentedControl
-                    value={mode}
-                    onChange={(value) => {
-                        const nextMode = value as BlueprintMode;
-                        // Same "confirm before discarding an unapplied edit" gate
-                        // ReelStripGenerationEditor's own selectReel() uses for a dirty reel draft --
-                        // switching away from JSON mode while jsonDraftDirty would otherwise unmount
-                        // BlueprintJsonPanel (and its never-applied draft) with zero warning.
-                        if (mode === "json" && jsonDraftDirty && nextMode !== mode) {
-                            confirm("Switch away from JSON mode? The unapplied JSON edit will be discarded.", () => {
-                                reportJsonDraftDirty(false);
-                                setMode(nextMode);
-                            });
-                            return;
-                        }
-                        if (sequenceDraftDirty && nextMode !== mode) {
-                            confirm("Switch editor mode? Unapplied whole-sequence edits are saved until Apply or Cancel.", () => setMode(nextMode));
-                            return;
-                        }
-                        setMode(nextMode);
-                    }}
-                    data={[
-                        {label: "Form", value: "form"},
-                        {label: "JSON", value: "json"},
-                    ]}
-                    mb="md"
-                    aria-label="Game design editor mode"
-                />
-                <div id="par-sheet-import-export">
-                    <ParSheetImportExportPanel
-                        // A wholesale blueprint replace (New/Load/a successful JSON apply) must reset this
-                        // panel's own in-progress import/export state entirely -- same "remount via a
-                        // formGeneration-keyed ancestor" technique ReelStripGenerationEditor relies on (see
-                        // useBlueprintEditor's own doc comment), since this panel otherwise lives outside the
-                        // Form/JSON content's own key={editor.formGeneration} boundary.
-                        key={editor.formGeneration}
-                        blueprint={blueprint}
-                        blueprintPath={blueprintPath}
-                        allowExport={!guided}
-                        revision={revision}
-                        onApplyImportedBlueprint={handleApplyImportedBlueprint}
-                        initialImportPath={recoverParImport ? undefined : pendingParSheetPath}
-                        initialImportFieldPath={recoverParImport ? pendingParSheetPath : undefined}
-                        initialExportPath={typeof recoveryRequest?.destinationPath === "string" && recoveryRequest.blueprint !== undefined ? recoveryRequest.destinationPath : undefined}
-                        onImportSettled={onParImportSettled}
+            {!guided && (
+                <Collapse expanded>
+                    <SegmentedControl
+                        value={mode}
+                        onChange={(value) => {
+                            const nextMode = value as BlueprintMode;
+                            // Same "confirm before discarding an unapplied edit" gate
+                            // ReelStripGenerationEditor's own selectReel() uses for a dirty reel draft --
+                            // switching away from JSON mode while jsonDraftDirty would otherwise unmount
+                            // BlueprintJsonPanel (and its never-applied draft) with zero warning.
+                            if (mode === "json" && jsonDraftDirty && nextMode !== mode) {
+                                confirm("Switch away from JSON mode? The unapplied JSON edit will be discarded.", () => {
+                                    reportJsonDraftDirty(false);
+                                    setMode(nextMode);
+                                });
+                                return;
+                            }
+                            if (sequenceDraftDirty && nextMode !== mode) {
+                                confirm("Switch editor mode? Unapplied whole-sequence edits are saved until Apply or Cancel.", () => setMode(nextMode));
+                                return;
+                            }
+                            setMode(nextMode);
+                        }}
+                        data={[
+                            {label: "Form", value: "form"},
+                            {label: "JSON", value: "json"},
+                        ]}
+                        mb="md"
+                        aria-label="Game design editor mode"
                     />
-                </div>
-            </Collapse>
-
-            {mode === "form" ? (
-                formModeContent
-            ) : (
-                // Keyed the same way ParSheetImportExportPanel above is -- an uncontrolled Textarea (see
-                // BlueprintJsonPanel's own `defaultValue`) would otherwise keep showing the *previous*
-                // blueprint's JSON after a wholesale replace (New/Random/Load), since React never
-                // reapplies `defaultValue` on its own. Prefixed (not bare `editor.formGeneration`, unlike
-                // ParSheetImportExportPanel's own key above): this element and BlueprintBuildPanel below
-                // are direct siblings of `formModeContent` (whose own root already carries a bare
-                // `key={editor.formGeneration}`, see its own definition above) *within the same parent's
-                // children array*, so reusing that same bare value here would collide with it.
-                <BlueprintJsonPanel
-                    key={`json-${editor.formGeneration}`}
-                    jsonText={editor.state.jsonText}
-                    jsonError={editor.state.jsonError}
-                    onApply={text => {
-                        if (sequenceDraftDirty) confirm("Replace the game design and discard unapplied whole-sequence edits?", () => editor.applyJson(text));
-                        else editor.applyJson(text);
-                    }}
-                    onDraftDirtyChange={reportJsonDraftDirty}
-                />
+                    {parSheetPanel}
+                </Collapse>
             )}
 
-            <BlueprintValidationPanel view={validationView} fieldIssueCount={Object.keys(fieldIssues).length} onValidate={handleValidate} automatic={guided} onCancel={() => {
-                validateRequestIdRef.current++;
-                validationAbortRef.current?.abort();
-                completedValidationRef.current = undefined;
-                setValidationView({status: "error", message: "Validation cancelled. Retry to check the current design."});
-            }} />
-            <GameModelPreviewPanel key={`gamemodel-${editor.formGeneration}`} blueprint={blueprint} sourcePath={blueprintPath} revision={editor.state.revision} />
-            <BlueprintMathPreviewPanel
-                key={`mathpreview-${editor.formGeneration}`}
-                blueprint={blueprint}
-                onStatusChange={setMathPreviewStatus}
-                onSaveAndTune={guided ? () => handleGuidedSave(true) : undefined}
-                saveAndTuneDisabledReason={guided ? saveAndTuneDisabledReason : undefined}
-                onBalancePaytable={canBalanceSavedPaytable ? (request) => {
-                    handleBalancePaytable(request.targetRtp, request.scope).catch(() => undefined);
-                } : undefined}
-                balancePaytablePending={shapeBalanceNotice.status === "loading"}
-                balancePaytableNotice={canBalanceSavedPaytable ? balancePaytableNotice : undefined}
-                balancePaytableProgress={canBalanceSavedPaytable ? balancePaytableProgress : undefined}
-                hasFreeGames={hasFreeGamesConfigured}
-                onSaveAsNewProject={canBalanceSavedPaytable ? () => setSaveAsNewProjectOpen(true) : undefined}
-                onOpenOverview={savingBackToSource ? () => {
-                    const root = blueprintPath?.replace(/[\\/][^\\/]*$/, "");
-                    if (root !== undefined && root.length > 0) {
-                        navigate(`/project/${encodeURIComponent(root)}/overview`, {
-                            state: {exactMathAfterOpen: true},
-                        });
-                    }
-                } : undefined}
-            />
-            <Collapse expanded={!guided || advancedOpened}>
-                {guided && <Text size="sm" c="dimmed" mb="sm">
-                    {savingBackToSource
-                        ? <>This design is open from <strong style={{overflowWrap: "anywhere"}}>{blueprintPath}</strong>. Save writes back to that file and keeps the previous version as <code>.bak</code> beside it; use Save to path below to keep a separate copy. Build Package exports the current validated draft without saving it.</>
-                        : <>Create game design saves this design and opens its workspace. Build Package exports the current validated draft to a new or empty directory without saving it. Export PAR sheets from the workspace’s Build/Export section after saving. Saving does not mean a build output was created.</>}
-                </Text>}
-                <BlueprintBuildPanel
-                    // Same reasoning as BlueprintJsonPanel above -- Output directory/Build Preview/current
-                    // build-attempt status are this panel's own local, transient state and would otherwise
-                    // survive a wholesale replace, showing a stale in-flight/error status for a blueprint
-                    // that's no longer current. `builtSnapshot` itself (the *persistent* last-successful-build
-                    // record) deliberately lives up here instead, precisely so it survives this remount --
-                    // see its own doc comment above.
-                    key={`build-${editor.formGeneration}`}
-                    blueprint={blueprint}
-                    sourcePath={blueprintPath}
-                    initialOutDir={buildOutDir}
-                    builtSnapshot={builtSnapshot}
-                    isCurrentDraft={isCurrentDraft}
-                    onBuilt={handleBuilt}
-                    onRestoreBuilt={handleRestoreBuilt}
-                    blocked={guided ? validationView.status !== "ok" || sourceDrift !== undefined || jsonDraftDirty || guidedActionPending : validationView.status === "invalid"}
-                    blockedMessage={buildBlockedMessage}
-                />
-            </Collapse>
+            {!showStartingPoint && ((!guided && mode === "json") ? jsonPanel : formModeContent)}
+
+            {!guided && validationPanel}
+            {!showStartingPoint && (
+                <PageSection legend="Check model & math">
+                    <Text size="sm" c="dimmed">
+                        Optional. Nothing is saved.
+                    </Text>
+                    <div data-pokie-check-model-math="true">
+                        <GameModelPreviewPanel key={`gamemodel-${editor.formGeneration}`} embedded blueprint={blueprint} sourcePath={blueprintPath} revision={editor.state.revision} />
+                        <Divider my="md" />
+                        <BlueprintMathPreviewPanel
+                            key={`mathpreview-${editor.formGeneration}`}
+                            embedded
+                            blueprint={blueprint}
+                            onStatusChange={setMathPreviewStatus}
+                            onSaveAndTune={guided ? () => handleGuidedSave(true) : undefined}
+                            saveAndTuneDisabledReason={guided ? saveAndTuneDisabledReason : undefined}
+                            onBalancePaytable={canBalanceSavedPaytable ? (request) => {
+                                handleBalancePaytable(request.targetRtp, request.scope).catch(() => undefined);
+                            } : undefined}
+                            balancePaytablePending={shapeBalanceNotice.status === "loading"}
+                            balancePaytableNotice={canBalanceSavedPaytable ? balancePaytableNotice : undefined}
+                            balancePaytableProgress={canBalanceSavedPaytable ? balancePaytableProgress : undefined}
+                            hasFreeGames={hasFreeGamesConfigured}
+                            onSaveAsNewProject={canBalanceSavedPaytable ? () => setSaveAsNewProjectOpen(true) : undefined}
+                            onOpenOverview={savingBackToSource ? () => {
+                                const root = blueprintPath?.replace(/[\\/][^\\/]*$/, "");
+                                if (root !== undefined && root.length > 0) {
+                                    navigate(`/project/${encodeURIComponent(root)}/overview`, {
+                                        state: {exactMathAfterOpen: true},
+                                    });
+                                }
+                            } : undefined}
+                        />
+                    </div>
+                </PageSection>
+            )}
+            {!guided && buildPanel}
+            {guided && (
+                <Drawer
+                    opened={developerToolsOpened}
+                    onClose={closeDeveloperTools}
+                    title="Developer tools"
+                    position="right"
+                    size="xl"
+                    padding="md"
+                >
+                    <Tabs value={developerTab} onChange={(value) => setDeveloperTab(value as DeveloperTab)} keepMounted keepMountedMode="display-none">
+                        <Tabs.List>
+                            <Tabs.Tab value="files">Files</Tabs.Tab>
+                            <Tabs.Tab value="json">JSON</Tabs.Tab>
+                            <Tabs.Tab value="par">PAR</Tabs.Tab>
+                            <Tabs.Tab value="build">Build</Tabs.Tab>
+                        </Tabs.List>
+                        <Tabs.Panel value="files" pt="md">{fileToolsPanel}</Tabs.Panel>
+                        <Tabs.Panel value="json" pt="md">{jsonPanel}</Tabs.Panel>
+                        <Tabs.Panel value="par" pt="md">{parSheetPanel}</Tabs.Panel>
+                        <Tabs.Panel value="build" pt="md">{buildPanel}</Tabs.Panel>
+                    </Tabs>
+                </Drawer>
+            )}
             <SaveAsNewProjectModal
                 opened={saveAsNewProjectOpen}
                 onClose={() => setSaveAsNewProjectOpen(false)}

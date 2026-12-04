@@ -7,7 +7,7 @@ async function createStarterProject(page: Page, prefix: string): Promise<string>
     const id = `${prefix}-${Date.now()}`;
     await page.getByLabel("Game id").fill(id);
     await page.getByLabel("Game name").fill("UI Audit");
-    await page.getByRole("button", {name: "Create game design"}).click();
+    await page.getByRole("button", {name: "Save & open workspace"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
     return id;
 }
@@ -176,7 +176,7 @@ test("Home leads with its task heading and documentation stays in the Studio pal
     const heading = page.getByRole("heading", {name: "Design Your Game"});
     await expect(heading).toBeVisible();
     const headingBox = await heading.boundingBox();
-    const introBox = await page.getByText(/Start with the ready-to-edit starter/).boundingBox();
+    const introBox = await page.getByText(/Start with a template or from scratch/).boundingBox();
     expect(headingBox).not.toBeNull();
     expect(introBox).not.toBeNull();
     expect(headingBox!.y).toBeLessThan(introBox!.y);
@@ -309,7 +309,7 @@ test("mobile project surfaces fill the column and use touch-sized targets", asyn
     const home = await page.evaluate(() => {
         const heading = document.querySelector("h1");
         const disclosure = [...document.querySelectorAll("button.mantine-Anchor-root")].find((element) =>
-            /Show advanced options/.test(element.textContent ?? ""),
+            /developer tools/i.test(element.textContent ?? ""),
         );
         const footerLink = [...document.querySelectorAll(".mantine-List-item a")].find((element) =>
             /Glossary/.test(element.textContent ?? ""),
@@ -480,7 +480,7 @@ test("field errors own their tab and never leave a green readiness claim", async
     await expect(page.getByRole("tab", {name: "Bets 1 error"})).toBeVisible();
     await expect(page.getByText("Draft is ready to save", {exact: true})).toHaveCount(0);
     await expect(page.locator("[data-pokie-readiness-checklist]")).toContainText(/Blocked by .*Bets/);
-    await expect(page.getByRole("button", {name: "Create game design"})).toBeDisabled();
+    await expect(page.getByRole("button", {name: "Save & open workspace"})).toBeDisabled();
 
     await page.getByRole("tab", {name: /Game basics/}).click();
     await expect(page.getByRole("tab", {name: /Game basics/})).toHaveAttribute("aria-selected", "true");
@@ -798,7 +798,7 @@ test("the mobile editor, projects and docs keep one compact hierarchy", async ({
     expect(savePanel.moreDisplay).not.toBe("none");
     expect(savePanel.secondaryDisplay).toBe("none");
     await page.locator(".studio-save-more").click();
-    await expect(page.getByRole("menuitem", {name: "Undo edit", exact: true})).toBeVisible();
+    await expect(page.getByRole("menuitem", {name: "Save as new project", exact: true})).toBeVisible();
     await page.keyboard.press("Escape");
 
     await page.evaluate(() => window.scrollTo(0, 700));

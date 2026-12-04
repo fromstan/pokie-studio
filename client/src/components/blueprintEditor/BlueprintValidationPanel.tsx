@@ -1,7 +1,6 @@
 import {AdvancedValidationPanel} from "../common/AdvancedValidationPanel";
 import {Button, Text} from "@mantine/core";
 import type {BlueprintValidationView} from "../../domain/interpret/BlueprintEditor";
-import {describePathActionError} from "../../domain/pathActionError";
 import {ErrorState} from "../common/ErrorState";
 import {IssueList} from "../common/IssueList";
 import {CollapsiblePageSection} from "../common/CollapsiblePageSection";
@@ -10,6 +9,8 @@ import {QuickActions} from "../common/QuickActions";
 
 function statusText(view: BlueprintValidationView, fieldIssueCount: number): string | undefined {
     if (fieldIssueCount > 0) return `Blocked by ${fieldIssueCount} highlighted field value${fieldIssueCount === 1 ? "" : "s"} — fix them before saving.`;
+    if (view.status === "error") return "Validation failed.";
+    if (view.status === "loading" || view.status === "stale") return "Checking structure…";
     if (view.status === "inconclusive") return "Inconclusive — the design check did not complete. Review the analysis limits and retry.";
     if (view.status === "invalid") {
         return `Structure invalid — ${view.errors.length} error(s).`;
@@ -17,7 +18,7 @@ function statusText(view: BlueprintValidationView, fieldIssueCount: number): str
     if (view.status === "ok") {
         return view.warnings.length === 0 ? "Structure valid — no format issues." : `Structure valid, with warnings — ${view.warnings.length} warning(s).`;
     }
-    return undefined;
+    return view.status === "idle" ? "Not checked yet." : undefined;
 }
 
 export function BlueprintValidationPanel({
@@ -41,6 +42,11 @@ export function BlueprintValidationPanel({
     if (automatic && (view.status === "loading" || view.status === "stale" || view.status === "idle")) {
         return null;
     }
+    // A clean automatic check is already summarized by the readiness checklist. Only surface this
+    // separate card when warnings/errors or field issues actually need explaining.
+    if (automatic && view.status === "ok" && !hasWarnings && fieldIssueCount === 0) {
+        return null;
+    }
     return (
         <CollapsiblePageSection
             key={view.status === "ok" && !hasWarnings ? "collapsed" : "expanded"}
@@ -49,7 +55,7 @@ export function BlueprintValidationPanel({
             defaultOpened={view.status === "invalid" || view.status === "error" || view.status === "inconclusive" || hasWarnings}
         >
             {automatic ? (
-                <Text c="dimmed" size="sm" mb="sm">
+                view.status !== "error" && <Text c="dimmed" size="sm" mb="sm">
                     Checked automatically when the game model changes. Editing stays available while the check runs;
                     saving waits for it to finish.
                 </Text>
@@ -70,7 +76,12 @@ export function BlueprintValidationPanel({
                     Source changed — checking again…
                 </Text>
             )}
-            {view.status === "error" && <ErrorState message={describePathActionError("This validation request", view.message)} />}
+            {view.status === "error" && (
+                <ErrorState
+                    message="Studio couldn't check this design. Retry validation; if it keeps failing, restart Studio and try again."
+                    detail={view.message}
+                />
+            )}
             {(view.status === "invalid" || view.status === "inconclusive") && <IssueList title="Errors" issues={view.errors ?? []} />}
             {(view.status === "ok" || view.status === "invalid" || view.status === "inconclusive") && <IssueList title="Warnings" issues={view.warnings} />}
             {(view.status === "ok" || view.status === "inconclusive") && <>

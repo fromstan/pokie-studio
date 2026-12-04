@@ -1,8 +1,8 @@
 import {ExistingMechanicsFieldset} from "./ExistingMechanicsFieldset";
 import {FreeGamesFieldset} from "./FreeGamesFieldset";
 import {BetModesEditor} from "./BetModesEditor";
-import {Tabs} from "@mantine/core";
-import {useCallback, useEffect, useMemo, useRef, useState} from "react";
+import {Group, Tabs, Text} from "@mantine/core";
+import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import type {ValidationIssue} from "../../api/types";
 import {
     BLUEPRINT_SECTIONS,
@@ -57,6 +57,7 @@ export function SectionedFormEditor({
     initialSection,
     onSectionChange,
     onFreeGamesAdded,
+    historyActions,
 }: {
     blueprint: Record<string, unknown>;
     mutate: BlueprintMutate;
@@ -74,6 +75,8 @@ export function SectionedFormEditor({
     onSectionChange?: (section: BlueprintSectionId) => void;
     /** Lets the guided editor recommend a whole-round RTP scale as soon as free games are added. */
     onFreeGamesAdded?: () => void;
+    /** Undo/Redo live with the section tabs, not in the sticky save bar. */
+    historyActions?: ReactNode;
 }) {
     const [activeSection, setActiveSection] = useState<BlueprintSectionId>(initialSection ?? "basics");
     const fieldErrorCounts = useMemo(() => fieldIssueCountsBySection(fieldIssues ?? {}), [fieldIssues]);
@@ -155,6 +158,13 @@ export function SectionedFormEditor({
                 must never be silently dropped just because it doesn't belong under a specific tab. */}
             <IssueList title="Errors" issues={unclassified.filter((issue) => issue.severity === "error")} />
             <IssueList title="Warnings" issues={unclassified.filter((issue) => issue.severity !== "error")} />
+
+            {historyActions !== undefined && (
+                <Group gap="xs" justify="flex-end" align="center" wrap="nowrap" mb={4} role="group" aria-label="Edit history" data-pokie-edit-history="true">
+                    <Text size="xs" c="dimmed">Edit history</Text>
+                    {historyActions}
+                </Group>
+            )}
 
             <Tabs value={activeSection} onChange={(value) => activateSection(value as BlueprintSectionId)} keepMounted keepMountedMode="display-none">
                 {/* Fit the available editor column, including desktop widths with the navigation
