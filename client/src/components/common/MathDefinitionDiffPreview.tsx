@@ -1,7 +1,7 @@
 import {Table, Text} from "@mantine/core";
 import {AdvancedValidationPanel} from "./AdvancedValidationPanel";
 import {AdvancedDisclosure} from "./AdvancedDisclosure";
-import {useCallback, useEffect, useId, useRef, useState} from "react";
+import {createElement, useCallback, useEffect, useId, useRef, useState} from "react";
 import {previewMathDefinitionDiff} from "../../api/apiClient";
 import type {MathDefinitionDiff} from "../../api/types";
 import type {MathDefinitionValue} from "@fromstan/pokie-core";
@@ -35,11 +35,14 @@ export function MathDefinitionDiffPreview({
     leftLabel = "Saved source",
     rightLabel = "Current draft",
     swapSides = false,
+    headingLevel = 3,
 }: {
     sourcePath?: string;
     projectRoot?: string;
     draft?: unknown;
     revision?: number;
+    /** The outline level this comparison belongs to (2 at page level, 3 inside a section). */
+    headingLevel?: 2 | 3 | 4 | 5 | 6;
     /** Run once when the source and draft (or a prefilled right path) are available. */
     autoCompare?: boolean;
     /** Prefills a saved-file comparison, e.g. the previous save `<blueprint>.bak`. */
@@ -110,7 +113,7 @@ export function MathDefinitionDiffPreview({
     const comparisonNotice = state.status === "loaded" ? describeDefinitionComparison(state.diff) : undefined;
     return (
         <section aria-label="Mathematical definition comparison">
-            <h3>Mathematical definition comparison</h3>
+            {createElement(`h${headingLevel}`, undefined, "Mathematical definition comparison")}
             {!sourcePath && <p>Load or save a source to compare its saved definition with this draft.</p>}
             {draft === undefined && (
                 <label>

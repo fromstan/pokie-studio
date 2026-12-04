@@ -840,7 +840,7 @@ function ReelsSection({
                 </div>
             )}
             <Tabs defaultValue="gameWindow" mt="sm">
-                <Tabs.List style={{flexWrap: "wrap"}}>
+                <Tabs.List>
                     <Tabs.Tab value="gameWindow">Game window</Tabs.Tab>
                     <Tabs.Tab value="fullStrips">Full strips</Tabs.Tab>
                     <Tabs.Tab value="analysis">Analysis</Tabs.Tab>
@@ -1015,14 +1015,14 @@ function BasicsSection({section}: {section: GameModelProjection["basics"]}) {
         return <UnavailableSection reason={section.reason} />;
     }
     return (
-        <>
-            <Text size="sm">Id: {section.data.id ?? "(none)"}</Text>
-            <Text size="sm">Name: {section.data.name ?? "(none)"}</Text>
-            <Text size="sm">Version: {section.data.version ?? "(none)"}</Text>
-            <Text size="sm">Description: {section.data.description ?? "(none)"}</Text>
-            <Text size="sm">Author: {section.data.author ?? "(none)"}</Text>
-            <Text size="sm">Max win cap: {section.data.maxWin === undefined ? "none" : `${section.data.maxWin}× bet`}</Text>
-        </>
+        <dl className="studio-definition-grid">
+            <div><dt>Id</dt><dd>{section.data.id ?? "(none)"}</dd></div>
+            <div><dt>Name</dt><dd>{section.data.name ?? "(none)"}</dd></div>
+            <div><dt>Version</dt><dd>{section.data.version ?? "(none)"}</dd></div>
+            <div><dt>Description</dt><dd>{section.data.description ?? "(none)"}</dd></div>
+            <div><dt>Author</dt><dd>{section.data.author ?? "(none)"}</dd></div>
+            <div><dt>Max win cap</dt><dd>{section.data.maxWin === undefined ? "none" : `${section.data.maxWin}× bet`}</dd></div>
+        </dl>
     );
 }
 
@@ -1033,18 +1033,23 @@ function LayoutSection({section}: {section: GameModelProjection["layout"]}) {
     }
     return (
         <>
-            <Text size="sm">Reels: {section.data.reels ?? "(none)"}</Text>
-            <Text size="sm">Rows: {section.data.rows ?? "(none)"}</Text>
-            <Text size="sm">
-                Win model: {section.data.winModel.type}
-                {section.data.winModel.type === "clusters" && section.data.winModel.minimumClusterSize !== undefined
-                    ? ` (minimum cluster size ${section.data.winModel.minimumClusterSize})`
-                    : ""}
-            </Text>
-            <Text size="sm">
-                Paylines:{" "}
-                {section.data.winModel.type === "lines" ? section.data.paylineCount ?? 0 : "n/a for this win model"}
-            </Text>
+            <dl className="studio-definition-grid">
+                <div><dt>Reels</dt><dd>{section.data.reels ?? "(none)"}</dd></div>
+                <div><dt>Rows</dt><dd>{section.data.rows ?? "(none)"}</dd></div>
+                <div>
+                    <dt>Win model</dt>
+                    <dd>
+                        {section.data.winModel.type}
+                        {section.data.winModel.type === "clusters" && section.data.winModel.minimumClusterSize !== undefined
+                            ? ` (minimum cluster size ${section.data.winModel.minimumClusterSize})`
+                            : ""}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Paylines</dt>
+                    <dd>{section.data.winModel.type === "lines" ? section.data.paylineCount ?? 0 : "n/a for this win model"}</dd>
+                </div>
+            </dl>
             {section.data.winModel.type === "lines" &&
                 section.data.paylines !== undefined &&
                 section.data.paylines.length > 0 && (
@@ -1161,7 +1166,7 @@ export function GameModelSections({
     const editingMechanics = edit?.ready === true && edit.activeSection === "mechanics";
 
     return (
-        <div>
+        <div className="studio-game-model-sections">
             <PackageExtractionDiagnostics extraction={projection.packageExtraction} />
             <PageSection legend="Game basics" action={edit && <SectionEditAction id="basics" edit={edit} />}>
                 {editingBasics && edit ? (
@@ -1209,6 +1214,7 @@ export function GameModelSections({
                 )}
             </PageSection>
 
+            <div className="studio-game-model-pair">
             <PageSection legend="Reels" action={edit && <SectionEditAction id="reels" edit={edit} />}>
                 {editingReels && edit ? (
                     <fieldset
@@ -1248,22 +1254,24 @@ export function GameModelSections({
                 ) : (
                     <PaytableSection section={projection.paytable} />
                 )}
-                {edit && (() => {
-                    // `activeSection` flips the instant Edit is clicked, while the editable blueprint is
-                    // still loading. Do not switch the preview to that empty draft during that window --
-                    // keep showing the last saved design until the editable source is ready.
-                    const previewUsesDraft = edit.activeSection !== undefined && edit.ready;
-                    return (
-                        <BlueprintMathPreviewPanel
-                            blueprint={previewUsesDraft ? edit.blueprint : previewBlueprint ?? edit.blueprint}
-                            mode={previewUsesDraft ? "draft" : "saved"}
-                            disabledReason={previewUsesDraft ? undefined : previewDisabledReason}
-                            onRetryDisabled={previewUsesDraft ? undefined : onPreviewRetry}
-                            onOpenOverview={previewUsesDraft ? undefined : onOpenExactMathOverview}
-                        />
-                    );
-                })()}
             </PageSection>
+            </div>
+
+            {edit && (() => {
+                // `activeSection` flips the instant Edit is clicked, while the editable blueprint is
+                // still loading. Do not switch the preview to that empty draft during that window --
+                // keep showing the last saved design until the editable source is ready.
+                const previewUsesDraft = edit.activeSection !== undefined && edit.ready;
+                return (
+                    <BlueprintMathPreviewPanel
+                        blueprint={previewUsesDraft ? edit.blueprint : previewBlueprint ?? edit.blueprint}
+                        mode={previewUsesDraft ? "draft" : "saved"}
+                        disabledReason={previewUsesDraft ? undefined : previewDisabledReason}
+                        onRetryDisabled={previewUsesDraft ? undefined : onPreviewRetry}
+                        onOpenOverview={previewUsesDraft ? undefined : onOpenExactMathOverview}
+                    />
+                );
+            })()}
 
             <PageSection legend="Bets & Modes" action={edit && <SectionEditAction id="bets" edit={edit} />}>
                 {editingBets && edit ? (

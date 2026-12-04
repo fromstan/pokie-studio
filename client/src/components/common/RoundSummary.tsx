@@ -69,6 +69,25 @@ function formatAmount(value: number | undefined): string {
     return value === undefined ? "—" : value.toFixed(2);
 }
 
+// The round's own answer must be the most prominent thing after the grid. This is deliberately a
+// single short banner; detailed stake/screen bookkeeping stays in the existing progress line.
+function RoundOutcomeBanner({win, stake, title, pending}: {win: number | undefined; stake: number | undefined; title: string; pending: boolean}) {
+    const paid = win !== undefined && win > 0;
+    const multiplier = paid && stake !== undefined && stake > 0 ? win / stake : undefined;
+    let value = "No win";
+    if (pending) value = win !== undefined && win > 0 ? `Win so far ${win.toFixed(2)}` : "No win so far";
+    else if (paid) value = `Win ${win.toFixed(2)}`;
+    return (
+        <div className="studio-round-outcome" data-pokie-round-outcome={paid ? "win" : "no-win"} role="status" aria-live="polite">
+            <Text className="studio-round-outcome-value">{value}</Text>
+            {multiplier !== undefined && <Text fw={600}>{multiplier.toFixed(2)}× bet</Text>}
+            <Text size="xs" c="dimmed">
+                {title}{stake === undefined ? "" : ` · stake ${formatAmount(stake)}`}
+            </Text>
+        </div>
+    );
+}
+
 // The shared "readable round" view for any surface that has a live StudioRuntimeSessionView to show --
 // currently the Play tab, but common (not page-local) so any other surface that gains one renders the
 // same balance/bet/win/screen breakdown. Whenever this exact round's session captured a full
@@ -99,9 +118,6 @@ export function RoundSummary({
     onSelectBet?: (bet: number) => void;
     onSelectBetMode?: (modeId: string) => void;
 }) {
-    let roundTitle = "Paid round complete";
-    if (session.logicalRound?.status === "pending") roundTitle = "Paid round in progress";
-    if (session.logicalRound?.status === "exhausted") roundTitle = "Paid round stopped at its bound";
     // A pending paid round was staked at its entry bet and its remaining free/bonus screens are not
     // charged again. Letting the player switch bet or mode here made "Total bet" describe a next round
     // that cannot start yet, while the round breakdown still (correctly) showed the original stake.
@@ -110,20 +126,7 @@ export function RoundSummary({
     const roundPending = session.logicalRound?.status === "pending";
     const [artifactInspectorOpen, setArtifactInspectorOpen] = useState(false);
     const roundWin = session.logicalRound?.totalWin ?? session.debug?.artifact?.totalWin ?? session.win;
-    // Play already shows one visible result line ("This paid round is complete: ..."). Announcing the
-    // same result again as a second banner made a zero-win round say "no win" twice. Keep the banner
-    // text as a polite live region for screen readers, where the player's visual totals are not read
-    // automatically, and let the single visible progress line remain the result.
-    const roundOutcomeText = roundWin !== undefined && roundWin > 0
-        ? session.logicalRound
-            ? `${roundTitle}. Paid-round win ${roundWin.toFixed(2)}. Payout ${session.logicalRound.totalPayout.toFixed(2)}.`
-            : `${roundTitle}. You won ${roundWin.toFixed(2)}.`
-        : `${roundTitle} — ${session.logicalRound ? `no win ${session.logicalRound.status === "completed" ? "in" : "so far in"} this paid round. Payout ${session.logicalRound.totalPayout.toFixed(2)}.` : "no win this round."}`;
-    const roundOutcome = (
-        <span className="studio-visually-hidden" role="status" aria-live="polite">
-            {roundOutcomeText}
-        </span>
-    );
+    const displayedRoundTitle = session.logicalRound?.status === "pending" ? "Paid round in progress" : session.logicalRound?.status === "exhausted" ? "Paid round stopped at its bound" : "Paid round complete";
     if (session.debug?.artifact) {
         const artifact = describeRoundRecord(session.debug.artifact);
         const presentation = describeRoundPresentation(session.debug.stateBefore, session.debug.stateAfter, artifact.betMode, artifact.steps[artifact.steps.length - 1]?.featureEvents, session);
@@ -136,8 +139,6 @@ export function RoundSummary({
         const displayedMode = roundPending ? roundMode : (selectedBetMode ?? roundMode);
         return (
             <div>
-                {roundOutcome}
-
                 {/* The player-facing result is first: static configuration comes from the captured
                     session/Game Model, balance from the session, and this round's screen/wins/mode from
                     the immutable RoundRecord.  The full inspector remains available below without
@@ -159,6 +160,7 @@ export function RoundSummary({
                     availableModeIds={displayedAvailableModes}
                     currentModeId={displayedMode}
                     onSelectMode={onSelectBetMode}
+                    afterGrid={<RoundOutcomeBanner win={roundWin} stake={artifact.stake} title={displayedRoundTitle} pending={roundPending} />}
                 />
                 <Text size="xs" c="dimmed" mt={4}>
                     Paylines, reels and rows are numbered from 1 here.
@@ -221,8 +223,6 @@ export function RoundSummary({
 
     return (
         <div>
-            {roundOutcome}
-
             <Table withRowBorders={false} mb="sm">
                 <Table.Tbody>
                     <Table.Tr>
@@ -254,8 +254,10 @@ export function RoundSummary({
                     availableModeIds={displayedAvailableModes}
                     currentModeId={displayedMode}
                     onSelectMode={onSelectBetMode}
+                    afterGrid={<RoundOutcomeBanner win={session.win} stake={session.bet} title={displayedRoundTitle} pending={roundPending} />}
                 />
             )}
+            {!session.screen && <RoundOutcomeBanner win={session.win} stake={session.bet} title={displayedRoundTitle} pending={roundPending} />}
 
             {hasAdditional && (
                 <PageSection legend="Additional round data">

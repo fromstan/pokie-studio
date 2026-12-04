@@ -250,6 +250,9 @@ export function ProvablyFairTab({projectRoot}: {projectRoot?: string} = {}) {
                 </Text>
             )}
 
+            <Text size="xs" c="dimmed" mb={4} data-pokie-step-caption>
+                Step {activeStep + 1} of 4
+            </Text>
             <Stepper className="studio-audit-stepper" active={activeStep} onStepClick={setActiveStep} mb="md" size="sm">
                 <Stepper.Step label="Configure" description="Seeds & mode" aria-current={activeStep === 0 ? "step" : undefined} />
                 <Stepper.Step

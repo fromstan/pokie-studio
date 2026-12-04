@@ -162,6 +162,15 @@ body,
     padding-inline: var(--mantine-spacing-xs);
 }
 
+/* The legend owns the outline heading; it must look exactly like the legend text it replaced. */
+.studio-section .mantine-Fieldset-legend .studio-section-heading {
+    display: inline;
+    margin: 0;
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+}
+
 /* A section inside another section is a grouping, not another card. Keep the
    hierarchy from turning into a stack of four nested frames; the inner block
    gets a quiet divider and breathing room instead. */
@@ -292,6 +301,46 @@ body,
 .studio-metadata :where(th, td) {
     padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
     vertical-align: top;
+}
+
+/* Paths keep their differentiating tail visible; the full value stays on the native title/aria label. */
+.studio-path-tail {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-align: start;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-family: var(--mantine-font-family-monospace);
+    font-size: var(--mantine-font-size-xs);
+}
+
+@media (max-width: 48em) {
+    .studio-metadata,
+    .studio-metadata tbody,
+    .studio-metadata tr,
+    .studio-metadata th,
+    .studio-metadata td {
+        display: block;
+        width: 100%;
+    }
+
+    .studio-metadata tr {
+        padding-block: var(--mantine-spacing-xs);
+        border-bottom: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
+    }
+
+    .studio-metadata tr:last-child {
+        border-bottom: 0;
+    }
+
+    .studio-metadata th {
+        padding-block: 0;
+    }
+
+    .studio-metadata td {
+        padding-block: 2px var(--mantine-spacing-xs);
+    }
 }
 
 .studio-page :where(p, span, td, th, pre, summary) {
@@ -672,6 +721,51 @@ body,
     .studio-simulation-stepper .mantine-Stepper-steps {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+}
+
+/* A sequence, not a progress meter: the steps keep their numbered icons, gain a connecting rule,
+   mark completed steps with a check, and the caption above names the current step in words. */
+.studio-simulation-stepper .mantine-Stepper-step,
+.studio-audit-stepper .mantine-Stepper-step {
+    position: relative;
+    padding: 4px 8px 8px;
+    border-radius: var(--mantine-radius-sm);
+}
+
+.studio-simulation-stepper .mantine-Stepper-step:not(:last-child)::after,
+.studio-audit-stepper .mantine-Stepper-step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--stepper-icon-size) / 2 - 1px);
+    left: calc(var(--stepper-icon-size) + 10px);
+    right: 6px;
+    height: 2px;
+    background: var(--mantine-color-default-border);
+    z-index: 0;
+}
+
+.studio-simulation-stepper .mantine-Stepper-step:not([aria-current="step"])[data-progress="true"]::after,
+.studio-audit-stepper .mantine-Stepper-step:not([aria-current="step"])[data-progress="true"]::after {
+    background: var(--mantine-color-teal-5);
+}
+
+.studio-simulation-stepper .mantine-Stepper-step[aria-current="step"],
+.studio-audit-stepper .mantine-Stepper-step[aria-current="step"] {
+    border-bottom: 0;
+    padding-bottom: 8px;
+    background: light-dark(var(--mantine-color-copper-0), var(--mantine-color-dark-6));
+}
+
+.studio-simulation-stepper .mantine-Stepper-step[data-progress="true"]:not([aria-current="step"]) .mantine-Stepper-stepIconContent,
+.studio-audit-stepper .mantine-Stepper-step[data-progress="true"]:not([aria-current="step"]) .mantine-Stepper-stepIconContent {
+    font-size: 0;
+}
+
+.studio-simulation-stepper .mantine-Stepper-step[data-progress="true"]:not([aria-current="step"]) .mantine-Stepper-stepIconContent::after,
+.studio-audit-stepper .mantine-Stepper-step[data-progress="true"]:not([aria-current="step"]) .mantine-Stepper-stepIconContent::after {
+    content: "✓";
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 700;
 }
 
 .studio-simulation-diagnostics p + p {
@@ -1254,7 +1348,7 @@ body,
 .studio-simulation-form {
     display: grid;
     grid-template-columns: minmax(13rem, 16rem) minmax(14rem, 1fr) minmax(12rem, 15rem) auto;
-    align-items: end;
+    align-items: start;
     gap: var(--mantine-spacing-sm);
     width: 100%;
 }
@@ -1264,12 +1358,43 @@ body,
     width: 100%;
 }
 
+/* Labels own the first line; descriptions move below the input. Equal label blocks keep every
+   input on the same baseline even when one field's helper copy is longer. */
+.studio-simulation-form > :where(.mantine-InputWrapper-root, .mantine-Input-root) {
+    display: flex;
+    flex-direction: column;
+}
+
+.studio-simulation-form .mantine-InputWrapper-label {
+    min-height: 2.8em;
+    display: flex;
+    align-items: flex-start;
+}
+
+.studio-simulation-form .mantine-InputWrapper-input {
+    order: 2;
+}
+
+.studio-simulation-form .mantine-InputWrapper-description {
+    order: 3;
+    margin-top: 4px;
+}
+
+.studio-simulation-form .mantine-InputWrapper-error {
+    order: 4;
+}
+
+.studio-simulation-form > .mantine-Button-root {
+    align-self: start;
+    margin-top: 2.8em;
+}
+
 @media (max-width: 75em) {
     .studio-simulation-form {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     }
 
-    .studio-simulation-form > :last-child {
+    .studio-simulation-form > .mantine-Button-root {
         justify-self: start;
         width: auto;
     }
@@ -1282,6 +1407,14 @@ body,
 
     .studio-simulation-form > * {
         width: 100%;
+    }
+
+    .studio-simulation-form .mantine-InputWrapper-label {
+        min-height: 0;
+    }
+
+    .studio-simulation-form > .mantine-Button-root {
+        margin-top: 0;
     }
 }
 
@@ -1523,8 +1656,155 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-exact-disclosure.man
     }
 }
 
-/* Disabled primary actions keep readable text; the nearby explanation carries the reason. */
+/* The saved Game design is a reading surface, not a full-width spreadsheet. Keep short
+   definitions in two columns and let the broad tables own their own scroll. */
+.studio-game-model-sections {
+    max-width: 56rem;
+}
+
+.studio-definition-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: var(--mantine-spacing-sm) var(--mantine-spacing-lg);
+}
+
+.studio-definition-grid dt {
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+}
+
+.studio-definition-grid dd {
+    margin: 2px 0 0;
+    font-weight: 500;
+}
+
+.studio-game-model-pair {
+    display: grid;
+    gap: var(--mantine-spacing-md);
+    margin-bottom: var(--mantine-spacing-md);
+}
+
+.studio-game-model-pair > .studio-section {
+    margin-bottom: 0;
+}
+
+@media (min-width: 75em) {
+    .studio-game-model-pair {
+        grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+        align-items: start;
+    }
+
+    .studio-game-model-pair > .studio-section {
+        height: 100%;
+    }
+
+    .studio-game-model-pair .studio-reel-board {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+/* The player result is the loudest thing after the grid: a short win banner, not another
+   diagnostic paragraph. Neutral for a loss, green only when the round actually paid. */
+.studio-round-outcome {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+    margin-top: var(--mantine-spacing-sm);
+    padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+    border-inline-start: 4px solid var(--mantine-color-gray-5);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-7));
+}
+
+.studio-round-outcome[data-pokie-round-outcome="win"] {
+    border-inline-start-color: var(--mantine-color-teal-6);
+    background: light-dark(var(--mantine-color-teal-0), #1d2a23);
+}
+
+.studio-round-outcome-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* A compact status line instead of a full alert where the data itself is the main content. */
+.studio-inline-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--mantine-spacing-xs);
+    margin-top: var(--mantine-spacing-sm);
+    padding-block: var(--mantine-spacing-xs);
+}
+
+/* Mantine portals render outside .studio-page, so the dialog title needs the Studio heading
+   voice in its own right. The close target is a full touch target at every width. */
+.mantine-Modal-title {
+    font-family: var(--mantine-font-family-headings);
+    font-size: 1.375rem;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+}
+
+.mantine-Modal-close {
+    width: 44px;
+    height: 44px;
+}
+
+/* Disabled actions must not keep the active button's fill. The nearby explanation carries the
+   reason; the control itself visibly recedes and never looks pressable. */
 .studio-page .mantine-Button-root:disabled,
 .studio-page .mantine-Button-root[data-disabled] {
+    --button-bg: light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+    --button-hover: var(--button-bg);
+    --button-color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-gray-3));
     color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-gray-3));
+    background: var(--button-bg);
+    border-color: light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3));
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+/* Touch targets: every interactive control on a phone needs at least 44×44, including the
+   project rail, table-card actions, disclosures and filter checkboxes. */
+@media (max-width: 48em) {
+    .studio-page .mantine-Button-root {
+        min-height: 44px;
+    }
+
+    #studio-navigation-panel .mantine-NavLink-root {
+        min-height: 44px;
+    }
+
+    .studio-page .mantine-Checkbox-input {
+        width: 24px;
+        height: 24px;
+    }
+
+    .studio-page .mantine-Checkbox-label {
+        min-height: 24px;
+        display: flex;
+        align-items: center;
+    }
+
+    .studio-create-action-bar .mantine-Group-root > .mantine-Button-root:first-child,
+    .studio-narrow-section .mantine-Button-root[data-variant="filled"] {
+        width: 100%;
+    }
+
+    .project-registry-actions .mantine-Group-root {
+        gap: var(--mantine-spacing-sm);
+    }
+
+    .project-registry-actions .mantine-Button-root {
+        flex: 1 1 auto;
+    }
+
+    .studio-simulation-stepper .mantine-Stepper-step,
+    .studio-audit-stepper .mantine-Stepper-step {
+        min-height: 44px;
+    }
 }

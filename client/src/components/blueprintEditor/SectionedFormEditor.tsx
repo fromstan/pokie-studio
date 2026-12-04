@@ -159,7 +159,7 @@ export function SectionedFormEditor({
             <Tabs value={activeSection} onChange={(value) => activateSection(value as BlueprintSectionId)} keepMounted keepMountedMode="display-none">
                 {/* Fit the available editor column, including desktop widths with the navigation
                     rail still open. Every section and its status stays visible without scrolling. */}
-                <Tabs.List aria-label="Game design sections" style={{flexWrap: "wrap"}}>
+                <Tabs.List aria-label="Game design sections">
                     {BLUEPRINT_SECTIONS.map((section) => {
                         const status = withFieldErrors(describeSectionStatus(section.id, validationView), fieldErrorCounts[section.id] ?? 0);
                         const statusText = describeSectionStatusText(status);

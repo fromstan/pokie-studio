@@ -215,8 +215,8 @@ export function BlueprintMathPreviewPanel({
     }
 
     return (
-        <PageSection legend="Math preview">
-            <Title order={4}>{mode === "saved" ? "Exact math preview for the saved design" : "Draft exact math preview"}</Title>
+        <PageSection legend="Game math preview">
+            <Title order={3}>{mode === "saved" ? "Exact math preview for the saved design" : "Draft exact math preview"}</Title>
             <Text size="sm" c="dimmed" mb="sm">
                 {mode === "saved"
                     ? "Calculate exact RTP, hit frequency and volatility from the saved design without writing the project's outcome table. Small designs are enumerated completely; nothing is written and no sampled estimate is presented as exact."

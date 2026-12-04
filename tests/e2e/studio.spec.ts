@@ -1330,10 +1330,11 @@ test("a completed PAR build stays downloadable after a page reload", async ({pag
 
     await page.reload();
     await expect(page.getByRole("button", {name: "Build/Export", exact: true})).toBeVisible({timeout: 90_000});
-    await expect(page.getByText("Existing output", {exact: true})).toBeVisible({timeout: 60_000});
-    await expect(page.getByRole("button", {name: /Choose (new|current)-copy path/})).toBeVisible();
+    await expect(page.getByText("Built · current", {exact: true})).toBeVisible({timeout: 60_000});
+    await expect(page.getByRole("button", {name: "Open as Project"})).toBeVisible();
     await expect(page.getByRole("link", {name: /Download PAR sheet/})).toBeVisible();
-    await expect(page.getByText(/This file matches the current saved design|Download serves the existing copy|This output is from an earlier design/)).toBeVisible();
+    await expect(page.getByText(/This output matches the current saved design/)).toBeVisible();
+    await expect(page.getByText("Existing output", {exact: true})).toHaveCount(0);
 });
 
 test("a transient build-preview failure retries instead of permanently disabling Build", async ({page}) => {
@@ -1601,6 +1602,7 @@ test("the advanced file controls explain that they are not the managed project l
 test("a generated structural template is previewed before it replaces the draft", async ({page}) => {
     await page.goto("/#/home/design");
     await expect(page.getByText(/Keep the terminal window that started it open/)).toBeVisible();
+    await page.getByRole("button", {name: "Use the starter"}).click();
     await page.getByRole("button", {name: "Choose a different start"}).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", {name: "Generate a structural template"}).click();
@@ -2005,7 +2007,7 @@ test.describe.serial("managed project labels", () => {
         await page.getByRole("button", {name: "Run Simulation"}).click();
         await expect(page.getByText(/Simulation completed — /)).toBeVisible({timeout: 60_000});
         await expect(page.getByText(/1,000 paid rounds completed · no precision target requested/i).first()).toBeVisible();
-        const summary = page.getByRole("table", {name: "Simulation summary"});
+        const summary = page.getByRole("table", {name: "Simulation run facts"});
         const seedRow = summary.getByRole("rowheader", {name: "Seed"});
         await expect(seedRow).toBeVisible();
         await expect(seedRow.locator("xpath=following-sibling::td[1]")).toHaveText(/^studio-[a-z0-9]+$/);

@@ -1,4 +1,5 @@
 import type {LogicalRoundDelivery} from "@fromstan/pokie-core";
+import type {ReactNode} from "react";
 import type {RoundRecordWin} from "../../api/types";
 import type {FeatureCounter, LineDefinitionView, PaytableView} from "@fromstan/pokie-core/client/player";
 import {CanonicalPlayerView} from "./CanonicalPlayerView";
@@ -32,6 +33,7 @@ export function GameScreenView({
     availableModeIds,
     currentModeId,
     onSelectMode,
+    afterGrid,
 }: {
     screen: string[][];
     logicalRound?: LogicalRoundDelivery;
@@ -51,6 +53,7 @@ export function GameScreenView({
     availableModeIds?: string[];
     currentModeId?: string;
     onSelectMode?: (modeId: string) => void;
+    afterGrid?: ReactNode;
 }) {
     return (
         <CanonicalPlayerView
@@ -72,6 +75,7 @@ export function GameScreenView({
             availableModeIds={availableModeIds}
             currentModeId={currentModeId}
             onSelectMode={onSelectMode}
+            afterGrid={afterGrid}
         />
     );
 }

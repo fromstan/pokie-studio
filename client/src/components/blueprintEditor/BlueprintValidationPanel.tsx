@@ -8,7 +8,8 @@ import {CollapsiblePageSection} from "../common/CollapsiblePageSection";
 import {LoadingState} from "../common/LoadingState";
 import {QuickActions} from "../common/QuickActions";
 
-function statusText(view: BlueprintValidationView): string | undefined {
+function statusText(view: BlueprintValidationView, fieldIssueCount: number): string | undefined {
+    if (fieldIssueCount > 0) return `Blocked by ${fieldIssueCount} highlighted field value${fieldIssueCount === 1 ? "" : "s"} — fix them before saving.`;
     if (view.status === "inconclusive") return "Inconclusive — the design check did not complete. Review the analysis limits and retry.";
     if (view.status === "invalid") {
         return `Structure invalid — ${view.errors.length} error(s).`;
@@ -21,11 +22,13 @@ function statusText(view: BlueprintValidationView): string | undefined {
 
 export function BlueprintValidationPanel({
     view,
+    fieldIssueCount = 0,
     onValidate,
     automatic = false,
     onCancel,
 }: {
     view: BlueprintValidationView;
+    fieldIssueCount?: number;
     onValidate: () => void;
     automatic?: boolean;
     onCancel?: () => void;
@@ -33,12 +36,17 @@ export function BlueprintValidationPanel({
     const hasWarnings = view.status === "ok" || view.status === "invalid" || view.status === "inconclusive"
         ? view.warnings.length > 0
         : false;
+    // The readiness checklist owns the in-progress state. Keep this detail card out of the page
+    // until there is something concrete to review, so "checking" is not announced three times.
+    if (automatic && (view.status === "loading" || view.status === "stale" || view.status === "idle")) {
+        return null;
+    }
     return (
         <CollapsiblePageSection
             key={view.status === "ok" && !hasWarnings ? "collapsed" : "expanded"}
-            legend="Validation"
-            summary={statusText(view) ?? (view.status === "loading" ? "Checking design…" : "Not checked yet.")}
-            defaultOpened={view.status !== "ok" || hasWarnings}
+            legend="Structural validation"
+            summary={statusText(view, fieldIssueCount) ?? (view.status === "loading" ? "Checking structure…" : "Not checked yet.")}
+            defaultOpened={view.status === "invalid" || view.status === "error" || view.status === "inconclusive" || hasWarnings}
         >
             {automatic ? (
                 <Text c="dimmed" size="sm" mb="sm">
@@ -52,7 +60,7 @@ export function BlueprintValidationPanel({
                     </Button>
                 </QuickActions>
             )}
-            {view.status === "loading" && <>
+            {view.status === "loading" && !automatic && <>
                 <LoadingState label="Validating…" />
                 {onCancel && <Button variant="default" onClick={onCancel}>Cancel validation</Button>}
             </>}

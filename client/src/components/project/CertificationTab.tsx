@@ -613,6 +613,9 @@ export function CertificationTab({projectRoot, recoveryRequest, completedBuild}:
             </Text>
 
             <Alert color="blue" mb="sm">Preparation only. Verification is not regulatory approval, independent RNG certification, compliance sign-off or a guarantee that the game runs correctly.</Alert>
+            <Text size="xs" c="dimmed" mb={4} data-pokie-step-caption>
+                Step {activeStep + 1} of 4
+            </Text>
             <Stepper className="studio-audit-stepper" active={activeStep} onStepClick={setActiveStep} mb="md" size="sm">
                 <Stepper.Step label="Select/configure" description="Bundle & modes" aria-current={activeStep === 0 ? "step" : undefined} />
                 <Stepper.Step

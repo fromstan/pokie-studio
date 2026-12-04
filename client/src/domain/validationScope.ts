@@ -24,7 +24,15 @@ export function hasFeatureTerminationWarning(advanced: AdvancedModelValidationRe
     return advanced?.checks.some((check) => check.id === "termination.free-games" && check.status === "violation") === true;
 }
 
-function blueprintStructureBadge(view: BlueprintValidationView): ValidationScopeBadge {
+function blueprintStructureBadge(view: BlueprintValidationView, fieldIssueCount = 0): ValidationScopeBadge {
+    if (fieldIssueCount > 0) {
+        return {
+            scope: "structure",
+            label: "Structure: fix fields",
+            color: "red",
+            detail: `${fieldIssueCount} highlighted field${fieldIssueCount === 1 ? "" : "s"} must be corrected before saving.`,
+        };
+    }
     switch (view.status) {
         case "ok":
             return {scope: "structure", label: "Structure: valid", color: "green", detail: "The game-design format and required fields are valid."};
@@ -79,8 +87,9 @@ function blueprintMathBadge(
 export function describeBlueprintValidationScopes(
     view: BlueprintValidationView,
     mathStatus: "idle" | "loading" | "ok" | "unavailable" | "error",
+    fieldIssueCount = 0,
 ): ValidationScopeBadge[] {
-    return [blueprintStructureBadge(view), blueprintMathBadge(view, mathStatus)];
+    return [blueprintStructureBadge(view, fieldIssueCount), blueprintMathBadge(view, mathStatus)];
 }
 
 export function describeProjectValidationScopes(

@@ -11,12 +11,14 @@ import {
     type ProjectValidationView,
 } from "../../domain/interpret/ProjectDashboard";
 import {describeProjectActionError} from "../../domain/projectActionError";
+import {shortPathTail} from "../../domain/shortPath";
 import {CollapsiblePageSection} from "../common/CollapsiblePageSection";
 import {ProjectValidationScopeBadges} from "../common/ValidationScopeBadges";
 import {ErrorState} from "../common/ErrorState";
 import {IssueList} from "../common/IssueList";
 import {LoadingState} from "../common/LoadingState";
 import {NextStepCallout} from "../common/NextStepCallout";
+import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
 import {ExactMathPanel} from "./ExactMathPanel";
 import {OverviewSummary} from "./OverviewSummary";
@@ -130,6 +132,15 @@ export function OverviewTab({
     const canGenerateExact = header.capabilities.includes(OUTCOME_LIBRARY_GENERATE_CAPABILITY);
     const [exactMathStatus, setExactMathStatus] = useState<ProjectMathStatus>(header.type === "wasm" || !canGenerateExact ? "missing" : "loading");
     const [exactSummary, setExactSummary] = useState<ExactMathSummary>();
+    const [copiedPath, setCopiedPath] = useState(false);
+    const copyProjectPath = (): void => {
+        navigator.clipboard.writeText(header.projectRoot)
+            .then(() => {
+                setCopiedPath(true);
+                window.setTimeout(() => setCopiedPath(false), 1600);
+            })
+            .catch(() => setCopiedPath(false));
+    };
 
     return (
         <div>
@@ -158,34 +169,43 @@ export function OverviewTab({
                     onAction={onOpenPlay}
                 />
             )}
-            <Table className="studio-metadata" aria-label="Project facts" withRowBorders={false} mb="md">
-                <Table.Tbody>
-                    <Table.Tr>
-                        <Table.Th>ID</Table.Th>
-                        <Table.Td>{header.id}</Table.Td>
-                    </Table.Tr>
-                    <Table.Tr>
-                        <Table.Th>Version</Table.Th>
-                        <Table.Td>{header.version}</Table.Td>
-                    </Table.Tr>
-                    <Table.Tr>
-                        <Table.Th>Game format</Table.Th>
-                        <Table.Td>{header.type ? describeProjectType(header.type as Exclude<typeof header.type, "wasm">) : "Unknown"}</Table.Td>
-                    </Table.Tr>
-                    <Table.Tr>
-                        <Table.Th>Added to Studio</Table.Th>
-                        <Table.Td>{describeAddedToStudio(header.origin)}</Table.Td>
-                    </Table.Tr>
-                    <Table.Tr>
-                        <Table.Th>Location</Table.Th>
-                        <Table.Td className="studio-technical-text" style={{overflowWrap: "anywhere"}}>{header.projectRoot}</Table.Td>
-                    </Table.Tr>
-                    <Table.Tr>
-                        <Table.Th>Editable</Table.Th>
-                        <Table.Td>{editable ? "Editable — you can change this game in Studio." : "Read-only — this game can't be changed directly in Studio."}</Table.Td>
-                    </Table.Tr>
-                </Table.Tbody>
-            </Table>
+            <PageSection legend="Project details">
+                <Table className="studio-metadata" aria-label="Project facts" withRowBorders={false}>
+                    <Table.Tbody>
+                        <Table.Tr>
+                            <Table.Th>ID</Table.Th>
+                            <Table.Td>{header.id}</Table.Td>
+                        </Table.Tr>
+                        <Table.Tr>
+                            <Table.Th>Version</Table.Th>
+                            <Table.Td>{header.version}</Table.Td>
+                        </Table.Tr>
+                        <Table.Tr>
+                            <Table.Th>Game format</Table.Th>
+                            <Table.Td>{header.type ? describeProjectType(header.type as Exclude<typeof header.type, "wasm">) : "Unknown"}</Table.Td>
+                        </Table.Tr>
+                        <Table.Tr>
+                            <Table.Th>Added to Studio</Table.Th>
+                            <Table.Td>{describeAddedToStudio(header.origin)}</Table.Td>
+                        </Table.Tr>
+                        <Table.Tr>
+                            <Table.Th>Location</Table.Th>
+                            <Table.Td>
+                                <span className="studio-path-tail" title={header.projectRoot} aria-label={`Project location: ${header.projectRoot}`}>
+                                    {shortPathTail(header.projectRoot)}
+                                </span>
+                                <Button size="compact-xs" variant="subtle" mt={4} onClick={copyProjectPath} aria-live="polite">
+                                    {copiedPath ? "Copied" : "Copy path"}
+                                </Button>
+                            </Table.Td>
+                        </Table.Tr>
+                        <Table.Tr>
+                            <Table.Th>Editable</Table.Th>
+                            <Table.Td>{editable ? "Editable — you can change this game in Studio." : "Read-only — this game can't be changed directly in Studio."}</Table.Td>
+                        </Table.Tr>
+                    </Table.Tbody>
+                </Table>
+            </PageSection>
 
             <div style={{marginBottom: "var(--mantine-spacing-sm)"}}>
                 <ProjectValidationScopeBadges view={validation} mathStatus={exactMathStatus} exactMathSupported={canGenerateExact} />

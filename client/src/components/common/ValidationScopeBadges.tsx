@@ -37,11 +37,13 @@ function ScopeDetails({badges}: {badges: readonly ValidationScopeBadge[]}) {
 export function BlueprintValidationScopeBadges({
     view,
     mathStatus,
+    fieldIssueCount = 0,
 }: {
     view: BlueprintValidationView;
     mathStatus: "idle" | "loading" | "ok" | "unavailable" | "error";
+    fieldIssueCount?: number;
 }) {
-    const badges = describeBlueprintValidationScopes(view, mathStatus);
+    const badges = describeBlueprintValidationScopes(view, mathStatus, fieldIssueCount);
     return (
         <div data-pokie-validation-scopes>
             <BadgeRow badges={badges} />

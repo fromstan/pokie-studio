@@ -1,5 +1,11 @@
 import {Fieldset, Group} from "@mantine/core";
-import type {ReactNode} from "react";
+import {createContext, createElement, useContext, type ReactNode} from "react";
+
+// A real heading inside the fieldset legend so assistive technology can navigate the page by
+// section. The nesting depth decides the level: top-level sections are H2, a section inside one is
+// H3, and so on. Fieldset's own legend remains the visual label; the heading only supplies outline
+// semantics and inherits every bit of the legend's typography.
+const PageSectionDepthContext = createContext(0);
 
 // `action`, when given, renders alongside `legend` (e.g. a section's own Edit/Save/Cancel controls --
 // see GameModelSections.tsx) instead of requiring every caller that needs one to hand-roll its own
@@ -23,6 +29,9 @@ export function PageSection({
     variant?: "card" | "plain";
     children: ReactNode;
 }) {
+    const depth = useContext(PageSectionDepthContext);
+    const headingOrder = Math.min(6, depth + 2);
+    const heading = createElement(`h${headingOrder}`, {className: "studio-section-heading"}, legend);
     return (
         <Fieldset
             className="studio-section"
@@ -31,17 +40,17 @@ export function PageSection({
             legend={
                 action ? (
                     <Group justify="space-between" wrap="wrap" gap="xs">
-                        <span>{legend}</span>
+                        {heading}
                         {action}
                     </Group>
                 ) : (
-                    legend
+                    heading
                 )
             }
             hidden={hidden}
             mb="md"
         >
-            {children}
+            <PageSectionDepthContext.Provider value={depth + 1}>{children}</PageSectionDepthContext.Provider>
         </Fieldset>
     );
 }

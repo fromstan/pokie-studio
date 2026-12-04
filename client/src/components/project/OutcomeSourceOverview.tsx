@@ -1,6 +1,5 @@
 import {formatAnalysisNumber} from "../../domain/formatAnalysisNumber.js";
 import {Alert, Anchor, Badge, Button, Group, Table, Text, TextInput, Title} from "@mantine/core";
-import {IconAlertTriangle} from "@tabler/icons-react";
 import {useState} from "react";
 import {buildReplayDownloadUrl, sampleOutcomeSource} from "../../api/apiClient";
 import type {OutcomeSourceSampleView} from "../../api/types";
@@ -9,6 +8,7 @@ import {errorMessage} from "../../domain/errorMessage";
 import {describeRoundRecord} from "../../domain/interpret/Replay";
 import {OUTCOME_SOURCE_SAMPLE_CAPABILITY, type ProjectHeaderView} from "../../domain/interpret/ProjectDashboard";
 import {ErrorState} from "../common/ErrorState";
+import {AdvancedDisclosure} from "../common/AdvancedDisclosure";
 import {ExactPayoutDistribution} from "../common/ExactPayoutDistribution";
 import {IssueList} from "../common/IssueList";
 import {RoundRecordInspector} from "../common/RoundRecordInspector";
@@ -75,23 +75,6 @@ export function OutcomeSourceOverview({header, onRoundRecorded}: {header: Outcom
                     </Badge>
                 ))}
             </Group>
-
-            <Alert color="blue" mt="sm" title="Fixed snapshot">
-                <Text size="sm">
-                    These are exact probabilities computed from one saved design — never a sampled estimate. Editing the source paytable, reels or
-                    features later does not update this library; regenerate it before using these numbers for the changed design.
-                </Text>
-            </Alert>
-
-            {report.descriptor.limitations.length > 0 && (
-                <Alert color="yellow" icon={<IconAlertTriangle size={16} />} title="Reader limitations" mt="sm">
-                    <ul style={{margin: 0, paddingLeft: "1.2rem"}}>
-                        {report.descriptor.limitations.map((limitation) => (
-                            <li key={limitation}>{limitation}</li>
-                        ))}
-                    </ul>
-                </Alert>
-            )}
 
             {hasErrors && (
                 <div style={{marginTop: "0.75rem"}}>
@@ -164,6 +147,31 @@ export function OutcomeSourceOverview({header, onRoundRecorded}: {header: Outcom
                     </div>
                 </>
             )}
+
+            {!hasErrors && report.modes.length > 0 && (
+                <div className="studio-inline-status" data-pokie-outcome-snapshot-status="true">
+                    <Badge color="blue" variant="light" tt="none">Fixed snapshot</Badge>
+                    {report.descriptor.limitations.length > 0 && (
+                        <Badge color="yellow" variant="light" tt="none">
+                            {report.descriptor.limitations.length} reader limitation{report.descriptor.limitations.length === 1 ? "" : "s"}
+                        </Badge>
+                    )}
+                    <Text size="sm" c="dimmed">Exact probabilities from this saved design; edits require regeneration.</Text>
+                </div>
+            )}
+            <AdvancedDisclosure label="snapshot and reader limitations">
+                <Text size="sm">
+                    These are exact probabilities computed from one saved design — never a sampled estimate. Editing the source paytable, reels or
+                    features later does not update this library; regenerate it before using these numbers for the changed design.
+                </Text>
+                {report.descriptor.limitations.length > 0 && (
+                    <ul style={{margin: "0.5rem 0 0", paddingLeft: "1.2rem"}}>
+                        {report.descriptor.limitations.map((limitation) => (
+                            <li key={limitation}>{limitation}</li>
+                        ))}
+                    </ul>
+                )}
+            </AdvancedDisclosure>
 
             {canSample && !hasErrors && (
                 <TextInput mt="sm" label="Seed (optional)" placeholder="deterministic seed" value={seed} onChange={(event) => setSeed(event.currentTarget.value)} style={{maxWidth: 320}} />

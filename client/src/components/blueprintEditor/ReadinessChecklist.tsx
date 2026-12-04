@@ -1,4 +1,4 @@
-import {Alert, Anchor, Badge, Table, Text} from "@mantine/core";
+import {Alert, Anchor, Badge, Loader, Table, Text} from "@mantine/core";
 import {useEffect, useId, useState} from "react";
 import {
     BLUEPRINT_SECTIONS,
@@ -91,13 +91,6 @@ function mathItems(status: BlueprintMathPreviewStatus, savedDesign: boolean): Ch
     ];
 }
 
-function remainingAlertTitle(checking: boolean, blocked: boolean, count: number): string {
-    const items = `${count} item${count === 1 ? "" : "s"}`;
-    if (checking) return `Still checking: ${items}`;
-    if (blocked) return `Review required: ${items}`;
-    return `Review before saving: ${items}`;
-}
-
 // The checklist stays short on purpose: the two numbers a first-time author needs are "what must be
 // done before saving" and "what happens after saving". Math safety is shown as a separate scope badge,
 // never folded into the word "Valid". Long section-by-section detail stays collapsed until asked for.
@@ -120,7 +113,7 @@ export function ReadinessChecklist({
     const [opened, setOpened] = useState(false);
     const [elapsedSeconds, setElapsedSeconds] = useState(0);
     const contentId = useId();
-    const scopes = describeBlueprintValidationScopes(validationView, mathPreviewStatus);
+    const scopes = describeBlueprintValidationScopes(validationView, mathPreviewStatus, Object.keys(fieldIssues).length);
     const mathWarning = scopes.some((scope) => scope.scope === "math" && scope.color === "yellow");
 
     useEffect(() => {
@@ -147,7 +140,7 @@ export function ReadinessChecklist({
     return (
         <PageSection legend="Readiness checklist">
             <div data-pokie-readiness-checklist data-pokie-validation-state={validationView.status}>
-                <BlueprintValidationScopeBadges view={validationView} mathStatus={mathPreviewStatus} />
+                <BlueprintValidationScopeBadges view={validationView} mathStatus={mathPreviewStatus} fieldIssueCount={Object.keys(fieldIssues).length} />
                 {remaining.length === 0 ? (
                     <Alert className={mathWarning ? undefined : "studio-success-alert"} color={mathWarning ? "yellow" : "green"} variant="light" title={savedDesign ? "Saved design is ready to update" : "Draft is ready to save"} mt="xs" mb="sm">
                         <Text size="sm">
@@ -160,20 +153,22 @@ export function ReadinessChecklist({
                             Exact math is optional now. Simulation and PAR export come after saving.
                         </Text>
                     </Alert>
-                ) : (
-                    <Alert
-                        color={blocked ? "red" : "blue"}
-                        variant="light"
-                        title={remainingAlertTitle(checking, blocked, remaining.length)}
-                        mt="xs"
-                        mb="sm"
-                    >
-                        <Text size="sm">
-                            {checking
-                                ? `Checking structure, then the optional math and feature paths — ${elapsedSeconds}s elapsed. You can keep editing; Studio rechecks after each change.`
-                                : `${remainingNames}.`}
+                ) : blocked ? (
+                    <Text size="sm" c="red" mt="xs" mb="sm" data-pokie-readiness-blocked="true">
+                        Blocked by {remainingNames}. The action below explains how to fix it.
+                    </Text>
+                ) : checking ? (
+                    <div className="studio-inline-status" data-pokie-readiness-checking="true" role="status">
+                        <Loader size="xs" />
+                        <Text size="sm" c="dimmed">
+                            Checking structure{elapsedSeconds > 0 ? ` — ${elapsedSeconds}s elapsed` : ""}. You can keep editing;
+                            Studio rechecks after each change.
                         </Text>
-                    </Alert>
+                    </div>
+                ) : (
+                    <Text size="sm" c="dimmed" mt="xs" mb="sm">
+                        Review before saving: {remainingNames}. Create game design still runs the full check first.
+                    </Text>
                 )}
                 <Text size="sm" mt="xs">
                     <Anchor

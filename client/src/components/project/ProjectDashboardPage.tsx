@@ -1684,7 +1684,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                         {copyPathNotice && <Text size="xs" c="dimmed" aria-live="polite">{copyPathNotice}</Text>}
                     </AdvancedDisclosure>
                 )}
-                <Button className="studio-close-project" variant="subtle" size="xs" mt="xs" px={0} c="dimmed" onClick={handleClose} loading={closeGuard.isBlocked()}>
+                <Button className="studio-close-project" variant="subtle" size="xs" mt="xs" px={0} c="red" color="red" onClick={handleClose} loading={closeGuard.isBlocked()}>
                     Close project
                 </Button>
                 {closeError && (

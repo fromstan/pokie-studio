@@ -293,16 +293,16 @@ export function OverviewSummary({
             )}
 
             {state.status === "empty" && (
-                <Alert color="blue" variant="light" title="No simulation sample for this design yet" mt="sm">
-                    <Text size="sm">
+                <div className="studio-inline-status" data-pokie-overview-empty-sample="true">
+                    <Badge color="blue" variant="light" tt="none">No sample yet</Badge>
+                    <Text size="sm" c="dimmed">
                         Run Simulation to estimate hit frequency, volatility and the largest observed win, including
-                        any configured features. The exact card below states whether its RTP is a whole-round or a
-                        paid-spin reference.
+                        any configured features.
                         {state.earlierRuns === 0
                             ? ""
                             : ` ${state.earlierRuns.toLocaleString("en-US")} earlier simulation report${state.earlierRuns === 1 ? "" : "s"} belong${state.earlierRuns === 1 ? "s" : ""} to an earlier design and ${state.earlierRuns === 1 ? "is" : "are"} not used here.`}
                     </Text>
-                </Alert>
+                </div>
             )}
 
             {state.status === "error" && (

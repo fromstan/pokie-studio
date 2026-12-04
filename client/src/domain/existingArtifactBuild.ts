@@ -1,4 +1,4 @@
-import type {StudioFormatConversionPlan, StudioJobView, StudioOutputFormat} from "../api/types";
+import type {StudioBuildView, StudioFormatConversionPlan, StudioJobView, StudioOutputFormat} from "../api/types";
 
 /**
  * Finds the completed build job that produced a file already sitting at the card's destination.
@@ -30,14 +30,23 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * Reads the successful build result a completed job retained. Older Studio builds may predate the
+ * retained `result` copy; callers must treat `undefined` as "this record cannot power follow-up
+ * actions" rather than guessing from the file on disk.
+ */
+export function retainedArtifactBuildResult(job: StudioJobView | undefined): Extract<StudioBuildView, {status: "ok"}> | undefined {
+    const detail = job?.result?.detail;
+    const result = detail?.result;
+    if (!record(result) || result.status !== "ok" || !record(result.plan)) return undefined;
+    return result as unknown as Extract<StudioBuildView, {status: "ok"}>;
+}
+
+/**
  * Reads the plan a completed build job retained.  Older Studio builds may predate the retained
  * `result` copy, so a missing shape is "unknown", never a reason to claim the output is current.
  */
 function retainedPlan(job: StudioJobView | undefined): StudioFormatConversionPlan | undefined {
-    const detail = job?.result?.detail;
-    const result = detail?.result;
-    if (!record(result) || result.status !== "ok" || !record(result.plan)) return undefined;
-    return result.plan as unknown as StudioFormatConversionPlan;
+    return retainedArtifactBuildResult(job)?.plan;
 }
 
 function provenance(plan: StudioFormatConversionPlan | undefined): {

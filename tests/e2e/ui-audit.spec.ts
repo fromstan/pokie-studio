@@ -34,6 +34,131 @@ function contrastRatio(foreground: string, background: string): number {
     return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
 
+test("a built package keeps extraction evidence collapsed and the game design readable", async ({page}) => {
+    test.setTimeout(300_000);
+    await createStarterProject(page, "audit-package");
+    await openProjectTab(page, "Build/Export");
+    await page.getByRole("button", {name: "Show Technical outputs details"}).click();
+    const card = page.locator(".studio-output-choice", {hasText: "TypeScript Game Package"}).first();
+    await expect(card).toBeVisible({timeout: 60_000});
+    const build = card.locator("#artifact-build-tsPackage");
+    if (!(await build.isVisible().catch(() => false))) {
+        await card.getByRole("button", {name: /Configure/}).click();
+    }
+    await expect(build).toBeEnabled({timeout: 90_000});
+    await build.click();
+    await expect(card.getByText("Build completed", {exact: true})).toBeVisible({timeout: 180_000});
+    await card.getByRole("button", {name: "Open as Project"}).click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+    await expect.poll(() => decodeURIComponent(page.url())).toContain("/tsPackage");
+    await openProjectTab(page, "Game design");
+
+    const evidence = page.locator('[aria-label="Package extraction evidence"]');
+    await expect(evidence).toBeVisible({timeout: 60_000});
+    await expect(evidence).toContainText("Package model: complete · generated");
+    const disclosure = evidence.getByRole("button", {name: /package extraction evidence/});
+    await expect(disclosure).toHaveAttribute("aria-expanded", "false");
+    await expect(evidence.getByText(/public model descriptor/).first()).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(3000);
+});
+
+test("mobile project paths keep their differentiating tail and every control is touch-sized", async ({page}) => {
+    test.setTimeout(240_000);
+    await page.setViewportSize({width: 390, height: 844});
+    await createStarterProject(page, "audit-path");
+    await expect(page.getByRole("heading", {name: "Project details"})).toBeVisible();
+    const path = page.locator(".studio-path-tail").first();
+    await expect(path).toContainText("…/");
+    await expect(path).toHaveAttribute("title", /blueprint\.json$/);
+
+    const buttons = await page.evaluate(() =>
+        [...document.querySelectorAll(".studio-page button")]
+            .filter((element) => element.getBoundingClientRect().height > 0)
+            .map((element) => ({label: element.textContent?.trim().slice(0, 40), height: element.getBoundingClientRect().height})),
+    );
+    expect(buttons.length).toBeGreaterThan(0);
+    expect(buttons.every((button) => button.height >= 44)).toBe(true);
+
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Choose a different start"}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Start a new game", {exact: true})).toBeVisible();
+    const modal = await page.evaluate(() => {
+        const title = document.querySelector(".mantine-Modal-title");
+        const close = document.querySelector(".mantine-Modal-close");
+        return {
+            titleFont: title === null ? 0 : Number.parseFloat(getComputedStyle(title).fontSize),
+            closeWidth: close?.getBoundingClientRect().width ?? 0,
+            closeHeight: close?.getBoundingClientRect().height ?? 0,
+        };
+    });
+    expect(modal.titleFont).toBeGreaterThanOrEqual(20);
+    expect(modal.closeWidth).toBeGreaterThanOrEqual(44);
+    expect(modal.closeHeight).toBeGreaterThanOrEqual(44);
+    await dialog.locator(".mantine-Modal-close").click();
+    await expect(dialog).toBeHidden();
+
+    await page.goto("/#/home/projects");
+    await expect(page.getByRole("heading", {name: "Projects", exact: true})).toBeVisible();
+    const row = page.locator(".project-registry-entry").first();
+    await expect(row.locator(".project-registry-location")).toContainText("…/");
+    await expect(row.getByRole("button", {name: "Copy path"})).toBeVisible();
+    await expect(row.getByText(/Game design|Playable game|Game export/, {exact: false}).first()).toBeVisible();
+    const actions = await row.evaluate((element) => {
+        const open = [...element.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Open");
+        const remove = [...element.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Remove");
+        return {
+            open: open?.getBoundingClientRect().toJSON() ?? null,
+            remove: remove?.getBoundingClientRect().toJSON() ?? null,
+        };
+    });
+    if (actions.open !== null && actions.remove !== null) {
+        const separated = actions.remove.x >= actions.open.x + actions.open.width + 8
+            || actions.remove.y >= actions.open.y + actions.open.height + 8
+            || actions.open.x >= actions.remove.x + actions.remove.width + 8
+            || actions.open.y >= actions.remove.y + actions.remove.height + 8;
+        expect(separated).toBe(true);
+        expect(actions.open.height).toBeGreaterThanOrEqual(44);
+        expect(actions.remove.height).toBeGreaterThanOrEqual(44);
+    }
+});
+
+test("Play announces the round result beside the grid and Simulation names its current step", async ({page}) => {
+    test.setTimeout(240_000);
+    await createStarterProject(page, "audit-outcome");
+    await openProjectTab(page, "Play");
+    await page.getByRole("button", {name: "Start playing"}).click();
+    await page.getByRole("button", {name: "Spin", exact: true}).click();
+    const banner = page.locator("[data-pokie-round-outcome]");
+    await expect(banner).toBeVisible({timeout: 60_000});
+    await expect(banner).toContainText(/Win|No win/);
+    const position = await page.evaluate(() => {
+        const outcome = document.querySelector("[data-pokie-round-outcome]");
+        const overview = document.querySelector(".player-round-overview");
+        return {
+            bannerTop: outcome?.getBoundingClientRect().top ?? 0,
+            gridBottom: overview?.getBoundingClientRect().bottom ?? 0,
+            bannerFont: outcome === null ? 0 : Number.parseFloat(getComputedStyle(outcome.querySelector(".studio-round-outcome-value")).fontSize),
+        };
+    });
+    expect(position.bannerTop).toBeGreaterThanOrEqual(position.gridBottom);
+    expect(position.bannerFont).toBeGreaterThanOrEqual(22);
+
+    await openProjectTab(page, "Simulation");
+    await expect(page.locator("[data-pokie-step-caption]")).toContainText("Step 1 of 4 · Configure");
+    const activeStep = await page.evaluate(() => {
+        const step = document.querySelector('.studio-simulation-stepper .mantine-Stepper-step[aria-current="step"]');
+        return step === null ? null : {
+            borderBottom: getComputedStyle(step).borderBottomWidth,
+            background: getComputedStyle(step).backgroundColor,
+        };
+    });
+    expect(activeStep).not.toBeNull();
+    expect(activeStep!.borderBottom).toBe("0px");
+    expect(activeStep!.background).not.toBe("rgba(0, 0, 0, 0)");
+});
+
 test("Home leads with its task heading and documentation stays in the Studio palette", async ({page}) => {
     await page.goto("/#/home/design");
     const heading = page.getByRole("heading", {name: "Design Your Game"});
@@ -119,15 +244,19 @@ test("desktop project layout fills the card and keeps form controls in one grid"
         const form = document.querySelector(".studio-simulation-form");
         if (form === null) throw new Error("Simulation form not found");
         const children = [...form.children].map((element) => element.getBoundingClientRect());
+        const labels = [...form.querySelectorAll(".mantine-InputWrapper-label")].map((element) => element.getBoundingClientRect());
+        const inputs = [...form.querySelectorAll("input")].map((element) => element.getBoundingClientRect());
         return {
             widths: children.map((rect) => rect.width),
-            bottoms: children.map((rect) => rect.bottom),
+            labelTops: labels.map((rect) => rect.top),
+            inputTops: inputs.map((rect) => rect.top),
         };
     });
     expect(simulation.widths).toHaveLength(4);
     expect(simulation.widths[0]).toBeLessThan(300);
     expect(simulation.widths[2]).toBeLessThan(300);
-    expect(Math.max(...simulation.bottoms) - Math.min(...simulation.bottoms)).toBeLessThan(2);
+    expect(Math.max(...simulation.labelTops) - Math.min(...simulation.labelTops)).toBeLessThan(2);
+    expect(Math.max(...simulation.inputTops) - Math.min(...simulation.inputTops)).toBeLessThan(2);
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
 });
@@ -217,7 +346,7 @@ test("mobile project surfaces fill the column and use touch-sized targets", asyn
     expect(replay.every((control) => control.height >= 44)).toBe(true);
 
     await page.goto("/#/home/projects");
-    await expect(page.getByRole("heading", {name: "Projects"})).toBeVisible();
+    await expect(page.getByRole("heading", {name: "Projects", exact: true})).toBeVisible();
     const projects = await page.evaluate(() => {
         const fields = [...document.querySelectorAll(".studio-filter-field")].map((element) =>
             element.getBoundingClientRect().width,
@@ -338,7 +467,7 @@ test("field errors own their tab and never leave a green readiness claim", async
     await expect(banner).toContainText("Enter a number.");
     await expect(page.getByRole("tab", {name: "Bets 1 error"})).toBeVisible();
     await expect(page.getByText("Draft is ready to save", {exact: true})).toHaveCount(0);
-    await expect(page.locator("[data-pokie-readiness-checklist]")).toContainText("Review required: 1 item");
+    await expect(page.locator("[data-pokie-readiness-checklist]")).toContainText(/Blocked by .*Bets/);
     await expect(page.getByRole("button", {name: "Create game design"})).toBeDisabled();
 
     await page.getByRole("tab", {name: /Game basics/}).click();
@@ -369,6 +498,13 @@ test("outcome table modes become readable cards and the project keeps its identi
         await expect(page.locator(".studio-outcome-mode-table")).toBeHidden();
         await expect(page.locator(".studio-outcome-mode-card")).toContainText("56.48%");
         await expect(page.locator(".studio-outcome-mode-card")).toContainText("Volatility (σ)");
+        const outcomeOrder = await page.evaluate(() => {
+            const cards = document.querySelector(".studio-outcome-mode-cards")?.getBoundingClientRect().top ?? 0;
+            const status = document.querySelector("[data-pokie-outcome-snapshot-status]")?.getBoundingClientRect().top ?? 0;
+            return {cards, status};
+        });
+        expect(outcomeOrder.status).toBeGreaterThan(outcomeOrder.cards);
+        await expect(page.getByText("Reader limitations", {exact: true})).toHaveCount(0);
         await expect(page.getByRole("button", {name: "Game design", exact: true})).toHaveCount(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
@@ -456,10 +592,21 @@ test("mobile chrome and reel tabs stay inside the viewport without hiding a tab"
             .map((tab) => tab.getBoundingClientRect().toJSON()),
     );
     expect(tabs).toHaveLength(3);
-    expect(new Set(tabs.map((tab) => Math.round(tab.x))).size).toBe(2);
-    expect(new Set(tabs.map((tab) => Math.round(tab.y))).size).toBe(2);
+    expect(new Set(tabs.map((tab) => Math.round(tab.y))).size).toBe(1);
     expect(tabs.every((tab) => tab.width > 0 && tab.height >= 44)).toBe(true);
-    expect(tabs.every((tab) => tab.right <= 320)).toBe(true);
+    const strip = await page.evaluate(() => {
+        const list = [...document.querySelectorAll(".mantine-Tabs-list")].find((element) =>
+            ["Game window", "Full strips", "Analysis"].every((label) => element.textContent?.includes(label)),
+        );
+        if (list === undefined) throw new Error("Reel tab strip not found");
+        return {
+            overflowX: getComputedStyle(list).overflowX,
+            scrollWidth: list.scrollWidth,
+            clientWidth: list.clientWidth,
+        };
+    });
+    expect(strip.overflowX).toBe("auto");
+    expect(strip.scrollWidth).toBeGreaterThan(strip.clientWidth);
 
     await page.setViewportSize({width: 1440, height: 1000});
     await page.getByRole("tab", {name: "Full strips"}).click();

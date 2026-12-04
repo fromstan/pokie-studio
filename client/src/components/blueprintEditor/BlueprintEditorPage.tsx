@@ -1614,12 +1614,10 @@ export function BlueprintEditorPage({
         guidedActionLabel = "Saving…";
     } else if (workspaceOpenPending) {
         guidedActionLabel = "Opening…";
-    } else if (guidedSavePending || validationView.status === "loading") {
-        guidedActionLabel = "Checking design…";
     } else {
         guidedActionLabel = savingBackToSource ? "Save to source file" : "Create game design";
     }
-    const validationDescriptionId = validationView.status !== "ok" ? "blueprint-create-game-validation" : undefined;
+    const validationDescriptionId = ["invalid", "error", "inconclusive"].includes(validationView.status) ? "blueprint-create-game-validation" : undefined;
     let guidedActionDescriptionId = validationDescriptionId;
     if (workspaceOpenPending) {
         guidedActionDescriptionId = "blueprint-create-game-opening";
@@ -1933,7 +1931,7 @@ export function BlueprintEditorPage({
                                 ))}
                             </Alert>
                         )}
-                        {validationView.status !== "ok" && (
+                        {validationView.status !== "ok" && validationView.status !== "loading" && validationView.status !== "stale" && (
                             <Text id="blueprint-create-game-validation" c="dimmed" size="sm" mb="sm">
                                 {validationGuidance}
                             </Text>
@@ -2156,6 +2154,7 @@ export function BlueprintEditorPage({
                 initialSavePath=""
                 advancedOptionsOpened={guided ? advancedOpened : undefined}
                 saveBlockedReason={hasFieldIssues ? "Fix the highlighted field values in the form before saving." : undefined}
+                showNewAction={!showStartingPoint}
             />
 
             <NewBlueprintDialog
@@ -2254,7 +2253,7 @@ export function BlueprintEditorPage({
                 />
             )}
 
-            <BlueprintValidationPanel view={validationView} onValidate={handleValidate} automatic={guided} onCancel={() => {
+            <BlueprintValidationPanel view={validationView} fieldIssueCount={Object.keys(fieldIssues).length} onValidate={handleValidate} automatic={guided} onCancel={() => {
                 validateRequestIdRef.current++;
                 validationAbortRef.current?.abort();
                 completedValidationRef.current = undefined;

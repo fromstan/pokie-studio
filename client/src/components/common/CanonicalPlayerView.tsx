@@ -1,5 +1,6 @@
 import type {LogicalRoundDelivery} from "@fromstan/pokie-core";
-import {useLayoutEffect, useRef} from "react";
+import {useLayoutEffect, useRef, useState, type ReactNode} from "react";
+import {createPortal} from "react-dom";
 import {
     createPlayerRoundElements,
     deriveWinHighlightsFromRoundRecordWins,
@@ -46,6 +47,7 @@ export function CanonicalPlayerView({
     credits,
     totalWin,
     payoutMultiplier,
+    afterGrid,
 }: {
     reelsSymbols: string[][];
     logicalRound?: LogicalRoundDelivery;
@@ -65,6 +67,8 @@ export function CanonicalPlayerView({
     credits?: number;
     totalWin?: number;
     payoutMultiplier?: number;
+    /** Rendered inside the player card immediately after the grid and its round totals. */
+    afterGrid?: ReactNode;
 }) {
     const displayedScreen = logicalRound?.currentStep ? logicalRound.currentStep.screen.map(reel => [...reel]) as string[][] : reelsSymbols;
     const displayedWins = logicalRound?.currentStep?.wins ?? wins;
@@ -86,6 +90,8 @@ export function CanonicalPlayerView({
     const displayedCoverage = logicalRound?.currentStep?.visibleRowCoverage ?? visibleRowCoverage;
     const artwork = useActiveSymbolArtwork();
     const playerRootRef = useRef<HTMLDivElement>(null);
+    const [afterGridSlot, setAfterGridSlot] = useState<HTMLDivElement | null>(null);
+    const afterGridSlotRef = useRef<HTMLDivElement | null>(null);
     // The player owns its own DOM contract. Rebuilding that skeleton on every Studio render would
     // reset native <details> state (Paylines/Paytable) while the user is reading it, so mount the
     // skeleton once per root and let renderPlayerRound update the existing elements in place.
@@ -103,6 +109,13 @@ export function CanonicalPlayerView({
             playerElementsRef.current = mounted;
         }
         const elements = mounted.elements;
+        if (afterGrid !== undefined && (afterGridSlotRef.current === null || !afterGridSlotRef.current.isConnected)) {
+            const slot = root.ownerDocument.createElement("div");
+            slot.className = "studio-player-outcome-slot";
+            elements.totals?.parentElement?.insertAdjacentElement("afterend", slot);
+            afterGridSlotRef.current = slot;
+            setAfterGridSlot(slot);
+        }
         if (logicalRound?.currentStep) {
             const winLabel = elements.totalWinRow?.querySelector("dt");
             const multiplierLabel = elements.payoutMultiplierRow?.querySelector("dt");
@@ -137,9 +150,9 @@ export function CanonicalPlayerView({
                 },
             },
         );
-    }, [artwork, availableBets, availableModeIds, credits, currentBet, currentModeId, featureCounters, lines, onSelectBet, onSelectMode, paytable, displayedMultiplier, displayedScreen, displayedWin, displayedCoverage, displayedWins, logicalRound?.currentStep, logicalRound?.subrounds.length, logicalRound?.totalWin, stepScoped]);
+    }, [artwork, availableBets, availableModeIds, credits, currentBet, currentModeId, featureCounters, lines, onSelectBet, onSelectMode, paytable, displayedMultiplier, displayedScreen, displayedWin, displayedCoverage, displayedWins, logicalRound?.currentStep, logicalRound?.subrounds.length, logicalRound?.totalWin, stepScoped, afterGrid !== undefined]);
 
-    return <><div className="pokie-player-card" ref={playerRootRef} />{sequenceSelections?.length || sequenceStatistics?.length ? <section aria-label="Reel sequence selections">
+    return <><div className="pokie-player-card" ref={playerRootRef} />{afterGridSlot !== null && afterGrid !== undefined ? createPortal(afterGrid, afterGridSlot) : null}{sequenceSelections?.length || sequenceStatistics?.length ? <section aria-label="Reel sequence selections">
         <h4>Reel sequences</h4>
         <ul>{sequenceSelections?.map(selection => <li key={selection.reelIndex}>Reel {selection.reelIndex + 1}: {selection.variantId} ({selection.context})</li>)}</ul>
         {sequenceStatistics?.map(reel => <div key={reel.reelIndex}>Reel {reel.reelIndex + 1}, {reel.selections} selections<ul>{reel.variants.map(variant => <li key={variant.id}>{variant.id}: configured {variant.probability}, observed {variant.frequency} ({variant.count})</li>)}</ul></div>)}

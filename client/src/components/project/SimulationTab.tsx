@@ -729,6 +729,9 @@ export function SimulationTab({
                     Export becomes available after a completed simulation report is ready.
                 </Text>
             )}
+            <Text size="xs" c="dimmed" mb={4} data-pokie-step-caption>
+                Step {activeStep + 1} of 4 · {["Configure", "Run", "Review", "Export"][activeStep]}
+            </Text>
             <Stepper className="studio-simulation-stepper" active={activeStep} onStepClick={setActiveStep} mb="md" size="sm">
                 <Stepper.Step
                     id="simulation-configure"

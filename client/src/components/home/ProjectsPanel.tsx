@@ -24,6 +24,7 @@ import {useGuardedAction} from "../../context/DesignNavigationGuardContext";
 import {migratePersistedProjectBlueprintDraft} from "../../domain/blueprintDraftStorage";
 import {errorMessage} from "../../domain/errorMessage";
 import {formatTimestamp} from "../../domain/formatTimestamp";
+import {shortPathTail} from "../../domain/shortPath";
 import {PROJECT_CONTEXT_CHANGED_EVENT} from "../../domain/projectContextEvents";
 import {describeProjectActionError} from "../../domain/projectActionError";
 import {migrateProfileTargetsStorage} from "../../domain/profileTargets";
@@ -152,6 +153,7 @@ export function ProjectsPanel({
     const [duplicateNotice, setDuplicateNotice] = useState<string | undefined>(undefined);
     const [duplicatingLocation, setDuplicatingLocation] = useState<string | undefined>(undefined);
     const [openingLocation, setOpeningLocation] = useState<string | undefined>(undefined);
+    const [copiedLocation, setCopiedLocation] = useState<string | undefined>(undefined);
     const [relocatingEntry, setRelocatingEntry] = useState<StudioProjectRegistryView | undefined>(undefined);
     const [relocationLocation, setRelocationLocation] = useState("");
     // A rendered confirmation can immediately follow a browser input event. Keep the submitted path
@@ -240,6 +242,15 @@ export function ProjectsPanel({
             upsertEntry(registeredProject);
         }
     }, [registeredProject, upsertEntry]);
+
+    const handleCopyLocation = (entry: StudioProjectRegistryView): void => {
+        navigator.clipboard.writeText(entry.location)
+            .then(() => {
+                setCopiedLocation(entry.location);
+                window.setTimeout(() => setCopiedLocation((current) => current === entry.location ? undefined : current), 1600);
+            })
+            .catch(() => setCopiedLocation(undefined));
+    };
 
     const handleOpen = (entry: StudioProjectRegistryView): void => {
         if (!openGuard.begin()) {
@@ -568,7 +579,12 @@ export function ProjectsPanel({
             </Table.Td>
             <Table.Td data-label="Project">
                 <div className="project-registry-identity">
-                    {renderEntryName(entry)}
+                    <Group gap={6} wrap="wrap" align="center">
+                        {renderEntryName(entry)}
+                        <Badge size="xs" variant="light" color={entry.type === "blueprint" ? "copper" : "blue"} tt="none">
+                            {entry.type === "wasm" ? describeProjectType(entry.type, entry.wasmPresentation) : describeProjectType(entry.type)}
+                        </Badge>
+                    </Group>
                     <Tooltip
                         label={entry.location}
                         multiline
@@ -576,13 +592,20 @@ export function ProjectsPanel({
                         styles={{tooltip: {overflowWrap: "anywhere"}}}
                         events={{hover: true, focus: true, touch: true}}
                     >
-                        <Text className="project-registry-location" size="sm" c="dimmed" tabIndex={0} aria-label={`Project location: ${entry.location}`}>
-                            {entry.location}
+                        <Text className="project-registry-location" size="sm" c="dimmed" tabIndex={0} title={entry.location} aria-label={`Project location: ${entry.location}`}>
+                            {shortPathTail(entry.location)}
                         </Text>
                     </Tooltip>
-                    <Text className="project-registry-status" size="sm" c={entry.status === "ok" ? "teal" : "orange"}>
-                        {describeAvailability(entry)}
-                    </Text>
+                    <Group gap={4} wrap="wrap" align="center">
+                        {entry.status !== "ok" && (
+                            <Text className="project-registry-status" size="sm" c="orange">
+                                {describeAvailability(entry)}
+                            </Text>
+                        )}
+                        <Button size="compact-xs" variant="subtle" onClick={() => handleCopyLocation(entry)} aria-live="polite">
+                            {copiedLocation === entry.location ? "Copied" : "Copy path"}
+                        </Button>
+                    </Group>
                 </div>
             </Table.Td>
             <Table.Td data-label="Type">{entry.type === "wasm" ? describeProjectType(entry.type, entry.wasmPresentation) : describeProjectType(entry.type)}</Table.Td>

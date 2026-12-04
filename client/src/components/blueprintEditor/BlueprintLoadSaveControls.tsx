@@ -20,6 +20,7 @@ export function BlueprintLoadSaveControls({
     initialSavePath,
     advancedOptionsOpened,
     saveBlockedReason,
+    showNewAction = true,
 }: {
     onNew: () => void;
     onLoad: (path: string) => void;
@@ -37,6 +38,8 @@ export function BlueprintLoadSaveControls({
     advancedOptionsOpened?: boolean;
     /** A draft-level field error that has not reached the Blueprint yet must not be bypassed by Save. */
     saveBlockedReason?: string;
+    /** Hide the duplicate launcher while the starting-point panel already owns that decision. */
+    showNewAction?: boolean;
 }) {
     const [loadPath, setLoadPath] = useState(initialLoadPath);
     const [savePath, setSavePath] = useState(initialSavePath);
@@ -85,11 +88,13 @@ export function BlueprintLoadSaveControls({
 
     return (
         <div>
-            <QuickActions>
-                <Button variant="default" onClick={onNew}>
-                    Choose a different start
-                </Button>
-            </QuickActions>
+            {showNewAction && (
+                <QuickActions>
+                    <Button variant="default" onClick={onNew}>
+                        Choose a different start
+                    </Button>
+                </QuickActions>
+            )}
             {advancedOptionsOpened === undefined ? loadSaveFields : <Collapse expanded={advancedOptionsOpened}>{loadSaveFields}</Collapse>}
 
             {(loadView.status === "error" || loadView.status === "load-error") && (
