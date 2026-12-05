@@ -2,6 +2,7 @@ import {WASM_EXECUTION_BOUNDARY} from "@fromstan/pokie-core/wasm";
 import {isSupersededSimulationRecovery, latestCompletedSimulationAt} from "../../domain/interpret/SimulationRecovery";
 import {Alert, Anchor, Button, Stack, Table, Text, Title} from "@mantine/core";
 import {useDocumentTitle} from "@mantine/hooks";
+import {IconAdjustments, IconCertificate, IconChartBar, IconHistory, IconLayoutDashboard, IconPackageExport, IconPlayerPlay, IconShieldCheck, IconX} from "@tabler/icons-react";
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from "react";
 import {Link, useLocation, useNavigate, useParams} from "react-router-dom";
 import {
@@ -171,14 +172,14 @@ type ProjectTabDescriptor = NavTabItem<ProjectTab> & {
 // own canonical reader/analysis/draw for an "outcome-source" one) -- see the render tree below, never a
 // second, capability-gated tab of its own.
 const ALL_PROJECT_TABS: ProjectTabDescriptor[] = [
-    {value: "overview", label: "Overview", auditControlId: "project-tab:overview"},
-    {value: "gameModel", label: "Game design", auditControlId: "project-tab:gameModel"},
-    {value: "play", label: "Play", auditControlId: "project-tab:play", requiredCapabilities: OUTCOME_SOURCE_SAMPLE_CAPABLE_CAPABILITIES},
-    {value: "simulation", label: "Simulation", auditControlId: "project-tab:simulation", requiredCapabilities: OUTCOME_SOURCE_SAMPLE_CAPABLE_CAPABILITIES},
-    {value: "replay", label: "Replay", auditControlId: "project-tab:replay", requiredCapabilities: OUTCOME_SOURCE_REPLAY_CAPABLE_CAPABILITIES},
-    {value: "exportDeploy", label: "Build/Export", auditControlId: "project-tab:exportDeploy", requiredCapabilities: BUILD_EXPORT_CAPABLE_CAPABILITIES},
-    {value: "certification", label: "Certification", auditControlId: "project-tab:certification", requiredCapabilities: CERTIFICATION_CAPABLE_CAPABILITIES},
-    {value: "provablyFair", label: "Provably Fair", auditControlId: "project-tab:provablyFair", requiredCapabilities: PROVABLY_FAIR_CAPABLE_CAPABILITIES},
+    {value: "overview", label: "Overview", icon: <IconLayoutDashboard size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:overview"},
+    {value: "gameModel", label: "Game design", icon: <IconAdjustments size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:gameModel"},
+    {value: "play", label: "Play", icon: <IconPlayerPlay size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:play", requiredCapabilities: OUTCOME_SOURCE_SAMPLE_CAPABLE_CAPABILITIES},
+    {value: "simulation", label: "Simulation", icon: <IconChartBar size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:simulation", requiredCapabilities: OUTCOME_SOURCE_SAMPLE_CAPABLE_CAPABILITIES},
+    {value: "replay", label: "Replay", icon: <IconHistory size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:replay", requiredCapabilities: OUTCOME_SOURCE_REPLAY_CAPABLE_CAPABILITIES},
+    {value: "exportDeploy", label: "Build/Export", icon: <IconPackageExport size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:exportDeploy", requiredCapabilities: BUILD_EXPORT_CAPABLE_CAPABILITIES},
+    {value: "certification", label: "Certification", icon: <IconCertificate size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:certification", requiredCapabilities: CERTIFICATION_CAPABLE_CAPABILITIES},
+    {value: "provablyFair", label: "Provably Fair", icon: <IconShieldCheck size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:provablyFair", requiredCapabilities: PROVABLY_FAIR_CAPABLE_CAPABILITIES},
 ];
 
 // A project-opening error can happen before this route has safely established which project is
@@ -1684,7 +1685,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                         {copyPathNotice && <Text size="xs" c="dimmed" aria-live="polite">{copyPathNotice}</Text>}
                     </AdvancedDisclosure>
                 )}
-                <Button className="studio-close-project" variant="subtle" size="xs" mt="xs" px={0} color="red" onClick={handleClose} loading={closeGuard.isBlocked()}>
+                <Button className="studio-close-project" variant="subtle" size="xs" mt="xs" px={0} color="red" leftSection={<IconX size={14} stroke={1.7} aria-hidden="true" />} onClick={handleClose} loading={closeGuard.isBlocked()}>
                     Close project
                 </Button>
                 {closeError && (

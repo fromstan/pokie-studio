@@ -1,6 +1,6 @@
 import {Alert, Anchor, Badge, Button, Collapse, Divider, Drawer, Group, Menu, SegmentedControl, Tabs, Text, Title} from "@mantine/core";
 import {useDisclosure} from "@mantine/hooks";
-import {IconArrowLeft} from "@tabler/icons-react";
+import {IconArrowLeft, IconCopy, IconCopyPlus, IconDeviceFloppy, IconMathFunction, IconSettings} from "@tabler/icons-react";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useLocation, useNavigate} from "react-router-dom";
 import {checkBlueprintSource, loadBlueprint, previewBlueprintMath, saveBlueprint, saveManagedBlueprint, validateBlueprint} from "../../api/apiClient";
@@ -2155,6 +2155,7 @@ export function BlueprintEditorPage({
                             <Button
                                 id="blueprint-create-game"
                                 data-pokie-validation-state={validationView.status}
+                                leftSection={<IconDeviceFloppy size={16} stroke={1.7} aria-hidden="true" />}
                                 onClick={() => handleGuidedSave()}
                                 disabled={guidedActionDisabled}
                                 aria-describedby={guidedActionDescriptionId}
@@ -2176,12 +2177,13 @@ export function BlueprintEditorPage({
                                     </Button>
                                 </Menu.Target>
                                 <Menu.Dropdown>
-                                    <Menu.Item onClick={() => openDeveloperTools("files")}>
+                                    <Menu.Item leftSection={<IconSettings size={15} stroke={1.7} />} onClick={() => openDeveloperTools("files")}>
                                         Developer tools
                                     </Menu.Item>
                                     {savingBackToSource && <Menu.Divider />}
                                     {savingBackToSource && (
                                         <Menu.Item
+                                            leftSection={<IconCopyPlus size={15} stroke={1.7} />}
                                             onClick={() => setSaveAsNewProjectOpen(true)}
                                             title="Create a separate managed project from this draft with a fresh Game id. The current project is not changed."
                                         >
@@ -2189,7 +2191,7 @@ export function BlueprintEditorPage({
                                         </Menu.Item>
                                     )}
                                     {savingBackToSource && (
-                                        <Menu.Item onClick={() => openDeveloperTools("files")}>
+                                        <Menu.Item leftSection={<IconCopy size={15} stroke={1.7} />} onClick={() => openDeveloperTools("files")}>
                                             Save JSON copy
                                         </Menu.Item>
                                     )}
@@ -2523,6 +2525,7 @@ export function BlueprintEditorPage({
             {!showStartingPoint && (
                 <CollapsiblePageSection
                     legend="Math & model"
+                    icon={<IconMathFunction size={18} stroke={1.7} />}
                     summary="Optional model and exact-math checks. Nothing is saved."
                     detailsLabel="tools"
                 >

@@ -1,4 +1,5 @@
 import {Alert, Button, Group, Modal, SegmentedControl, Stack, Table, Text, TextInput} from "@mantine/core";
+import {IconFolderOpen, IconPlayCard, IconSparkles, IconSquare} from "@tabler/icons-react";
 import {useEffect, useRef, useState} from "react";
 import {generateRandomBlueprint} from "../../api/apiClient";
 import type {StudioBlueprintRandomView} from "../../api/types";
@@ -230,6 +231,7 @@ export function NewBlueprintDialog({
                             <Button
                                 ref={choiceRef}
                                 data-autofocus
+                                leftSection={<IconPlayCard size={16} stroke={1.7} aria-hidden="true" />}
                                 onClick={() => {
                                     onChooseRecommended();
                                     onClose();
@@ -240,6 +242,7 @@ export function NewBlueprintDialog({
                             <Text size="xs" c="dimmed">A ready-to-edit slot game with a working layout, symbols, reels, prizes, and bets.</Text>
                             <Button
                                 variant="default"
+                                leftSection={<IconSquare size={16} stroke={1.7} aria-hidden="true" />}
                                 onClick={() => {
                                     onChooseBlank();
                                     onClose();
@@ -248,7 +251,7 @@ export function NewBlueprintDialog({
                                 Start with a blank game
                             </Button>
                             <Text size="xs" c="dimmed">Build every part yourself, beginning with an empty game design.</Text>
-                            <Button variant="default" aria-label="Generate a structural template" onClick={() => setStep("random")}>
+                            <Button variant="default" leftSection={<IconSparkles size={16} stroke={1.7} aria-hidden="true" />} aria-label="Generate a structural template" onClick={() => setStep("random")}>
                                 Generate a structural template
                             </Button>
                             <Text size="xs" c="dimmed">
@@ -257,7 +260,7 @@ export function NewBlueprintDialog({
                                 direction. Optimize math needs manual reel strips; author manual reel strips in Game design → Reels first
                                 if you want to tune them exactly.
                             </Text>
-                            <Button variant="default" onClick={() => setStep("load")}>
+                            <Button variant="default" leftSection={<IconFolderOpen size={16} stroke={1.7} aria-hidden="true" />} onClick={() => setStep("load")}>
                                 Open a saved game design
                             </Button>
                             <Text size="xs" c="dimmed">Continue from a game design file you saved earlier.</Text>

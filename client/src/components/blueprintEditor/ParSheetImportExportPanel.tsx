@@ -27,6 +27,7 @@ import {MathDefinitionDiffPreview} from "../common/MathDefinitionDiffPreview";
 import {ParSheetImportMathComparison} from "./ParSheetImportMathComparison";
 import {ParSheetImportModelSummary} from "./ParSheetImportModelSummary";
 import {OutcomeBanner} from "../common/OutcomeBanner";
+import {IconFileSpreadsheet} from "@tabler/icons-react";
 import {PageSection} from "../common/PageSection";
 import {PathInput} from "../common/PathInput";
 import {QuickActions} from "../common/QuickActions";
@@ -291,7 +292,7 @@ export function ParSheetImportExportPanel({
     }
 
     return (
-        <PageSection legend={allowExport ? "PAR Sheet Import / Export" : "PAR Sheet Import"}>
+        <PageSection legend={allowExport ? "PAR Sheet Import / Export" : "PAR Sheet Import"} icon={<IconFileSpreadsheet size={18} stroke={1.7} />}>
             <Text size="sm" c="dimmed" mb="sm">
                 {allowExport
                     ? "Import an existing PAR sheet (.xlsx) into a POKIE game design, or export the current design through POKIE's PAR sheet services."
@@ -346,7 +347,7 @@ export function ParSheetImportExportPanel({
 
             {activeStep === 1 &&
                 (importResult === undefined || importOutcome === undefined ? (
-                    <EmptyState message="Import a PAR sheet first." />
+                    <EmptyState icon={<IconFileSpreadsheet size={16} stroke={1.7} />} message="Import a PAR sheet first." />
                 ) : (
                     <div>
                         <OutcomeBanner

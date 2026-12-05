@@ -1,5 +1,6 @@
 import {MathDefinitionDiffPreview} from "../common/MathDefinitionDiffPreview";
 import {Button, Text, Title} from "@mantine/core";
+import {IconEye} from "@tabler/icons-react";
 import {useEffect, useRef, useState} from "react";
 import {previewGameModel} from "../../api/apiClient";
 import type {GameModelProjection} from "../../api/types";
@@ -109,5 +110,5 @@ export function GameModelPreviewPanel({blueprint, sourcePath, revision, embedded
     );
     return embedded
         ? <div data-pokie-model-preview="true">{content}</div>
-        : <PageSection legend="Design review">{content}</PageSection>;
+        : <PageSection legend="Design review" icon={<IconEye size={18} stroke={1.7} />}>{content}</PageSection>;
 }

@@ -1,5 +1,6 @@
 import {Alert, Anchor, Button, Stack, Text, Title} from "@mantine/core";
 import {useDocumentTitle} from "@mantine/hooks";
+import {IconFolderOpen, IconPalette} from "@tabler/icons-react";
 import {useEffect, useRef, useState, type ReactNode} from "react";
 import {Link, useLocation, useNavigate, useParams} from "react-router-dom";
 import {BlueprintEditorPage} from "../blueprintEditor/BlueprintEditorPage";
@@ -25,8 +26,8 @@ import {groupHomeJobs} from "../../domain/interpret/HomeJobs";
 export type HomeTab = "design" | "projects";
 
 const HOME_TABS: NavTabItem<HomeTab>[] = [
-    {value: "design", label: "Design a game", auditControlId: "home-tab:design", panelId: "home-design-panel"},
-    {value: "projects", label: "Projects", auditControlId: "home-tab:projects", panelId: "home-projects-panel"},
+    {value: "design", label: "Design a game", icon: <IconPalette size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "home-tab:design", panelId: "home-design-panel"},
+    {value: "projects", label: "Projects", icon: <IconFolderOpen size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "home-tab:projects", panelId: "home-projects-panel"},
 ];
 
 function isHomeTab(value: string | undefined): value is HomeTab {

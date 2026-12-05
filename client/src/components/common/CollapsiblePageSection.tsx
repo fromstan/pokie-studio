@@ -13,6 +13,7 @@ import {PageSection} from "./PageSection";
 // panel therefore never strands the author at the bottom of content with the only exit far above.
 export function CollapsiblePageSection({
     legend,
+    icon,
     summary,
     defaultOpened = false,
     detailsLabel = "details",
@@ -20,6 +21,8 @@ export function CollapsiblePageSection({
     children,
 }: {
     legend: string;
+    /** Decorative section icon, passed through to PageSection. */
+    icon?: ReactNode;
     summary: string;
     defaultOpened?: boolean;
     /** Visible link noun, e.g. "field list"; the accessible name keeps the stable "Show <legend> details" form. */
@@ -37,7 +40,7 @@ export function CollapsiblePageSection({
         toggle();
     };
     return (
-        <PageSection legend={legend} variant={variant}>
+        <PageSection legend={legend} icon={icon} variant={variant}>
             <Text size="sm" c="dimmed">
                 {summary}
             </Text>

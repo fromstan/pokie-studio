@@ -37,6 +37,7 @@ import {useOpenProject} from "../../hooks/useOpenProject";
 import {EmptyState} from "../common/EmptyState";
 import {ErrorState} from "../common/ErrorState";
 import {LoadingState} from "../common/LoadingState";
+import {IconBinary, IconBrandTypescript, IconDatabase, IconFileCode2, IconFileImport, IconFileSpreadsheet, IconFolder, IconFolderOpen, IconPencil, IconPlugConnected, IconRefresh, IconSearch, IconTrash} from "@tabler/icons-react";
 import {PageSection} from "../common/PageSection";
 import {PathInput} from "../common/PathInput";
 import {QuickActions} from "../common/QuickActions";
@@ -125,6 +126,27 @@ function previewProjectImportWithTimeout(fetchImpl: FetchLike, location: string)
 }
 
 // Projects list -- every project Studio can reopen, most recently opened first.
+const PROJECT_TYPE_ICON_PROPS = {size: 15, stroke: 1.7, "aria-hidden": true} as const;
+
+function projectTypeIcon(type: StudioProjectType): ReactNode {
+    switch (type) {
+        case "blueprint":
+            return <IconFileCode2 {...PROJECT_TYPE_ICON_PROPS} />;
+        case "parWorkbook":
+            return <IconFileSpreadsheet {...PROJECT_TYPE_ICON_PROPS} />;
+        case "wasm":
+            return <IconBinary {...PROJECT_TYPE_ICON_PROPS} />;
+        case "tsPackage":
+            return <IconBrandTypescript {...PROJECT_TYPE_ICON_PROPS} />;
+        case "outcomeLibrary":
+            return <IconDatabase {...PROJECT_TYPE_ICON_PROPS} />;
+        case "stakeAdapter":
+            return <IconPlugConnected {...PROJECT_TYPE_ICON_PROPS} />;
+        default:
+            return <IconFolder {...PROJECT_TYPE_ICON_PROPS} />;
+    }
+}
+
 export function ProjectsPanel({
     registryVersion = 0,
     registeredProject,
@@ -608,7 +630,12 @@ export function ProjectsPanel({
                     </Group>
                 </div>
             </Table.Td>
-            <Table.Td data-label="Type">{entry.type === "wasm" ? describeProjectType(entry.type, entry.wasmPresentation) : describeProjectType(entry.type)}</Table.Td>
+            <Table.Td data-label="Type">
+                <Group gap={6} wrap="nowrap" align="center">
+                    <span className="studio-project-type-icon" aria-hidden="true">{projectTypeIcon(entry.type)}</span>
+                    <Text component="span" size="sm">{entry.type === "wasm" ? describeProjectType(entry.type, entry.wasmPresentation) : describeProjectType(entry.type)}</Text>
+                </Group>
+            </Table.Td>
             <Table.Td data-label="Added to Studio">
                 <Group gap={6} wrap="nowrap">
                     <Text component="span">{entry.origin === "managed" ? "Created in Studio" : "Added from your computer"}</Text>
@@ -622,7 +649,7 @@ export function ProjectsPanel({
             <Table.Td className="project-registry-actions" data-label="Actions">
                 <QuickActions>
                     {entry.status === "ok" && isOpenable(entry) && (
-                        <Button type="button" id={`project-open:${entry.location}`} data-pokie-project-location={entry.location} variant="filled" size="xs" disabled={openingLocation !== undefined} loading={openingLocation === entry.location} onClick={() => handleOpen(entry)}>{entry.type === "wasm" && entry.wasmPresentation !== undefined ? entry.wasmPresentation.inspectActionLabel : "Open"}</Button>
+                        <Button type="button" id={`project-open:${entry.location}`} data-pokie-project-location={entry.location} variant="filled" size="xs" leftSection={<IconFolderOpen size={14} stroke={1.7} aria-hidden="true" />} disabled={openingLocation !== undefined} loading={openingLocation === entry.location} onClick={() => handleOpen(entry)}>{entry.type === "wasm" && entry.wasmPresentation !== undefined ? entry.wasmPresentation.inspectActionLabel : "Open"}</Button>
                     )}
                     {entry.status === "ok" && entry.type === "parWorkbook" && (
                         <Button variant="default" size="xs" onClick={() => {
@@ -650,6 +677,7 @@ export function ProjectsPanel({
                                 }).catch(() => undefined);
                             }}
                             title="Open this saved design in the full design editor, including PAR import; saving writes back to this project."
+                            leftSection={<IconPencil size={14} stroke={1.7} aria-hidden="true" />}
                         >
                             Edit design
                         </Button>
@@ -687,7 +715,7 @@ export function ProjectsPanel({
                             </Button>
                         </Menu.Target>
                         <Menu.Dropdown>
-                            <Menu.Item color="red" onClick={() => handleRemove(entry)}>
+                            <Menu.Item color="red" leftSection={<IconTrash size={14} stroke={1.7} />} onClick={() => handleRemove(entry)}>
                                 Remove
                             </Menu.Item>
                         </Menu.Dropdown>
@@ -699,16 +727,17 @@ export function ProjectsPanel({
 
     return (
         <div ref={controlsRegion} className="studio-projects">
-            <PageSection legend="Your projects">
+            <PageSection legend="Your projects" icon={<IconFolderOpen size={18} stroke={1.7} />}>
                 {listView.status === "loading" && <LoadingState label="Loading your projects…" />}
                 {listView.status === "error" && (
                     <>
                         <ErrorState message={listView.message} detail={listView.detail} />
-                        <Button size="xs" onClick={() => setRefreshVersion((version) => version + 1)}>Try loading projects again</Button>
+                        <Button size="xs" leftSection={<IconRefresh size={14} stroke={1.7} aria-hidden="true" />} onClick={() => setRefreshVersion((version) => version + 1)}>Try loading projects again</Button>
                     </>
                 )}
                 {listView.status === "empty" && (
                     <EmptyState
+                        icon={<IconFolderOpen size={16} stroke={1.7} />}
                         message="No games yet. Design a game or add one you already have."
                         actionLabel="Create your first game"
                         onAction={() => navigate("/home/design")}
@@ -727,6 +756,7 @@ export function ProjectsPanel({
                         <QuickActions>
                             <TextInput
                                 className="studio-filter-field"
+                                leftSection={<IconSearch size={15} stroke={1.7} aria-hidden="true" />}
                                 label="Search projects"
                                 placeholder="Name or location"
                                 value={search}
@@ -773,6 +803,7 @@ export function ProjectsPanel({
                                 <Button
                                     color="red"
                                     variant="light"
+                                    leftSection={<IconTrash size={14} stroke={1.7} aria-hidden="true" />}
                                     loading={removingSelected}
                                     disabled={removingAllMissing}
                                     onClick={handleBulkRemoveSelected}
@@ -789,6 +820,7 @@ export function ProjectsPanel({
                                 <Button
                                     color="red"
                                     variant="filled"
+                                    leftSection={<IconTrash size={14} stroke={1.7} aria-hidden="true" />}
                                     disabled={removingSelected}
                                     loading={removingAllMissing}
                                     onClick={handleRemoveAllMissing}
@@ -821,7 +853,10 @@ export function ProjectsPanel({
                         )}
                         {bulkRemovalError && <ErrorState message={bulkRemovalError} />}
                         {filteredEntries.length === 0 ? (
-                            <EmptyState message={statusFilter === "ok" && missingEntries.length > 0 && searchNeedle.length === 0 && typeFilter === "all" ? "No available projects. Review the missing entries above, or start a game." : "No projects match these filters."} />
+                            <EmptyState
+                                icon={<IconSearch size={16} stroke={1.7} />}
+                                message={statusFilter === "ok" && missingEntries.length > 0 && searchNeedle.length === 0 && typeFilter === "all" ? "No available projects. Review the missing entries above, or start a game." : "No projects match these filters."}
+                            />
                         ) : (
                             <Table.ScrollContainer className="project-registry-scroll" minWidth={0}>
                                 <Table className="project-registry" style={{tableLayout: "fixed", width: "100%"}}>
@@ -922,7 +957,7 @@ export function ProjectsPanel({
                 )}
             </PageSection>
 
-            <PageSection legend="Add a game you already have">
+            <PageSection legend="Add a game you already have" icon={<IconFileImport size={18} stroke={1.7} />}>
                 <Text size="sm" c="dimmed" mb="sm">
                     Choose a game folder, saved game design, or PAR spreadsheet (.xlsx). Studio checks it first, so nothing is added until you confirm.
                 </Text>
@@ -947,6 +982,7 @@ export function ProjectsPanel({
                     <Button
                         id="project-import-check"
                         type="button"
+                        leftSection={<IconSearch size={14} stroke={1.7} aria-hidden="true" />}
                         onClick={handleDetect}
                         loading={importView.status === "detecting"}
                         disabled={location.trim().length === 0}
@@ -1062,7 +1098,7 @@ export function ProjectsPanel({
                                     description="This is how the game will appear in Your projects."
                                 />
                                 <QuickActions>
-                                    <Button id="project-import-add" onClick={handleRegister} loading={importView.status === "registering"}>
+                                    <Button id="project-import-add" leftSection={<IconFileImport size={14} stroke={1.7} aria-hidden="true" />} onClick={handleRegister} loading={importView.status === "registering"}>
                                         Add to projects
                                     </Button>
                                     {importView.result.type === "parWorkbook" && (

@@ -1,4 +1,5 @@
 import {Alert, Badge, Button, Group, Select, Text, TextInput} from "@mantine/core";
+import {IconArrowsShuffle, IconFlag, IconPlayerPlay} from "@tabler/icons-react";
 import {ReactNode, useEffect, useMemo, useState} from "react";
 import {deriveAvailableBetModeIds, deriveAvailableBets, deriveBetModeId} from "@fromstan/pokie-core/client/player";
 import type {PlayScenarioSummary} from "../../api/apiClient";
@@ -559,7 +560,7 @@ export function PlayTab({
                 </div>
             );
     } else {
-        roundResult = <EmptyState message="No round played yet — Spin to play." />;
+        roundResult = <EmptyState icon={<IconPlayerPlay size={16} stroke={1.7} />} message="No round played yet — Spin to play." />;
     }
 
     let spinButtonLabel = "Spin";
@@ -582,6 +583,7 @@ export function PlayTab({
                 )}
                 <QuickActions>
                     <Button
+                        leftSection={spinButtonLabel === "Spin" ? <IconArrowsShuffle size={16} stroke={1.7} aria-hidden="true" /> : <IconFlag size={16} stroke={1.7} aria-hidden="true" />}
                         loading={loading}
                         disabled={spinCreditShortfall !== undefined}
                         title={spinCreditShortfall?.message}

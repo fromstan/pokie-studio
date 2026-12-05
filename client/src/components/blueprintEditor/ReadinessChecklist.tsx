@@ -1,4 +1,5 @@
 import {Anchor, Badge, Button, Group, Loader, Table, Text} from "@mantine/core";
+import {IconListDetails, IconRefresh} from "@tabler/icons-react";
 import {useEffect, useId, useRef, useState} from "react";
 import {
     BLUEPRINT_SECTIONS,
@@ -224,11 +225,12 @@ export function ReadinessChecklist({
                         aria-controls={contentId}
                         aria-label={`${opened ? "Hide" : "Show"} readiness checklist details`}
                         onClick={toggleDetails}
+                        style={{display: "inline-flex", alignItems: "center", gap: 4}}
                     >
-                        Details
+                        <IconListDetails size={14} stroke={1.7} aria-hidden="true" /> Details
                     </Anchor>
                     {state === "failed" && onRetryValidation !== undefined && (
-                        <Button variant="default" size="xs" onClick={onRetryValidation}>
+                        <Button variant="default" size="xs" leftSection={<IconRefresh size={14} stroke={1.7} aria-hidden="true" />} onClick={onRetryValidation}>
                             Retry validation
                         </Button>
                     )}

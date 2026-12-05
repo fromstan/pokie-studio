@@ -13,6 +13,7 @@ const PageSectionDepthContext = createContext(0);
 export function PageSection({
     id,
     legend,
+    icon,
     action,
     hidden,
     variant = "card",
@@ -21,6 +22,8 @@ export function PageSection({
 }: {
     id?: string;
     legend: string;
+    /** A decorative icon that helps scanners recognize the section before reading its title. */
+    icon?: ReactNode;
     action?: ReactNode;
     hidden?: boolean;
     /**
@@ -34,7 +37,12 @@ export function PageSection({
 }) {
     const depth = useContext(PageSectionDepthContext);
     const headingOrder = Math.min(6, depth + 2);
-    const heading = createElement(`h${headingOrder}`, {className: "studio-section-heading"}, legend);
+    const heading = createElement(
+        `h${headingOrder}`,
+        {className: "studio-section-heading"},
+        icon === undefined ? null : createElement("span", {className: "studio-section-icon", "aria-hidden": true}, icon),
+        legend,
+    );
     return (
         <Fieldset
             className="studio-section"

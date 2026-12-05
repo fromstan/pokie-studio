@@ -1,4 +1,5 @@
 import {Alert, Anchor, Badge, Button, Checkbox, Group, List, NumberInput, Progress, SegmentedControl, Select, Table, Text, Textarea, TextInput} from "@mantine/core";
+import {IconHistory} from "@tabler/icons-react";
 import {useForm} from "@mantine/form";
 import {useMediaQuery} from "@mantine/hooks";
 import {useCallback, useEffect, useRef, useState} from "react";
@@ -813,7 +814,7 @@ export function ReplayTab({
                             </Button>
                         </QuickActions>
                         {listError && <ErrorState message={describeReplayActionError("The replay list", listError)} />}
-                        {listView.status === "empty" && <EmptyState message="No replays run yet." />}
+                        {listView.status === "empty" && <EmptyState icon={<IconHistory size={16} stroke={1.7} />} message="No replays run yet." />}
                         {listView.status === "loaded" && (
                             <>
                                 <BoundedListPager
@@ -860,7 +861,7 @@ export function ReplayTab({
                     {recentSpins.status === "loading" && recentSpinsError === undefined && <LoadingState label="Loading recent spins…" />}
                     {recentSpinsError && <ErrorState message={describeReplayActionError("The spin list", recentSpinsError)} />}
                     {recentSpins.status === "empty" && (
-                        <EmptyState message="No spins recorded yet in this Studio session — play a paid round in the Play tab first." />
+                        <EmptyState icon={<IconHistory size={16} stroke={1.7} />} message="No spins recorded yet in this Studio session — play a paid round in the Play tab first." />
                     )}
                     {recentSpins.status === "loaded" && (
                         <div>

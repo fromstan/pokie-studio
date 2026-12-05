@@ -1,6 +1,6 @@
 import {Alert, Anchor, Button, CopyButton, Group, NumberInput, Stepper, Table, Text, TextInput} from "@mantine/core";
 import {useDisclosure} from "@mantine/hooks";
-import {IconAlertTriangle, IconCircleCheck} from "@tabler/icons-react";
+import {IconAlertTriangle, IconCertificate, IconCircleCheck} from "@tabler/icons-react";
 import {useEffect, useRef, useState, type ReactNode} from "react";
 import {browseFilesystem, downloadCertificationPack, buildCertificationPack, validateCertificationSourceBundle, type CertificationBuildModeInput} from "../../api/apiClient";
 import type {StudioJobView} from "../../api/types";
@@ -813,7 +813,7 @@ export function CertificationTab({projectRoot, recoveryRequest, completedBuild}:
 
             {activeStep === 3 &&
                 (buildResult === undefined ? (
-                    <EmptyState message="Build a certification pack first." />
+                    <EmptyState icon={<IconCertificate size={16} stroke={1.7} />} message="Build a certification pack first." />
                 ) : (
                     <div>
                         <PageSection legend="Summary">
@@ -903,7 +903,7 @@ export function CertificationTab({projectRoot, recoveryRequest, completedBuild}:
 
             {activeStep === 4 &&
                 (buildResult === undefined ? (
-                    <EmptyState message="Build a certification pack first." />
+                    <EmptyState icon={<IconCertificate size={16} stroke={1.7} />} message="Build a certification pack first." />
                 ) : (
                     <div>
                         <Alert color="blue" variant="light" mb="sm">

@@ -1,5 +1,5 @@
 import {Alert, Button, NumberInput, SegmentedControl, Stepper, Table, Text, Textarea, TextInput} from "@mantine/core";
-import {IconAlertTriangle, IconCircleCheck} from "@tabler/icons-react";
+import {IconAlertTriangle, IconCircleCheck, IconShieldCheck} from "@tabler/icons-react";
 import {useRef, useState, type ReactNode} from "react";
 import {configureFairnessRound, generateFairnessProof, verifyFairnessProof} from "../../api/apiClient";
 import type {FairnessCommitment, FairnessRoundProof} from "../../api/types";
@@ -386,7 +386,7 @@ export function ProvablyFairTab({projectRoot}: {projectRoot?: string} = {}) {
 
             {activeStep === 1 &&
                 (!generateReachable ? (
-                    <EmptyState message="Compute commitments first." />
+                    <EmptyState icon={<IconShieldCheck size={16} stroke={1.7} />} message="Compute commitments first." />
                 ) : (
                     <div>
                         <QuickActions>

@@ -2,6 +2,7 @@ import {ExistingMechanicsFieldset} from "./ExistingMechanicsFieldset";
 import {FreeGamesFieldset} from "./FreeGamesFieldset";
 import {BetModesEditor} from "./BetModesEditor";
 import {Group, Tabs, Text} from "@mantine/core";
+import {IconCards, IconCoins, IconCurrencyDollar, IconInfoCircle, IconLayoutGrid, IconRecycle, IconSettings} from "@tabler/icons-react";
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import type {ValidationIssue} from "../../api/types";
 import {
@@ -26,6 +27,16 @@ import {PaytableEditor} from "./PaytableEditor";
 import {ReelGenerationModeSelector} from "./ReelGenerationModeSelector";
 import {SymbolsTable} from "./SymbolsTable";
 import {isLineWinModel, WinModelFieldset} from "./WinModelFieldset";
+
+const SECTION_ICONS: Record<BlueprintSectionId, ReactNode> = {
+    basics: <IconInfoCircle size={16} stroke={1.7} aria-hidden="true" />,
+    layout: <IconLayoutGrid size={16} stroke={1.7} aria-hidden="true" />,
+    symbols: <IconCards size={16} stroke={1.7} aria-hidden="true" />,
+    reels: <IconRecycle size={16} stroke={1.7} aria-hidden="true" />,
+    paytable: <IconCoins size={16} stroke={1.7} aria-hidden="true" />,
+    bets: <IconCurrencyDollar size={16} stroke={1.7} aria-hidden="true" />,
+    mechanics: <IconSettings size={16} stroke={1.7} aria-hidden="true" />,
+};
 
 // The guided Design Game editor's field groups, reorganized into 7 named sections instead of one
 // long flat scroll -- same field components as the raw/non-guided editor (SymbolsTable, BetsList, etc.),
@@ -178,6 +189,7 @@ export function SectionedFormEditor({
                                 key={section.id}
                                 value={section.id}
                                 ref={tabRefs[section.id]}
+                                leftSection={SECTION_ICONS[section.id]}
                                 aria-label={`${section.label}${statusText.length > 0 ? ` ${statusText}` : ""}`}
                                 rightSection={<StatusBadge status={status} />}
                             >

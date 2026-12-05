@@ -1,4 +1,5 @@
 import {Alert, Anchor, Button, Collapse, Group, List, NumberInput, Progress, Select, SimpleGrid, Stepper, Table, Text, TextInput} from "@mantine/core";
+import {IconChartBar, IconPlayerPlay} from "@tabler/icons-react";
 import {useForm} from "@mantine/form";
 import {useDisclosure} from "@mantine/hooks";
 import {useEffect, useLayoutEffect, useRef, useState} from "react";
@@ -861,7 +862,7 @@ export function SimulationTab({
                             data-pokie-lifecycle-field="simulation-precision"
                             style={{width: "100%"}}
                         />
-                        <Button id="simulation-run" type="submit" data-pokie-lifecycle="operation" data-pokie-transaction-state="editable-submission" data-pokie-lifecycle-operation="simulation" loading={progress?.status === "queued"} disabled={roundsDraftError !== undefined || restorationMessage !== undefined || precisionError !== undefined || active || !form.isValid()} title={roundsDraftError}>
+                        <Button id="simulation-run" type="submit" leftSection={<IconPlayerPlay size={16} stroke={1.7} aria-hidden="true" />} data-pokie-lifecycle="operation" data-pokie-transaction-state="editable-submission" data-pokie-lifecycle-operation="simulation" loading={progress?.status === "queued"} disabled={roundsDraftError !== undefined || restorationMessage !== undefined || precisionError !== undefined || active || !form.isValid()} title={roundsDraftError}>
                             Run Simulation
                         </Button>
                     </QuickActions>
@@ -933,7 +934,7 @@ export function SimulationTab({
 
             {activeStep === 1 && (
                 <div>
-                    {progress === undefined && <EmptyState message="No simulation has been run yet." />}
+                    {progress === undefined && <EmptyState icon={<IconChartBar size={16} stroke={1.7} />} message="No simulation has been run yet." />}
                     {progress !== undefined && (
                         <div>
                             <Text role="status">Phase: {progress.phase ?? progress.status}{progress.percent === 100 && active ? " — accepted-play limit reached; awaiting cleanup and report publication." : ""}</Text>
@@ -968,7 +969,7 @@ export function SimulationTab({
                         <ErrorState message={describeProjectActionError("This report", reviewedDetail.message)} />
                     )}
                     {outcome === undefined && reviewedDetail.status === "empty" && progress === undefined && (
-                        <EmptyState message="Run a simulation to see results here." />
+                        <EmptyState icon={<IconPlayerPlay size={16} stroke={1.7} />} message="Run a simulation to see results here." />
                     )}
                     {outcome !== undefined && (
                         <div>

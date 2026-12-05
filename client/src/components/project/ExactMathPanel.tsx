@@ -1,4 +1,5 @@
 import {Alert, Anchor, Badge, Button, Group, SimpleGrid, Stack, Table, Text} from "@mantine/core";
+import {IconDeviceFloppy, IconMathFunction, IconPlayerPlay, IconRefresh} from "@tabler/icons-react";
 import {useEffect, useRef, useState, type ReactNode} from "react";
 import {formatAnalysisNumber} from "../../domain/formatAnalysisNumber.js";
 import type {AdvancedModelValidationReport} from "@fromstan/pokie-core";
@@ -1021,7 +1022,7 @@ export function ExactMathPanel({
                     </Alert>
                 ) : (
                     <>
-                        <EmptyState message={view.message} />
+                        <EmptyState icon={<IconMathFunction size={16} stroke={1.7} />} message={view.message} />
                         {stale && (
                             <Text size="sm" c="dimmed">
                                 Generating again replaces the stale outcome table with one computed from the current saved
@@ -1031,7 +1032,11 @@ export function ExactMathPanel({
                         {error === undefined && !(/above the exact limit|outcome space is too large/i).test(view.message) && (
                             <>
                                 <Group>
-                                    <Button onClick={start} loading={starting || active}>
+                                    <Button
+                                        leftSection={stale ? <IconRefresh size={16} stroke={1.7} aria-hidden="true" /> : <IconDeviceFloppy size={16} stroke={1.7} aria-hidden="true" />}
+                                        onClick={start}
+                                        loading={starting || active}
+                                    >
                                         {stale ? "Rebuild saved exact table" : "Save exact outcome table"}
                                     </Button>
                                 </Group>
@@ -1061,11 +1066,11 @@ export function ExactMathPanel({
             <Stack gap="sm">
                 <ErrorState message={view.message} />
                 <Group>
-                    <Button variant="default" size="xs" onClick={load} loading={loading}>
+                    <Button variant="default" size="xs" leftSection={<IconRefresh size={14} stroke={1.7} aria-hidden="true" />} onClick={load} loading={loading}>
                         Retry exact-math read
                     </Button>
                     {!(/above the exact limit|outcome space is too large/i).test(view.message) && (
-                        <Button variant="default" size="xs" onClick={start} loading={starting || active}>
+                        <Button variant="default" size="xs" leftSection={<IconDeviceFloppy size={14} stroke={1.7} aria-hidden="true" />} onClick={start} loading={starting || active}>
                             Save exact outcome table
                         </Button>
                     )}
@@ -1389,12 +1394,12 @@ function KeyNumbersCard({
                 {(onOpenPlay !== undefined || onRebuild !== undefined) && (
                     <Group gap="xs" align="flex-start" wrap="wrap">
                         {onRebuild !== undefined && (
-                            <Button variant="default" size="md" onClick={onRebuild} loading={rebuilding}>
+                            <Button variant="default" size="md" leftSection={<IconRefresh size={16} stroke={1.7} aria-hidden="true" />} onClick={onRebuild} loading={rebuilding}>
                                 Rebuild saved exact table
                             </Button>
                         )}
                         {onOpenPlay !== undefined && (
-                            <Button size="md" onClick={onOpenPlay}>
+                            <Button size="md" leftSection={<IconPlayerPlay size={16} stroke={1.7} aria-hidden="true" />} onClick={onOpenPlay}>
                                 Open Play
                             </Button>
                         )}

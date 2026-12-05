@@ -1,5 +1,6 @@
 import {PackageExtractionDiagnostics} from "./PackageExtractionDiagnostics";
-import {useCallback, useEffect, useId, useRef, useState} from "react";
+import {IconBinary, IconBraces, IconBrandTypescript, IconCertificate, IconDatabase, IconFileSpreadsheet, IconPackageExport, IconWorld} from "@tabler/icons-react";
+import {useCallback, useEffect, useId, useRef, useState, type ReactNode} from "react";
 import {Alert, Anchor, Badge, Button, Group, List, Menu, Text, TextInput} from "@mantine/core";
 import {
     activateArtifactBuild,
@@ -366,6 +367,26 @@ function toArtifactPreviewRunView(view: StudioOutputPreviewView): ArtifactPrevie
         : {status: "error", message: view.message, plan: view.plan};
 }
 
+function outputCardIcon(card: ExportDeployTargetCard): ReactNode {
+    const iconProps = {size: 18, stroke: 1.7, "aria-hidden": true} as const;
+    if (card.kind === "remoteDeployment") return <IconWorld {...iconProps} />;
+    if (card.kind === "outcomeLibrary") return <IconDatabase {...iconProps} />;
+    switch (card.artifactTarget) {
+        case "blueprint":
+            return <IconBraces {...iconProps} />;
+        case "parWorkbook":
+            return <IconFileSpreadsheet {...iconProps} />;
+        case "tsPackage":
+            return <IconBrandTypescript {...iconProps} />;
+        case "wasm":
+            return <IconBinary {...iconProps} />;
+        case "outcomeLibrary":
+            return <IconDatabase {...iconProps} />;
+        default:
+            return <IconPackageExport {...iconProps} />;
+    }
+}
+
 function TargetCard({
     card,
     initiallyOpened,
@@ -587,7 +608,10 @@ function TargetCard({
             data-pokie-outcome-table-card={card.kind === "outcomeLibrary" ? "true" : undefined}
         >
             <Group className="studio-output-choice-title" justify="space-between" align="center" wrap="nowrap" gap="xs">
-                <Text fw={600}>{card.label}</Text>
+                <Group gap={8} wrap="nowrap" align="center">
+                    <span className="studio-output-icon" aria-hidden="true">{outputCardIcon(card)}</span>
+                    <Text fw={600}>{card.label}</Text>
+                </Group>
                 <Button
                     id={`export-configure-${card.id}`}
                     size="xs"
@@ -1133,6 +1157,7 @@ function TargetCard({
                             data-pokie-lifecycle-operation={card.artifactTarget === "parWorkbook" ? "artifact-build" : `artifact-build-${card.artifactTarget}`}
                             size="sm"
                             mt="sm"
+                            leftSection={outputCardIcon(card)}
                             variant={artifactBuildRun.status === "ok" || builtOutputCurrent ? "default" : "filled"}
                             onClick={() => onBuildArtifact(card.artifactTarget!)}
                             loading={artifactBuildRun.status === "running"}
@@ -2412,7 +2437,7 @@ export function ExportDeployTab({capabilities: _capabilities, deployment, recove
                     );
                 })
             )}
-            <PageSection legend="Certification and audit">
+            <PageSection legend="Certification and audit" icon={<IconCertificate size={18} stroke={1.7} />}>
                 <div data-pokie-certification-help="true">
                     <Text size="sm" c="dimmed">
                         Certification is separate from exact math: build a runnable game package first. PAR is a

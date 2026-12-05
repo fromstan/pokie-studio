@@ -1,4 +1,6 @@
-import {Anchor, Button, Paper, SimpleGrid, Stack, Text} from "@mantine/core";
+import {Anchor, Button, Group, Paper, SimpleGrid, Stack, Text} from "@mantine/core";
+import {IconBoxMultiple, IconColumns3, IconCompass, IconFileSpreadsheet, IconFolderOpen, IconGridDots, IconLayoutGrid, IconPlayCard, IconSettings, IconSparkles, IconSquare, IconStack2} from "@tabler/icons-react";
+import type {ReactNode} from "react";
 import {PageSection} from "../common/PageSection";
 
 /**
@@ -34,20 +36,27 @@ export function StartingPointPanel({
     onDeveloperTools: () => void;
 }) {
     const standardShapes = [
-        {title: "20 lines", meta: "5×3 · structural demo", label: "5×3 · 20 lines", onSelect: onStartLines20},
-        {title: "243 ways", meta: "5×3 · structural demo", label: "5×3 · 243 ways", onSelect: onStartWays},
-        {title: "6×5 ways", meta: "6 reels × 5 rows · structural demo", label: "6×5 · ways", onSelect: onStartWays6x5},
-        {title: "Clusters", meta: "5×3 · structural demo", label: "Clusters", onSelect: onStartClusters},
-        {title: "6×5 clusters", meta: "6×5 · structural demo", label: "6×5 · clusters", onSelect: onStartClusters6x5},
+        {title: "20 lines", meta: "5×3 · structural demo", label: "5×3 · 20 lines", icon: <IconGridDots size={20} stroke={1.6} />, onSelect: onStartLines20},
+        {title: "243 ways", meta: "5×3 · structural demo", label: "5×3 · 243 ways", icon: <IconColumns3 size={20} stroke={1.6} />, onSelect: onStartWays},
+        {title: "6×5 ways", meta: "6 reels × 5 rows · structural demo", label: "6×5 · ways", icon: <IconLayoutGrid size={20} stroke={1.6} />, onSelect: onStartWays6x5},
+        {title: "Clusters", meta: "5×3 · structural demo", label: "Clusters", icon: <IconBoxMultiple size={20} stroke={1.6} />, onSelect: onStartClusters},
+        {title: "6×5 clusters", meta: "6×5 · structural demo", label: "6×5 · clusters", icon: <IconStack2 size={20} stroke={1.6} />, onSelect: onStartClusters6x5},
     ];
 
+    const startTitle = (icon: ReactNode, label: string): ReactNode => (
+        <Group gap={8} wrap="nowrap" align="center">
+            <span className="studio-starting-path-icon" aria-hidden="true">{icon}</span>
+            <Text fw={700}>{label}</Text>
+        </Group>
+    );
+
     return (
-        <PageSection legend={legend}>
+        <PageSection legend={legend} icon={<IconCompass size={18} stroke={1.7} />}>
             <SimpleGrid cols={{base: 1, sm: 2, lg: 5}} spacing="sm">
                 <Paper p="md" className="studio-starting-path studio-starting-path--fresh">
                     <Stack gap="xs" h="100%" justify="space-between">
                         <Stack gap={4}>
-                            <Text fw={700}>Blank game</Text>
+                            {startTitle(<IconSquare size={20} stroke={1.6} />, "Blank game")}
                             <Text size="xs" c="dimmed">5×3 · empty design</Text>
                             <Text size="xs" c="dimmed">
                                 No symbols, paytable or reels.
@@ -60,7 +69,7 @@ export function StartingPointPanel({
                 <Paper p="md" className="studio-starting-path studio-starting-path--fresh">
                     <Stack gap="xs" h="100%" justify="space-between">
                         <Stack gap={4}>
-                            <Text fw={700}>Generated template</Text>
+                            {startTitle(<IconSparkles size={20} stroke={1.6} />, "Generated template")}
                             <Text size="xs" c="dimmed">Random · structural draft</Text>
                             <Text size="xs" c="dimmed">
                                 Random layout from a seed. RTP not tuned.
@@ -73,7 +82,7 @@ export function StartingPointPanel({
                 <Paper p="md" className="studio-starting-path" data-pokie-starter-choice="true">
                     <Stack gap="xs" h="100%" justify="space-between">
                         <Stack gap={4}>
-                            <Text fw={700}>5×3 starter</Text>
+                            {startTitle(<IconPlayCard size={20} stroke={1.6} />, "5×3 starter")}
                             <Text size="xs" c="dimmed">3 lines · demo math</Text>
                             <Text size="xs" c="dimmed">
                                 Demo math: about 96.8% RTP · 38× max win.
@@ -86,7 +95,7 @@ export function StartingPointPanel({
                 <Paper p="md" className="studio-starting-path">
                     <Stack gap="xs" h="100%" justify="space-between">
                         <Stack gap={4}>
-                            <Text fw={700}>Import a PAR sheet</Text>
+                            {startTitle(<IconFileSpreadsheet size={20} stroke={1.6} />, "Import a PAR sheet")}
                             <Text size="xs" c="dimmed">
                                 Paytable, reels and RTP from Excel.
                             </Text>
@@ -98,7 +107,7 @@ export function StartingPointPanel({
                 <Paper p="md" className="studio-starting-path">
                     <Stack gap="xs" h="100%" justify="space-between">
                         <Stack gap={4}>
-                            <Text fw={700}>Open an existing game</Text>
+                            {startTitle(<IconFolderOpen size={20} stroke={1.6} />, "Open an existing game")}
                             <Text size="xs" c="dimmed">
                                 Continue a saved design or game package.
                             </Text>
@@ -111,7 +120,7 @@ export function StartingPointPanel({
                     <Paper key={shape.label} p="md" className="studio-starting-path">
                         <Stack gap="xs" h="100%" justify="space-between">
                             <Stack gap={4}>
-                                <Text fw={700}>{shape.title}</Text>
+                                {startTitle(shape.icon, shape.title)}
                                 <Text size="xs" c="dimmed">{shape.meta}</Text>
                             </Stack>
                             <Button variant="default" onClick={shape.onSelect}>{shape.label}</Button>
@@ -120,8 +129,8 @@ export function StartingPointPanel({
                 ))}
             </SimpleGrid>
             <Text size="xs" c="dimmed" mt="sm">
-                <Anchor component="button" type="button" onClick={onDeveloperTools} style={{display: "inline-flex", alignItems: "center", minHeight: 44}}>
-                    Developer tools
+                <Anchor component="button" type="button" onClick={onDeveloperTools} style={{display: "inline-flex", alignItems: "center", gap: 4, minHeight: 44}}>
+                    <IconSettings size={16} stroke={1.7} aria-hidden="true" /> Developer tools
                 </Anchor>
             </Text>
         </PageSection>

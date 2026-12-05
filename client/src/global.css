@@ -2400,3 +2400,66 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 .studio-page .studio-disclosure > .studio-disclosure-end > .mantine-Anchor-root::after {
     content: none;
 }
+
+/* Section icons are decorative wayfinding, not a second heading weight. */
+.studio-section .mantine-Fieldset-legend .studio-section-heading {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mantine-spacing-xs);
+}
+
+.studio-section-icon {
+    display: inline-flex;
+    align-items: center;
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+.studio-starting-path-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+.studio-project-type-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+.studio-empty-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    margin-top: 2px;
+    color: var(--mantine-color-dimmed);
+}
+
+.studio-metric-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+.studio-table-label-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+.studio-output-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+.studio-output-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
