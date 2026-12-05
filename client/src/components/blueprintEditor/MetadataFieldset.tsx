@@ -1,7 +1,7 @@
 import {ActionIcon, Button, Group, SimpleGrid, Text, TextInput} from "@mantine/core";
-import {IconCheck, IconDice5} from "@tabler/icons-react";
+import {IconDice5, IconX} from "@tabler/icons-react";
 import {BufferedNumberInput} from "../common/BufferedNumberInput";
-import {useEffect, useRef, useState} from "react";
+import {useEffect, useRef} from "react";
 import type {ValidationIssue} from "../../api/types";
 import {fieldErrorMessage, fieldWarningMessage} from "../../domain/interpret/BlueprintSections";
 import {getPositiveDesignNumberError} from "../../domain/numericInput";
@@ -47,7 +47,6 @@ export function MetadataFieldset({
 }) {
     const info = toRecordCopy(blueprint.info);
     const gameIdRef = useRef<HTMLInputElement>(null);
-    const [suggestedName, setSuggestedName] = useState<string>(() => createRandomGameName());
     const suggestedGameId = gameIdConflict?.suggestedGameId;
     const hasGameIdConflict = gameIdConflict !== undefined;
     useEffect(() => {
@@ -91,37 +90,31 @@ export function MetadataFieldset({
     };
 
     const nameValue = readInfo("name");
-    const suggestedId = deriveGameIdFromName(suggestedName);
-    const useSuggestion = (): void => {
-        const previousId = readInfo("id");
-        const willDeriveId = previousId.length === 0 || previousId === deriveGameIdFromName(nameValue);
+    const idValue = readInfo("id");
+    const willDeriveId = idValue.length === 0 || idValue === deriveGameIdFromName(nameValue);
+    const rollTitle = (): void => {
+        const name = createRandomGameName();
         mutate((b) => {
             const nextInfo = toRecordCopy(b.info);
-            nextInfo.name = suggestedName;
+            nextInfo.name = name;
             if (willDeriveId) {
-                nextInfo.id = suggestedId;
+                nextInfo.id = deriveGameIdFromName(name);
             }
             b.info = nextInfo;
         });
         if (willDeriveId) onGameIdChanged?.();
-        setSuggestedName(createRandomGameName());
     };
-    const rollTitle = (): void => {
-        const name = createRandomGameName();
-        setSuggestedName(name);
-        if (nameValue.length > 0) {
-            const previousId = readInfo("id");
-            const willDeriveId = previousId.length === 0 || previousId === deriveGameIdFromName(nameValue);
-            mutate((b) => {
-                const nextInfo = toRecordCopy(b.info);
-                nextInfo.name = name;
-                if (willDeriveId) {
-                    nextInfo.id = deriveGameIdFromName(name);
-                }
-                b.info = nextInfo;
-            });
-            if (willDeriveId) onGameIdChanged?.();
-        }
+    const clearTitle = (): void => {
+        if (nameValue.length === 0) return;
+        mutate((b) => {
+            const nextInfo = toRecordCopy(b.info);
+            nextInfo.name = "";
+            if (willDeriveId) {
+                nextInfo.id = "";
+            }
+            b.info = nextInfo;
+        });
+        if (willDeriveId) onGameIdChanged?.();
     };
 
     return (
@@ -133,24 +126,36 @@ export function MetadataFieldset({
                         withAsterisk
                         required
                         aria-label="Game name"
-                        description={nameValue.length === 0
-                            ? "Type your own, or use the suggested title."
-                            : "Display title in Studio and Projects. Spaces are fine."}
+                        description="Display title in Studio and Projects. Spaces are fine."
                         rightSection={(
-                            <ActionIcon
-                                type="button"
-                                variant="subtle"
-                                color="gray"
-                                size="md"
-                                aria-label="Generate a random title"
-                                title="Generate a random title"
-                                onClick={rollTitle}
-                            >
-                                <IconDice5 size={16} stroke={1.7} aria-hidden="true" />
-                            </ActionIcon>
+                            <Group gap={0} wrap="nowrap">
+                                <ActionIcon
+                                    type="button"
+                                    variant="subtle"
+                                    color="gray"
+                                    size="md"
+                                    aria-label="Generate a random title"
+                                    title="Generate a random title"
+                                    onClick={rollTitle}
+                                >
+                                    <IconDice5 size={16} stroke={1.7} aria-hidden="true" />
+                                </ActionIcon>
+                                <ActionIcon
+                                    type="button"
+                                    variant="subtle"
+                                    color="gray"
+                                    size="md"
+                                    aria-label="Clear the title"
+                                    title="Clear the title"
+                                    onClick={clearTitle}
+                                    disabled={nameValue.length === 0}
+                                >
+                                    <IconX size={16} stroke={1.7} aria-hidden="true" />
+                                </ActionIcon>
+                            </Group>
                         )}
+                        rightSectionWidth={68}
                         rightSectionPointerEvents="all"
-                        placeholder={suggestedName}
                         value={nameValue}
                         // Native input must update the event-time draft before Save/Open completes,
                         // even while focus remains here. onChange also covers change-only controls.
@@ -158,17 +163,6 @@ export function MetadataFieldset({
                         onChange={(event) => setName(event.currentTarget.value)}
                         error={fieldErrorMessage(issues, "info.name")}
                     />
-                    {nameValue.length === 0 && (
-                        <Button
-                            variant="subtle"
-                            size="compact-xs"
-                            mt={4}
-                            leftSection={<IconCheck size={14} stroke={1.7} aria-hidden="true" />}
-                            onClick={useSuggestion}
-                        >
-                            Use suggested title
-                        </Button>
-                    )}
                     <FieldWarningText message={fieldWarningMessage(issues, "info.name")} />
                 </div>
                 <div>
@@ -179,8 +173,7 @@ export function MetadataFieldset({
                         required
                         aria-label="Game id"
                         description="Stable key for files and project identity. Lowercase letters, numbers and hyphens. Auto-filled from Game name."
-                        placeholder={nameValue.length === 0 ? suggestedId : "Auto-filled from Game name"}
-                        value={readInfo("id")}
+                        value={idValue}
                         onInput={(event) => setInfoField("id", event.currentTarget.value)}
                         onChange={(event) => setInfoField("id", event.currentTarget.value)}
                         error={fieldErrorMessage(issues, "info.id") ?? (gameIdConflict === undefined ? undefined : "That Game id is already taken.")}

@@ -9,7 +9,7 @@ import {useAllowNextDesignNavigation} from "../../context/DesignNavigationGuardC
 import {BlueprintFieldIssuesProvider} from "../../context/BlueprintFieldIssuesContext";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {clearPersistedBlueprintDraft, loadPersistedBlueprintDraft, savePersistedBlueprintDraft} from "../../domain/blueprintDraftStorage";
-import {createRecommendedBlueprint} from "../../domain/blueprintEditorState";
+import {createBlankBlueprint, createRecommendedBlueprint} from "../../domain/blueprintEditorState";
 import {BLUEPRINT_SECTIONS, sectionForFieldIssueKey, type BlueprintSectionId} from "../../domain/interpret/BlueprintSections";
 import {errorMessage} from "../../domain/errorMessage";
 import {balanceMetricsFromView, type PaytableBalanceNotice, type PaytableBalanceScope} from "../../domain/paytableBalance";
@@ -33,6 +33,7 @@ import {useConfirm} from "../../hooks/useConfirm";
 import {useDoubleSubmitGuard} from "../../hooks/useDoubleSubmitGuard";
 import {useDesignFocusVisibility} from "../../hooks/useDesignFocusVisibility";
 import {readFreeGames} from "../../domain/blueprintFormOps";
+import {createRandomGameName} from "../../domain/gameIdentity";
 import {ProjectSwitchCancelledError, useConfirmedProjectOpen, useOpenProject} from "../../hooks/useOpenProject";
 import {CollapsiblePageSection} from "../common/CollapsiblePageSection";
 import {ErrorState} from "../common/ErrorState";
@@ -1014,7 +1015,7 @@ export function BlueprintEditorPage({
         setPendingParSheetPath(undefined);
         const revisionBeforeReplace = editor.state.revision;
         nextFormGenerationIsClean.current = true;
-        editor.newBlueprint();
+        editor.newBlueprint(createBlankBlueprint(createRandomGameName()));
         setBlueprintPath(undefined);
         setOverwriteConfirmedForPath(undefined);
         sourceVersionRef.current = undefined;
@@ -1710,7 +1711,7 @@ export function BlueprintEditorPage({
         ((validationView.status === "loading" || validationView.status === "stale") && lastValidationBlockedRef.current);
     let guidedActionTitle: string | undefined;
     if (isFreshBlank) {
-        guidedActionTitle = "Add a Game id and name, symbols, paytable and reels before saving.";
+        guidedActionTitle = "Add symbols, a paytable and reels before saving.";
     } else if (hasFieldIssues) {
         guidedActionTitle = "Fix the highlighted field values in the form before saving.";
     } else if (paytableBalancePending) {

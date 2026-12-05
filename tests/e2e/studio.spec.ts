@@ -165,29 +165,31 @@ test("Game name comes first and auto-fills Game id until the id is edited", asyn
     await expect(gameId).toHaveValue("custom-key");
 });
 
-test("a blank design starts with a grey title suggestion and can roll another", async ({page}) => {
+test("a blank design starts with a random title and can roll or clear it", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Start blank"}).click();
     const gameName = page.getByLabel("Game name");
     const gameId = page.getByLabel("Game id");
+    await expect(gameName).not.toHaveValue("");
+    const initialName = await gameName.inputValue();
+    expect(await gameId.inputValue()).toBe(initialName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
+    await expect(page.locator("#design-game-heading")).toHaveText(initialName);
+
+    await page.getByRole("button", {name: "Generate a random title"}).click();
+    await expect(gameName).not.toHaveValue(initialName);
+    const rolledName = await gameName.inputValue();
+    await expect(gameId).toHaveValue(rolledName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
+
+    await page.getByRole("button", {name: "Clear the title"}).click();
     await expect(gameName).toHaveValue("");
     await expect(gameId).toHaveValue("");
-    const firstSuggestion = await gameName.getAttribute("placeholder");
-    expect(firstSuggestion).toBeTruthy();
-    expect(await gameId.getAttribute("placeholder")).toBe(firstSuggestion!.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
+    await expect(page.locator("#design-game-heading")).toHaveText("Untitled game");
 
-    await page.getByRole("button", {name: "Generate a random title"}).click();
-    await expect(gameName).toHaveValue("");
-    await expect.poll(async () => gameName.getAttribute("placeholder")).not.toBe(firstSuggestion);
-    const acceptedName = await gameName.getAttribute("placeholder");
-    await page.getByRole("button", {name: "Use suggested title"}).click();
-    await expect(gameName).toHaveValue(acceptedName!);
-    await expect(gameId).toHaveValue(acceptedName!.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
-
+    await gameName.fill("Lucky Star");
+    await expect(gameId).toHaveValue("lucky-star");
     await gameId.fill("custom-key");
-    const beforeAnotherRoll = await gameName.inputValue();
     await page.getByRole("button", {name: "Generate a random title"}).click();
-    await expect(gameName).not.toHaveValue(beforeAnotherRoll);
+    await expect(gameName).not.toHaveValue("Lucky Star");
     await expect(gameId).toHaveValue("custom-key");
 });
 
