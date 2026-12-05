@@ -151,6 +151,20 @@ test("the guided landing offers the starting paths before the full form", async 
     await expect(page.getByRole("tab", {name: /Game basics/})).toHaveCount(0);
 });
 
+test("Game name comes first and auto-fills Game id until the id is edited", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Start blank"}).click();
+    const gameName = page.getByLabel("Game name");
+    const gameId = page.getByLabel("Game id");
+    await gameName.fill("Lucky Star");
+    await expect(gameId).toHaveValue("lucky-star");
+    await gameName.fill("Lucky Star Deluxe");
+    await expect(gameId).toHaveValue("lucky-star-deluxe");
+    await gameId.fill("custom-key");
+    await gameName.fill("Another Name");
+    await expect(gameId).toHaveValue("custom-key");
+});
+
 test("the starting point offers blank and generated starts directly", async ({page}) => {
     await page.goto("/#/home/design");
     await expect(page.getByRole("button", {name: "Start blank"})).toBeVisible();

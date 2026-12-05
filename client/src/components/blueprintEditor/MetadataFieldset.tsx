@@ -27,7 +27,7 @@ function deriveIdFromName(name: string): string {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-+|-+$/g, "");
-    return derived || "blueprint";
+    return derived;
 }
 
 // `legend` defaults to "Metadata" (the raw/non-guided editor's own, unchanged label) -- the guided
@@ -101,6 +101,20 @@ export function MetadataFieldset({
             <SimpleGrid cols={{base: 1, sm: 2}} spacing="sm">
                 <div>
                     <TextInput
+                        label="Game name"
+                        withAsterisk
+                        description="Display title in Studio and Projects. Spaces are fine."
+                        value={readInfo("name")}
+                        // Native input must update the event-time draft before Save/Open completes,
+                        // even while focus remains here. onChange also covers change-only controls.
+                        onInput={(event) => setName(event.currentTarget.value)}
+                        onChange={(event) => setName(event.currentTarget.value)}
+                        error={fieldErrorMessage(issues, "info.name")}
+                    />
+                    <FieldWarningText message={fieldWarningMessage(issues, "info.name")} />
+                </div>
+                <div>
+                    <TextInput
                         ref={gameIdRef}
                         label="Game id"
                         withAsterisk
@@ -125,20 +139,6 @@ export function MetadataFieldset({
                         )
                     )}
                     <FieldWarningText message={fieldWarningMessage(issues, "info.id")} />
-                </div>
-                <div>
-                    <TextInput
-                        label="Game name"
-                        withAsterisk
-                        description="Display title in Studio and Projects. Spaces are fine."
-                        value={readInfo("name")}
-                        // Native input must update the event-time draft before Save/Open completes,
-                        // even while focus remains here. onChange also covers change-only controls.
-                        onInput={(event) => setName(event.currentTarget.value)}
-                        onChange={(event) => setName(event.currentTarget.value)}
-                        error={fieldErrorMessage(issues, "info.name")}
-                    />
-                    <FieldWarningText message={fieldWarningMessage(issues, "info.name")} />
                 </div>
                 <div>
                     <TextInput
