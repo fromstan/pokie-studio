@@ -2438,14 +2438,6 @@ export function BlueprintEditorPage({
                             </Group>
                         </div>
                     )}
-                    {!showStartingPoint && isFreshBlank && (
-                        <div className="studio-readiness" data-pokie-readiness-checklist data-pokie-validation-state="idle">
-                            <Group gap="xs" align="center">
-                                <Badge color="gray" variant="light">New</Badge>
-                                <Text size="sm" fw={600}>Blank design — start with the fields below.</Text>
-                            </Group>
-                        </div>
-                    )}
                     {!showStartingPoint && !isFreshBlank && <ReadinessChecklist validationView={validationView} mathPreviewStatus={mathPreviewStatus} savedDesign={savingBackToSource} fieldIssues={fieldIssues} onRetryValidation={handleValidate} />}
                 </>
             )}
