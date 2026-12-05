@@ -590,7 +590,11 @@ export function GameModelTab({
                         variant="default"
                         size="xs"
                         mt="xs"
-                        onClick={() => navigate("/home/design", {state: {initialBlueprintPath: projectRoot}})}
+                        onClick={() => navigate("/home/design", {state: {
+                            initialBlueprintPath: projectRoot,
+                            returnTo: `/project/${encodeURIComponent(projectRoot)}/overview`,
+                            returnLabel: "Back to project",
+                        }})}
                     >
                         Edit full design
                     </Button>

@@ -1,6 +1,7 @@
 import {Anchor, Text} from "@mantine/core";
 import {useDisclosure} from "@mantine/hooks";
-import {useId, type ReactNode} from "react";
+import {useId, useRef, type ReactNode} from "react";
+import {useDisclosureToggleAnchor} from "../../hooks/useDisclosureToggleAnchor";
 import {PageSection} from "./PageSection";
 
 // The "show/hide the technical stuff" toggle -- an Anchor that flips a PageSection open/closed --
@@ -17,6 +18,9 @@ import {PageSection} from "./PageSection";
 // rendering -- so `aria-controls` never names an element absent from the DOM (a dangling IDREF):
 // `hidden` removes it from both layout and the accessibility tree on its own, no extra `aria-hidden`
 // needed, and the *same* element (never a fresh one) is what gets revealed on open.
+//
+// Opening or closing keeps the toggle where it was clicked, the toggle stays visible while a long
+// panel scrolls, and the panel always ends with its own Hide control.
 export function AdvancedDisclosure({
     detail,
     defaultOpened = false,
@@ -31,17 +35,37 @@ export function AdvancedDisclosure({
     className?: string;
 }) {
     const [opened, {toggle}] = useDisclosure(defaultOpened);
+    const toggleRef = useRef<HTMLButtonElement>(null);
+    const rememberTogglePosition = useDisclosureToggleAnchor(toggleRef);
     const contentId = useId();
+    const toggleAtTop = (): void => {
+        rememberTogglePosition();
+        toggle();
+    };
     return (
         <div className={className === undefined ? "studio-disclosure" : `studio-disclosure ${className}`}>
-            <Text size="sm" mt="sm">
-                <Anchor component="button" type="button" aria-expanded={opened} aria-controls={contentId} onClick={toggle}>
+            <Text size="sm" mt="sm" className={`studio-disclosure-toggle${opened ? " studio-disclosure-toggle--open" : ""}`}>
+                <Anchor
+                    ref={toggleRef}
+                    component="button"
+                    type="button"
+                    aria-expanded={opened}
+                    aria-controls={contentId}
+                    onClick={toggleAtTop}
+                >
                     {opened ? "Hide" : "Show"} {label}{detail ? ` (${detail})` : ""}
                 </Anchor>
             </Text>
             <PageSection id={contentId} legend="Advanced details" hidden={!opened} variant="plain">
                 {children}
             </PageSection>
+            {opened && (
+                <Text size="sm" mt="sm" className="studio-disclosure-end">
+                    <Anchor component="button" type="button" aria-label="Hide details at the end" onClick={toggleAtTop}>
+                        Hide {label}
+                    </Anchor>
+                </Text>
+            )}
         </div>
     );
 }

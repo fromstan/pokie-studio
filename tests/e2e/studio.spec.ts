@@ -113,7 +113,7 @@ function exactProgressJob(id: string, durationMs: number, current: number, total
 test("Home opens at the top with the design intro visible", async ({page}) => {
     await page.goto("/#/home/design");
     await expect(page.getByRole("heading", {name: "Design Your Game"})).toBeVisible();
-    await expect(page.getByText(/no code needed for those steps/i)).toBeVisible();
+    await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
 
@@ -1687,6 +1687,75 @@ test("Choose a different start returns to the real start screen and survives rel
     await page.reload();
     await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
     await expect(page.getByRole("tab", {name: /Game basics/})).toHaveCount(0);
+});
+
+test("browser Back from a start-card design returns to the start choices", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    await expect(page.getByRole("tab", {name: /Game basics/})).toBeVisible();
+    await expect.poll(() => page.evaluate(() => (window.history.state?.usr as {pokieDesignStarted?: boolean} | undefined)?.pokieDesignStarted === true)).toBe(true);
+    await page.goBack();
+    await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
+    await expect(page.getByRole("tab", {name: /Game basics/})).toHaveCount(0);
+});
+
+test("browser Back protects a dirty start-card design until the author leaves", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Start blank", exact: true}).click();
+    await page.getByLabel("Game id").fill("browser-back-dirty");
+    await page.locator("[data-pokie-unsaved-indicator]").waitFor();
+    await page.goBack();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(/You have unsaved changes in Design Game/)).toBeVisible();
+    await dialog.getByRole("button", {name: "Stay", exact: true}).click();
+    await expect(page.getByLabel("Game id")).toHaveValue("browser-back-dirty");
+    await page.goBack();
+    await dialog.getByRole("button", {name: "Leave", exact: true}).click();
+    await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
+    await expect(page.getByRole("tab", {name: /Game basics/})).toHaveCount(0);
+});
+
+test("Show tools opens in place and closes from either end", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    const show = page.getByRole("button", {name: "Show Math & model details"});
+    await show.scrollIntoViewIfNeeded();
+    const before = await show.boundingBox();
+    expect(before).not.toBeNull();
+    await show.click();
+    const hide = page.getByRole("button", {name: "Hide Math & model details", exact: true});
+    await expect(hide).toBeVisible();
+    const after = await hide.boundingBox();
+    expect(after).not.toBeNull();
+    expect(Math.abs(after!.y - before!.y)).toBeLessThan(8);
+    await expect(page.getByRole("button", {name: "Preview exact math"})).toBeVisible();
+
+    const end = page.getByRole("button", {name: "Hide Math & model details at the end"});
+    await end.scrollIntoViewIfNeeded();
+    await expect(end).toBeInViewport();
+    await end.click();
+    await expect(show).toBeVisible();
+    await expect(show).toBeInViewport();
+});
+
+test("Edit full design offers a clear return to its project", async ({page}) => {
+    test.setTimeout(360_000);
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Use the starter"}).click();
+    const id = `return-check-${Date.now()}`;
+    await page.getByLabel("Game id").fill(id);
+    await page.getByLabel("Game name").fill("Return Check");
+    await page.getByRole("button", {name: "Save & open workspace"}).click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
+    await page.getByRole("button", {name: "Game design", exact: true}).click();
+    await page.getByRole("button", {name: "Edit full design", exact: true}).click();
+    await expect(page.getByRole("button", {name: /Save to source file/})).toBeVisible({timeout: 60_000});
+    const back = page.getByRole("button", {name: "Back to project"});
+    await expect(back).toBeVisible();
+    await expect(page.getByRole("button", {name: "Return to project"})).toBeVisible();
+    await back.click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 60_000});
 });
 
 test("a generated structural template is previewed before it replaces the draft", async ({page}) => {

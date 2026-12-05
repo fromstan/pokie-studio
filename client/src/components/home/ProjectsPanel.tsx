@@ -494,7 +494,7 @@ export function ProjectsPanel({
     };
 
     const handleGoToDesignGame = (path: string): void => {
-        navigate("/home/design", {state: {initialParSheetPath: path}});
+        navigate("/home/design", {state: {initialParSheetPath: path, returnTo: "/home/projects", returnLabel: "Back to Projects"}});
     };
 
     const handleRegister = (): void => {
@@ -641,7 +641,11 @@ export function ProjectsPanel({
                             size="xs"
                             onClick={() => {
                                 guardedDesignNavigation(() => {
-                                    navigate("/home/design", {state: {initialBlueprintPath: entry.location}});
+                                    navigate("/home/design", {state: {
+                                        initialBlueprintPath: entry.location,
+                                        returnTo: "/home/projects",
+                                        returnLabel: "Back to Projects",
+                                    }});
                                     return Promise.resolve();
                                 }).catch(() => undefined);
                             }}
@@ -998,7 +1002,11 @@ export function ProjectsPanel({
                                     mt="xs"
                                     onClick={() => {
                                         guardedDesignNavigation(() => {
-                                            navigate("/home/design", {state: {initialBlueprintPath: importView.result.location}});
+                                            navigate("/home/design", {state: {
+                                                initialBlueprintPath: importView.result.location,
+                                                returnTo: "/home/projects",
+                                                returnLabel: "Back to Projects",
+                                            }});
                                             return Promise.resolve();
                                         }).catch(() => undefined);
                                     }}

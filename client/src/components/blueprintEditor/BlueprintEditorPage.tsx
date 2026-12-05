@@ -2,7 +2,7 @@ import {Alert, Anchor, Badge, Button, Collapse, Divider, Drawer, Group, Menu, Se
 import {useDisclosure} from "@mantine/hooks";
 import {IconArrowLeft} from "@tabler/icons-react";
 import {useCallback, useEffect, useRef, useState} from "react";
-import {useNavigate} from "react-router-dom";
+import {useLocation, useNavigate} from "react-router-dom";
 import {checkBlueprintSource, loadBlueprint, previewBlueprintMath, saveBlueprint, saveManagedBlueprint, validateBlueprint} from "../../api/apiClient";
 import type {ParSheetConversionEvidence, StudioProjectRegistryView} from "../../api/types";
 import {useAllowNextDesignNavigation} from "../../context/DesignNavigationGuardContext";
@@ -146,6 +146,8 @@ import {applyStandardBlueprintTemplate} from "../../domain/standardBlueprintTemp
 export function BlueprintEditorPage({
     guided = false,
     initialPath,
+    returnTo,
+    returnLabel,
     initialParSheetPath,
     recoverParImport = false,
     recoveryRequest,
@@ -158,6 +160,10 @@ export function BlueprintEditorPage({
 }: {
     guided?: boolean;
     initialPath?: string;
+    /** A page to return to when this design was opened from an existing project or the Projects list. */
+    returnTo?: string;
+    /** Visible name for that return destination, e.g. "Back to project". */
+    returnLabel?: string;
     initialParSheetPath?: string;
     /** A retained job restores its path for inspection but must not re-run Import automatically. */
     recoverParImport?: boolean;
@@ -178,6 +184,8 @@ export function BlueprintEditorPage({
     const openWithConfirmation = useConfirmedProjectOpen();
     const openProject = useOpenProject();
     const navigate = useNavigate();
+    const location = useLocation();
+    const designStarted = (location.state as {pokieDesignStarted?: boolean} | null)?.pokieDesignStarted === true;
     const allowNextDesignNavigation = useAllowNextDesignNavigation();
     const confirm = useConfirm();
     // Design Game opens on a real, immediately playable Recommended Project. The raw editor remains
@@ -1066,23 +1074,43 @@ export function BlueprintEditorPage({
     };
 
     // Discard the current draft and return to the original start screen. Dirty designs and saved
-    // projects ask first; the reset is deliberate, not a side effect of opening a tool.
+    // projects ask first; the reset is deliberate, not a side effect of opening a tool. When the
+    // editor was opened from the start cards, it has its own history entry, so Back to starts uses
+    // the browser's own Back path and leaves no stale editor entry behind.
+    const resetToStartChoices = (): void => {
+        closeDeveloperToolsDrawer();
+        suppressDraftAutosaveRef.current = true;
+        clearPersistedBlueprintDraft();
+        setPersistedDraft(undefined);
+        setDraftRecoveryDismissed(true);
+        handleChooseRecommended();
+        setUndoSnapshot(undefined);
+        setStartingPointDismissed(false);
+        window.scrollTo({top: 0, behavior: "smooth"});
+    };
+    const resetToStartChoicesRef = useRef(resetToStartChoices);
+    useEffect(() => {
+        resetToStartChoicesRef.current = resetToStartChoices;
+    });
+    const canStepBack = (): boolean => {
+        const index = (window.history.state as {idx?: unknown} | null)?.idx;
+        return typeof index === "number" && index > 0;
+    };
     const returnToStartChoices = (): void => {
-        const reset = (): void => {
-            closeDeveloperToolsDrawer();
-            suppressDraftAutosaveRef.current = true;
-            clearPersistedBlueprintDraft();
-            setPersistedDraft(undefined);
-            setDraftRecoveryDismissed(true);
-            handleChooseRecommended();
-            setUndoSnapshot(undefined);
-            setStartingPointDismissed(false);
-            window.scrollTo({top: 0, behavior: "smooth"});
+        const leave = (): void => {
+            if (designStarted && canStepBack()) {
+                // This transition was already confirmed above; don't make the router's dirty guard
+                // ask the same question a second time.
+                allowNextDesignNavigation();
+                navigate(-1);
+                return;
+            }
+            resetToStartChoices();
         };
         if (isDirty || blueprintPath !== undefined) {
-            confirm("Start over? This discards the current draft and returns to the starting choices.", reset);
+            confirm("Start over? This discards the current draft and returns to the starting choices.", leave);
         } else {
-            reset();
+            leave();
         }
     };
 
@@ -1756,6 +1784,15 @@ export function BlueprintEditorPage({
     const wasShowingStartingPointRef = useRef(showStartingPoint);
     useEffect(() => {
         if (wasShowingStartingPointRef.current && !showStartingPoint) {
+            // Give the editor its own history entry when it was opened from the in-page start cards.
+            // The URL does not change, but Browser Back can then return to the choices instead of
+            // skipping past Home. Route-driven entries (a project, the Projects list, a recovery job)
+            // already have their own history entry and must not gain a duplicate one.
+            if (initialPath === undefined && initialParSheetPath === undefined && recoveryRequest === undefined && !designStarted) {
+                navigate(`${location.pathname}${location.search}`, {
+                    state: {...(location.state as Record<string, unknown> | null), pokieDesignStarted: true},
+                });
+            }
             // Layout replacement and browser scroll anchoring can land after the first frame, so hold
             // the top position through a short settle window instead of racing them once.
             const timers = [0, 150, 400].map((delay) => window.setTimeout(() => {
@@ -1767,6 +1804,18 @@ export function BlueprintEditorPage({
         wasShowingStartingPointRef.current = showStartingPoint;
         return undefined;
     }, [showStartingPoint]);
+
+    // Browser Back from a start-card editor lands on the previous (start chooser) entry. Reset the
+    // in-memory editor without adding another history entry so the visible start screen and the
+    // address bar agree. A dirty draft was already confirmed by the shared navigation guard.
+    const designStartedRef = useRef(designStarted);
+    useEffect(() => {
+        const wasStarted = designStartedRef.current;
+        designStartedRef.current = designStarted;
+        if (wasStarted && !designStarted && !showStartingPoint) {
+            resetToStartChoicesRef.current();
+        }
+    }, [designStarted, showStartingPoint]);
     const validationPanel = (
         <BlueprintValidationPanel view={validationView} fieldIssueCount={Object.keys(fieldIssues).length} onValidate={handleValidate} automatic={guided} onCancel={() => {
             validateRequestIdRef.current++;
@@ -1977,9 +2026,9 @@ export function BlueprintEditorPage({
                             size="compact-sm"
                             mb="xs"
                             leftSection={<IconArrowLeft size={16} />}
-                            onClick={returnToStartChoices}
+                            onClick={returnTo === undefined ? returnToStartChoices : () => navigate(returnTo)}
                         >
-                            Back to starts
+                            {returnTo === undefined ? "Back to starts" : (returnLabel ?? "Back")}
                         </Button>
                     )}
                     <Title id="design-game-heading" order={1}>{showStartingPoint ? "Design Your Game" : gameName}</Title>
@@ -2296,6 +2345,24 @@ export function BlueprintEditorPage({
                             <ErrorState message={describeManagedSaveFailure(managedSaveView.message)} />
                         )}
                     </div>
+                    )}
+
+                    {!showStartingPoint && (
+                        <div className="studio-action-bar-footer" data-pokie-design-return>
+                            <Anchor
+                                component="button"
+                                type="button"
+                                aria-label={returnTo === undefined ? "Back to the starting choices" : (returnLabel ?? "Back").replace(/^Back to /, "Return to ")}
+                                onClick={returnTo === undefined ? returnToStartChoices : () => navigate(returnTo)}
+                            >
+                                {returnTo === undefined ? "← Back to starts" : `← ${returnLabel ?? "Back"}`}
+                            </Anchor>
+                            {returnTo !== undefined && (
+                                <Anchor component="button" type="button" c="dimmed" onClick={returnToStartChoices}>
+                                    Start over from choices
+                                </Anchor>
+                            )}
+                        </div>
                     )}
 
                     {savingBackToSource && (

@@ -1,5 +1,5 @@
 import {Anchor, Badge, Button, Group, Loader, Table, Text} from "@mantine/core";
-import {useEffect, useId, useState} from "react";
+import {useEffect, useId, useRef, useState} from "react";
 import {
     BLUEPRINT_SECTIONS,
     describeSectionStatus,
@@ -11,6 +11,7 @@ import type {BlueprintValidationView} from "../../domain/interpret/BlueprintEdit
 import type {BlueprintMathPreviewStatus} from "./BlueprintMathPreviewPanel";
 import {IssueList} from "../common/IssueList";
 import {hasFeatureTerminationWarning} from "../../domain/validationScope";
+import {useDisclosureToggleAnchor} from "../../hooks/useDisclosureToggleAnchor";
 
 type ChecklistTone = "done" | "pending" | "optional" | "later" | "checking" | "warning" | "error";
 
@@ -115,6 +116,12 @@ export function ReadinessChecklist({
     const [opened, setOpened] = useState(false);
     const [elapsedSeconds, setElapsedSeconds] = useState(0);
     const contentId = useId();
+    const detailsToggleRef = useRef<HTMLButtonElement>(null);
+    const rememberTogglePosition = useDisclosureToggleAnchor(detailsToggleRef);
+    const toggleDetails = (): void => {
+        rememberTogglePosition();
+        setOpened((value) => !value);
+    };
 
     useEffect(() => {
         if (!checking) {
@@ -210,12 +217,13 @@ export function ReadinessChecklist({
                 </Group>
                 <Group gap="md" align="center" wrap="nowrap" style={{flexShrink: 0}}>
                     <Anchor
+                        ref={detailsToggleRef}
                         component="button"
                         type="button"
                         aria-expanded={opened}
                         aria-controls={contentId}
                         aria-label={`${opened ? "Hide" : "Show"} readiness checklist details`}
-                        onClick={() => setOpened((value) => !value)}
+                        onClick={toggleDetails}
                     >
                         Details
                     </Anchor>
@@ -256,6 +264,13 @@ export function ReadinessChecklist({
                     </Table>
                 </Table.ScrollContainer>
             </div>
+            {opened && (
+                <Text size="sm" mt="sm" className="studio-disclosure-end">
+                    <Anchor component="button" type="button" onClick={toggleDetails}>
+                        Hide details
+                    </Anchor>
+                </Text>
+            )}
         </div>
     );
 }

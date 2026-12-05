@@ -81,8 +81,8 @@ export function useDesignNavigationGuard(isDirty: boolean): DesignNavigationGuar
         // (which navigate to /home/design with a new initial source). Block those too; otherwise a
         // you can edit a saved design, switch to Projects, click Edit design, and silently lose
         // the unsaved draft because the old predicate only considered leaving /home entirely.
-        const nextState = nextLocation.state as {recoveryRequest?: unknown; initialBlueprintPath?: unknown; initialParSheetPath?: unknown} | null;
-        const currentState = currentLocation.state as {recoveryRequest?: unknown; initialBlueprintPath?: unknown; initialParSheetPath?: unknown} | null;
+        const nextState = nextLocation.state as {recoveryRequest?: unknown; initialBlueprintPath?: unknown; initialParSheetPath?: unknown; pokieDesignStarted?: unknown} | null;
+        const currentState = currentLocation.state as {recoveryRequest?: unknown; initialBlueprintPath?: unknown; initialParSheetPath?: unknown; pokieDesignStarted?: unknown} | null;
         const replacingRecovery = nextState?.recoveryRequest !== undefined
             && nextState.recoveryRequest !== currentState?.recoveryRequest;
         const replacingDesignSource =
@@ -90,7 +90,14 @@ export function useDesignNavigationGuard(isDirty: boolean): DesignNavigationGuar
                 && nextState.initialBlueprintPath !== currentState?.initialBlueprintPath)
             || (typeof nextState?.initialParSheetPath === "string"
                 && nextState.initialParSheetPath !== currentState?.initialParSheetPath);
-        if (!isDirty || (!leavingHome && !replacingRecovery && !replacingDesignSource)) {
+        // Opening a start card adds a same-URL history entry (see BlueprintEditorPage's own marker).
+        // Browser Back from that entry returns to the choices and discards the in-memory draft, so it
+        // must ask exactly like any other exit when that draft is dirty.
+        const leavingStartedDesign = currentLocation.pathname === "/home/design"
+            && nextLocation.pathname === "/home/design"
+            && currentState?.pokieDesignStarted === true
+            && nextState?.pokieDesignStarted !== true;
+        if (!isDirty || (!leavingHome && !replacingRecovery && !replacingDesignSource && !leavingStartedDesign)) {
             return false;
         }
         return true;

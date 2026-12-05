@@ -97,9 +97,11 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
         }
     }, [navigate, tab]);
 
-    const location = useLocation() as {state?: {initialBlueprintPath?: string; initialParSheetPath?: string; recoverParImport?: boolean; recoveryRequest?: Readonly<Record<string, unknown>>; initialBuildOutDir?: string}};
+    const location = useLocation() as {state?: {initialBlueprintPath?: string; initialParSheetPath?: string; recoverParImport?: boolean; recoveryRequest?: Readonly<Record<string, unknown>>; initialBuildOutDir?: string; returnTo?: string; returnLabel?: string}};
     const initialBlueprintPath = location.state?.initialBlueprintPath;
     const initialParSheetPath = location.state?.initialParSheetPath;
+    const designReturnTo = location.state?.returnTo;
+    const designReturnLabel = location.state?.returnLabel;
 
     const designRef = useRef<HTMLDivElement>(null);
     const projectsRef = useRef<HTMLDivElement>(null);
@@ -309,6 +311,8 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
                     <BlueprintEditorPage
                         guided
                         initialPath={initialBlueprintPath}
+                        returnTo={designReturnTo}
+                        returnLabel={designReturnLabel}
                         initialParSheetPath={initialParSheetPath}
                         recoverParImport={location.state?.recoverParImport}
                         recoveryRequest={location.state?.recoveryRequest}

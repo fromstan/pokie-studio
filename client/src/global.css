@@ -2337,3 +2337,66 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
         min-width: 100%;
     }
 }
+
+/* An opened disclosure keeps its own Show/Hide summary in reach while the content scrolls. */
+.studio-page details[open] > summary {
+    position: sticky;
+    top: calc(60px + 4px);
+    z-index: 4;
+    padding-block: 4px;
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-8));
+}
+
+/* Disclosure controls stay reachable while their content is open, and every panel ends with its own
+   Hide action. Sticky is scoped to the disclosure's own block, so two open panels never overlap. */
+.studio-disclosure-toggle--open {
+    position: sticky;
+    top: calc(60px + var(--mantine-spacing-xs));
+    z-index: 4;
+    margin-top: 0 !important;
+    padding-block: 6px 4px;
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-8));
+}
+
+.studio-page .studio-disclosure-end {
+    margin-top: var(--mantine-spacing-sm);
+    padding-top: var(--mantine-spacing-xs);
+    border-top: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
+    text-align: end;
+}
+
+.studio-action-bar-footer {
+    order: 1000;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mantine-spacing-sm);
+    margin-top: var(--mantine-spacing-sm);
+    padding-top: var(--mantine-spacing-xs);
+    border-top: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
+    font-size: var(--mantine-font-size-sm);
+}
+
+@media (max-width: 36em) {
+    .studio-action-bar-footer {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+    }
+}
+
+/* The bottom Hide row inside AdvancedDisclosure is the end of the panel, not a second disclosure
+   row: keep it as a quiet inline link above its own rule. */
+.studio-page .studio-disclosure > .studio-disclosure-end > .mantine-Anchor-root {
+    display: inline-flex;
+    justify-content: flex-end;
+    width: auto;
+    padding: 0;
+    border-top: 0;
+    text-decoration: underline;
+}
+
+.studio-page .studio-disclosure > .studio-disclosure-end > .mantine-Anchor-root::after {
+    content: none;
+}
