@@ -184,6 +184,8 @@ test("a blank design starts with a random title and can roll or clear it", async
     await expect(gameName).toHaveValue("");
     await expect(gameId).toHaveValue("");
     await expect(page.locator("#design-game-heading")).toHaveText("Untitled game");
+    await expect(page.locator("[data-pokie-readiness-checklist]")).toHaveCount(0);
+    await expect(page.getByText(/must be a non-empty string/)).toHaveCount(0);
 
     await gameName.fill("Lucky Star");
     await expect(gameId).toHaveValue("lucky-star");

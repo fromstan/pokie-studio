@@ -134,6 +134,15 @@ const SOURCE_CHECK_POLL_MS = 500;
 // fine, just isn't what was last confirmed) or "unavailable" (deleted, moved, or no longer valid JSON).
 type SourceDrift = {kind: "changed"} | {kind: "unavailable"; message: string};
 
+// A blank design is still setup, not a broken game. Clearing its identity should stay as calm as
+// the initial blank screen, even though the draft now has a later revision.
+function isStructurallyBlank(blueprint: Record<string, unknown>): boolean {
+    const symbols = blueprint.symbols;
+    const paytable = blueprint.paytable;
+    return (!Array.isArray(symbols) || symbols.length === 0)
+        && (typeof paytable !== "object" || paytable === null || Array.isArray(paytable) || Object.keys(paytable).length === 0);
+}
+
 import {applyStandardBlueprintTemplate} from "../../domain/standardBlueprintTemplates";
 // `guided`/`initialPath`/`initialParSheetPath` are purely additive -- omitted (the removed "Advanced
 // Tools" raw editor's own usage), this component renders exactly as it always has. `guided` adds a step
@@ -792,7 +801,7 @@ export function BlueprintEditorPage({
         hasRunRevisionEffectRef.current = true;
         // A fresh blank draft is a setup form, not an invalid design yet. Keep it calm until the
         // author actually edits something; only then start validating and autosaving.
-        if (guided && blankStartRevisionRef.current === editor.state.revision) {
+        if (guided && blankStartRevisionRef.current !== undefined && isStructurallyBlank(editor.state.blueprint)) {
             cancelAutoValidate();
             setValidationView({status: "idle"});
             lastPersistedRevisionRef.current = editor.state.revision;
@@ -1692,7 +1701,11 @@ export function BlueprintEditorPage({
     const gameName = typeof blueprintInfo?.name === "string" && blueprintInfo.name.trim().length > 0
         ? blueprintInfo.name.trim()
         : "Untitled game";
-    const isFreshBlank = guided && blankStartRevisionRef.current === revision && blueprintPath === undefined && importedFromParSheetPath === undefined;
+    const isFreshBlank = guided
+        && blankStartRevisionRef.current !== undefined
+        && isStructurallyBlank(blueprint)
+        && blueprintPath === undefined
+        && importedFromParSheetPath === undefined;
 
     // A pending automatic validation is a prerequisite of the guided save, so the one conflicting
     // primary action must look and behave busy for that whole validation/save sequence. Editing stays
