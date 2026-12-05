@@ -2463,3 +2463,99 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     align-items: center;
     color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
 }
+
+/* Small square mechanic previews on the starting-choice cards. */
+.studio-start-illustration {
+    display: block;
+    flex: none;
+    border-radius: 10px;
+}
+
+.studio-start-illustration .bg {
+    fill: light-dark(#fffdf6, var(--mantine-color-dark-7));
+    stroke: light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    stroke-width: 1;
+}
+
+.studio-start-illustration .cell {
+    fill: light-dark(#f3f0e7, var(--mantine-color-dark-6));
+    stroke: light-dark(#e4e3da, var(--mantine-color-dark-5));
+    stroke-width: 0.8;
+}
+
+.studio-start-illustration .cell-dashed {
+    fill: light-dark(#fbfaf5, var(--mantine-color-dark-7));
+    stroke: light-dark(#b9c1bc, var(--mantine-color-dark-4));
+    stroke-dasharray: 2 2;
+}
+
+.studio-start-illustration .front-card {
+    fill: light-dark(#fffdf6, var(--mantine-color-dark-7));
+    stroke: light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    stroke-width: 0.8;
+}
+
+.studio-start-illustration .back-card {
+    opacity: 0.6;
+}
+
+.studio-start-illustration .mini-cell {
+    fill: light-dark(#f7f5ee, var(--mantine-color-dark-6));
+}
+
+.studio-start-illustration .accent {
+    fill: light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-start-illustration .accent-soft {
+    fill: light-dark(var(--mantine-color-copper-1), var(--mantine-color-dark-5));
+}
+
+.studio-start-illustration .ink {
+    fill: light-dark(var(--mantine-color-gray-6), var(--mantine-color-gray-4));
+}
+
+.studio-start-illustration .teal {
+    fill: light-dark(var(--mantine-color-teal-5), var(--mantine-color-teal-4));
+}
+
+.studio-start-illustration .gold {
+    fill: light-dark(var(--mantine-color-yellow-5), var(--mantine-color-yellow-4));
+}
+
+.studio-start-illustration .muted {
+    fill: light-dark(var(--mantine-color-gray-4), var(--mantine-color-gray-5));
+}
+
+.studio-start-illustration .line {
+    fill: none;
+    stroke: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.studio-start-illustration .accent-line {
+    fill: none;
+    stroke: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.studio-start-illustration .muted-line {
+    fill: none;
+    stroke: light-dark(var(--mantine-color-gray-4), var(--mantine-color-gray-5));
+    stroke-linecap: round;
+}
+
+.studio-start-illustration .cluster-cell {
+    fill: light-dark(var(--mantine-color-copper-1), var(--mantine-color-dark-5));
+    stroke: light-dark(var(--mantine-color-copper-3), var(--mantine-color-copper-5));
+}
+
+.studio-start-illustration .cluster-link {
+    fill: none;
+    stroke: light-dark(var(--mantine-color-copper-4), var(--mantine-color-copper-5));
+    stroke-width: 3;
+    stroke-linecap: round;
+    opacity: 0.35;
+}

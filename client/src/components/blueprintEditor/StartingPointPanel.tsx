@@ -1,7 +1,7 @@
 import {Anchor, Button, Group, Paper, SimpleGrid, Stack, Text} from "@mantine/core";
-import {IconBoxMultiple, IconColumns3, IconCompass, IconFileSpreadsheet, IconFolderOpen, IconGridDots, IconLayoutGrid, IconPlayCard, IconSettings, IconSparkles, IconSquare, IconStack2} from "@tabler/icons-react";
-import type {ReactNode} from "react";
+import {IconCompass, IconSettings} from "@tabler/icons-react";
 import {PageSection} from "../common/PageSection";
+import {StartCardIllustration, type StartCardIllustrationVariant} from "./StartCardIllustration";
 
 /**
  * The first thing a new author sees before the full editor. Every start path is visible at once:
@@ -35,18 +35,21 @@ export function StartingPointPanel({
     onGenerateTemplate: () => void;
     onDeveloperTools: () => void;
 }) {
-    const standardShapes = [
-        {title: "20 lines", meta: "5×3 · structural demo", label: "5×3 · 20 lines", icon: <IconGridDots size={20} stroke={1.6} />, onSelect: onStartLines20},
-        {title: "243 ways", meta: "5×3 · structural demo", label: "5×3 · 243 ways", icon: <IconColumns3 size={20} stroke={1.6} />, onSelect: onStartWays},
-        {title: "6×5 ways", meta: "6 reels × 5 rows · structural demo", label: "6×5 · ways", icon: <IconLayoutGrid size={20} stroke={1.6} />, onSelect: onStartWays6x5},
-        {title: "Clusters", meta: "5×3 · structural demo", label: "Clusters", icon: <IconBoxMultiple size={20} stroke={1.6} />, onSelect: onStartClusters},
-        {title: "6×5 clusters", meta: "6×5 · structural demo", label: "6×5 · clusters", icon: <IconStack2 size={20} stroke={1.6} />, onSelect: onStartClusters6x5},
+    const standardShapes: Array<{title: string; meta: string; label: string; illustration: StartCardIllustrationVariant; onSelect: () => void}> = [
+        {title: "20 lines", meta: "5×3 · structural demo", label: "5×3 · 20 lines", illustration: "lines20", onSelect: onStartLines20},
+        {title: "243 ways", meta: "5×3 · structural demo", label: "5×3 · 243 ways", illustration: "ways243", onSelect: onStartWays},
+        {title: "6×5 ways", meta: "6 reels × 5 rows · structural demo", label: "6×5 · ways", illustration: "ways6x5", onSelect: onStartWays6x5},
+        {title: "Clusters", meta: "5×3 · structural demo", label: "Clusters", illustration: "clusters", onSelect: onStartClusters},
+        {title: "6×5 clusters", meta: "6×5 · structural demo", label: "6×5 · clusters", illustration: "clusters6x5", onSelect: onStartClusters6x5},
     ];
 
-    const startTitle = (icon: ReactNode, label: string): ReactNode => (
-        <Group gap={8} wrap="nowrap" align="center">
-            <span className="studio-starting-path-icon" aria-hidden="true">{icon}</span>
-            <Text fw={700}>{label}</Text>
+    const cardHeader = (variant: StartCardIllustrationVariant, title: string, meta: string) => (
+        <Group gap="sm" align="flex-start" wrap="nowrap">
+            <StartCardIllustration variant={variant} />
+            <Stack gap={2} style={{minWidth: 0}}>
+                <Text fw={700}>{title}</Text>
+                <Text size="xs" c="dimmed">{meta}</Text>
+            </Stack>
         </Group>
     );
 
@@ -56,8 +59,7 @@ export function StartingPointPanel({
                 <Paper p="md" className="studio-starting-path studio-starting-path--fresh">
                     <Stack gap="xs" h="100%" justify="space-between">
                         <Stack gap={4}>
-                            {startTitle(<IconSquare size={20} stroke={1.6} />, "Blank game")}
-                            <Text size="xs" c="dimmed">5×3 · empty design</Text>
+                            {cardHeader("blank", "Blank game", "5×3 · empty design")}
                             <Text size="xs" c="dimmed">
                                 No symbols, paytable or reels.
                             </Text>
@@ -69,8 +71,7 @@ export function StartingPointPanel({
                 <Paper p="md" className="studio-starting-path studio-starting-path--fresh">
                     <Stack gap="xs" h="100%" justify="space-between">
                         <Stack gap={4}>
-                            {startTitle(<IconSparkles size={20} stroke={1.6} />, "Generated template")}
-                            <Text size="xs" c="dimmed">Random · structural draft</Text>
+                            {cardHeader("generated", "Generated template", "Random · structural draft")}
                             <Text size="xs" c="dimmed">
                                 Random layout from a seed. RTP not tuned.
                             </Text>
@@ -82,8 +83,7 @@ export function StartingPointPanel({
                 <Paper p="md" className="studio-starting-path" data-pokie-starter-choice="true">
                     <Stack gap="xs" h="100%" justify="space-between">
                         <Stack gap={4}>
-                            {startTitle(<IconPlayCard size={20} stroke={1.6} />, "5×3 starter")}
-                            <Text size="xs" c="dimmed">3 lines · demo math</Text>
+                            {cardHeader("starter", "5×3 starter", "3 lines · demo math")}
                             <Text size="xs" c="dimmed">
                                 Demo math: about 96.8% RTP · 38× max win.
                             </Text>
@@ -95,7 +95,7 @@ export function StartingPointPanel({
                 <Paper p="md" className="studio-starting-path">
                     <Stack gap="xs" h="100%" justify="space-between">
                         <Stack gap={4}>
-                            {startTitle(<IconFileSpreadsheet size={20} stroke={1.6} />, "Import a PAR sheet")}
+                            {cardHeader("par", "PAR sheet", "Excel workbook")}
                             <Text size="xs" c="dimmed">
                                 Paytable, reels and RTP from Excel.
                             </Text>
@@ -107,7 +107,7 @@ export function StartingPointPanel({
                 <Paper p="md" className="studio-starting-path">
                     <Stack gap="xs" h="100%" justify="space-between">
                         <Stack gap={4}>
-                            {startTitle(<IconFolderOpen size={20} stroke={1.6} />, "Open an existing game")}
+                            {cardHeader("existing", "Existing game", "Saved project")}
                             <Text size="xs" c="dimmed">
                                 Continue a saved design or game package.
                             </Text>
@@ -120,8 +120,7 @@ export function StartingPointPanel({
                     <Paper key={shape.label} p="md" className="studio-starting-path">
                         <Stack gap="xs" h="100%" justify="space-between">
                             <Stack gap={4}>
-                                {startTitle(shape.icon, shape.title)}
-                                <Text size="xs" c="dimmed">{shape.meta}</Text>
+                                {cardHeader(shape.illustration, shape.title, shape.meta)}
                             </Stack>
                             <Button variant="default" onClick={shape.onSelect}>{shape.label}</Button>
                         </Stack>
