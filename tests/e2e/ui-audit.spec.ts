@@ -1,6 +1,10 @@
 import {expect, test, type Page} from "@playwright/test";
 import path from "node:path";
 
+async function chooseDifferentStart(page: Page) {
+    await page.getByRole("button", {name: "Back to starts"}).click();
+}
+
 async function createStarterProject(page: Page, prefix: string): Promise<string> {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
@@ -81,23 +85,12 @@ test("mobile project paths keep their differentiating tail and every control is 
 
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
-    await page.getByRole("button", {name: "Choose a different start"}).click();
-    const drawer = page.getByRole("dialog");
-    await expect(drawer.getByText("Choose a different start", {exact: true})).toBeVisible();
-    const modal = await page.evaluate(() => {
-        const title = document.querySelector(".mantine-Drawer-title");
-        const close = document.querySelector(".mantine-Drawer-close");
-        return {
-            titleFont: title === null ? 0 : Number.parseFloat(getComputedStyle(title).fontSize),
-            closeWidth: close?.getBoundingClientRect().width ?? 0,
-            closeHeight: close?.getBoundingClientRect().height ?? 0,
-        };
-    });
-    expect(modal.titleFont).toBeGreaterThanOrEqual(20);
-    expect(modal.closeWidth).toBeGreaterThanOrEqual(44);
-    expect(modal.closeHeight).toBeGreaterThanOrEqual(44);
-    await drawer.locator(".mantine-Drawer-close").click();
-    await expect(drawer).toBeHidden();
+    await chooseDifferentStart(page);
+    await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
+    const startCardButtons = page.locator(".studio-starting-path button");
+    expect(await startCardButtons.count()).toBeGreaterThan(0);
+    const heights = await startCardButtons.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().height));
+    expect(heights.every((height) => height >= 44)).toBe(true);
 
     await page.goto("/#/home/projects");
     await expect(page.getByRole("heading", {name: "Projects", exact: true})).toBeVisible();
@@ -167,8 +160,8 @@ test("Play announces the round result beside the grid and Simulation names its c
         };
     });
     expect(activeStep).not.toBeNull();
-    expect(activeStep!.borderBottom).toBe("0px");
-    expect(activeStep!.background).not.toBe("rgba(0, 0, 0, 0)");
+    expect(activeStep!.borderBottom).toBe("2px");
+    expect(activeStep!.background).toBe("rgba(0, 0, 0, 0)");
 });
 
 test("Home leads with its task heading and documentation stays in the Studio palette", async ({page}) => {
@@ -176,7 +169,7 @@ test("Home leads with its task heading and documentation stays in the Studio pal
     const heading = page.getByRole("heading", {name: "Design Your Game"});
     await expect(heading).toBeVisible();
     const headingBox = await heading.boundingBox();
-    const introBox = await page.getByText(/Start with a template or from scratch/).boundingBox();
+    const introBox = await page.getByText("Choose a starting point", {exact: true}).boundingBox();
     expect(headingBox).not.toBeNull();
     expect(introBox).not.toBeNull();
     expect(headingBox!.y).toBeLessThan(introBox!.y);
@@ -308,24 +301,22 @@ test("mobile project surfaces fill the column and use touch-sized targets", asyn
     await expect(page.getByRole("heading", {name: "Design Your Game"})).toBeVisible();
     const home = await page.evaluate(() => {
         const heading = document.querySelector("h1");
-        const disclosure = [...document.querySelectorAll("button.mantine-Anchor-root")].find((element) =>
-            /developer tools/i.test(element.textContent ?? ""),
+        const developerTools = [...document.querySelectorAll("button")].find((element) =>
+            element.textContent?.trim() === "Developer tools",
         );
-        const footerLink = [...document.querySelectorAll(".mantine-List-item a")].find((element) =>
+        const footerLink = [...document.querySelectorAll(".studio-home-footer a")].find((element) =>
             /Glossary/.test(element.textContent ?? ""),
         );
         return {
             scrollWidth: document.documentElement.scrollWidth,
             h1Top: heading?.getBoundingClientRect().top ?? 0,
-            disclosureHeight: disclosure?.getBoundingClientRect().height ?? 0,
-            disclosureAlign: disclosure === undefined ? "" : getComputedStyle(disclosure).textAlign,
+            developerToolsHeight: developerTools?.getBoundingClientRect().height ?? 0,
             footerHeight: footerLink?.getBoundingClientRect().height ?? 0,
         };
     });
     expect(home.scrollWidth).toBe(390);
     expect(home.h1Top).toBeLessThan(120);
-    expect(home.disclosureHeight).toBeGreaterThanOrEqual(44);
-    expect(home.disclosureAlign).toBe("start");
+    expect(home.developerToolsHeight).toBeGreaterThanOrEqual(44);
     expect(home.footerHeight).toBeGreaterThanOrEqual(44);
 
     await createStarterProject(page, "audit-mobile");
@@ -376,63 +367,33 @@ test("mobile project surfaces fill the column and use touch-sized targets", asyn
     expect(projects.scrollWidth).toBe(390);
 });
 
-test("dark theme keeps secondary actions visible and success states quiet", async ({page}) => {
+test("dark theme keeps status and primary actions readable", async ({page}) => {
     await page.emulateMedia({colorScheme: "dark"});
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
     await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 120_000});
 
     const dark = await page.evaluate(() => {
-        const secondary = [...document.querySelectorAll("button")].find((element) =>
-            element.textContent?.trim() === "Preview exact math",
-        );
-        const card = document.querySelector(".studio-section");
+        const strip = document.querySelector(".studio-readiness");
+        const badge = document.querySelector('[data-pokie-readiness-state="ready"] .mantine-Badge-root');
+        const save = document.getElementById("blueprint-create-game");
         const nav = document.querySelector("#studio-navigation-panel [data-active]");
-        const success = document.querySelector(".studio-success-alert");
-        const successTitle = success?.querySelector(".mantine-Alert-title");
-        const badge = document.querySelector(".mantine-Badge-label");
-        const guideLink = [...document.querySelectorAll(".studio-page .mantine-Anchor-root")].find((element) =>
-            /Getting started guide/.test(element.textContent ?? ""),
-        );
-        const backgroundFor = (element: Element | null | undefined): string => {
-            for (let current = element ?? null; current !== null; current = current.parentElement) {
-                const background = getComputedStyle(current).backgroundColor;
-                if (background !== "rgba(0, 0, 0, 0)") return background;
-            }
-            return getComputedStyle(document.body).backgroundColor;
-        };
+        const background = (element: Element | null | undefined): string => element === null || element === undefined ? "" : getComputedStyle(element).backgroundColor;
         return {
-            secondaryBackground: secondary === undefined ? "" : getComputedStyle(secondary).backgroundColor,
-            secondaryBorder: secondary === undefined ? "" : getComputedStyle(secondary).borderColor,
-            cardBackground: card === undefined ? "" : getComputedStyle(card).backgroundColor,
-            navBackground: nav === undefined ? "" : getComputedStyle(nav).backgroundColor,
-            successBackground: success === undefined ? "" : getComputedStyle(success).backgroundColor,
-            successTitleColor: successTitle === undefined || successTitle === null ? "" : getComputedStyle(successTitle).color,
-            badgeFontSize: badge === undefined || badge === null ? "" : getComputedStyle(badge).fontSize,
-            guideLinkColor: guideLink === undefined ? "" : getComputedStyle(guideLink).color,
-            guideLinkBackground: backgroundFor(guideLink),
+            stripBackground: background(strip),
+            stripBorder: strip === null ? "" : getComputedStyle(strip).borderTopColor,
+            badgeBackground: background(badge),
+            badgeColor: badge === null ? "" : getComputedStyle(badge).color,
+            saveBackground: background(save),
+            saveColor: save === null ? "" : getComputedStyle(save).color,
+            navBackground: background(nav),
         };
     });
-    expect(dark.secondaryBorder).not.toBe("rgba(0, 0, 0, 0)");
-    expect(dark.secondaryBackground).not.toBe(dark.cardBackground);
+    expect(dark.stripBackground).toBe("rgba(0, 0, 0, 0)");
+    expect(dark.stripBorder).not.toBe("rgba(0, 0, 0, 0)");
+    expect(contrastRatio(dark.badgeColor, dark.badgeBackground)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(dark.saveColor, dark.saveBackground)).toBeGreaterThanOrEqual(4.5);
     expect(dark.navBackground).not.toBe("rgb(220, 118, 83)");
-    expect(dark.successBackground).toBe("rgb(29, 42, 35)");
-    expect(contrastRatio(dark.successTitleColor, dark.successBackground)).toBeGreaterThanOrEqual(4.5);
-    expect(dark.badgeFontSize).toBe("12px");
-    expect(dark.guideLinkColor).not.toBe("rgb(220, 118, 83)");
-    expect(contrastRatio(dark.guideLinkColor, dark.guideLinkBackground)).toBeGreaterThanOrEqual(4.5);
-
-    await page.emulateMedia({colorScheme: "light"});
-    await expect.poll(() => page.locator(".studio-success-alert").evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgb(235, 251, 238)");
-    const light = await page.evaluate(() => {
-        const success = document.querySelector(".studio-success-alert");
-        const title = success?.querySelector(".mantine-Alert-title");
-        return {
-            background: success === undefined ? "" : getComputedStyle(success).backgroundColor,
-            title: title === undefined || title === null ? "" : getComputedStyle(title).color,
-        };
-    });
-    expect(contrastRatio(light.title, light.background)).toBeGreaterThanOrEqual(4.5);
 });
 
 test("played rounds read as selectable cards instead of copper prose", async ({page}) => {
@@ -448,14 +409,14 @@ test("played rounds read as selectable cards instead of copper prose", async ({p
     const row = page.locator(".studio-replay-row").first();
     await expect(row).toBeVisible({timeout: 60_000});
     const rowStyle = await row.evaluate((element) => ({
-        border: getComputedStyle(element).borderTopColor,
-        borderWidth: getComputedStyle(element).borderTopWidth,
+        border: getComputedStyle(element).borderBottomColor,
+        borderWidth: getComputedStyle(element).borderBottomWidth,
         background: getComputedStyle(element).backgroundColor,
         arrow: getComputedStyle(element, "::after").content,
     }));
     expect(rowStyle.borderWidth).toBe("1px");
     expect(rowStyle.border).not.toBe("rgba(0, 0, 0, 0)");
-    expect(rowStyle.background).not.toBe("rgba(0, 0, 0, 0)");
+    expect(rowStyle.background).toBe("rgba(0, 0, 0, 0)");
     expect(rowStyle.arrow).not.toBe("none");
     await expect(page.getByRole("button", {name: "Refresh played rounds"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Refresh", exact: true})).toHaveCount(0);
@@ -781,35 +742,41 @@ test("the mobile editor, projects and docs keep one compact hierarchy", async ({
 
     const savePanel = await page.evaluate(() => {
         const bar = document.querySelector("[data-pokie-primary-action-bar]");
-        const tabs = document.querySelector(".mantine-Tabs-list");
+        const tabs = document.querySelector(".studio-design-section-tabs");
         const source = document.querySelector("[data-pokie-source-file]");
         const more = document.querySelector(".studio-save-more");
-        const secondary = document.querySelector(".studio-save-secondary-actions");
         return {
             height: bar?.getBoundingClientRect().height ?? 0,
             sourceOpen: source?.hasAttribute("open") ?? false,
             moreDisplay: more === null ? "" : getComputedStyle(more).display,
-            secondaryDisplay: secondary === null ? "" : getComputedStyle(secondary).display,
             tabsTop: tabs?.getBoundingClientRect().top ?? 0,
         };
     });
     expect(savePanel.height).toBeLessThan(200);
     expect(savePanel.sourceOpen).toBe(false);
     expect(savePanel.moreDisplay).not.toBe("none");
-    expect(savePanel.secondaryDisplay).toBe("none");
     await page.locator(".studio-save-more").click();
     await expect(page.getByRole("menuitem", {name: "Save as new project", exact: true})).toBeVisible();
     await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toBeHidden();
+    await page.waitForTimeout(400);
 
-    await page.evaluate(() => window.scrollTo(0, 450));
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await page.waitForTimeout(250);
-    const scrolled = await page.evaluate(() => {
+    const bottom = await page.evaluate(() => {
         const bar = document.querySelector("[data-pokie-primary-action-bar]");
-        const tabs = document.querySelector(".mantine-Tabs-list");
-        return {barBottom: bar?.getBoundingClientRect().bottom ?? 0, tabsTop: tabs?.getBoundingClientRect().top ?? 0};
+        const tabs = document.querySelector(".studio-design-section-tabs");
+        const barRect = bar?.getBoundingClientRect();
+        const tabsRect = tabs?.getBoundingClientRect();
+        return {
+            barTop: barRect?.top ?? 0,
+            barBottom: barRect?.bottom ?? 0,
+            tabsTop: tabsRect?.top ?? 0,
+            viewport: window.innerHeight,
+        };
     });
-    expect(scrolled.barBottom).toBeLessThan(260);
-    expect(scrolled.tabsTop).toBeGreaterThan(scrolled.barBottom);
+    expect(bottom.barBottom).toBeLessThanOrEqual(bottom.viewport);
+    expect(bottom.barTop).toBeGreaterThan(bottom.tabsTop);
 
     await page.getByRole("tab", {name: /Paytable/}).click();
     const editorPaytable = await page.evaluate(() => {

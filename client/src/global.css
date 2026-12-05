@@ -254,6 +254,17 @@ body,
     margin-bottom: var(--mantine-spacing-sm);
 }
 
+/* Section switching is a real tab bar, not a settings rail. */
+.studio-page .studio-design-section-tabs {
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: var(--mantine-spacing-md);
+}
+
+.studio-page .studio-design-section-tabs .mantine-Tabs-tab {
+    min-height: 44px;
+}
+
 .studio-page .mantine-Tabs-tab[data-active] {
     background: light-dark(var(--mantine-color-copper-0), var(--mantine-color-dark-6));
 }
@@ -1041,6 +1052,37 @@ body,
     border-top: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
 }
 
+/* Readiness is a one-line status strip, not another content card. Its detail table opens only when
+   the author asks; the strip keeps a stable height while validation moves between states. */
+.studio-readiness {
+    padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+    border: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#fffdf6, var(--mantine-color-dark-7));
+}
+
+.studio-readiness > .mantine-Group-root {
+    min-height: 44px;
+}
+
+/* Undo after a start replacement is a quiet utility bar, not a yellow warning block. */
+.studio-undo-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mantine-spacing-sm);
+    min-height: 44px;
+    padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+    border: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-7));
+}
+
+.studio-readiness-details {
+    margin-top: var(--mantine-spacing-xs);
+}
+
 /* The starting paths are decisions, not a toolbar: equal-height cards give the starter, blank
    design, generated template, PAR import and an existing game the same visual weight. Every
    standard shape stays visible below them. */
@@ -1056,13 +1098,16 @@ body,
     box-shadow: inset 0 3px 0 light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
 }
 
-/* The guided editor's primary save action must stay reachable while the author scrolls the long
-   starter form. It sits directly under the app masthead and never hides the design title at the top
-   of the page. */
+/* The save panel is the end of the page, not a sticky bar over the form. The editor is a flex
+   column so this block can be ordered after every editing surface without moving its JSX. */
+.studio-design-editor {
+    display: flex;
+    flex-direction: column;
+}
+
 .studio-create-action-bar {
-    position: sticky;
-    top: calc(60px + var(--mantine-spacing-xs));
-    z-index: 5;
+    order: 999;
+    margin-top: var(--mantine-spacing-lg);
     margin-bottom: var(--mantine-spacing-md);
     padding: var(--mantine-spacing-sm);
     background: light-dark(#fffdf6, var(--mantine-color-dark-7));
@@ -1075,11 +1120,29 @@ body,
     margin-bottom: 0;
 }
 
-/* Desktop keeps the flat set of save/edit actions. Phones get one primary
-   Save plus a menu; the source path moves into a disclosure instead of
-   occupying half the sticky panel. */
+.studio-editor-toolbar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mantine-spacing-sm);
+}
+
+.studio-editor-toolbar-row .studio-save-actions {
+    margin-bottom: 0;
+}
+
+.studio-back-to-starts {
+    align-self: flex-start;
+}
+
+/* Desktop and mobile both expose the primary Save plus one overflow menu. */
 .studio-save-more {
-    display: none;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    padding-inline: 0;
+    font-size: var(--mantine-font-size-lg);
 }
 
 .studio-source-file {
@@ -1101,12 +1164,7 @@ body,
         row-gap: var(--mantine-spacing-xs);
     }
 
-    .studio-create-action-bar .studio-save-secondary-actions {
-        display: none;
-    }
-
     .studio-save-more {
-        display: inline-flex;
         width: 44px;
         min-width: 44px;
         padding-inline: 0;
@@ -1118,11 +1176,17 @@ body,
         align-items: center;
         min-height: 44px;
     }
+
+    .studio-home-footer a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
 }
 
 @media (max-width: 36em) {
     .studio-create-action-bar {
-        top: calc(60px + var(--mantine-spacing-xs));
+        padding: var(--mantine-spacing-xs);
     }
 }
 
@@ -1396,6 +1460,24 @@ body,
     .studio-page .mantine-Tabs-tab {
         flex: 0 0 auto;
         white-space: nowrap;
+    }
+
+    /* The design-section tabs are the page's primary navigation, so show all of them on phones
+       instead of hiding the later sections behind a horizontal scroll. */
+    .studio-page .studio-design-section-tabs {
+        flex-wrap: wrap;
+        overflow-x: visible;
+        overflow-y: visible;
+    }
+
+    .studio-page .studio-design-section-tabs .mantine-Tabs-tab {
+        min-height: 40px;
+        padding-inline: 8px;
+        font-size: var(--mantine-font-size-sm);
+    }
+
+    .studio-page .studio-design-section-tabs .mantine-Tabs-tabSection {
+        display: none;
     }
 
     /* Three compact form fields do not fit a 390px content column. */
@@ -2097,5 +2179,161 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     .studio-simulation-stepper .mantine-Stepper-step,
     .studio-audit-stepper .mantine-Stepper-step {
         min-height: 44px;
+    }
+}
+
+/* ---------------------------------------------------------------------------
+   Flat content system
+   Content areas are headings, rules and whitespace. Rounded bordered cards are
+   reserved for controls and modal surfaces, never for page sections.
+   --------------------------------------------------------------------------- */
+
+.studio-page .studio-section,
+.studio-page .studio-section .studio-section,
+.studio-page .studio-section[data-variant="plain"] {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.studio-page .studio-section {
+    margin-bottom: var(--mantine-spacing-xl);
+}
+
+.studio-page .studio-section > .mantine-Fieldset-legend {
+    display: block;
+    width: 100%;
+    margin-bottom: var(--mantine-spacing-sm);
+    padding: 0 0 var(--mantine-spacing-xs);
+    border-bottom: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+}
+
+.studio-page .studio-section .studio-section > .mantine-Fieldset-legend {
+    padding-bottom: 0;
+    border-bottom-color: transparent;
+}
+
+.studio-page .mantine-Paper-root,
+.studio-page .mantine-Card-root {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.studio-page .mantine-Alert-root {
+    border-radius: 0;
+}
+
+/* Starting choices read as flat option columns, separated by a rule. */
+.studio-page .studio-starting-path {
+    padding: var(--mantine-spacing-sm) 0;
+    border-top: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: 0;
+    background: transparent;
+}
+
+.studio-page .studio-starting-path--fresh {
+    padding-inline-start: var(--mantine-spacing-sm);
+    border-inline-start: 3px solid light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+/* The status, undo and save areas are quiet rules, not cards. */
+.studio-page .studio-readiness,
+.studio-page .studio-undo-bar,
+.studio-page .studio-create-action-bar {
+    padding: var(--mantine-spacing-sm) 0;
+    border: 0;
+    border-top: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+/* Job, payline, metric and replay surfaces follow the same flat rhythm. */
+.studio-page .studio-job-card,
+.studio-page .studio-payline-card,
+.studio-page .studio-simulation-metrics > tbody > tr,
+.studio-page .studio-outcome-mode-card,
+.studio-page .studio-key-number-group {
+    padding: var(--mantine-spacing-sm) 0;
+    border: 0;
+    border-top: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.studio-page .studio-payline-card legend {
+    padding-inline: 0;
+}
+
+.studio-page .studio-replay-row {
+    padding: var(--mantine-spacing-xs) 0;
+    border: 0;
+    border-bottom: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
+    border-radius: 0;
+    background: transparent;
+}
+
+.studio-page .studio-replay-row[aria-current="true"],
+.studio-page .studio-replay-row[data-active="true"] {
+    border-inline-start: 3px solid var(--mantine-primary-color-filled);
+    padding-inline-start: var(--mantine-spacing-sm);
+    background: transparent;
+}
+
+.studio-page .studio-round-outcome {
+    border-radius: 0;
+    background: transparent;
+}
+
+.studio-simulation-stepper .mantine-Stepper-step,
+.studio-audit-stepper .mantine-Stepper-step {
+    border-radius: 0;
+}
+
+.studio-simulation-stepper .mantine-Stepper-step[aria-current="step"],
+.studio-audit-stepper .mantine-Stepper-step[aria-current="step"] {
+    background: transparent;
+    border-bottom: 2px solid var(--mantine-primary-color-filled);
+}
+
+/* Tabs are text labels with an underline, not pill-shaped cards. */
+.studio-page .mantine-Tabs-tab {
+    border-radius: 0;
+    background: transparent;
+}
+
+.studio-page .mantine-Tabs-tab[data-active] {
+    background: transparent;
+    box-shadow: inset 0 -2px 0 var(--mantine-primary-color-filled);
+}
+
+.studio-page .studio-output-choice {
+    padding: var(--mantine-spacing-sm) 0;
+    border: 0;
+    border-top: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: 0;
+    background: transparent;
+}
+
+@media (max-width: 61.99em) {
+    .studio-page .project-registry-entry {
+        padding: var(--mantine-spacing-sm) 0;
+        border: 0;
+        border-top: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+}
+
+@media (max-width: 48em) {
+    .studio-filter-field {
+        flex: 1 1 100%;
+        min-width: 100%;
     }
 }

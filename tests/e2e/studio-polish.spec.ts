@@ -1,7 +1,25 @@
-import {expect, test} from "@playwright/test";
+import {expect, test, type Page} from "@playwright/test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+
+async function openDeveloperTools(page: Page) {
+    const more = page.getByRole("button", {name: "More actions"});
+    if (await more.count() > 0) {
+        await more.click();
+        await page.getByRole("menuitem", {name: "Developer tools", exact: true}).click();
+        return;
+    }
+    await page.getByRole("button", {name: "Developer tools", exact: true}).click();
+}
+
+async function openMathTools(page: Page) {
+    if (await page.getByRole("button", {name: "Hide Math & model details"}).count() > 0) return;
+    const show = page.getByRole("button", {name: "Show Math & model details"});
+    const preview = page.getByRole("button", {name: "Preview exact math"});
+    await show.or(preview).first().waitFor({state: "visible", timeout: 60_000});
+    if (await show.isVisible().catch(() => false)) await show.click();
+}
 
 test("a fractional payline row restores the committed row instead of displaying an unsaved value", async ({page}) => {
     await page.goto("/#/home/design");
@@ -144,6 +162,7 @@ test("an exact table is reused across tabs and can suggest optimization candidat
     await page.getByRole("button", {name: "Use the starter"}).click();
     await page.getByLabel("Game id").fill("polish-cache-e2e");
     await page.getByLabel("Game name").fill("Polish Cache E2E");
+    await openMathTools(page);
     await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
     await page.getByRole("button", {name: "Save & open workspace"}).click();
@@ -309,7 +328,8 @@ test("a saved structural 20-line design can be scaled to about 96% from the full
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
     await page.getByRole("button", {name: "Game design", exact: true}).click();
     await page.getByRole("button", {name: "Edit full design", exact: true}).click();
-    await expect(page.getByRole("button", {name: "Save JSON copy", exact: true})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Save to source file", exact: true})).toBeVisible();
+    await openMathTools(page);
     await page.getByRole("button", {name: "Scale paytable to 96% RTP"}).click();
     const result = page.locator('[data-pokie-balance-paytable-result="true"]');
     await expect(result).toBeVisible({timeout: 120_000});
@@ -352,13 +372,16 @@ test("a free-games design can be scaled to a whole-round target and saved as a s
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
     await page.getByRole("button", {name: "Game design", exact: true}).click();
     await page.getByRole("button", {name: "Edit full design", exact: true}).click();
-    await expect(page.getByRole("combobox", {name: "Paytable scale RTP scope"})).toHaveValue(/Whole paid round/);
+    await expect(page.getByRole("button", {name: "Save to source file", exact: true})).toBeVisible({timeout: 60_000});
+    await openMathTools(page);
+    await expect(page.getByRole("combobox", {name: "Paytable scale RTP scope"})).toHaveValue(/Whole paid round/, {timeout: 60_000});
     await page.getByRole("button", {name: "Scale paytable to 96% RTP"}).click();
     const result = page.locator('[data-pokie-balance-paytable-result="true"]');
     await expect(result).toBeVisible({timeout: 240_000});
     await expect(result).toContainText(/Target Whole paid round .*96\.0000%/);
     await expect(result).toContainText("Hit frequency (paid spins)");
-    await expect(page.locator('[data-pokie-readiness-summary]')).toContainText(/exact preview/i);
+    await page.getByRole("button", {name: "Show readiness checklist details"}).click();
+    await expect(page.locator("[data-pokie-readiness-checklist]")).toContainText(/exact preview/i);
     await result.getByRole("button", {name: "Save as new project"}).click();
     const saveDialog = page.getByRole("dialog");
     await expect(saveDialog).toBeVisible();
@@ -525,7 +548,7 @@ test("adding an impossible or duplicate paytable row explains itself without cha
 test("a relative build output path previews the same destination the path hint reports", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
-    await page.getByRole("button", {name: /developer tools/i}).click();
+    await openDeveloperTools(page);
     await page.getByRole("tab", {name: "Build", exact: true}).click();
     const outDir = page.getByRole("textbox", {name: "Output directory (optional)"});
     await outDir.fill("qa-relative-path-check");
@@ -621,7 +644,7 @@ test("a generated reel keeps counts and weights tables independent when switchin
     fs.writeFileSync(projectPath, JSON.stringify(source, null, 2));
     try {
         await page.goto("/#/home/design");
-        await page.getByRole("button", {name: /developer tools/i}).click();
+        await openDeveloperTools(page);
         await page.getByLabel("Load from path").fill(projectPath);
         await page.getByRole("button", {name: "Load", exact: true}).first().click();
         const save = page.getByRole("button", {name: /^(Save & open workspace|Save to source file)$/});
@@ -672,7 +695,7 @@ test("an external source edit is surfaced before the guided Save can silently do
     fs.writeFileSync(projectPath, JSON.stringify(fixture, null, 2));
     try {
         await page.goto("/#/home/design");
-        await page.getByRole("button", {name: /developer tools/i}).click();
+        await openDeveloperTools(page);
         await page.getByLabel("Load from path").fill(projectPath);
         await page.getByRole("button", {name: "Load", exact: true}).first().click();
         const save = page.getByRole("button", {name: /^(Save & open workspace|Save to source file)$/});
@@ -726,6 +749,7 @@ test("Save and tune RTP opens Overview with Optimize math in view", async ({page
     await page.getByLabel("Game id").fill("tune-rtp-port-e2e");
     await page.getByLabel("Game name").fill("Tune RTP Port E2E");
     await page.getByLabel("Game name").press("Tab");
+    await openMathTools(page);
     await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(page.getByText("Exact RTP", {exact: true}).first()).toBeVisible({timeout: 60_000});
     const tune = page.getByRole("button", {name: "Save and tune RTP"});
@@ -861,7 +885,7 @@ test("a pending paid round keeps its own bet instead of showing a next-round sel
     fs.writeFileSync(projectPath, JSON.stringify(fixture, null, 2));
     try {
         await page.goto("/#/home/design");
-        await page.getByRole("button", {name: /developer tools/i}).click();
+        await openDeveloperTools(page);
         await page.getByLabel("Load from path").fill(projectPath);
         await page.getByRole("button", {name: "Load", exact: true}).first().click();
         const save = page.getByRole("button", {name: /^(Save & open workspace|Save to source file)$/});
@@ -935,7 +959,7 @@ test("Find winning free games returns a settled feature with a payout", async ({
 
     try {
         await page.goto("/#/home/design");
-        await page.getByRole("button", {name: /developer tools/i}).click();
+        await openDeveloperTools(page);
         await page.getByLabel("Load from path").fill(projectPath);
         await page.getByRole("button", {name: "Load", exact: true}).first().click();
         // Loading a path can ask to replace the current draft before the editor changes. That
@@ -993,7 +1017,7 @@ test("Finish whole round records every screen and inspects the paid trigger", as
 
     try {
         await page.goto("/#/home/design");
-        await page.getByRole("button", {name: /developer tools/i}).click();
+        await openDeveloperTools(page);
         await page.getByLabel("Load from path").fill(projectPath);
         await page.getByRole("button", {name: "Load", exact: true}).first().click();
         // Loading a path can ask to replace the current draft before the editor changes. That

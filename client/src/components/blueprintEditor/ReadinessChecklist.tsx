@@ -9,7 +9,7 @@ import {
 } from "../../domain/interpret/BlueprintSections";
 import type {BlueprintValidationView} from "../../domain/interpret/BlueprintEditor";
 import type {BlueprintMathPreviewStatus} from "./BlueprintMathPreviewPanel";
-import {PageSection} from "../common/PageSection";
+import {IssueList} from "../common/IssueList";
 import {hasFeatureTerminationWarning} from "../../domain/validationScope";
 
 type ChecklistTone = "done" | "pending" | "optional" | "later" | "checking" | "warning" | "error";
@@ -180,36 +180,35 @@ export function ReadinessChecklist({
                 : `Structure is valid.${exactPreview}`;
         }
     } else if (blocked) {
-        headline = `Blocked by ${remainingNames}.`;
-        detail = "Fix the issues below.";
+        const count = remaining.length;
+        headline = `${count} section${count === 1 ? "" : "s"} to fix.`;
+        detail = `Blocked by ${remainingNames}. Fix the issues below.`;
     } else if (checking) {
         headline = "Checking the design…";
         detail = `You can keep editing; Studio rechecks after each change${elapsedSeconds > 0 ? ` — ${elapsedSeconds}s elapsed` : ""}.`;
     } else {
-        headline = `Review before saving: ${remainingNames}.`;
-        detail = "Warnings do not block saving.";
+        headline = "Warnings need review.";
+        detail = `Review: ${remainingNames}. Warnings do not block saving.`;
     }
 
     return (
-        <PageSection legend="Readiness checklist">
-            <div data-pokie-readiness-checklist data-pokie-validation-state={validationView.status}>
-                <Group
-                    gap="sm"
-                    align="flex-start"
-                    wrap="nowrap"
-                    data-pokie-readiness-summary="true"
-                    data-pokie-readiness-state={state}
-                    {...(checking ? {"data-pokie-readiness-checking": "true"} : {})}
-                >
+        <div className="studio-readiness" data-pokie-readiness-checklist data-pokie-validation-state={validationView.status}>
+            <Group
+                justify="space-between"
+                align="center"
+                gap="sm"
+                wrap="nowrap"
+                data-pokie-readiness-summary="true"
+                data-pokie-readiness-state={state}
+                {...(checking ? {"data-pokie-readiness-checking": "true"} : {})}
+            >
+                <Group gap="xs" align="center" wrap="nowrap" style={{minWidth: 0, flex: 1}}>
                     {state === "checking"
-                        ? <Loader size="xs" mt={6} aria-hidden="true" />
+                        ? <Loader size="xs" aria-hidden="true" />
                         : <Badge color={stateBadge.color} variant="light" style={{flexShrink: 0}}>{stateBadge.label}</Badge>}
-                    <div>
-                        <Text size="sm" fw={600}>{headline}</Text>
-                        <Text size="xs" c="dimmed">{detail}</Text>
-                    </div>
+                    <Text size="sm" fw={600} truncate title={headline}>{headline}</Text>
                 </Group>
-                <Group gap="md" mt="xs" align="center" wrap="wrap">
+                <Group gap="md" align="center" wrap="nowrap" style={{flexShrink: 0}}>
                     <Anchor
                         component="button"
                         type="button"
@@ -218,7 +217,7 @@ export function ReadinessChecklist({
                         aria-label={`${opened ? "Hide" : "Show"} readiness checklist details`}
                         onClick={() => setOpened((value) => !value)}
                     >
-                        {opened ? "Hide details" : "Show details"}
+                        Details
                     </Anchor>
                     {state === "failed" && onRetryValidation !== undefined && (
                         <Button variant="default" size="xs" onClick={onRetryValidation}>
@@ -226,29 +225,37 @@ export function ReadinessChecklist({
                         </Button>
                     )}
                 </Group>
-                <div id={contentId} hidden={!opened}>
-                    <Table.ScrollContainer minWidth={560}>
-                        <Table aria-label="Readiness checklist items">
-                            <Table.Thead>
-                                <Table.Tr>
-                                    <Table.Th>Item</Table.Th>
-                                    <Table.Th>State</Table.Th>
-                                    <Table.Th>What remains</Table.Th>
+            </Group>
+            <div id={contentId} hidden={!opened} className="studio-readiness-details">
+                <Text size="xs" c="dimmed" mb="sm">{detail}</Text>
+                {validationView.status === "invalid" && <IssueList title="Design errors" issues={validationView.errors} />}
+                {(validationView.status === "invalid" || validationView.status === "ok" || validationView.status === "inconclusive") && validationView.warnings.length > 0 && (
+                    <IssueList title="Design warnings" issues={validationView.warnings} />
+                )}
+                {validationView.status === "error" && (
+                    <Text size="sm" c="red" mb="sm">Validation failed: {validationView.message}</Text>
+                )}
+                <Table.ScrollContainer minWidth={560}>
+                    <Table aria-label="Readiness checklist items">
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>Item</Table.Th>
+                                <Table.Th>State</Table.Th>
+                                <Table.Th>What remains</Table.Th>
+                            </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                            {items.map((item) => (
+                                <Table.Tr key={item.id} data-checklist-item={item.id}>
+                                    <Table.Td><Text size="sm">{item.label}</Text></Table.Td>
+                                    <Table.Td><Badge color={TONE_COLOR[item.tone]} variant="light">{TONE_LABEL[item.tone]}</Badge></Table.Td>
+                                    <Table.Td><Text size="sm">{item.detail}</Text></Table.Td>
                                 </Table.Tr>
-                            </Table.Thead>
-                            <Table.Tbody>
-                                {items.map((item) => (
-                                    <Table.Tr key={item.id} data-checklist-item={item.id}>
-                                        <Table.Td><Text size="sm">{item.label}</Text></Table.Td>
-                                        <Table.Td><Badge color={TONE_COLOR[item.tone]} variant="light">{TONE_LABEL[item.tone]}</Badge></Table.Td>
-                                        <Table.Td><Text size="sm">{item.detail}</Text></Table.Td>
-                                    </Table.Tr>
-                                ))}
-                            </Table.Tbody>
-                        </Table>
-                    </Table.ScrollContainer>
-                </div>
+                            ))}
+                        </Table.Tbody>
+                    </Table>
+                </Table.ScrollContainer>
             </div>
-        </PageSection>
+        </div>
     );
 }

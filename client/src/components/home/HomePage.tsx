@@ -344,7 +344,7 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
 
                 {homeJobsPanel}
 
-                <HomeProjectJobs />
+                {activeTab === "projects" && <HomeProjectJobs />}
 
                 <footer className="studio-home-footer">
                     <Text size="xs" c="dimmed">

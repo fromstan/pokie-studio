@@ -1,4 +1,4 @@
-import {Button, Paper, SimpleGrid, Stack, Text} from "@mantine/core";
+import {Anchor, Button, Paper, SimpleGrid, Stack, Text} from "@mantine/core";
 import {PageSection} from "../common/PageSection";
 
 /**
@@ -18,6 +18,7 @@ export function StartingPointPanel({
     onOpenProject,
     onStartBlank,
     onGenerateTemplate,
+    onDeveloperTools,
 }: {
     legend?: string;
     onStartLine: () => void;
@@ -30,6 +31,7 @@ export function StartingPointPanel({
     onOpenProject: () => void;
     onStartBlank: () => void;
     onGenerateTemplate: () => void;
+    onDeveloperTools: () => void;
 }) {
     const standardShapes = [
         {title: "20 lines", meta: "5×3 · structural demo", label: "5×3 · 20 lines", onSelect: onStartLines20},
@@ -117,6 +119,11 @@ export function StartingPointPanel({
                     </Paper>
                 ))}
             </SimpleGrid>
+            <Text size="xs" c="dimmed" mt="sm">
+                <Anchor component="button" type="button" onClick={onDeveloperTools} style={{display: "inline-flex", alignItems: "center", minHeight: 44}}>
+                    Developer tools
+                </Anchor>
+            </Text>
         </PageSection>
     );
 }

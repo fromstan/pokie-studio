@@ -1,9 +1,31 @@
-import {expect, test} from "@playwright/test";
+import {expect, test, type Page} from "@playwright/test";
 import {execFileSync} from "node:child_process";
 import {createRequire} from "node:module";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+
+async function openDeveloperTools(page: Page) {
+    const more = page.getByRole("button", {name: "More actions"});
+    if (await more.count() > 0) {
+        await more.click();
+        await page.getByRole("menuitem", {name: "Developer tools", exact: true}).click();
+        return;
+    }
+    await page.getByRole("button", {name: "Developer tools", exact: true}).click();
+}
+
+async function chooseDifferentStart(page: Page) {
+    await page.getByRole("button", {name: "Back to starts"}).click();
+}
+
+async function openMathTools(page: Page) {
+    if (await page.getByRole("button", {name: "Hide Math & model details"}).count() > 0) return;
+    const show = page.getByRole("button", {name: "Show Math & model details"});
+    const preview = page.getByRole("button", {name: "Preview exact math"});
+    await show.or(preview).first().waitFor({state: "visible", timeout: 60_000});
+    if (await show.isVisible().catch(() => false)) await show.click();
+}
 
 
 const require = createRequire(import.meta.url);
@@ -142,29 +164,35 @@ test("the starting point offers blank and generated starts directly", async ({pa
     await expect(page.getByRole("tab", {name: /Game basics/})).toBeVisible();
 });
 
-test("Save & open workspace stays visible while the starter form scrolls", async ({page}) => {
+test("Save & open workspace lives at the bottom of the design page", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
     const bar = page.locator("[data-pokie-primary-action-bar]");
+    const tabs = page.locator(".studio-design-section-tabs");
     await expect(bar).toBeVisible();
+    const barBox = await bar.boundingBox();
+    const tabsBox = await tabs.boundingBox();
+    expect(barBox).not.toBeNull();
+    expect(tabsBox).not.toBeNull();
+    expect(barBox!.y).toBeGreaterThan(tabsBox!.y);
     const create = page.getByRole("button", {name: /^(Save & open workspace|Checking design…)$/});
-    await expect(create).toBeVisible();
-    await page.evaluate(() => window.scrollTo(0, 1600));
-    await page.waitForTimeout(100);
-    const box = await bar.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.y).toBeLessThan(240);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(create).toBeInViewport();
 });
 
-test("Use the starter returns the primary Create action into view", async ({page}) => {
+test("Use the starter opens a design whose save action is reachable", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
-    await expect(page.getByRole("button", {name: /^(Save & open workspace|Checking design…)$/})).toBeInViewport();
+    const create = page.getByRole("button", {name: /^(Save & open workspace|Checking design…)$/});
+    await expect(create).toHaveCount(1);
+    await create.scrollIntoViewIfNeeded();
+    await expect(create).toBeInViewport();
 });
 
 test("the mathematical definition comparison is collapsed until asked for", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
+    await openMathTools(page);
     await expect(page.getByText("Compare mathematical definitions", {exact: true}).first()).toBeVisible();
     await expect(page.getByRole("heading", {name: "Mathematical definition comparison"})).toBeHidden();
 });
@@ -320,7 +348,7 @@ test("loading a malformed game-design file explains the JSON syntax problem", as
     fs.writeFileSync(file, "{bad json");
     try {
         await page.goto("/#/home/design");
-        await page.getByText(/developer tools/i).click();
+        await openDeveloperTools(page);
         await page.getByLabel("Load from path").fill(file);
         await page.getByRole("button", {name: "Load", exact: true}).click();
         await expect(page.getByText("The game design file isn't valid JSON. Fix the JSON syntax, then try again.")).toBeVisible();
@@ -350,8 +378,8 @@ test("importing an invalid game design warns before registration and offers the 
         await expect(warning).toContainText('"reels" must be a positive integer.');
         await expect(page.getByRole("button", {name: "Add to projects"})).toBeEnabled();
         await page.getByRole("button", {name: "Fix in design editor"}).click();
-        await expect(page.getByText("Edit Game Design")).toBeVisible({timeout: 30_000});
-        await expect(page.getByText(/Fix the highlighted design errors before saving/)).toBeVisible({timeout: 30_000});
+        await expect(page.getByRole("heading", {name: "Invalid Import"})).toBeVisible({timeout: 30_000});
+        await expect(page.locator("[data-pokie-readiness-checklist]")).toContainText(/Blocked by /, {timeout: 30_000});
     } finally {
         fs.rmSync(dir, {recursive: true, force: true});
     }
@@ -360,6 +388,7 @@ test("importing an invalid game design warns before registration and offers the 
 test("Design Game previews exact math from the draft without saving a project", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
+    await openMathTools(page);
     await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(page.getByText("Exact RTP", {exact: true})).toBeVisible({timeout: 60_000});
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible();
@@ -407,6 +436,7 @@ test("a transient exact-math preview failure retries once", async ({page}) => {
     });
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
+    await openMathTools(page);
     await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
     expect(failedOnce).toBe(true);
@@ -419,6 +449,7 @@ test("an exact metric that overflows the number range is shown as unavailable in
     const payout = page.getByRole("textbox", {name: "A, 3 symbols payout"});
     await payout.fill("1e308");
     await payout.press("Tab");
+    await openMathTools(page);
     await page.getByRole("button", {name: "Preview exact math"}).click();
 
     await expect(page.getByText("Exact RTP", {exact: true})).toBeVisible({timeout: 60_000});
@@ -432,9 +463,9 @@ test("Save & open workspace carries a draft exact-math preview into the saved pr
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
     await page.getByLabel("Game id").fill("auto-exact-e2e");
+    await openMathTools(page);
     await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(page.getByText("Exact RTP", {exact: true}).first()).toBeVisible({timeout: 60_000});
-    await expect(page.getByText(/the project will compute its own exact outcome table/i)).toBeVisible();
     await page.getByRole("button", {name: "Save & open workspace"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
     // The generation progress and the missing-table empty state must never be shown at the same time.
@@ -456,6 +487,7 @@ test("Game design previews exact math from the saved design, not an empty draft"
 
     await page.getByRole("button", {name: "Game design", exact: true}).click();
     await expect(page.getByText("Exact math preview for the saved design", {exact: true})).toBeVisible();
+    await openMathTools(page);
     await page.getByRole("button", {name: "Preview exact math", exact: true}).click();
 
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
@@ -1407,15 +1439,15 @@ test("a transient build-preview failure retries instead of permanently disabling
 test("Design readiness checklist tracks every section and the remaining math steps", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
-    await expect(page.getByText("Readiness checklist", {exact: true})).toBeVisible();
+    await expect(page.locator("[data-pokie-readiness-checklist]")).toBeVisible();
     await expect(page.locator("[data-pokie-readiness-checklist]")).toHaveAttribute(
         "data-pokie-validation-state",
         "ok",
         {timeout: 45_000},
     );
     await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible();
-    await expect(page.getByText(/Exact math optional\./)).toBeVisible();
     await page.getByRole("button", {name: "Show readiness checklist details"}).click();
+    await expect(page.getByText(/Exact math optional\./)).toBeVisible();
 
     for (const section of ["basics", "layout", "symbols", "reels", "paytable", "bets", "mechanics"]) {
         await expect(page.locator(`[data-checklist-item="${section}"]`)).toContainText("Ready");
@@ -1428,6 +1460,7 @@ test("Design readiness checklist tracks every section and the remaining math ste
     await expect(simulation).toContainText("After creating the game design");
     await expect(par).toContainText("After creating the game design");
 
+    await openMathTools(page);
     await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(exactMath).toContainText("Ready", {timeout: 60_000});
     await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible();
@@ -1443,7 +1476,7 @@ test("free games asks for a scatter symbol before adding the mechanic", async ({
 
 test("free games explains invalid or duplicate awards before changing the table", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByText(/developer tools/i).click();
+    await openDeveloperTools(page);
     await page.getByLabel("Load from path").fill(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"));
     await page.getByRole("button", {name: "Load", exact: true}).click();
     await expect(page.getByText(/Saved design is ready to update/)).toBeVisible({timeout: 60_000});
@@ -1626,13 +1659,13 @@ test("a duplicate symbol rename is rejected visibly and keeps the persisted id",
 
 test("the developer file controls explain that they are not the managed project location", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: /developer tools/i}).click();
+    await openDeveloperTools(page);
     await expect(page.getByText(/Raw \.json copy tools/)).toBeVisible();
 });
 
 test("developer tools open in a drawer with separate tabs", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: /developer tools/i}).click();
+    await openDeveloperTools(page);
     const drawer = page.getByRole("dialog");
     await expect(drawer.getByText("Developer tools", {exact: true})).toBeVisible();
     for (const tab of ["Files", "JSON", "PAR", "Build"]) {
@@ -1644,26 +1677,25 @@ test("developer tools open in a drawer with separate tabs", async ({page}) => {
     await expect(drawer).toHaveCount(0);
 });
 
-test("Choose a different start reopens the start cards over the current design", async ({page}) => {
+test("Choose a different start returns to the real start screen and survives reload", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
-    await page.getByRole("button", {name: "Choose a different start"}).click();
-    const drawer = page.getByRole("dialog", {name: "Choose a different start"});
-    await expect(drawer.getByRole("button", {name: "Start blank", exact: true})).toBeVisible();
-    await expect(drawer.getByRole("button", {name: "Generate template", exact: true})).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(drawer).toBeHidden();
-    await expect(page.getByRole("tab", {name: /Game basics/})).toBeVisible();
+    await chooseDifferentStart(page);
+    await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Start blank", exact: true})).toBeVisible();
+    await expect(page.getByRole("tab", {name: /Game basics/})).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
+    await expect(page.getByRole("tab", {name: /Game basics/})).toHaveCount(0);
 });
 
 test("a generated structural template is previewed before it replaces the draft", async ({page}) => {
     await page.goto("/#/home/design");
     await expect(page.getByText(/Keep the terminal window that started it open/)).toBeVisible();
     await page.getByRole("button", {name: "Use the starter"}).click();
-    await page.getByRole("button", {name: "Choose a different start"}).click();
-    const drawer = page.getByRole("dialog", {name: "Choose a different start"});
-    await drawer.getByRole("button", {name: "Generate template", exact: true}).click();
-    await expect(drawer).toBeHidden();
+    await chooseDifferentStart(page);
+    await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
+    await page.getByRole("button", {name: "Generate template", exact: true}).click();
     const dialog = page.getByRole("dialog", {name: "Start a new game"});
     await dialog.getByRole("button", {name: "Generate", exact: true}).click();
     await expect(dialog.getByText(/Generated “/)).toBeVisible({timeout: 60_000});
@@ -2021,6 +2053,7 @@ test.describe.serial("managed project labels", () => {
         await page.goto("/");
         await page.getByRole("button", {name: "Game design", exact: true}).click();
         await page.getByRole("button", {name: "Edit", exact: true}).nth(4).click();
+    await openMathTools(page);
         await page.getByRole("button", {name: "Preview exact math"}).click();
         await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
 
@@ -2030,6 +2063,7 @@ test.describe.serial("managed project labels", () => {
         await payout.fill("10");
         await expect(page.getByText("Exact RTP", {exact: true})).toHaveCount(0);
 
+    await openMathTools(page);
         await page.getByRole("button", {name: "Preview exact math"}).click();
         await expect(page.getByText("100.6080%", {exact: true}).first()).toBeVisible({timeout: 60_000});
         await page.getByRole("button", {name: "Cancel", exact: true}).click();
@@ -3011,7 +3045,7 @@ test("free games exact math includes a total RTP reference", async ({page}) => {
     fs.copyFileSync(source, projectPath);
 
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: /developer tools/i}).click();
+    await openDeveloperTools(page);
     await page.getByLabel("Load from path").fill(projectPath);
     await page.getByRole("button", {name: "Load", exact: true}).first().click();
     const save = page.getByRole("button", {name: /^(Save & open workspace|Save to source file)$/});
@@ -3166,7 +3200,7 @@ test("Replay groups free spins under the paid round's full spin count", async ({
     fs.writeFileSync(projectPath, JSON.stringify(fixture, null, 4));
 
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: /developer tools/i}).click();
+    await openDeveloperTools(page);
     await page.getByLabel("Load from path").fill(projectPath);
     await page.getByRole("button", {name: "Load", exact: true}).first().click();
     const save = page.getByRole("button", {name: /^(Save & open workspace|Save to source file)$/});
@@ -3266,7 +3300,7 @@ test("Play offers a one-click finish and labels a feature screen's own win", asy
     fs.copyFileSync(source, projectPath);
 
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: /developer tools/i}).click();
+    await openDeveloperTools(page);
     await page.getByLabel("Load from path").fill(projectPath);
     await page.getByRole("button", {name: "Load", exact: true}).first().click();
     const save = page.getByRole("button", {name: /^(Save & open workspace|Save to source file)$/});
@@ -3316,7 +3350,7 @@ test("browser Back during a Play feature is guarded", async ({page}) => {
     fs.copyFileSync(source, projectPath);
 
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: /developer tools/i}).click();
+    await openDeveloperTools(page);
     await page.getByLabel("Load from path").fill(projectPath);
     await page.getByRole("button", {name: "Load", exact: true}).first().click();
     const save = page.getByRole("button", {name: /^(Save & open workspace|Save to source file)$/});
@@ -3397,14 +3431,14 @@ test("PAR import never presents an invalid definition comparison as a clean matc
     });
 
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: /developer tools/i}).click();
+    await openDeveloperTools(page);
     await page.getByLabel("Load from path").fill(source);
     await page.getByRole("button", {name: "Load", exact: true}).first().click();
     // Loading a design wholesale remounts the editor (including the PAR import panel), so wait for the
     // loaded design's own Save control before typing a path this remount would otherwise clear.
     const save = page.getByRole("button", {name: /^(Save & open workspace|Save to source file)$/});
     await expect(save).toBeEnabled({timeout: 60_000});
-    await page.getByRole("button", {name: /developer tools/i}).click();
+    await openDeveloperTools(page);
     await page.getByRole("tab", {name: "PAR", exact: true}).click();
     const parPathInput = page.getByRole("textbox", {name: "PAR sheet path"});
     await expect(parPathInput).toBeVisible({timeout: 60_000});
@@ -3509,10 +3543,10 @@ test("a saved game design can be duplicated from Projects with a fresh identity"
     await expect(sourceFile).toBeVisible({timeout: 90_000});
     await sourceFile.locator("summary").click();
     await expect(sourceFile).toContainText(/This design is open from/);
-    await expect(page.getByText(/You are editing the saved game design/).first()).toBeVisible();
+    await expect(page.getByText("Saved design", {exact: true}).first()).toBeVisible();
     await expect(page.getByText(/This is a new design draft, not the last saved project/)).toHaveCount(0);
     await expect(page.getByText("Saved design is ready to update", {exact: true})).toBeVisible({timeout: 60_000});
-    await page.getByRole("button", {name: /developer tools/i}).click();
+    await openDeveloperTools(page);
     await page.getByRole("tab", {name: "PAR", exact: true}).click();
     await expect(page.getByText("PAR Sheet Import", {exact: true})).toBeVisible({timeout: 30_000});
 });
