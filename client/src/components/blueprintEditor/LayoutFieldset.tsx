@@ -66,12 +66,13 @@ export function LayoutFieldset({
     return (
         <PageSection legend="Layout">
             <Text size="sm" c="dimmed" mb="sm">
-                Required: choose the number of reels and visible rows. Reducing reels can remove custom reel or payline data; Studio asks before it does.
+                Reels and rows define the board. Reducing reels can remove custom paylines or reel data; Studio asks first.
             </Text>
             <SimpleGrid cols={{base: 1, sm: 2}} spacing="sm">
                 <div>
                     <NumberInput
                         label="Reels"
+                        withAsterisk
                         min={1}
                         step={1}
                         value={reelInput}
@@ -112,6 +113,7 @@ export function LayoutFieldset({
                 <div>
                     <NumberInput
                         label="Rows"
+                        withAsterisk
                         min={1}
                         step={1}
                         value={rowInput}

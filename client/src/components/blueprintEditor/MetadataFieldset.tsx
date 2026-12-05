@@ -98,15 +98,13 @@ export function MetadataFieldset({
 
     return (
         <PageSection legend={legend} variant={embedded ? "plain" : "card"} showLegend={!embedded}>
-            <Text size="sm" c="dimmed" mb="sm">
-                Required: Game id, Game name, and Version. Description and Author are optional.
-            </Text>
             <SimpleGrid cols={{base: 1, sm: 2}} spacing="sm">
                 <div>
                     <TextInput
                         ref={gameIdRef}
                         label="Game id"
-                        description="Stable project key used for the saved folder and to tell games apart. Lowercase letters, numbers and hyphens; no spaces. It follows Game name until you edit it."
+                        withAsterisk
+                        description="Stable key for files and project identity. Lowercase letters, numbers and hyphens. Auto-filled from Game name."
                         value={readInfo("id")}
                         onInput={(event) => setInfoField("id", event.currentTarget.value)}
                         onChange={(event) => setInfoField("id", event.currentTarget.value)}
@@ -131,7 +129,8 @@ export function MetadataFieldset({
                 <div>
                     <TextInput
                         label="Game name"
-                        description="Readable title shown in Studio and in Projects. Spaces are fine; it does not have to match the Game id."
+                        withAsterisk
+                        description="Display title in Studio and Projects. Spaces are fine."
                         value={readInfo("name")}
                         // Native input must update the event-time draft before Save/Open completes,
                         // even while focus remains here. onChange also covers change-only controls.
@@ -144,6 +143,7 @@ export function MetadataFieldset({
                 <div>
                     <TextInput
                         label="Version"
+                        withAsterisk
                         value={readInfo("version")}
                         onInput={(event) => setInfoField("version", event.currentTarget.value)}
                         onChange={(event) => setInfoField("version", event.currentTarget.value)}
@@ -168,7 +168,7 @@ export function MetadataFieldset({
                 <BufferedNumberInput
                     aria-label="Max win cap"
                     label="Max win cap (× bet, optional)"
-                    description="Caps the total payout of one paid round, including free games. Leave blank for no authored cap."
+                    description="Caps one paid round incl. free games. Leave blank for no cap."
                     value={maxWin ?? ""}
                     fieldIssueKey="max-win"
                     rejectBehavior="keep"
