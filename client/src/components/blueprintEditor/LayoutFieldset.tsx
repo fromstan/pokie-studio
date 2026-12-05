@@ -73,6 +73,8 @@ export function LayoutFieldset({
                     <NumberInput
                         label="Reels"
                         withAsterisk
+                        required
+                        aria-label="Reels"
                         min={1}
                         step={1}
                         value={reelInput}
@@ -114,6 +116,8 @@ export function LayoutFieldset({
                     <NumberInput
                         label="Rows"
                         withAsterisk
+                        required
+                        aria-label="Rows"
                         min={1}
                         step={1}
                         value={rowInput}

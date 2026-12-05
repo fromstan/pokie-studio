@@ -1,10 +1,12 @@
-import {Button, Group, SimpleGrid, Text, TextInput} from "@mantine/core";
+import {ActionIcon, Button, Group, SimpleGrid, Text, TextInput} from "@mantine/core";
+import {IconDice5} from "@tabler/icons-react";
 import {BufferedNumberInput} from "../common/BufferedNumberInput";
-import {useEffect, useRef} from "react";
+import {useEffect, useRef, useState} from "react";
 import type {ValidationIssue} from "../../api/types";
 import {fieldErrorMessage, fieldWarningMessage} from "../../domain/interpret/BlueprintSections";
 import {getPositiveDesignNumberError} from "../../domain/numericInput";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
+import {createRandomGameName, deriveGameIdFromName} from "../../domain/gameIdentity";
 import {FieldWarningText} from "../common/FieldWarningText";
 import {PageSection} from "../common/PageSection";
 
@@ -21,15 +23,6 @@ function readMaxWin(blueprint: Record<string, unknown>): number | undefined {
 
 type InfoField = "id" | "name" | "version" | "description" | "author";
 
-function deriveIdFromName(name: string): string {
-    const derived = name
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "");
-    return derived;
-}
-
 // `legend` defaults to "Metadata" (the raw/non-guided editor's own, unchanged label) -- the guided
 // Design Game editor's "Game basics" section overrides it, so this component's own default behavior
 // stays exactly what it was before reels/rows moved out to LayoutFieldset. `issues` defaults to `[]` for
@@ -41,6 +34,7 @@ export function MetadataFieldset({
     issues = [],
     gameIdConflict,
     onGameIdChanged,
+    suggestedGameName,
     embedded = false,
 }: {
     blueprint: Record<string, unknown>;
@@ -49,11 +43,17 @@ export function MetadataFieldset({
     issues?: ValidationIssue[];
     gameIdConflict?: {suggestedGameId?: string; onUseSuggested?: () => void};
     onGameIdChanged?: () => void;
+    /** A freshly generated name shown grey until the author touches the field. */
+    suggestedGameName?: string;
     /** The enclosing section already owns the heading and card frame. */
     embedded?: boolean;
 }) {
     const info = toRecordCopy(blueprint.info);
     const gameIdRef = useRef<HTMLInputElement>(null);
+    const [suggestionDismissed, setSuggestionDismissed] = useState(false);
+    useEffect(() => {
+        setSuggestionDismissed(false);
+    }, [suggestedGameName]);
     const suggestedGameId = gameIdConflict?.suggestedGameId;
     const hasGameIdConflict = gameIdConflict !== undefined;
     useEffect(() => {
@@ -84,16 +84,37 @@ export function MetadataFieldset({
         if (readInfo("name") === value) return;
         const previousName = readInfo("name");
         const previousId = readInfo("id");
-        const willDeriveId = previousId.length === 0 || previousId === deriveIdFromName(previousName);
+        const willDeriveId = previousId.length === 0 || previousId === deriveGameIdFromName(previousName);
         mutate((b) => {
             const nextInfo = toRecordCopy(b.info);
             nextInfo.name = value;
             if (willDeriveId) {
-                nextInfo.id = deriveIdFromName(value);
+                nextInfo.id = deriveGameIdFromName(value);
             }
             b.info = nextInfo;
         });
         if (willDeriveId) onGameIdChanged?.();
+    };
+
+    const showNameSuggestion = suggestedGameName !== undefined
+        && !suggestionDismissed
+        && readInfo("name") === suggestedGameName;
+
+    const generateName = (): void => {
+        const name = createRandomGameName();
+        const previousName = readInfo("name");
+        const previousId = readInfo("id");
+        const willDeriveId = previousId.length === 0 || previousId === deriveGameIdFromName(previousName);
+        mutate((b) => {
+            const nextInfo = toRecordCopy(b.info);
+            nextInfo.name = name;
+            if (willDeriveId) {
+                nextInfo.id = deriveGameIdFromName(name);
+            }
+            b.info = nextInfo;
+        });
+        if (willDeriveId) onGameIdChanged?.();
+        setSuggestionDismissed(true);
     };
 
     return (
@@ -103,12 +124,39 @@ export function MetadataFieldset({
                     <TextInput
                         label="Game name"
                         withAsterisk
-                        description="Display title in Studio and Projects. Spaces are fine."
+                        required
+                        aria-label="Game name"
+                        description={showNameSuggestion
+                            ? "Suggested name — type your own or roll the dice for another."
+                            : "Display title in Studio and Projects. Spaces are fine."}
+                        title={showNameSuggestion ? "Suggested name — type your own or roll the dice for another." : undefined}
+                        styles={showNameSuggestion ? {input: {color: "var(--mantine-color-dimmed)"}} : undefined}
+                        rightSection={(
+                            <ActionIcon
+                                type="button"
+                                variant="subtle"
+                                color="gray"
+                                size="md"
+                                aria-label="Generate a random title"
+                                title="Generate a random title"
+                                onClick={generateName}
+                            >
+                                <IconDice5 size={16} stroke={1.7} aria-hidden="true" />
+                            </ActionIcon>
+                        )}
+                        rightSectionPointerEvents="all"
                         value={readInfo("name")}
+                        onFocus={() => setSuggestionDismissed(true)}
                         // Native input must update the event-time draft before Save/Open completes,
                         // even while focus remains here. onChange also covers change-only controls.
-                        onInput={(event) => setName(event.currentTarget.value)}
-                        onChange={(event) => setName(event.currentTarget.value)}
+                        onInput={(event) => {
+                            setSuggestionDismissed(true);
+                            setName(event.currentTarget.value);
+                        }}
+                        onChange={(event) => {
+                            setSuggestionDismissed(true);
+                            setName(event.currentTarget.value);
+                        }}
                         error={fieldErrorMessage(issues, "info.name")}
                     />
                     <FieldWarningText message={fieldWarningMessage(issues, "info.name")} />
@@ -118,6 +166,8 @@ export function MetadataFieldset({
                         ref={gameIdRef}
                         label="Game id"
                         withAsterisk
+                        required
+                        aria-label="Game id"
                         description="Stable key for files and project identity. Lowercase letters, numbers and hyphens. Auto-filled from Game name."
                         value={readInfo("id")}
                         onInput={(event) => setInfoField("id", event.currentTarget.value)}
@@ -144,6 +194,8 @@ export function MetadataFieldset({
                     <TextInput
                         label="Version"
                         withAsterisk
+                        required
+                        aria-label="Version"
                         value={readInfo("version")}
                         onInput={(event) => setInfoField("version", event.currentTarget.value)}
                         onChange={(event) => setInfoField("version", event.currentTarget.value)}

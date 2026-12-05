@@ -1,8 +1,11 @@
+import {deriveGameIdFromName} from "./gameIdentity";
+
 // Owns the Blueprint Editor's Form<->JSON sync. `blueprint` is the one source of truth (a plain object,
 // possibly holding top-level fields GameBlueprintValidator doesn't know about — see
 // serializeGameBlueprint's own doc comment for why those are never dropped); `jsonText` is always a
 // pretty-printed mirror of it, except while the user has a pending, not-yet-applied edit in the JSON
 // textarea (`jsonError` set, `blueprint` untouched) — see applyJsonText below.
+
 export type BlueprintEditorState = {
     blueprint: Record<string, unknown>;
     jsonText: string;
@@ -78,6 +81,15 @@ export function createRecommendedBlueprint(): Record<string, unknown> {
 // captured before it (see BlueprintEditorState's own doc comment).
 export function createEmptyBlueprintEditorState(fromRevision = 0): BlueprintEditorState {
     return loadBlueprintEditorState(cloneRecord(STARTER_BLUEPRINT), fromRevision);
+}
+
+/** The explicit Blank choice, but with a friendlier identity already filled in. */
+export function createBlankBlueprint(name: string): Record<string, unknown> {
+    const blueprint = cloneRecord(STARTER_BLUEPRINT);
+    const info = blueprint.info as Record<string, unknown>;
+    info.name = name;
+    info.id = deriveGameIdFromName(name);
+    return blueprint;
 }
 
 // Used both by "Load from path" (server-parsed JSON) and by New Blueprint — the two ways the editor's

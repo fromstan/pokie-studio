@@ -48,10 +48,12 @@ export function useBlueprintEditor(initialBlueprint?: Record<string, unknown>) {
         setState(next);
     }, []);
 
-    const newBlueprint = useCallback(() => {
+    const newBlueprint = useCallback((blueprint?: Record<string, unknown>) => {
         draftsRef.current.clear();
         modeDraftsRef.current = {};
-        const next = createEmptyBlueprintEditorState(stateRef.current.revision);
+        const next = blueprint === undefined
+            ? createEmptyBlueprintEditorState(stateRef.current.revision)
+            : loadBlueprintEditorState(blueprint, stateRef.current.revision);
         stateRef.current = next;
         setState(next);
         setFormGeneration((g) => g + 1);

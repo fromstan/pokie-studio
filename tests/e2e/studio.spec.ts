@@ -165,6 +165,30 @@ test("Game name comes first and auto-fills Game id until the id is edited", asyn
     await expect(gameId).toHaveValue("custom-key");
 });
 
+test("a blank design starts with a grey random title and can roll another", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Start blank"}).click();
+    const gameName = page.getByLabel("Game name");
+    const gameId = page.getByLabel("Game id");
+    await expect(gameName).not.toHaveValue("");
+    const initialName = await gameName.inputValue();
+    expect(await gameId.inputValue()).toBe(initialName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
+    const suggestionColor = await gameName.evaluate((element) => getComputedStyle(element).color);
+    await gameName.focus();
+    const normalColor = await gameName.evaluate((element) => getComputedStyle(element).color);
+    expect(suggestionColor).not.toBe(normalColor);
+
+    await page.getByRole("button", {name: "Generate a random title"}).click();
+    await expect(gameName).not.toHaveValue(initialName);
+    await expect(gameId).not.toHaveValue("");
+
+    await gameId.fill("custom-key");
+    const beforeAnotherRoll = await gameName.inputValue();
+    await page.getByRole("button", {name: "Generate a random title"}).click();
+    await expect(gameName).not.toHaveValue(beforeAnotherRoll);
+    await expect(gameId).toHaveValue("custom-key");
+});
+
 test("the starting point offers blank and generated starts directly", async ({page}) => {
     await page.goto("/#/home/design");
     await expect(page.getByRole("button", {name: "Start blank"})).toBeVisible();
