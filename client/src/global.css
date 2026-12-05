@@ -184,7 +184,7 @@ body,
 }
 
 /* One heading hierarchy across every workspace: a top-level section is a
-   Georgia section title; a card or grouping inside it is a smaller sans
+   sans-serif section title; a card or grouping inside it is a smaller sans
    heading. PageSection carries its nesting depth so this does not depend on
    each page remembering the right Title size. */
 .studio-page .studio-section[data-depth="0"] .mantine-Fieldset-legend {
@@ -1603,7 +1603,7 @@ body,
 
 /* Several report subsections are semantic h3 elements rendered through Text for
    compactness. They are card headings, so use the sans card voice rather than a
-   second Georgia display size below the section title. */
+   second display size below the section title. */
 .studio-page h3.mantine-Text-root {
     margin: 0 0 var(--mantine-spacing-xs);
     font-family: var(--mantine-font-family);

@@ -642,9 +642,9 @@ test("exact math, paytable headings and replay rows keep their desktop hierarchy
     expect(exact.badgeWhiteSpace).toBe("normal");
     expect(exact.badgeClipped).toBe(false);
     expect(exact.profileFont).toBe("20px");
-    expect(exact.profileFamily).toContain("Georgia");
+    expect(exact.profileFamily).toContain("system-ui");
     expect(exact.exactFont).toBe("20px");
-    expect(exact.exactFamily).toContain("Georgia");
+    expect(exact.exactFamily).toContain("system-ui");
     expect(exact.innerFont).toBe("15px");
     expect(exact.innerFamily).toContain("system-ui");
     expect(contrastRatio(exact.closeColor, exact.canvas)).toBeGreaterThanOrEqual(4.5);
