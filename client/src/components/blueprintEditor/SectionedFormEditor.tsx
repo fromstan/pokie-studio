@@ -68,7 +68,6 @@ export function SectionedFormEditor({
     initialSection,
     onSectionChange,
     onFreeGamesAdded,
-    suggestedGameName,
     historyActions,
 }: {
     blueprint: Record<string, unknown>;
@@ -87,8 +86,6 @@ export function SectionedFormEditor({
     onSectionChange?: (section: BlueprintSectionId) => void;
     /** Lets the guided editor recommend a whole-round RTP scale as soon as free games are added. */
     onFreeGamesAdded?: () => void;
-    /** A freshly generated name shown grey until the author touches the field. */
-    suggestedGameName?: string;
     /** Undo/Redo live with the section tabs, not in the sticky save bar. */
     historyActions?: ReactNode;
 }) {
@@ -213,7 +210,6 @@ export function SectionedFormEditor({
                             issues={[...classifiedErrors.bySection.basics, ...classifiedWarnings.bySection.basics]}
                             gameIdConflict={gameIdConflict}
                             onGameIdChanged={onGameIdChanged}
-                            suggestedGameName={suggestedGameName}
                         />
                     </>}
                 </Tabs.Panel>

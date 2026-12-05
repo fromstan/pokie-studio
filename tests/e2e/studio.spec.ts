@@ -165,22 +165,24 @@ test("Game name comes first and auto-fills Game id until the id is edited", asyn
     await expect(gameId).toHaveValue("custom-key");
 });
 
-test("a blank design starts with a grey random title and can roll another", async ({page}) => {
+test("a blank design starts with a grey title suggestion and can roll another", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Start blank"}).click();
     const gameName = page.getByLabel("Game name");
     const gameId = page.getByLabel("Game id");
-    await expect(gameName).not.toHaveValue("");
-    const initialName = await gameName.inputValue();
-    expect(await gameId.inputValue()).toBe(initialName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
-    const suggestionColor = await gameName.evaluate((element) => getComputedStyle(element).color);
-    await gameName.focus();
-    const normalColor = await gameName.evaluate((element) => getComputedStyle(element).color);
-    expect(suggestionColor).not.toBe(normalColor);
+    await expect(gameName).toHaveValue("");
+    await expect(gameId).toHaveValue("");
+    const firstSuggestion = await gameName.getAttribute("placeholder");
+    expect(firstSuggestion).toBeTruthy();
+    expect(await gameId.getAttribute("placeholder")).toBe(firstSuggestion!.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
 
     await page.getByRole("button", {name: "Generate a random title"}).click();
-    await expect(gameName).not.toHaveValue(initialName);
-    await expect(gameId).not.toHaveValue("");
+    await expect(gameName).toHaveValue("");
+    await expect.poll(async () => gameName.getAttribute("placeholder")).not.toBe(firstSuggestion);
+    const acceptedName = await gameName.getAttribute("placeholder");
+    await page.getByRole("button", {name: "Use suggested title"}).click();
+    await expect(gameName).toHaveValue(acceptedName!);
+    await expect(gameId).toHaveValue(acceptedName!.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
 
     await gameId.fill("custom-key");
     const beforeAnotherRoll = await gameName.inputValue();

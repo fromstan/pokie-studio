@@ -9,7 +9,7 @@ import {useAllowNextDesignNavigation} from "../../context/DesignNavigationGuardC
 import {BlueprintFieldIssuesProvider} from "../../context/BlueprintFieldIssuesContext";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {clearPersistedBlueprintDraft, loadPersistedBlueprintDraft, savePersistedBlueprintDraft} from "../../domain/blueprintDraftStorage";
-import {createBlankBlueprint, createRecommendedBlueprint} from "../../domain/blueprintEditorState";
+import {createRecommendedBlueprint} from "../../domain/blueprintEditorState";
 import {BLUEPRINT_SECTIONS, sectionForFieldIssueKey, type BlueprintSectionId} from "../../domain/interpret/BlueprintSections";
 import {errorMessage} from "../../domain/errorMessage";
 import {balanceMetricsFromView, type PaytableBalanceNotice, type PaytableBalanceScope} from "../../domain/paytableBalance";
@@ -33,7 +33,6 @@ import {useConfirm} from "../../hooks/useConfirm";
 import {useDoubleSubmitGuard} from "../../hooks/useDoubleSubmitGuard";
 import {useDesignFocusVisibility} from "../../hooks/useDesignFocusVisibility";
 import {readFreeGames} from "../../domain/blueprintFormOps";
-import {createRandomGameName} from "../../domain/gameIdentity";
 import {ProjectSwitchCancelledError, useConfirmedProjectOpen, useOpenProject} from "../../hooks/useOpenProject";
 import {CollapsiblePageSection} from "../common/CollapsiblePageSection";
 import {ErrorState} from "../common/ErrorState";
@@ -246,7 +245,6 @@ export function BlueprintEditorPage({
     // The exact revision produced by a fresh "Start blank" choice. Until the author edits it, the
     // editor stays calm: no auto-validation, no red field errors, and a single neutral next-step hint.
     const blankStartRevisionRef = useRef<number | undefined>(undefined);
-    const [blankSuggestedName, setBlankSuggestedName] = useState<string | undefined>(undefined);
     useEffect(() => {
         if (validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive") {
             lastValidationBlockedRef.current = true;
@@ -987,7 +985,6 @@ export function BlueprintEditorPage({
         importedParBlueprintRevisionRef.current = undefined;
         setBuildOutDir(undefined);
         setRecoveredDestination(undefined);
-        setBlankSuggestedName(undefined);
     }, [cancelDeferredGuidedSave, endSave]);
 
     // New -> Blank: the New flow's minimal option (see NewBlueprintDialog's own doc comment) -- same
@@ -1016,10 +1013,8 @@ export function BlueprintEditorPage({
         resetDraftIdentity();
         setPendingParSheetPath(undefined);
         const revisionBeforeReplace = editor.state.revision;
-        const suggestedName = createRandomGameName();
-        setBlankSuggestedName(suggestedName);
         nextFormGenerationIsClean.current = true;
-        editor.newBlueprint(createBlankBlueprint(suggestedName));
+        editor.newBlueprint();
         setBlueprintPath(undefined);
         setOverwriteConfirmedForPath(undefined);
         sourceVersionRef.current = undefined;
@@ -1715,7 +1710,7 @@ export function BlueprintEditorPage({
         ((validationView.status === "loading" || validationView.status === "stale") && lastValidationBlockedRef.current);
     let guidedActionTitle: string | undefined;
     if (isFreshBlank) {
-        guidedActionTitle = "Add symbols, a paytable and reels before saving.";
+        guidedActionTitle = "Add a Game id and name, symbols, paytable and reels before saving.";
     } else if (hasFieldIssues) {
         guidedActionTitle = "Fix the highlighted field values in the form before saving.";
     } else if (paytableBalancePending) {
@@ -1926,7 +1921,6 @@ export function BlueprintEditorPage({
             initialSection={activeDesignSection}
             onSectionChange={setActiveDesignSection}
             onFreeGamesAdded={() => setFreeGamesBalanceOffer(true)}
-            suggestedGameName={isFreshBlank ? blankSuggestedName : undefined}
             historyActions={editHistoryActions}
         />
     ) : (
