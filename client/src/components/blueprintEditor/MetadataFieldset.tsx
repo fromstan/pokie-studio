@@ -106,6 +106,7 @@ export function MetadataFieldset({
                     <TextInput
                         ref={gameIdRef}
                         label="Game id"
+                        description="Stable project key used for the saved folder and to tell games apart. Lowercase letters, numbers and hyphens; no spaces. It follows Game name until you edit it."
                         value={readInfo("id")}
                         onInput={(event) => setInfoField("id", event.currentTarget.value)}
                         onChange={(event) => setInfoField("id", event.currentTarget.value)}
@@ -130,6 +131,7 @@ export function MetadataFieldset({
                 <div>
                     <TextInput
                         label="Game name"
+                        description="Readable title shown in Studio and in Projects. Spaces are fine; it does not have to match the Game id."
                         value={readInfo("name")}
                         // Native input must update the event-time draft before Save/Open completes,
                         // even while focus remains here. onChange also covers change-only controls.
