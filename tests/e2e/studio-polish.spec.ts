@@ -565,27 +565,17 @@ test("a relative build output path previews the same destination the path hint r
     expect(destination).toBe(hintDestination);
 });
 
-test("Undo edit restores the previous paytable value and Redo puts it back", async ({page}) => {
+test("the game design form has no custom edit-history controls", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
-    // Undo/Redo appear only once there is edit history, next to the section tabs.
-    await expect(page.locator("[data-pokie-edit-history]")).toHaveCount(0);
     await page.getByRole("tab", {name: /Paytable/}).click();
     const payout = page.getByRole("textbox", {name: "A, 3 symbols payout"});
-    await expect(payout).toHaveValue("8");
     await payout.fill("9");
     await payout.blur();
     await expect(payout).toHaveValue("9");
-    const undo = page.getByRole("button", {name: "Undo edit", exact: true});
-    const redo = page.getByRole("button", {name: "Redo edit", exact: true});
-    await expect(undo).toBeEnabled();
-    await expect(redo).toBeDisabled();
-    await undo.click();
-    await expect(page.getByRole("tab", {name: /Paytable/})).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveValue("8");
-    await expect(redo).toBeEnabled();
-    await redo.click();
-    await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveValue("9");
+    await expect(page.locator("[data-pokie-edit-history]")).toHaveCount(0);
+    await expect(page.getByRole("button", {name: "Undo edit", exact: true})).toHaveCount(0);
+    await expect(page.getByRole("button", {name: "Redo edit", exact: true})).toHaveCount(0);
 });
 
 test("reordering bet modes moves their displayed values with them", async ({page}) => {

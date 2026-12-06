@@ -95,7 +95,6 @@ type DebouncedCallbackTimer = {
 const AUTO_VALIDATE_DEBOUNCE_MS = 600;
 // One entry per field edit; enough to recover a normal paytable experiment without retaining the
 // entire editing session in memory.
-const EDIT_HISTORY_LIMIT = 50;
 
 function useDebouncedCallbackTimer(): DebouncedCallbackTimer {
     const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -201,26 +200,11 @@ export function BlueprintEditorPage({
     // Design Game opens on a real, immediately playable Recommended Project. The raw editor remains
     // intentionally blank when used outside this guided entry point.
     const editor = useBlueprintEditor(guided ? createRecommendedBlueprint() : undefined);
-    // A small, purely local edit history. It deliberately sits above the form sections so every
-    // section's mutate() call passes through the same snapshot point; wholesale replacements
-    // (New/Load/JSON Apply/PAR import) clear it via the formGeneration effect below.
-    const editHistoryRef = useRef<Record<string, unknown>[]>([]);
-    const editRedoRef = useRef<Record<string, unknown>[]>([]);
-    const restoringEditHistoryRef = useRef(false);
-    const [editHistoryAvailability, setEditHistoryAvailability] = useState({canUndo: false, canRedo: false});
     const [activeDesignSection, setActiveDesignSection] = useState<BlueprintSectionId>("basics");
     useEffect(() => {
-        // loadFrom() is used both by wholesale replacements and by the two history handlers. Only the
-        // latter may keep the stacks alive; every other formGeneration bump starts a new edit lifetime.
-        if (restoringEditHistoryRef.current) {
-            restoringEditHistoryRef.current = false;
-            return;
-        }
-        editHistoryRef.current = [];
-        editRedoRef.current = [];
-        setEditHistoryAvailability({canUndo: false, canRedo: false});
+        // A wholesale replacement starts a fresh editing lifetime: return to the first section and
+        // discard every local numeric draft along with the old blueprint.
         setActiveDesignSection("basics");
-        // A wholesale replacement discards every local numeric draft along with the old blueprint.
         fieldIssuesRef.current = {};
         setFieldIssues({});
     }, [editor.formGeneration]);
@@ -537,11 +521,7 @@ export function BlueprintEditorPage({
             }
             return previous.status === "ok" || previous.status === "invalid" ? {status: "stale"} : previous;
         });
-        const before = editor.getCurrentState().blueprint;
         editor.mutate(mutate);
-        editHistoryRef.current = [...editHistoryRef.current.slice(-(EDIT_HISTORY_LIMIT - 1)), before];
-        editRedoRef.current = [];
-        setEditHistoryAvailability({canUndo: true, canRedo: false});
     };
     const handleBalancePaytable = async (
         targetRtp: number = 0.96,
@@ -1863,62 +1843,6 @@ export function BlueprintEditorPage({
             ...(shapeBalanceNotice.total === undefined ? {} : {total: shapeBalanceNotice.total}),
         }
         : undefined;
-    const editSavePending = managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending;
-    const editHistoryBlocked = jsonDraftDirty || sequenceDraftDirty || sourceDrift !== undefined || editSavePending;
-    const canUndoEdit = editHistoryAvailability.canUndo && !editHistoryBlocked;
-    const canRedoEdit = editHistoryAvailability.canRedo && !editHistoryBlocked;
-    let editHistoryBlockedReason: string | undefined;
-    if (jsonDraftDirty) editHistoryBlockedReason = "Apply or discard the JSON edit first.";
-    else if (sequenceDraftDirty) editHistoryBlockedReason = "Apply or cancel whole-sequence edits first.";
-    else if (sourceDrift !== undefined) editHistoryBlockedReason = "Reload or resolve the changed source first.";
-    else if (editSavePending) editHistoryBlockedReason = "Wait for the current save to finish.";
-    const restoreEditSnapshot = (direction: "undo" | "redo"): void => {
-        if (editHistoryBlocked) return;
-        const source = direction === "undo" ? editHistoryRef.current : editRedoRef.current;
-        const target = direction === "undo" ? editRedoRef.current : editHistoryRef.current;
-        const snapshot = source.pop();
-        if (snapshot === undefined) return;
-        target.push(editor.getCurrentState().blueprint);
-        restoringEditHistoryRef.current = true;
-        completedValidationRef.current = undefined;
-        validationAbortRef.current?.abort();
-        setValidationView((previous) =>
-            previous.status === "ok" || previous.status === "invalid" ? {status: "stale"} : previous,
-        );
-        setShapeBalanceNotice({status: "idle"});
-        editor.loadFrom(snapshot);
-        setEditHistoryAvailability({
-            canUndo: editHistoryRef.current.length > 0,
-            canRedo: editRedoRef.current.length > 0,
-        });
-    };
-
-    const hasEditHistory = editHistoryAvailability.canUndo || editHistoryAvailability.canRedo;
-    const editHistoryActions = hasEditHistory ? (
-        <>
-            <Button
-                variant="subtle"
-                size="xs"
-                onClick={() => restoreEditSnapshot("undo")}
-                disabled={!canUndoEdit}
-                title={canUndoEdit ? "Undo the last edit" : editHistoryBlockedReason ?? "Nothing to undo yet."}
-                data-pokie-undo-edit="true"
-            >
-                Undo edit
-            </Button>
-            <Button
-                variant="subtle"
-                size="xs"
-                onClick={() => restoreEditSnapshot("redo")}
-                disabled={!canRedoEdit}
-                title={canRedoEdit ? "Redo the last undone edit" : editHistoryBlockedReason ?? "Nothing to redo yet."}
-                data-pokie-redo-edit="true"
-            >
-                Redo edit
-            </Button>
-        </>
-    ) : undefined;
-
     const formModeContent = guided ? (
         <SectionedFormEditor
             key={editor.formGeneration}
@@ -1935,7 +1859,6 @@ export function BlueprintEditorPage({
             initialSection={activeDesignSection}
             onSectionChange={setActiveDesignSection}
             onFreeGamesAdded={() => setFreeGamesBalanceOffer(true)}
-            historyActions={editHistoryActions}
         />
     ) : (
         <div key={editor.formGeneration}>
