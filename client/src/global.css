@@ -2559,3 +2559,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     stroke-linecap: round;
     opacity: 0.35;
 }
+
+.studio-start-illustration .faint {
+    opacity: 0.32;
+}
