@@ -2036,11 +2036,10 @@ export function BlueprintEditorPage({
                         </div>
                     )}
                     {starterModeNotice !== undefined && (
-                        <Alert color="yellow" variant="light" title={`${starterModeTitle(starterModeNotice)} starter is a structural demo`} mb="md" data-pokie-starter-mode-notice={starterModeNotice}>
+                        <Alert color="yellow" variant="light" title={`${starterModeTitle(starterModeNotice)} layout applied`} mb="md" data-pokie-starter-mode-notice={starterModeNotice}>
                             {starterModeNotice === "lines20"
-                                ? "This applies the classic 20-line pattern to the 5×3 starter. It reuses the demo paytable and reel weights, and 20 lines pay many more combinations than the 3-line starter: exact RTP is expected to be far above 100% until you retune the paytable or reel weights. It is a starting point, not a market-ready result."
-                                : `This starter keeps the demo paytable and changes the layout/win model. Ways and clusters can pay far more combinations, so exact RTP will look unusual (often far above 100%) until you retune the paytable or reel weights.`}
-                            {" "}Use <strong>Preview exact math</strong> below and treat this as a starting point, not a balanced game.
+                                ? "The 20-line pattern is applied to the 5×3 starter. The paytable and reel weights are unchanged, so exact RTP will differ from the 3-line version. Preview exact math below to see the current result."
+                                : `The win model is now ${starterModeTitle(starterModeNotice)}. The paytable and reel weights are unchanged, so exact RTP will differ. Preview exact math below to see the current result.`}
                             {(starterModeNotice === "lines20" || starterModeNotice === "ways") && (
                                 <Group gap="xs" mt="xs" align="center" wrap="wrap">
                                     <Button
@@ -2052,12 +2051,11 @@ export function BlueprintEditorPage({
                                         }}
                                         data-pokie-balance-standard-shape="true"
                                     >
-                                        Scale to 96% (demo only)
+                                        Scale to 96%
                                     </Button>
                                     <Text size="xs" c="dimmed">
-                                        Preview only: scales every paytable payout from exact RTP and applies the result to
-                                        the draft. Hit frequency, volatility and max win can still be demo-level. The save
-                                        action stays disabled until this calculation finishes.
+                                        Scales every paytable payout to the 96% target and applies the result to the draft.
+                                        Preview exact math after scaling. Save stays disabled until the calculation finishes.
                                     </Text>
                                 </Group>
                             )}
@@ -2331,11 +2329,11 @@ export function BlueprintEditorPage({
                         </Alert>
                     )}
                     {blueprintPath === undefined && shapeBalanceNotice.status === "ok" && (
-                        <Alert className="studio-success-alert" color="teal" variant="light" title="Paytable scaled for a demo" mb="md" data-pokie-balanced-shape-result="true">
+                        <Alert className="studio-success-alert" color="teal" variant="light" title="Paytable scaled to 96%" mb="md" data-pokie-balanced-shape-result="true">
                             <Text size="sm">
                                 Exact RTP after paytable scaling: <strong>{(shapeBalanceNotice.rtp * 100).toFixed(4)}%</strong>.
-                                The paytable was scaled uniformly from the structural demo; retune reels and shape before
-                                treating hit frequency, volatility or max win as production-ready.
+                                The paytable was scaled uniformly from the current values. Review the reels, volatility and
+                                max win before building the final package.
                             </Text>
                             <Text size="xs" mt={4}>
                                 <Anchor component="button" type="button" onClick={() => setShapeBalanceNotice({status: "idle"})}>Dismiss</Anchor>

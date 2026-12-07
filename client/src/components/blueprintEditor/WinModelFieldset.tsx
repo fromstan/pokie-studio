@@ -90,15 +90,14 @@ export function WinModelFieldset({blueprint, mutate}: {blueprint: Record<string,
                 <Alert
                     color="yellow"
                     variant="light"
-                    title="Structural demo until you retune the paytable"
+                    title="Check RTP after changing the win model"
                     mt="sm"
                     data-pokie-win-model-demo-warning="true"
                 >
                     <Text size="sm">
-                        This design still has the line-game paytable. {winModel.type === "ways" ? "Ways" : "Clusters"} can
-                        pay that same symbol value on many more combinations, so exact total RTP can jump far above the
-                        line-game number. Preview exact math, then retune the paytable or reels before treating this as
-                        a balanced game.
+                        This design still uses the line-game paytable. {winModel.type === "ways" ? "Ways" : "Clusters"} can
+                        pay the same symbol values on more combinations, so exact total RTP will change. Preview exact math,
+                        then adjust the paytable or reels as needed.
                     </Text>
                 </Alert>
             )}

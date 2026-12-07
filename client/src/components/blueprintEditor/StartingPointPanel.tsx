@@ -32,9 +32,9 @@ export function StartingPointPanel({
     onDeveloperTools: () => void;
 }) {
     const standardShapes: Array<{title: string; meta: string; label: string; illustration: StartCardIllustrationVariant; onSelect: () => void}> = [
-        {title: "20 lines", meta: "5×3 · structural demo", label: "5×3 · 20 lines", illustration: "lines20", onSelect: onStartLines20},
-        {title: "243 ways", meta: "5×3 · structural demo", label: "5×3 · 243 ways", illustration: "ways243", onSelect: onStartWays},
-        {title: "Clusters", meta: "5×3 · structural demo", label: "Clusters", illustration: "clusters", onSelect: onStartClusters},
+        {title: "20 lines", meta: "5×3 · line wins", label: "5×3 · 20 lines", illustration: "lines20", onSelect: onStartLines20},
+        {title: "243 ways", meta: "5×3 · adjacent ways", label: "5×3 · 243 ways", illustration: "ways243", onSelect: onStartWays},
+        {title: "Clusters", meta: "5×3 · connected groups", label: "Clusters", illustration: "clusters", onSelect: onStartClusters},
     ];
 
     const cardHeader = (variant: StartCardIllustrationVariant, title: string, meta: string) => (
@@ -65,9 +65,9 @@ export function StartingPointPanel({
                 <Paper p="md" className="studio-starting-path studio-starting-path--fresh">
                     <Stack gap="xs" h="100%" justify="space-between">
                         <Stack gap={4}>
-                            {cardHeader("generated", "Generated template", "Random · structural draft")}
+                            {cardHeader("generated", "Generated template", "Random seed · editable draft")}
                             <Text size="xs" c="dimmed">
-                                Random layout from a seed. RTP not tuned.
+                                Random layout, paytable and reels from a seed. Preview exact math for its RTP.
                             </Text>
                         </Stack>
                         <Button variant="default" onClick={onGenerateTemplate}>Generate template</Button>
@@ -77,9 +77,9 @@ export function StartingPointPanel({
                 <Paper p="md" className="studio-starting-path" data-pokie-starter-choice="true">
                     <Stack gap="xs" h="100%" justify="space-between">
                         <Stack gap={4}>
-                            {cardHeader("starter", "5×3 starter", "3 lines · demo math")}
+                            {cardHeader("starter", "5×3 starter", "3 lines · 4 symbols")}
                             <Text size="xs" c="dimmed">
-                                Demo math: about 96.8% RTP · 38× max win.
+                                Starting values: about 96.8% RTP · 38× max win.
                             </Text>
                         </Stack>
                         <Button variant="default" onClick={onStartLine}>Use the starter</Button>

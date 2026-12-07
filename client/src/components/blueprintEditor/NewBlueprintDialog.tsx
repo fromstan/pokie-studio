@@ -255,10 +255,9 @@ export function NewBlueprintDialog({
                                 Generate a structural template
                             </Button>
                             <Text size="xs" c="dimmed">
-                                Create an editable sample layout and paytable automatically. It is a structural starting point, not a
-                                themed game idea or a tuned RTP — use Simulation to explore it. You can regenerate it until you like the
-                                direction. Optimize math needs manual reel strips; author manual reel strips in Game design → Reels first
-                                if you want to tune them exactly.
+                                Create an editable sample layout and paytable automatically. Use Simulation and exact math
+                                to explore it, and regenerate it until you like the direction. Optimize math works best with
+                                manual reel strips; author them in Game design → Reels if you want to tune them exactly.
                             </Text>
                             <Button variant="default" leftSection={<IconFolderOpen size={16} stroke={1.7} aria-hidden="true" />} onClick={() => setStep("load")}>
                                 Open a saved game design
@@ -320,8 +319,8 @@ export function NewBlueprintDialog({
                                             </Table.Tbody>
                                         </Table>
                                         <Text size="xs" mt="xs">
-                                            This is an editable structural draft, not a finished game. The generated name is a placeholder; no
-                                            artwork, theme or sound is included. RTP is not tuned yet: review the paytable and use Simulation to explore
+                                            This is an editable draft. The generated name is a placeholder; no artwork, theme or sound is
+                                            included. Review the generated paytable and reels with exact math and Simulation to explore
                                             it. Optimize math needs manual reel strips; author manual reel strips in Game design → Reels first if you
                                             want to tune them exactly.
                                         </Text>

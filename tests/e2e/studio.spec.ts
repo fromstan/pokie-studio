@@ -321,8 +321,8 @@ test("the starter can open directly in ways or clusters mode", async ({page}) =>
     await page.goto("/#/home/design");
     await expect(page.getByRole("button", {name: "Use the starter"})).toBeVisible();
     await page.getByRole("button", {name: "Clusters", exact: true}).click();
-    await expect(page.locator('[data-pokie-starter-mode-notice="clusters"]')).toContainText("structural demo");
-    await expect(page.locator('[data-pokie-starter-mode-notice="clusters"]')).toContainText("retune the paytable");
+    await expect(page.locator('[data-pokie-starter-mode-notice="clusters"]')).toContainText("layout applied");
+    await expect(page.locator('[data-pokie-starter-mode-notice="clusters"]')).toContainText("paytable and reel weights are unchanged");
     await expect(page.locator('[data-pokie-starter-mode-notice="clusters"]')).toBeInViewport();
     await page.getByRole("tab", {name: /Layout/}).click();
     await expect(page.getByRole("combobox", {name: "Win model"})).toHaveValue("Clusters — connected groups");
