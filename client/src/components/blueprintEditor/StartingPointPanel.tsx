@@ -50,9 +50,9 @@ export function StartingPointPanel({
                 <Paper p="md" className="studio-starting-path studio-starting-path--fresh">
                     <Stack gap="xs" h="100%" justify="space-between">
                         <Stack gap={4}>
-                            {cardHeader("blank", "Blank game", "5×3 · from scratch")}
+                            {cardHeader("blank", "Blank game", "Default 5×3 · editable")}
                             <Text size="xs" c="dimmed">
-                                A clean 5×3 board. Add symbols, paytable and reels your way.
+                                A clean board. Set the size, symbols, paytable and reels.
                             </Text>
                         </Stack>
                         <Button variant="default" onClick={onStartBlank}>Start blank</Button>
