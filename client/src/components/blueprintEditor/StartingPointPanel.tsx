@@ -29,9 +29,9 @@ export function StartingPointPanel({
     onGenerateTemplate: () => void;
     onDeveloperTools: () => void;
 }) {
-    const standardShapes: Array<{title: string; meta: string; label: string; illustration: StartCardIllustrationVariant; onSelect: () => void}> = [
-        {title: "243 ways", meta: "5×3 · adjacent ways", label: "5×3 · 243 ways", illustration: "ways243", onSelect: onStartWays},
-        {title: "Clusters", meta: "5×3 · connected groups", label: "Clusters", illustration: "clusters", onSelect: onStartClusters},
+    const standardShapes: Array<{title: string; meta: string; selectLabel: string; illustration: StartCardIllustrationVariant; onSelect: () => void}> = [
+        {title: "243 ways", meta: "5×3 · adjacent ways", selectLabel: "Select 243 ways", illustration: "ways243", onSelect: onStartWays},
+        {title: "Clusters", meta: "5×3 · connected groups", selectLabel: "Select clusters", illustration: "clusters", onSelect: onStartClusters},
     ];
 
     const cardHeader = (variant: StartCardIllustrationVariant, title: string, meta: string) => (
@@ -55,7 +55,7 @@ export function StartingPointPanel({
                                 A clean project.
                             </Text>
                         </Stack>
-                        <Button variant="default" onClick={onStartBlank}>Start from scratch</Button>
+                        <Button variant="default" aria-label="Select blank game" onClick={onStartBlank}>Select</Button>
                     </Stack>
                 </Paper>
 
@@ -67,7 +67,7 @@ export function StartingPointPanel({
                                 Random layout, paytable and reels from a seed. Preview exact math for its RTP.
                             </Text>
                         </Stack>
-                        <Button variant="default" onClick={onGenerateTemplate}>Generate template</Button>
+                        <Button variant="default" aria-label="Select generated template" onClick={onGenerateTemplate}>Select</Button>
                     </Stack>
                 </Paper>
 
@@ -79,7 +79,7 @@ export function StartingPointPanel({
                                 Starting values: about 96.8% RTP · 38× max win.
                             </Text>
                         </Stack>
-                        <Button variant="default" onClick={onStartLine}>Use the starter</Button>
+                        <Button variant="default" aria-label="Select 5×3 starter" onClick={onStartLine}>Select</Button>
                     </Stack>
                 </Paper>
 
@@ -91,7 +91,7 @@ export function StartingPointPanel({
                                 Paytable, reels and RTP from Excel.
                             </Text>
                         </Stack>
-                        <Button variant="default" onClick={onImportPar}>Open PAR import</Button>
+                        <Button variant="default" aria-label="Select PAR sheet" onClick={onImportPar}>Select</Button>
                     </Stack>
                 </Paper>
 
@@ -103,17 +103,17 @@ export function StartingPointPanel({
                                 Continue a saved design or game package.
                             </Text>
                         </Stack>
-                        <Button variant="default" onClick={onOpenProject}>Open Projects</Button>
+                        <Button variant="default" aria-label="Select existing game" onClick={onOpenProject}>Select</Button>
                     </Stack>
                 </Paper>
 
                 {standardShapes.map((shape) => (
-                    <Paper key={shape.label} p="md" className="studio-starting-path">
+                    <Paper key={shape.title} p="md" className="studio-starting-path">
                         <Stack gap="xs" h="100%" justify="space-between">
                             <Stack gap={4}>
                                 {cardHeader(shape.illustration, shape.title, shape.meta)}
                             </Stack>
-                            <Button variant="default" onClick={shape.onSelect}>{shape.label}</Button>
+                            <Button variant="default" aria-label={shape.selectLabel} onClick={shape.onSelect}>Select</Button>
                         </Stack>
                     </Paper>
                 ))}
