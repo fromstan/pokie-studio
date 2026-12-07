@@ -129,7 +129,7 @@ test("the starting-point launcher keeps every start option visible", async ({pag
     await expect(page.getByRole("button", {name: "Select 5×3 starter"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select PAR sheet"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select existing game"})).toBeVisible();
-    await expect(page.getByRole("button", {name: "Select blank game"})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Select start from scratch"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select random game"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select 243 ways"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select clusters", exact: true})).toBeVisible();
@@ -150,7 +150,7 @@ test("the guided landing offers the starting paths before the full form", async 
 
 test("Game name comes first and auto-fills Game id until the id is edited", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select blank game"}).click();
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
     const gameName = page.getByLabel("Game name");
     const gameId = page.getByLabel("Game id");
     await gameName.fill("Lucky Star");
@@ -164,7 +164,7 @@ test("Game name comes first and auto-fills Game id until the id is edited", asyn
 
 test("a blank design starts with a random title and can roll or clear it", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select blank game"}).click();
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
     const gameName = page.getByLabel("Game name");
     const gameId = page.getByLabel("Game id");
     await expect(gameName).not.toHaveValue("");
@@ -194,14 +194,14 @@ test("a blank design starts with a random title and can roll or clear it", async
 
 test("the starting point offers blank and generated starts directly", async ({page}) => {
     await page.goto("/#/home/design");
-    await expect(page.getByRole("button", {name: "Select blank game"})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Select start from scratch"})).toBeVisible();
     await page.getByRole("button", {name: "Select random game"}).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Start a new game", {exact: true})).toBeVisible();
     await expect(dialog.getByRole("button", {name: "Generate", exact: true})).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
-    await page.getByRole("button", {name: "Select blank game"}).click();
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
     await expect(page.getByRole("tab", {name: /Game basics/})).toBeVisible();
 });
 
@@ -1723,7 +1723,7 @@ test("Choose a different start returns to the real start screen and survives rel
     await page.getByRole("button", {name: "Select 5×3 starter"}).click();
     await chooseDifferentStart(page);
     await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
-    await expect(page.getByRole("button", {name: "Select blank game", exact: true})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Select start from scratch", exact: true})).toBeVisible();
     await expect(page.getByRole("tab", {name: /Game basics/})).toHaveCount(0);
     await page.reload();
     await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
@@ -1742,7 +1742,7 @@ test("browser Back from a start-card design returns to the start choices", async
 
 test("browser Back protects a dirty start-card design until the author leaves", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select blank game", exact: true}).click();
+    await page.getByRole("button", {name: "Select start from scratch", exact: true}).click();
     await page.getByLabel("Game id").fill("browser-back-dirty");
     await page.locator("[data-pokie-unsaved-indicator]").waitFor();
     await page.goBack();

@@ -52,7 +52,7 @@ export function StartingPointPanel({
                         <Stack gap={4}>
                             {cardHeader("blank", "Start from scratch")}
                         </Stack>
-                        <Button variant="default" aria-label="Select blank game" onClick={onStartBlank}>Select</Button>
+                        <Button variant="default" aria-label="Select start from scratch" onClick={onStartBlank}>Select</Button>
                     </Stack>
                 </Paper>
 
