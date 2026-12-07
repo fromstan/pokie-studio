@@ -34,12 +34,12 @@ export function StartingPointPanel({
         {title: "Clusters", meta: "5×3 · connected groups", selectLabel: "Select clusters", illustration: "clusters", onSelect: onStartClusters},
     ];
 
-    const cardHeader = (variant: StartCardIllustrationVariant, title: string, meta: string) => (
+    const cardHeader = (variant: StartCardIllustrationVariant, title: string, meta?: string) => (
         <Group gap="sm" align="flex-start" wrap="nowrap">
             <StartCardIllustration variant={variant} />
             <Stack gap={2} style={{minWidth: 0}}>
                 <Text fw={700}>{title}</Text>
-                <Text size="xs" c="dimmed">{meta}</Text>
+                {meta !== undefined && <Text size="xs" c="dimmed">{meta}</Text>}
             </Stack>
         </Group>
     );
@@ -59,12 +59,9 @@ export function StartingPointPanel({
                 <Paper p="md" className="studio-starting-path studio-starting-path--fresh">
                     <Stack gap="xs" h="100%" justify="space-between">
                         <Stack gap={4}>
-                            {cardHeader("generated", "Generated template", "Random seed · editable draft")}
-                            <Text size="xs" c="dimmed">
-                                Random layout, paytable and reels from a seed. Preview exact math for its RTP.
-                            </Text>
+                            {cardHeader("generated", "Random game")}
                         </Stack>
-                        <Button variant="default" aria-label="Select generated template" onClick={onGenerateTemplate}>Select</Button>
+                        <Button variant="default" aria-label="Select random game" onClick={onGenerateTemplate}>Select</Button>
                     </Stack>
                 </Paper>
 

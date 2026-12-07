@@ -130,13 +130,13 @@ test("the starting-point launcher keeps every start option visible", async ({pag
     await expect(page.getByRole("button", {name: "Select PAR sheet"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select existing game"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select blank game"})).toBeVisible();
-    await expect(page.getByRole("button", {name: "Select generated template"})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Select random game"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select 243 ways"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select clusters", exact: true})).toBeVisible();
     const fresh = page.locator(".studio-starting-path--fresh");
     await expect(fresh).toHaveCount(2);
     await expect(fresh.nth(0)).toContainText("Blank game");
-    await expect(fresh.nth(1)).toContainText("Generated template");
+    await expect(fresh.nth(1)).toContainText("Random game");
 });
 
 test("the guided landing offers the starting paths before the full form", async ({page}) => {
@@ -195,7 +195,7 @@ test("a blank design starts with a random title and can roll or clear it", async
 test("the starting point offers blank and generated starts directly", async ({page}) => {
     await page.goto("/#/home/design");
     await expect(page.getByRole("button", {name: "Select blank game"})).toBeVisible();
-    await page.getByRole("button", {name: "Select generated template"}).click();
+    await page.getByRole("button", {name: "Select random game"}).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Start a new game", {exact: true})).toBeVisible();
     await expect(dialog.getByRole("button", {name: "Generate", exact: true})).toBeVisible();
@@ -1805,7 +1805,7 @@ test("a generated structural template is previewed before it replaces the draft"
     await page.getByRole("button", {name: "Select 5×3 starter"}).click();
     await chooseDifferentStart(page);
     await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
-    await page.getByRole("button", {name: "Select generated template", exact: true}).click();
+    await page.getByRole("button", {name: "Select random game", exact: true}).click();
     const dialog = page.getByRole("dialog", {name: "Start a new game"});
     await dialog.getByRole("button", {name: "Generate", exact: true}).click();
     await expect(dialog.getByText(/Generated “/)).toBeVisible({timeout: 60_000});
