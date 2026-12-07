@@ -135,7 +135,7 @@ test("the starting-point launcher keeps every start option visible", async ({pag
     await expect(page.getByRole("button", {name: "Select clusters", exact: true})).toBeVisible();
     const fresh = page.locator(".studio-starting-path--fresh");
     await expect(fresh).toHaveCount(2);
-    await expect(fresh.nth(0)).toContainText("Blank game");
+    await expect(fresh.nth(0)).toContainText("Start from scratch");
     await expect(fresh.nth(1)).toContainText("Random game");
 });
 
