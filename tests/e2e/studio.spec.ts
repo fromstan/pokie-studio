@@ -123,7 +123,7 @@ test("the starting-point launcher keeps every start option visible", async ({pag
     await expect(launcher).toBeVisible();
     const box = await launcher.boundingBox();
     expect(box).not.toBeNull();
-    // All eight options are visible at once now: five paths, then the three standard shapes. The bound
+    // All seven options are visible at once now: five paths, then the two standard shapes. The bound
     // only guards against an accidental wall of extra copy, not against showing the options themselves.
     expect(box!.height).toBeLessThan(620);
     await expect(page.getByRole("button", {name: "Use the starter"})).toBeVisible();
@@ -131,7 +131,6 @@ test("the starting-point launcher keeps every start option visible", async ({pag
     await expect(page.getByRole("button", {name: "Open Projects"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Start blank"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Generate template"})).toBeVisible();
-    await expect(page.getByRole("button", {name: "5×3 · 20 lines"})).toBeVisible();
     await expect(page.getByRole("button", {name: "5×3 · 243 ways"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Clusters", exact: true})).toBeVisible();
     const fresh = page.locator(".studio-starting-path--fresh");
@@ -1812,7 +1811,7 @@ test("a generated structural template is previewed before it replaces the draft"
     await expect(dialog.getByText(/Generated “/)).toBeVisible({timeout: 60_000});
     await expect(dialog.getByText("Board", {exact: true})).toBeVisible();
     await expect(dialog.getByText("Features", {exact: true})).toBeVisible();
-    await expect(dialog.getByText(/RTP is not tuned yet/)).toBeVisible();
+    await expect(dialog.getByText(/Review the generated paytable and reels/)).toBeVisible();
 });
 
 test("an interrupted project opening appears under Needs attention, not Active jobs", async ({page}) => {

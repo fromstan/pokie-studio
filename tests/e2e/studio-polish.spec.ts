@@ -42,10 +42,15 @@ test("a fractional payline row restores the committed row instead of displaying 
     await expect(firstCard.getByText("Rows: 2 → 1 → 1 → 1 → 1")).toBeVisible();
 });
 
-test("standard 20-line shape opens a paintable payline grid", async ({page}) => {
+test("the Classic 20 payline preset opens a paintable grid", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "5×3 · 20 lines"}).click();
+    await page.getByRole("button", {name: "Use the starter"}).click();
     await page.getByRole("tab", {name: /Layout/}).click();
+    await page.getByRole("button", {name: "Apply preset…"}).click();
+    const presets = page.getByRole("dialog", {name: "Apply payline preset"});
+    const classic = presets.getByRole("row").filter({hasText: "Classic 20"});
+    await classic.getByRole("button", {name: "Replace all lines"}).click();
+    await page.getByRole("dialog", {name: "Replace all paylines"}).getByRole("button", {name: "Confirm", exact: true}).click();
     await expect(page.getByText(/20 authored lines/)).toBeVisible({timeout: 30_000});
 
     const firstCard = page.locator(".studio-payline-card").first();
@@ -62,23 +67,10 @@ test("standard 5×3 ways shape drops the dormant line table", async ({page}) => 
     await expect(page.getByText(/paylines.*has no effect/i)).toHaveCount(0);
 });
 
-test("the balanced 20-line demo scales the paytable to about 96% RTP", async ({page}) => {
-    test.setTimeout(120_000);
-    await page.goto("/#/home/design");
-    await page.getByRole("button", {name: /5×3 · 20 lines/}).click();
-    await page.getByRole("button", {name: "Scale to 96%"}).click();
-    const result = page.locator('[data-pokie-balanced-shape-result="true"]');
-    await expect(result).toBeVisible({timeout: 60_000});
-    await expect(result).toContainText(/9[5-6]\.\d{4}%/);
-    await page.getByRole("tab", {name: /Paytable/}).click();
-    const a3 = page.getByRole("textbox", {name: "A, 3 symbols payout"});
-    expect(Number(await a3.inputValue())).toBeLessThan(2);
-});
-
 test("the primary save waits for a running paytable scale", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: /5×3 · 20 lines/}).click();
+    await page.getByRole("button", {name: /5×3 · 243 ways/}).click();
     const create = page.locator("#blueprint-create-game");
     await page.getByRole("button", {name: "Scale to 96%"}).click();
     // Saving during the asynchronous scale used to persist the pre-scale paytable while the page
@@ -225,14 +217,6 @@ test("a scatter symbol can be placed on every reel in one confirmed action", asy
     expect(await page.getByText("S", {exact: true}).count()).toBeGreaterThanOrEqual(5);
 });
 
-test("the starter and the separate 20-line shape are visually distinct", async ({page}) => {
-    await page.goto("/#/home/design");
-    const starter = page.locator("[data-pokie-starter-choice]");
-    await expect(starter).toContainText("3 lines · 4 symbols");
-    await expect(starter).toContainText("Starting values: about 96.8% RTP");
-    await expect(page.getByRole("button", {name: "5×3 · 20 lines"})).toBeVisible();
-});
-
 test("an unsaved Design Game draft is offered at the top after a refresh", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Use the starter"}).click();
@@ -307,11 +291,11 @@ test("Save & open workspace keeps the first click that blurs an edited field", a
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 });
 
-test("a saved structural 20-line design can be scaled to about 96% from the full editor", async ({page}) => {
+test("a saved structural ways design can be scaled to about 96% from the full editor", async ({page}) => {
     test.setTimeout(240_000);
     const id = `saved-scale-${Date.now()}`;
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: /5×3 · 20 lines/}).click();
+    await page.getByRole("button", {name: /5×3 · 243 ways/}).click();
     await page.getByLabel("Game id").fill(id);
     await page.getByLabel("Game name").fill("Saved Scale");
     await page.getByRole("button", {name: "Save & open workspace"}).click();

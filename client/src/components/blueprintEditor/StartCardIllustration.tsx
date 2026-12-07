@@ -1,5 +1,4 @@
 import type {ReactElement} from "react";
-import {PAYLINE_PRESETS} from "../../domain/paylinePresets";
 
 export type StartCardIllustrationVariant =
     | "blank"
@@ -7,7 +6,6 @@ export type StartCardIllustrationVariant =
     | "starter"
     | "par"
     | "existing"
-    | "lines20"
     | "ways243"
     | "clusters";
 
@@ -22,7 +20,6 @@ type Grid = {
 
 const FIVE_BY_THREE: Grid = {x: 7, y: 25, cell: 9.2, gap: 1.6, cols: 5, rows: 3};
 const SPREADSHEET: Grid = {x: 9, y: 18, cell: 9, gap: 1.2, cols: 4, rows: 4};
-const CLASSIC_20_PAYLINES = PAYLINE_PRESETS.find((preset) => preset.id === "5x3-classic-20")?.lines ?? [];
 
 function cellRect(grid: Grid, column: number, row: number, className = "cell"): ReactElement {
     return (
@@ -83,21 +80,6 @@ function filledGrid(grid: Grid, seedOffset = 0): ReactElement {
         }
     }
     return <g>{symbols}</g>;
-}
-
-function actualPaylines(grid: Grid, lines: readonly number[][]): ReactElement[] {
-    return lines.map((line, index) => {
-        const points = line.map((row, column) => center(grid, column, row));
-        const d = points.map((point, pointIndex) => `${pointIndex === 0 ? "M" : "L"}${point.x} ${point.y}`).join(" ");
-        return (
-            <path
-                key={`payline-${index}`}
-                className={index < 5 ? "line" : "line faint"}
-                d={d}
-                strokeWidth={index < 5 ? 1.05 : 0.55}
-            />
-        );
-    });
 }
 
 function payoffLines(grid: Grid, count: 3 | 5): ReactElement {
@@ -190,14 +172,6 @@ function IllustrationContent({variant}: {variant: StartCardIllustrationVariant})
                     <g>
                         {gridCells({x: 10, y: 27, cell: 8, gap: 1.5, cols: 4, rows: 2}, "cell mini-cell")}
                     </g>
-                </g>
-            );
-        case "lines20":
-            return (
-                <g>
-                    {topDots()}
-                    {gridCells(FIVE_BY_THREE)}
-                    {actualPaylines(FIVE_BY_THREE, CLASSIC_20_PAYLINES)}
                 </g>
             );
         case "ways243":

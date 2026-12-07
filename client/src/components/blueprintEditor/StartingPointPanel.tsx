@@ -11,7 +11,6 @@ import {StartCardIllustration, type StartCardIllustrationVariant} from "./StartC
 export function StartingPointPanel({
     legend = "Choose a starting point",
     onStartLine,
-    onStartLines20,
     onStartWays,
     onStartClusters,
     onImportPar,
@@ -22,7 +21,6 @@ export function StartingPointPanel({
 }: {
     legend?: string;
     onStartLine: () => void;
-    onStartLines20: () => void;
     onStartWays: () => void;
     onStartClusters: () => void;
     onImportPar: () => void;
@@ -32,7 +30,6 @@ export function StartingPointPanel({
     onDeveloperTools: () => void;
 }) {
     const standardShapes: Array<{title: string; meta: string; label: string; illustration: StartCardIllustrationVariant; onSelect: () => void}> = [
-        {title: "20 lines", meta: "5×3 · line wins", label: "5×3 · 20 lines", illustration: "lines20", onSelect: onStartLines20},
         {title: "243 ways", meta: "5×3 · adjacent ways", label: "5×3 · 243 ways", illustration: "ways243", onSelect: onStartWays},
         {title: "Clusters", meta: "5×3 · connected groups", label: "Clusters", illustration: "clusters", onSelect: onStartClusters},
     ];

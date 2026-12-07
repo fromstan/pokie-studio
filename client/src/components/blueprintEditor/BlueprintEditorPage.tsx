@@ -59,7 +59,7 @@ import {SaveAsNewProjectModal} from "./SaveAsNewProjectModal";
 import {SectionedFormEditor} from "./SectionedFormEditor";
 import {SymbolsTable} from "./SymbolsTable";
 
-type StarterModeNotice = "lines20" | "ways" | "clusters";
+type StarterModeNotice = "ways" | "clusters";
 
 type DeveloperTab = "files" | "json" | "par" | "build";
 
@@ -71,7 +71,6 @@ type ShapeBalanceNotice =
 
 function starterModeTitle(mode: StarterModeNotice): string {
     switch (mode) {
-        case "lines20": return "20-line";
         case "ways": return "243-ways";
         case "clusters": return "Clusters";
         default: return "Starter";
@@ -140,7 +139,6 @@ function isStructurallyBlank(blueprint: Record<string, unknown>): boolean {
         && (typeof paytable !== "object" || paytable === null || Array.isArray(paytable) || Object.keys(paytable).length === 0);
 }
 
-import {applyStandardBlueprintTemplate} from "../../domain/standardBlueprintTemplates";
 // `guided`/`initialPath`/`initialParSheetPath` are purely additive -- omitted (the removed "Advanced
 // Tools" raw editor's own usage), this component renders exactly as it always has. `guided` adds a step
 // indicator + next-step hint and tucks JSON mode/Load-by-path/Save/PAR Sheet Import-Export/package builds
@@ -1991,12 +1989,6 @@ export function BlueprintEditorPage({
                                     setStartingPointDismissed(true);
                                     scrollDesignTop();
                                 }}
-                                onStartLines20={() => {
-                                    setStarterModeNotice("lines20");
-                                    setStartingPointDismissed(true);
-                                    mutateBlueprint((draft) => applyStandardBlueprintTemplate(draft, "lines-5x3-20"));
-                                    scrollDesignTop();
-                                }}
                                 onStartWays={() => {
                                     setStarterModeNotice("ways");
                                     setStartingPointDismissed(true);
@@ -2037,10 +2029,8 @@ export function BlueprintEditorPage({
                     )}
                     {starterModeNotice !== undefined && (
                         <Alert color="yellow" variant="light" title={`${starterModeTitle(starterModeNotice)} layout applied`} mb="md" data-pokie-starter-mode-notice={starterModeNotice}>
-                            {starterModeNotice === "lines20"
-                                ? "The 20-line pattern is applied to the 5×3 starter. The paytable and reel weights are unchanged, so exact RTP will differ from the 3-line version. Preview exact math below to see the current result."
-                                : `The win model is now ${starterModeTitle(starterModeNotice)}. The paytable and reel weights are unchanged, so exact RTP will differ. Preview exact math below to see the current result.`}
-                            {(starterModeNotice === "lines20" || starterModeNotice === "ways") && (
+                            {`The win model is now ${starterModeTitle(starterModeNotice)}. The paytable and reel weights are unchanged, so exact RTP will differ. Preview exact math below to see the current result.`}
+                            {starterModeNotice === "ways" && (
                                 <Group gap="xs" mt="xs" align="center" wrap="wrap">
                                     <Button
                                         size="sm"
