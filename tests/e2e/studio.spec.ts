@@ -126,7 +126,7 @@ test("the starting-point launcher keeps every start option visible", async ({pag
     // All seven options are visible at once now: five paths, then the two standard shapes. The bound
     // only guards against an accidental wall of extra copy, not against showing the options themselves.
     expect(box!.height).toBeLessThan(620);
-    await expect(page.getByRole("button", {name: "Select 5×3 starter"})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Select classic slot"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select PAR sheet"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select existing game"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select start from scratch"})).toBeVisible();
@@ -142,7 +142,7 @@ test("the starting-point launcher keeps every start option visible", async ({pag
 test("the guided landing offers the starting paths before the full form", async ({page}) => {
     await page.goto("/#/home/design");
     await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
-    await expect(page.getByRole("button", {name: "Select 5×3 starter"})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Select classic slot"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select PAR sheet"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select existing game"})).toBeVisible();
     await expect(page.getByRole("tab", {name: /Game basics/})).toHaveCount(0);
@@ -207,7 +207,7 @@ test("the starting point offers blank and generated starts directly", async ({pa
 
 test("Save & open workspace lives at the bottom of the design page", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     const bar = page.locator("[data-pokie-primary-action-bar]");
     const tabs = page.locator(".studio-design-section-tabs");
     await expect(bar).toBeVisible();
@@ -223,7 +223,7 @@ test("Save & open workspace lives at the bottom of the design page", async ({pag
 
 test("Use the starter opens a design whose save action is reachable", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     const create = page.getByRole("button", {name: /^(Save & open workspace|Checking design…)$/});
     await expect(create).toHaveCount(1);
     await create.scrollIntoViewIfNeeded();
@@ -232,7 +232,7 @@ test("Use the starter opens a design whose save action is reachable", async ({pa
 
 test("the mathematical definition comparison is collapsed until asked for", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await openMathTools(page);
     await expect(page.getByText("Compare mathematical definitions", {exact: true}).first()).toBeVisible();
     await expect(page.getByRole("heading", {name: "Mathematical definition comparison"})).toBeHidden();
@@ -240,7 +240,7 @@ test("the mathematical definition comparison is collapsed until asked for", asyn
 
 test("Layout exposes the lines, ways and clusters win model", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByRole("tab", {name: /Layout/}).click();
     await page.getByRole("combobox").click();
     await page.getByRole("option", {name: /Ways/}).click();
@@ -252,7 +252,7 @@ test("Layout exposes the lines, ways and clusters win model", async ({page}) => 
 
 test("fractional or non-numeric reel and row sizes are rejected without changing the design", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByRole("tab", {name: /Layout/}).click();
 
     const reels = page.getByRole("textbox", {name: "Reels", exact: true});
@@ -270,7 +270,7 @@ test("fractional or non-numeric reel and row sizes are rejected without changing
 
 test("switching to symbol weights fills a valid table from the current reels", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByRole("tab", {name: /Reels/}).click();
     await page.getByRole("radio", {name: "Symbol weights"}).check({force: true});
     await expect(page.getByText(/Symbol weights were filled from the reels/)).toBeVisible();
@@ -284,7 +284,7 @@ test("switching to symbol weights fills a valid table from the current reels", a
 
 test("mechanic presets start the other mechanics with explicit values", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByRole("tab", {name: /Mechanics/}).click();
 
     const cascadePreset = page.locator('[data-pokie-mechanic-preset="cascade"]');
@@ -318,7 +318,7 @@ test("mechanic presets start the other mechanics with explicit values", async ({
 
 test("the starter can open directly in ways or clusters mode", async ({page}) => {
     await page.goto("/#/home/design");
-    await expect(page.getByRole("button", {name: "Select 5×3 starter"})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Select classic slot"})).toBeVisible();
     await page.getByRole("button", {name: "Select clusters", exact: true}).click();
     await expect(page.locator('[data-pokie-starter-mode-notice="clusters"]')).toContainText("layout applied");
     await expect(page.locator('[data-pokie-starter-mode-notice="clusters"]')).toContainText("paytable and reel weights are unchanged");
@@ -428,7 +428,7 @@ test("importing an invalid game design warns before registration and offers the 
 
 test("Design Game previews exact math from the draft without saving a project", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await openMathTools(page);
     await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(page.getByText("Exact RTP", {exact: true})).toBeVisible({timeout: 60_000});
@@ -454,7 +454,7 @@ test("a transient validation failure retries once instead of disabling Create pe
         await route.continue();
     });
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     // The primary action is enabled even while the first automatic check is still running, so waiting
     // for it alone would race the retry assertion below. Wait for the retried check's visible result.
     await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 45_000});
@@ -476,7 +476,7 @@ test("a transient exact-math preview failure retries once", async ({page}) => {
         await route.continue();
     });
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await openMathTools(page);
     await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
@@ -485,7 +485,7 @@ test("a transient exact-math preview failure retries once", async ({page}) => {
 
 test("an exact metric that overflows the number range is shown as unavailable instead of crashing", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByRole("tab", {name: /Paytable/}).click();
     const payout = page.getByRole("textbox", {name: "A, 3 symbols payout"});
     await payout.fill("1e308");
@@ -502,7 +502,7 @@ test("an exact metric that overflows the number range is shown as unavailable in
 
 test("Save & open workspace carries a draft exact-math preview into the saved project", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByLabel("Game id").fill("auto-exact-e2e");
     await openMathTools(page);
     await page.getByRole("button", {name: "Preview exact math"}).click();
@@ -521,7 +521,7 @@ test("Save & open workspace carries a draft exact-math preview into the saved pr
 test("Game design previews exact math from the saved design, not an empty draft", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByLabel("Game id").fill("game-model-preview-e2e");
     await page.getByRole("button", {name: "Save & open workspace"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
@@ -1401,7 +1401,7 @@ test("a completed certification pack stays downloadable after another tab switch
 test("Build/Export keeps the PAR sheet primary and collapses technical outputs", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByLabel("Game id").fill("build-export-e2e");
     await page.getByLabel("Game name").fill("Build Export E2E");
     await expect(page.getByRole("button", {name: "Save & open workspace"})).toBeEnabled({timeout: 60_000});
@@ -1422,7 +1422,7 @@ test("Build/Export keeps the PAR sheet primary and collapses technical outputs",
 test("a completed PAR build stays downloadable after a page reload", async ({page}) => {
     test.setTimeout(240_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByLabel("Game id").fill("build-persist-e2e");
     await page.getByLabel("Game name").fill("Build Persistence E2E");
     await page.getByRole("button", {name: "Save & open workspace"}).click();
@@ -1467,7 +1467,7 @@ test("a transient build-preview failure retries instead of permanently disabling
         await route.continue();
     });
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByLabel("Game id").fill("build-preview-retry-e2e");
     await page.getByRole("button", {name: "Save & open workspace"}).click();
     await expect(page.getByRole("button", {name: "Build/Export", exact: true})).toBeVisible({timeout: 90_000});
@@ -1479,7 +1479,7 @@ test("a transient build-preview failure retries instead of permanently disabling
 
 test("Design readiness checklist tracks every section and the remaining math steps", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await expect(page.locator("[data-pokie-readiness-checklist]")).toBeVisible();
     await expect(page.locator("[data-pokie-readiness-checklist]")).toHaveAttribute(
         "data-pokie-validation-state",
@@ -1509,7 +1509,7 @@ test("Design readiness checklist tracks every section and the remaining math ste
 
 test("free games asks for a scatter symbol before adding the mechanic", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByRole("tab", {name: /Mechanics/}).click();
     await expect(page.getByText("Add a scatter symbol first")).toBeVisible();
     await expect(page.getByRole("button", {name: "Add free games"})).toBeDisabled();
@@ -1574,7 +1574,7 @@ test("free games explains invalid or duplicate awards before changing the table"
 
 test("free games guides scatter placement and the mechanic setup in one step", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByRole("tab", {name: /Mechanics/}).click();
     await page.getByRole("button", {name: "Set up scatter + free games"}).click();
     const dialog = page.getByRole("dialog");
@@ -1621,7 +1621,7 @@ test("free games wizard offers a cap for a supercritical setup and blocks Add wh
         await route.continue();
     });
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByRole("tab", {name: /Mechanics/}).click();
     await page.getByRole("button", {name: "Set up scatter + free games"}).click();
     const dialog = page.getByRole("dialog");
@@ -1657,7 +1657,7 @@ test("free games starts with exact 3/4/5 scatter awards and explains that unlist
     page,
 }) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByRole("tab", {name: /Symbols/}).click();
     await page.getByRole("textbox", {name: "New symbol id"}).fill("S");
     await page.getByRole("button", {name: "Add symbol"}).click();
@@ -1677,7 +1677,7 @@ test("free games starts with exact 3/4/5 scatter awards and explains that unlist
 
 test("marking a paying symbol as a scatter warns that it pays anywhere", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByRole("tab", {name: /Symbols/}).click();
     await page.getByRole("checkbox", {name: "Symbol 3 is scatter"}).check();
 
@@ -1687,7 +1687,7 @@ test("marking a paying symbol as a scatter warns that it pays anywhere", async (
 
 test("a duplicate symbol rename is rejected visibly and keeps the persisted id", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByRole("tab", {name: /Symbols/}).click();
     const symbolOne = page.getByRole("textbox", {name: "Symbol 1 id"});
     await symbolOne.fill("K");
@@ -1720,7 +1720,7 @@ test("developer tools open in a drawer with separate tabs", async ({page}) => {
 
 test("Choose a different start returns to the real start screen and survives reload", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await chooseDifferentStart(page);
     await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select start from scratch", exact: true})).toBeVisible();
@@ -1732,7 +1732,7 @@ test("Choose a different start returns to the real start screen and survives rel
 
 test("browser Back from a start-card design returns to the start choices", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await expect(page.getByRole("tab", {name: /Game basics/})).toBeVisible();
     await expect.poll(() => page.evaluate(() => (window.history.state?.usr as {pokieDesignStarted?: boolean} | undefined)?.pokieDesignStarted === true)).toBe(true);
     await page.goBack();
@@ -1759,7 +1759,7 @@ test("browser Back protects a dirty start-card design until the author leaves", 
 
 test("Show tools opens in place and closes from either end", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     const show = page.getByRole("button", {name: "Show Math & model details"});
     await show.scrollIntoViewIfNeeded();
     const before = await show.boundingBox();
@@ -1783,7 +1783,7 @@ test("Show tools opens in place and closes from either end", async ({page}) => {
 test("Edit full design offers a clear return to its project", async ({page}) => {
     test.setTimeout(360_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     const id = `return-check-${Date.now()}`;
     await page.getByLabel("Game id").fill(id);
     await page.getByLabel("Game name").fill("Return Check");
@@ -1802,7 +1802,7 @@ test("Edit full design offers a clear return to its project", async ({page}) => 
 test("a generated structural template is previewed before it replaces the draft", async ({page}) => {
     await page.goto("/#/home/design");
     await expect(page.getByText(/Keep the terminal window that started it open/)).toBeVisible();
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await chooseDifferentStart(page);
     await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
     await page.getByRole("button", {name: "Select random game", exact: true}).click();
@@ -2008,7 +2008,7 @@ test("profile targets keep the last valid snapshot when a range is impossible", 
     test.setTimeout(180_000);
     try {
         await page.goto("/#/home/design");
-        await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+        await page.getByRole("button", {name: "Select classic slot"}).click();
         await page.getByLabel("Game id").fill("profile-targets-e2e");
         await page.getByLabel("Game name").fill("Profile Targets E2E");
         const create = page.getByRole("button", {name: /^(Save & open workspace|Checking design…)$/});
@@ -2077,7 +2077,7 @@ let starterProjectUrl: string | undefined;
 test.describe.serial("managed project labels", () => {
     test("creates the starter project through the browser", async ({page}) => {
         await page.goto("/#/home/design");
-        await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+        await page.getByRole("button", {name: "Select classic slot"}).click();
         const create = page.getByRole("button", {name: "Save & open workspace"});
         await expect(create).toBeEnabled({timeout: 45_000});
         await create.click();
@@ -2087,7 +2087,7 @@ test.describe.serial("managed project labels", () => {
 
     test("a second Save & open workspace with the same Game id is refused visibly", async ({page}) => {
         await page.goto("/#/home/design");
-        await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+        await page.getByRole("button", {name: "Select classic slot"}).click();
         const create = page.getByRole("button", {name: "Save & open workspace"});
         await expect(create).toBeEnabled({timeout: 45_000});
         await create.click();
@@ -2100,7 +2100,7 @@ test.describe.serial("managed project labels", () => {
 
     test("a colliding starter offers a unique Game id in the field", async ({page}) => {
         await page.goto("/#/home/design");
-        await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+        await page.getByRole("button", {name: "Select classic slot"}).click();
         const create = page.getByRole("button", {name: "Save & open workspace"});
         await expect(create).toBeEnabled({timeout: 45_000});
         await create.click();
@@ -2115,7 +2115,7 @@ test.describe.serial("managed project labels", () => {
 
     test("editing a colliding Game id clears the stale collision message", async ({page}) => {
         await page.goto("/#/home/design");
-        await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+        await page.getByRole("button", {name: "Select classic slot"}).click();
         const create = page.getByRole("button", {name: "Save & open workspace"});
         await expect(create).toBeEnabled({timeout: 45_000});
         await create.click();
@@ -2621,7 +2621,7 @@ test.describe.serial("managed project labels", () => {
     test("clearing the last optimization field keeps the form usable and explains the constraint", async ({page}) => {
         test.setTimeout(180_000);
         await page.goto("/#/home/design");
-        await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+        await page.getByRole("button", {name: "Select classic slot"}).click();
         await page.getByLabel("Game id").fill("optimizer-last-field-e2e");
         await page.getByLabel("Game name").fill("Optimizer Last Field E2E");
         await expect(page.getByRole("button", {name: "Save & open workspace"})).toBeEnabled({timeout: 60_000});
@@ -2672,7 +2672,7 @@ test.describe.serial("managed project labels", () => {
                 await starterRow.getByRole("button", {name: "Open"}).click();
             } else {
                 await page.goto("/#/home/design");
-                await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+                await page.getByRole("button", {name: "Select classic slot"}).click();
                 await page.getByLabel("Game id", {exact: true}).fill(`exact-distribution-${Date.now()}`);
                 await page.getByLabel("Game name", {exact: true}).fill("Exact Distribution E2E");
                 const create = page.getByRole("button", {name: "Save & open workspace"});
@@ -2892,7 +2892,7 @@ test.describe.serial("managed project labels", () => {
         const designHeading = page.getByRole("heading", {name: "Design Your Game"});
         await expect(designHeading.or(summary)).toBeVisible({timeout: 60_000});
         if (await designHeading.isVisible().catch(() => false)) {
-            await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+            await page.getByRole("button", {name: "Select classic slot"}).click();
             await page.getByLabel("Game id").fill("overview-summary-e2e");
             await page.getByLabel("Game name").fill("Overview Summary E2E");
             const create = page.getByRole("button", {name: "Save & open workspace"});
@@ -3263,7 +3263,7 @@ test("free games exact math includes a total RTP reference", async ({page}) => {
 test("a hard free-games cap makes termination and total RTP explicit", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByLabel("Game id").fill("cap-e2e");
     await page.getByLabel("Game name").fill("Cap E2E");
     await page.getByRole("tab", {name: /Mechanics/}).click();
@@ -3568,7 +3568,7 @@ test("PAR import never presents an invalid definition comparison as a clean matc
 test("a featureless design reports exact RTP without uncapped free games", async ({page, browser, request}) => {
     test.setTimeout(240_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByLabel("Game id").fill("scope-no-features-e2e");
     await page.getByLabel("Game name").fill("Scope No Features E2E");
     const create = page.getByRole("button", {name: "Save & open workspace"});
@@ -3615,7 +3615,7 @@ test("a featureless design reports exact RTP without uncapped free games", async
 test("a saved game design can be duplicated from Projects with a fresh identity", async ({page}) => {
     test.setTimeout(240_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByLabel("Game id").fill("duplicate-source-e2e");
     await page.getByLabel("Game name").fill("Duplicate Source E2E");
     const create = page.getByRole("button", {name: "Save & open workspace"});
@@ -3702,7 +3702,7 @@ test("duplicating a saved design carries its imported symbol artwork", async ({r
 test("Play describes its math preview without promising a stakeholder demo", async ({page}) => {
     test.setTimeout(240_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByLabel("Game id").fill("play-copy-e2e");
     await page.getByLabel("Game name").fill("Play Copy E2E");
     const create = page.getByRole("button", {name: "Save & open workspace"});
@@ -3717,7 +3717,7 @@ test("Play describes its math preview without promising a stakeholder demo", asy
 test("an interrupted simulation is human-readable and can be dismissed", async ({page}) => {
     test.setTimeout(240_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByLabel("Game id").fill("recovery-copy-e2e");
     await page.getByLabel("Game name").fill("Recovery Copy E2E");
     const create = page.getByRole("button", {name: "Save & open workspace"});

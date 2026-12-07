@@ -68,12 +68,9 @@ export function StartingPointPanel({
                 <Paper p="md" className="studio-starting-path" data-pokie-starter-choice="true">
                     <Stack gap="xs" h="100%" justify="space-between">
                         <Stack gap={4}>
-                            {cardHeader("starter", "5×3 starter", "3 lines · 4 symbols")}
-                            <Text size="xs" c="dimmed">
-                                Starting values: about 96.8% RTP · 38× max win.
-                            </Text>
+                            {cardHeader("starter", "Classic slot")}
                         </Stack>
-                        <Button variant="default" aria-label="Select 5×3 starter" onClick={onStartLine}>Select</Button>
+                        <Button variant="default" aria-label="Select classic slot" onClick={onStartLine}>Select</Button>
                     </Stack>
                 </Paper>
 

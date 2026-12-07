@@ -7,7 +7,7 @@ async function chooseDifferentStart(page: Page) {
 
 async function createStarterProject(page: Page, prefix: string): Promise<string> {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     const id = `${prefix}-${Date.now()}`;
     await page.getByLabel("Game id").fill(id);
     await page.getByLabel("Game name").fill("UI Audit");
@@ -84,7 +84,7 @@ test("mobile project paths keep their differentiating tail and every control is 
     expect(buttons.every((button) => button.height >= 44)).toBe(true);
 
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await chooseDifferentStart(page);
     await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
     const startCardButtons = page.locator(".studio-starting-path button");
@@ -370,7 +370,7 @@ test("mobile project surfaces fill the column and use touch-sized targets", asyn
 test("dark theme keeps status and primary actions readable", async ({page}) => {
     await page.emulateMedia({colorScheme: "dark"});
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 120_000});
 
     const dark = await page.evaluate(() => {
@@ -425,7 +425,7 @@ test("played rounds read as selectable cards instead of copper prose", async ({p
 test("field errors own their tab and never leave a green readiness claim", async ({page}) => {
     test.setTimeout(120_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 5×3 starter"}).click();
+    await page.getByRole("button", {name: "Select classic slot"}).click();
     await page.getByRole("tab", {name: /Bets/}).click();
     const bet = page.getByRole("textbox", {name: "Bet 1", exact: true});
     await bet.fill("abc");
