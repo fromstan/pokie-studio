@@ -59,7 +59,7 @@ import {SaveAsNewProjectModal} from "./SaveAsNewProjectModal";
 import {SectionedFormEditor} from "./SectionedFormEditor";
 import {SymbolsTable} from "./SymbolsTable";
 
-type StarterModeNotice = "lines20" | "ways" | "clusters" | "ways6x5" | "clusters6x5";
+type StarterModeNotice = "lines20" | "ways" | "clusters";
 
 type DeveloperTab = "files" | "json" | "par" | "build";
 
@@ -72,8 +72,6 @@ type ShapeBalanceNotice =
 function starterModeTitle(mode: StarterModeNotice): string {
     switch (mode) {
         case "lines20": return "20-line";
-        case "ways6x5": return "6×5 ways";
-        case "clusters6x5": return "6×5 clusters";
         case "ways": return "243-ways";
         case "clusters": return "Clusters";
         default: return "Starter";
@@ -2004,9 +2002,8 @@ export function BlueprintEditorPage({
                                     setStartingPointDismissed(true);
                                     mutateBlueprint((draft) => {
                                         // Ways do not read the line table. Remove the dormant authored
-                                        // table here exactly as the 6×5 ways template does, so this
-                                        // standard shape starts without a "paylines ... has no effect"
-                                        // validation warning.
+                                        // table here so this standard shape starts without a
+                                        // "paylines ... has no effect" validation warning.
                                         Reflect.deleteProperty(draft, "paylines");
                                         draft.winModel = {type: "ways"};
                                     });
@@ -2019,18 +2016,6 @@ export function BlueprintEditorPage({
                                         Reflect.deleteProperty(draft, "paylines");
                                         draft.winModel = {type: "clusters", minimumClusterSize: 5};
                                     });
-                                    scrollDesignTop();
-                                }}
-                                onStartWays6x5={() => {
-                                    setStarterModeNotice("ways6x5");
-                                    setStartingPointDismissed(true);
-                                    mutateBlueprint((draft) => applyStandardBlueprintTemplate(draft, "ways-6x5"));
-                                    scrollDesignTop();
-                                }}
-                                onStartClusters6x5={() => {
-                                    setStarterModeNotice("clusters6x5");
-                                    setStartingPointDismissed(true);
-                                    mutateBlueprint((draft) => applyStandardBlueprintTemplate(draft, "clusters-6x5"));
                                     scrollDesignTop();
                                 }}
                                 onImportPar={() => {

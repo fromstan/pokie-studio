@@ -14,8 +14,6 @@ export function StartingPointPanel({
     onStartLines20,
     onStartWays,
     onStartClusters,
-    onStartWays6x5,
-    onStartClusters6x5,
     onImportPar,
     onOpenProject,
     onStartBlank,
@@ -27,8 +25,6 @@ export function StartingPointPanel({
     onStartLines20: () => void;
     onStartWays: () => void;
     onStartClusters: () => void;
-    onStartWays6x5: () => void;
-    onStartClusters6x5: () => void;
     onImportPar: () => void;
     onOpenProject: () => void;
     onStartBlank: () => void;
@@ -38,9 +34,7 @@ export function StartingPointPanel({
     const standardShapes: Array<{title: string; meta: string; label: string; illustration: StartCardIllustrationVariant; onSelect: () => void}> = [
         {title: "20 lines", meta: "5×3 · structural demo", label: "5×3 · 20 lines", illustration: "lines20", onSelect: onStartLines20},
         {title: "243 ways", meta: "5×3 · structural demo", label: "5×3 · 243 ways", illustration: "ways243", onSelect: onStartWays},
-        {title: "6×5 ways", meta: "6 reels × 5 rows · structural demo", label: "6×5 · ways", illustration: "ways6x5", onSelect: onStartWays6x5},
         {title: "Clusters", meta: "5×3 · structural demo", label: "Clusters", illustration: "clusters", onSelect: onStartClusters},
-        {title: "6×5 clusters", meta: "6×5 · structural demo", label: "6×5 · clusters", illustration: "clusters6x5", onSelect: onStartClusters6x5},
     ];
 
     const cardHeader = (variant: StartCardIllustrationVariant, title: string, meta: string) => (

@@ -9,9 +9,7 @@ export type StartCardIllustrationVariant =
     | "existing"
     | "lines20"
     | "ways243"
-    | "ways6x5"
-    | "clusters"
-    | "clusters6x5";
+    | "clusters";
 
 type Grid = {
     readonly x: number;
@@ -23,7 +21,6 @@ type Grid = {
 };
 
 const FIVE_BY_THREE: Grid = {x: 7, y: 25, cell: 9.2, gap: 1.6, cols: 5, rows: 3};
-const SIX_BY_FIVE: Grid = {x: 8, y: 14, cell: 7.4, gap: 1.1, cols: 6, rows: 5};
 const SPREADSHEET: Grid = {x: 9, y: 18, cell: 9, gap: 1.2, cols: 4, rows: 4};
 const CLASSIC_20_PAYLINES = PAYLINE_PRESETS.find((preset) => preset.id === "5x3-classic-20")?.lines ?? [];
 
@@ -121,7 +118,7 @@ function payoffLines(grid: Grid, count: 3 | 5): ReactElement {
 
 function waysArrows(grid: Grid): ReactElement {
     const arrows: ReactElement[] = [];
-    const rows = grid.rows === 3 ? [0, 1, 2] : [1, 2, 3];
+    const rows = [0, 1, 2];
     for (const row of rows) {
         const start = center(grid, 0, row);
         const end = center(grid, grid.cols - 1, row);
@@ -211,28 +208,12 @@ function IllustrationContent({variant}: {variant: StartCardIllustrationVariant})
                     {waysArrows(FIVE_BY_THREE)}
                 </g>
             );
-        case "ways6x5":
-            return (
-                <g>
-                    {topDots()}
-                    {gridCells(SIX_BY_FIVE)}
-                    {waysArrows(SIX_BY_FIVE)}
-                </g>
-            );
         case "clusters":
             return (
                 <g>
                     {topDots()}
                     {gridCells(FIVE_BY_THREE)}
                     {clusterCells(FIVE_BY_THREE, [[0, 0], [1, 0], [1, 1], [2, 1]])}
-                </g>
-            );
-        case "clusters6x5":
-            return (
-                <g>
-                    {topDots()}
-                    {gridCells(SIX_BY_FIVE)}
-                    {clusterCells(SIX_BY_FIVE, [[1, 1], [2, 1], [2, 2], [3, 2], [3, 3], [4, 2]])}
                 </g>
             );
     }

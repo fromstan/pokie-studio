@@ -123,7 +123,7 @@ test("the starting-point launcher keeps every start option visible", async ({pag
     await expect(launcher).toBeVisible();
     const box = await launcher.boundingBox();
     expect(box).not.toBeNull();
-    // All ten options are visible at once now: five paths, then the five standard shapes. The bound
+    // All eight options are visible at once now: five paths, then the three standard shapes. The bound
     // only guards against an accidental wall of extra copy, not against showing the options themselves.
     expect(box!.height).toBeLessThan(620);
     await expect(page.getByRole("button", {name: "Use the starter"})).toBeVisible();
@@ -133,9 +133,7 @@ test("the starting-point launcher keeps every start option visible", async ({pag
     await expect(page.getByRole("button", {name: "Generate template"})).toBeVisible();
     await expect(page.getByRole("button", {name: "5×3 · 20 lines"})).toBeVisible();
     await expect(page.getByRole("button", {name: "5×3 · 243 ways"})).toBeVisible();
-    await expect(page.getByRole("button", {name: "6×5 · ways"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Clusters", exact: true})).toBeVisible();
-    await expect(page.getByRole("button", {name: "6×5 · clusters"})).toBeVisible();
     const fresh = page.locator(".studio-starting-path--fresh");
     await expect(fresh).toHaveCount(2);
     await expect(fresh.nth(0)).toContainText("Blank game");

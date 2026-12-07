@@ -54,16 +54,6 @@ test("standard 20-line shape opens a paintable payline grid", async ({page}) => 
     await expect(firstCard.getByText("Rows: 3 → 2 → 2 → 2 → 2")).toBeVisible();
 });
 
-test("standard 6×5 ways shape updates the layout and drops the line table", async ({page}) => {
-    await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "6×5 · ways"}).click();
-    await page.getByRole("tab", {name: /Layout/}).click();
-    await expect(page.getByRole("textbox", {name: "Reels", exact: true})).toHaveValue("6");
-    await expect(page.getByRole("textbox", {name: "Rows", exact: true})).toHaveValue("5");
-    await expect(page.getByRole("button", {name: "Add payline"})).toHaveCount(0);
-    await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 60_000});
-});
-
 test("standard 5×3 ways shape drops the dormant line table", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "5×3 · 243 ways"}).click();
