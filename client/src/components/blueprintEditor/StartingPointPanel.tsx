@@ -52,10 +52,10 @@ export function StartingPointPanel({
                         <Stack gap={4}>
                             {cardHeader("blank", "Blank game", "Default 5×3 · editable")}
                             <Text size="xs" c="dimmed">
-                                A clean board. Set the size, symbols, paytable and reels.
+                                A clean project.
                             </Text>
                         </Stack>
-                        <Button variant="default" onClick={onStartBlank}>Start blank</Button>
+                        <Button variant="default" onClick={onStartBlank}>Start from scratch</Button>
                     </Stack>
                 </Paper>
 

@@ -232,7 +232,7 @@ export function BlueprintEditorPage({
     // an invalid design briefly re-enabled Save during "checking", then disabled it again when the same
     // errors came back -- a visible on/off flicker while typing.
     const lastValidationBlockedRef = useRef(false);
-    // The exact revision produced by a fresh "Start blank" choice. Until the author edits it, the
+    // The exact revision produced by a fresh "Start from scratch" choice. Until the author edits it, the
     // editor stays calm: no auto-validation, no red field errors, and a single neutral next-step hint.
     const blankStartRevisionRef = useRef<number | undefined>(undefined);
     useEffect(() => {
