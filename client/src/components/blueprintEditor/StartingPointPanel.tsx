@@ -50,10 +50,7 @@ export function StartingPointPanel({
                 <Paper p="md" className="studio-starting-path studio-starting-path--fresh">
                     <Stack gap="xs" h="100%" justify="space-between">
                         <Stack gap={4}>
-                            {cardHeader("blank", "Blank game", "Default 5×3 · editable")}
-                            <Text size="xs" c="dimmed">
-                                A clean project.
-                            </Text>
+                            {cardHeader("blank", "Blank game", "Start from scratch")}
                         </Stack>
                         <Button variant="default" aria-label="Select blank game" onClick={onStartBlank}>Select</Button>
                     </Stack>
