@@ -1839,13 +1839,16 @@ test("an interrupted project opening appears under Needs attention, not Active j
             body: JSON.stringify({jobs: jobPresent ? [job] : []}),
         });
     });
-    await page.goto("/#/home/design");
+    await page.goto("/#/home/projects");
+    const projectsTab = page.locator("#home-tab\\:projects");
+    await expect(projectsTab).toContainText("1");
     await expect(page.getByRole("heading", {name: "Needs attention"})).toBeVisible({timeout: 30_000});
     await expect(page.getByRole("button", {name: "Retry", exact: true})).toBeVisible();
     await expect(page.getByText(/Studio restarted before this operation finished/).first()).toBeVisible();
     await expect(page.getByRole("heading", {name: "Active jobs"})).toHaveCount(0);
     await page.getByRole("button", {name: "Dismiss", exact: true}).click();
     await expect(page.getByRole("heading", {name: "Needs attention"})).toHaveCount(0);
+    await expect(projectsTab).not.toContainText("1");
 });
 
 test("a failed project removal keeps the loaded project list visible", async ({page}) => {
@@ -1973,7 +1976,7 @@ test("multiple historical failed openings collapse into one reviewable group", a
         }
         return route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({jobs: present ? jobs : []})});
     });
-    await page.goto("/#/home/design");
+    await page.goto("/#/home/projects");
     const summary = page.locator("[data-pokie-home-attention-summary]");
     await expect(summary).toContainText("2 earlier operations need attention", {timeout: 30_000});
     // The point of the group is that the cards are not an immediate wall of red. They stay available

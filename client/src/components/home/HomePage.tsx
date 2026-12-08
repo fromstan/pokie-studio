@@ -229,6 +229,9 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
     // finished jobs" history may come back later as a dedicated Jobs/History page or under Projects,
     // but it should not return to the Design landing page by accident.
     const {active: activeHomeJobs, needsAttention: needsAttentionHomeJobs} = groupHomeJobs(homeJobs.jobs);
+    const homeTabs = HOME_TABS.map((tab) => tab.value === "projects" && needsAttentionHomeJobs.length > 0
+        ? {...tab, badge: needsAttentionHomeJobs.length}
+        : tab);
     const hasVisibleHomeJobs = activeHomeJobs.length > 0 ||
         needsAttentionHomeJobs.length > 0 ||
         homeJobs.connectionError !== undefined ||
@@ -298,7 +301,7 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
     return (
         <AppShellLayout
             onHomeClick={() => navigate("/home/design")}
-            navbar={<NavTabs items={HOME_TABS} active={activeTab} onSelect={(value) => {
+            navbar={<NavTabs items={homeTabs} active={activeTab} onSelect={(value) => {
                 // A selected section is already the live rendered state.  Do
                 // not manufacture a second history transition from a repeat
                 // native click; the next distinct tab remains the one public
@@ -339,17 +342,15 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
                             New here? Go to <Anchor component={Link} to="/home/design">Design a game</Anchor> to begin
                             with a ready-to-edit starter, a blank design, or a generated template.
                         </Text>
+                        {homeJobsPanel}
                         <ProjectsPanel
                             registryVersion={projectRegistryVersion}
                             registeredProject={justSavedManagedProject}
                             isVisible={activeTab === "projects"}
                         />
+                        {activeTab === "projects" && <HomeProjectJobs />}
                     </Stack>
                 </div>
-
-                {homeJobsPanel}
-
-                {activeTab === "projects" && <HomeProjectJobs />}
 
                 <footer className="studio-home-footer">
                     <Text size="xs" c="dimmed">
