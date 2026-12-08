@@ -131,8 +131,8 @@ test("the starting-point launcher keeps every start option visible", async ({pag
     await expect(page.getByRole("button", {name: "Select existing game"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select start from scratch"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select random game"})).toBeVisible();
-    await expect(page.getByRole("button", {name: "Select 243 ways"})).toBeVisible();
-    await expect(page.getByRole("button", {name: "Select clusters", exact: true})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Select Ways Slot"})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Select Clusters Slot", exact: true})).toBeVisible();
     const fresh = page.locator(".studio-starting-path--fresh");
     await expect(fresh).toHaveCount(2);
     await expect(fresh.nth(0)).toContainText("Start from scratch");
@@ -319,7 +319,7 @@ test("mechanic presets start the other mechanics with explicit values", async ({
 test("the starter can open directly in ways or clusters mode", async ({page}) => {
     await page.goto("/#/home/design");
     await expect(page.getByRole("button", {name: "Select Classic Slot"})).toBeVisible();
-    await page.getByRole("button", {name: "Select clusters", exact: true}).click();
+    await page.getByRole("button", {name: "Select Clusters Slot", exact: true}).click();
     await expect(page.locator('[data-pokie-starter-mode-notice="clusters"]')).toContainText("layout applied");
     await expect(page.locator('[data-pokie-starter-mode-notice="clusters"]')).toContainText("paytable and reel weights are unchanged");
     await expect(page.locator('[data-pokie-starter-mode-notice="clusters"]')).toBeInViewport();

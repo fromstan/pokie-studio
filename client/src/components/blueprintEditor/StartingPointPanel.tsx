@@ -29,9 +29,9 @@ export function StartingPointPanel({
     onGenerateTemplate: () => void;
     onDeveloperTools: () => void;
 }) {
-    const standardShapes: Array<{title: string; meta: string; selectLabel: string; illustration: StartCardIllustrationVariant; onSelect: () => void}> = [
-        {title: "243 ways", meta: "5×3 · adjacent ways", selectLabel: "Select 243 ways", illustration: "ways243", onSelect: onStartWays},
-        {title: "Clusters", meta: "5×3 · connected groups", selectLabel: "Select clusters", illustration: "clusters", onSelect: onStartClusters},
+    const standardShapes: Array<{title: string; selectLabel: string; illustration: StartCardIllustrationVariant; onSelect: () => void}> = [
+        {title: "Ways Slot", selectLabel: "Select Ways Slot", illustration: "ways243", onSelect: onStartWays},
+        {title: "Clusters Slot", selectLabel: "Select Clusters Slot", illustration: "clusters", onSelect: onStartClusters},
     ];
 
     const cardHeader = (variant: StartCardIllustrationVariant, title: string, meta?: string) => (
@@ -102,7 +102,7 @@ export function StartingPointPanel({
                     <Paper key={shape.title} p="md" className="studio-starting-path">
                         <Stack gap="xs" h="100%" justify="space-between">
                             <Stack gap={4}>
-                                {cardHeader(shape.illustration, shape.title, shape.meta)}
+                                {cardHeader(shape.illustration, shape.title)}
                             </Stack>
                             <Button variant="default" aria-label={shape.selectLabel} onClick={shape.onSelect}>Select</Button>
                         </Stack>

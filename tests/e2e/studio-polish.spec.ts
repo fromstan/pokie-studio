@@ -61,7 +61,7 @@ test("the Classic 20 payline preset opens a paintable grid", async ({page}) => {
 
 test("standard 5×3 ways shape drops the dormant line table", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select 243 ways"}).click();
+    await page.getByRole("button", {name: "Select Ways Slot"}).click();
     await page.getByRole("tab", {name: /Layout/}).click();
     await expect(page.getByRole("button", {name: "Add payline"})).toHaveCount(0);
     await expect(page.getByText(/paylines.*has no effect/i)).toHaveCount(0);
@@ -70,7 +70,7 @@ test("standard 5×3 ways shape drops the dormant line table", async ({page}) => 
 test("the primary save waits for a running paytable scale", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: /Select 243 ways/}).click();
+    await page.getByRole("button", {name: /Select Ways Slot/}).click();
     const create = page.locator("#blueprint-create-game");
     await page.getByRole("button", {name: "Scale to 96%"}).click();
     // Saving during the asynchronous scale used to persist the pre-scale paytable while the page
@@ -99,7 +99,7 @@ test("the primary save waits for a running paytable scale", async ({page}) => {
 test("the balanced 243-ways demo scales the paytable to about 96% RTP", async ({page}) => {
     test.setTimeout(120_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: /Select 243 ways/}).click();
+    await page.getByRole("button", {name: /Select Ways Slot/}).click();
     await page.getByRole("button", {name: "Scale to 96%"}).click();
     const result = page.locator('[data-pokie-balanced-shape-result="true"]');
     await expect(result).toBeVisible({timeout: 60_000});
@@ -295,7 +295,7 @@ test("a saved structural ways design can be scaled to about 96% from the full ed
     test.setTimeout(240_000);
     const id = `saved-scale-${Date.now()}`;
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: /Select 243 ways/}).click();
+    await page.getByRole("button", {name: /Select Ways Slot/}).click();
     await page.getByLabel("Game id").fill(id);
     await page.getByLabel("Game name").fill("Saved Scale");
     await page.getByRole("button", {name: "Save & open workspace"}).click();
