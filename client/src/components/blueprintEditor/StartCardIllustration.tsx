@@ -5,8 +5,6 @@ export type StartCardIllustrationVariant =
     | "blank"
     | "generated"
     | "starter"
-    | "par"
-    | "existing"
     | "ways243"
     | "clusters";
 
@@ -20,7 +18,6 @@ type Grid = {
 };
 
 const FIVE_BY_THREE: Grid = {x: 7, y: 25, cell: 9.2, gap: 1.6, cols: 5, rows: 3};
-const SPREADSHEET: Grid = {x: 9, y: 18, cell: 9, gap: 1.2, cols: 4, rows: 4};
 
 function cellRect(grid: Grid, column: number, row: number, className = "cell"): ReactElement {
     return (
@@ -148,27 +145,6 @@ function IllustrationContent({variant}: {variant: StartCardIllustrationVariant})
                     {topDots()}
                     {gridCells(FIVE_BY_THREE)}
                     {actualPaylines(FIVE_BY_THREE, CLASSIC_5_PAYLINES)}
-                </g>
-            );
-        case "par":
-            return (
-                <g>
-                    {topDots()}
-                    {gridCells(SPREADSHEET, "cell")}
-                    {Array.from({length: 4}, (_, column) => cellRect(SPREADSHEET, column, 0, "cell accent-soft"))}
-                    <path className="accent-line" d="M49 6 v7 m-3-3 l3 3 l3-3" strokeWidth={1.5} />
-                    <path className="muted-line" d="M13 45 v5 M19 42 v8 M25 44 v6" strokeWidth={1.2} />
-                </g>
-            );
-        case "existing":
-            return (
-                <g>
-                    <rect className="cell back-card" x={15} y={12} width={38} height={30} rx={5} />
-                    <rect className="cell back-card" x={10.5} y={17} width={43} height={33} rx={5.5} />
-                    <rect className="front-card" x={6} y={22} width={52} height={34} rx={6} />
-                    <g>
-                        {gridCells({x: 10, y: 27, cell: 8, gap: 1.5, cols: 4, rows: 2}, "cell mini-cell")}
-                    </g>
                 </g>
             );
         case "ways243":

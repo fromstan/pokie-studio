@@ -123,12 +123,10 @@ test("the starting-point launcher keeps every start option visible", async ({pag
     await expect(launcher).toBeVisible();
     const box = await launcher.boundingBox();
     expect(box).not.toBeNull();
-    // All seven options are visible at once now: five paths, then the two standard shapes. The bound
-    // only guards against an accidental wall of extra copy, not against showing the options themselves.
+    // All five new-game options are visible at once: three paths and two standard shapes. Importing a
+    // PAR sheet or opening an existing project lives on Projects, not on this new-game launcher.
     expect(box!.height).toBeLessThan(620);
     await expect(page.getByRole("button", {name: "Select Classic Slot"})).toBeVisible();
-    await expect(page.getByRole("button", {name: "Select PAR sheet"})).toBeVisible();
-    await expect(page.getByRole("button", {name: "Select existing game"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select start from scratch"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select random game"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select Ways Slot"})).toBeVisible();
@@ -143,8 +141,6 @@ test("the guided landing offers the starting paths before the full form", async 
     await page.goto("/#/home/design");
     await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select Classic Slot"})).toBeVisible();
-    await expect(page.getByRole("button", {name: "Select PAR sheet"})).toBeVisible();
-    await expect(page.getByRole("button", {name: "Select existing game"})).toBeVisible();
     await expect(page.getByRole("tab", {name: /Game basics/})).toHaveCount(0);
 });
 
@@ -3513,7 +3509,8 @@ test("PAR import compares exact math for both drafts before applying", async ({p
     });
 
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select PAR sheet"}).click();
+    await openDeveloperTools(page);
+    await page.getByRole("tab", {name: "PAR", exact: true}).click();
     const parPathInput = page.getByRole("textbox", {name: "PAR sheet path"});
     await parPathInput.fill(parPath);
     await expect(parPathInput).toHaveValue(parPath);

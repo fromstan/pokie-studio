@@ -2010,17 +2010,6 @@ export function BlueprintEditorPage({
                                     });
                                     scrollDesignTop();
                                 }}
-                                onImportPar={() => {
-                                    setStartingPointDismissed(true);
-                                    openDeveloperTools("par");
-                                    window.setTimeout(() => {
-                                        const panel = document.getElementById("par-sheet-import-export");
-                                        // The launcher says "Open PAR import"; put the caret on the path field so
-                                        // the next action is obvious instead of leaving the user to find Browse.
-                                        panel?.querySelector<HTMLInputElement>("input")?.focus({preventScroll: true});
-                                    }, 250);
-                                }}
-                                onOpenProject={() => navigate("/home/projects")}
                                 onStartBlank={handleChooseBlank}
                                 onGenerateTemplate={openTemplateDialog}
                                 onDeveloperTools={() => openDeveloperTools("files")}

@@ -13,8 +13,6 @@ export function StartingPointPanel({
     onStartLine,
     onStartWays,
     onStartClusters,
-    onImportPar,
-    onOpenProject,
     onStartBlank,
     onGenerateTemplate,
     onDeveloperTools,
@@ -23,8 +21,6 @@ export function StartingPointPanel({
     onStartLine: () => void;
     onStartWays: () => void;
     onStartClusters: () => void;
-    onImportPar: () => void;
-    onOpenProject: () => void;
     onStartBlank: () => void;
     onGenerateTemplate: () => void;
     onDeveloperTools: () => void;
@@ -71,30 +67,6 @@ export function StartingPointPanel({
                             {cardHeader("starter", "Classic Slot")}
                         </Stack>
                         <Button variant="default" aria-label="Select Classic Slot" onClick={onStartLine}>Select</Button>
-                    </Stack>
-                </Paper>
-
-                <Paper p="md" className="studio-starting-path">
-                    <Stack gap="xs" h="100%" justify="space-between">
-                        <Stack gap={4}>
-                            {cardHeader("par", "PAR sheet", "Excel workbook")}
-                            <Text size="xs" c="dimmed">
-                                Paytable, reels and RTP from Excel.
-                            </Text>
-                        </Stack>
-                        <Button variant="default" aria-label="Select PAR sheet" onClick={onImportPar}>Select</Button>
-                    </Stack>
-                </Paper>
-
-                <Paper p="md" className="studio-starting-path">
-                    <Stack gap="xs" h="100%" justify="space-between">
-                        <Stack gap={4}>
-                            {cardHeader("existing", "Existing game", "Saved project")}
-                            <Text size="xs" c="dimmed">
-                                Continue a saved design or game package.
-                            </Text>
-                        </Stack>
-                        <Button variant="default" aria-label="Select existing game" onClick={onOpenProject}>Select</Button>
                     </Stack>
                 </Paper>
 

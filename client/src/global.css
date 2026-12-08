@@ -2489,26 +2489,8 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     stroke-dasharray: 2 2;
 }
 
-.studio-start-illustration .front-card {
-    fill: light-dark(#fffdf6, var(--mantine-color-dark-7));
-    stroke: light-dark(#d5d6cf, var(--mantine-color-dark-4));
-    stroke-width: 0.8;
-}
-
-.studio-start-illustration .back-card {
-    opacity: 0.6;
-}
-
-.studio-start-illustration .mini-cell {
-    fill: light-dark(#f7f5ee, var(--mantine-color-dark-6));
-}
-
 .studio-start-illustration .accent {
     fill: light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
-}
-
-.studio-start-illustration .accent-soft {
-    fill: light-dark(var(--mantine-color-copper-1), var(--mantine-color-dark-5));
 }
 
 .studio-start-illustration .ink {
@@ -2528,13 +2510,6 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 }
 
 .studio-start-illustration .line {
-    fill: none;
-    stroke: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-.studio-start-illustration .accent-line {
     fill: none;
     stroke: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
     stroke-linecap: round;
