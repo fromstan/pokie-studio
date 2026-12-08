@@ -2,7 +2,8 @@ import {ExistingMechanicsFieldset} from "./ExistingMechanicsFieldset";
 import {FreeGamesFieldset} from "./FreeGamesFieldset";
 import {BetModesEditor} from "./BetModesEditor";
 import {Tabs} from "@mantine/core";
-import {IconCards, IconCoins, IconCurrencyDollar, IconInfoCircle, IconLayoutGrid, IconRecycle, IconSettings} from "@tabler/icons-react";
+import {useMediaQuery} from "@mantine/hooks";
+import {IconCards, IconChecklist, IconCoins, IconCurrencyDollar, IconInfoCircle, IconLayoutGrid, IconRecycle, IconSettings} from "@tabler/icons-react";
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import type {ValidationIssue} from "../../api/types";
 import {
@@ -36,10 +37,12 @@ const SECTION_ICONS: Record<BlueprintSectionId, ReactNode> = {
     paytable: <IconCoins size={16} stroke={1.7} aria-hidden="true" />,
     bets: <IconCurrencyDollar size={16} stroke={1.7} aria-hidden="true" />,
     mechanics: <IconSettings size={16} stroke={1.7} aria-hidden="true" />,
+    review: <IconChecklist size={16} stroke={1.7} aria-hidden="true" />,
 };
 
-// The guided Design Game editor's field groups, reorganized into 7 named sections instead of one
-// long flat scroll -- same field components as the raw/non-guided editor (SymbolsTable, BetsList, etc.),
+// The guided Design Game editor's field groups, reorganized into seven editable sections plus a
+// read-only Review step instead of one long flat scroll -- same field components as the raw/non-guided
+// editor (SymbolsTable, BetsList, etc.),
 // just regrouped and each now showing its own filtered slice of the *same* validateBlueprint result
 // (see BlueprintSections.ts's own doc comment on why this is a display categorization, not a new
 // validation layer). BlueprintValidationPanel/BlueprintBuildPanel stay outside this component entirely
@@ -68,6 +71,7 @@ export function SectionedFormEditor({
     initialSection,
     onSectionChange,
     onFreeGamesAdded,
+    reviewContent,
 }: {
     blueprint: Record<string, unknown>;
     mutate: BlueprintMutate;
@@ -85,8 +89,12 @@ export function SectionedFormEditor({
     onSectionChange?: (section: BlueprintSectionId) => void;
     /** Lets the guided editor recommend a whole-round RTP scale as soon as free games are added. */
     onFreeGamesAdded?: () => void;
+    /** The read-only model and exact-math checks, shown as the final Review step. */
+    reviewContent?: ReactNode;
 }) {
     const [activeSection, setActiveSection] = useState<BlueprintSectionId>(initialSection ?? "basics");
+    // The wide workspace gets a vertical step rail; compact widths keep the horizontal tab strip.
+    const usesVerticalSteps = useMediaQuery("(min-width: 90em)");
     const fieldErrorCounts = useMemo(() => fieldIssueCountsBySection(fieldIssues ?? {}), [fieldIssues]);
     // Mantine's keepMounted mode preserves local field state, but mounting every heavy editor panel on
     // first paint makes even the basic screen pay for Reels, Paytable, and the remaining hidden forms.
@@ -126,6 +134,7 @@ export function SectionedFormEditor({
     const paytableTabRef = useRef<HTMLButtonElement>(null);
     const betsTabRef = useRef<HTMLButtonElement>(null);
     const mechanicsTabRef = useRef<HTMLButtonElement>(null);
+    const reviewTabRef = useRef<HTMLButtonElement>(null);
     const tabRefs = useMemo<Record<BlueprintSectionId, typeof basicsTabRef>>(() => ({
         basics: basicsTabRef,
         layout: layoutTabRef,
@@ -134,6 +143,7 @@ export function SectionedFormEditor({
         paytable: paytableTabRef,
         bets: betsTabRef,
         mechanics: mechanicsTabRef,
+        review: reviewTabRef,
     }), []);
 
     // Fires exactly once per *new* invalid result (keyed on validationView's own identity -- a fresh
@@ -169,10 +179,20 @@ export function SectionedFormEditor({
             <IssueList title="Errors" issues={unclassified.filter((issue) => issue.severity === "error")} />
             <IssueList title="Warnings" issues={unclassified.filter((issue) => issue.severity !== "error")} />
 
-            <Tabs value={activeSection} onChange={(value) => activateSection(value as BlueprintSectionId)} keepMounted keepMountedMode="display-none">
+            <Tabs
+                className="studio-design-tabs"
+                value={activeSection}
+                orientation={usesVerticalSteps ? "vertical" : "horizontal"}
+                onChange={(value) => activateSection(value as BlueprintSectionId)}
+                keepMounted
+                keepMountedMode="display-none"
+            >
                 <Tabs.List className="studio-design-section-tabs" aria-label="Game design sections">
                     {BLUEPRINT_SECTIONS.map((section) => {
-                        const status = withFieldErrors(describeSectionStatus(section.id, validationView), fieldErrorCounts[section.id] ?? 0);
+                        const fieldErrorCount = section.id === "review"
+                            ? Object.keys(fieldIssues ?? {}).length
+                            : fieldErrorCounts[section.id] ?? 0;
+                        const status = withFieldErrors(describeSectionStatus(section.id, validationView), fieldErrorCount);
                         const statusText = describeSectionStatusText(status);
                         return (
                             <Tabs.Tab
@@ -264,6 +284,10 @@ export function SectionedFormEditor({
                         />
                         <ExistingMechanicsFieldset blueprint={blueprint} mutate={mutate} />
                     </>}
+                </Tabs.Panel>
+
+                <Tabs.Panel value="review">
+                    {visitedSections.has("review") && reviewContent}
                 </Tabs.Panel>
             </Tabs>
         </div>

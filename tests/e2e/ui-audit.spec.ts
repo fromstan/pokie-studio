@@ -732,6 +732,38 @@ test("exact math, paytable headings and replay rows keep their desktop hierarchy
     expect(replay.refresh!.x).toBeGreaterThan(replay.filter!.x + replay.filter!.width);
 });
 
+test("the wide design workspace keeps a vertical step rail and one content edge", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await expect(page.getByRole("tab", {name: /Review/})).toBeVisible();
+    const layout = await page.evaluate(() => {
+        const tabList = document.querySelector(".studio-design-section-tabs");
+        const activeTab = tabList?.querySelector('[aria-selected="true"]');
+        const panelId = activeTab?.getAttribute("aria-controls");
+        const panel = panelId === undefined || panelId === null ? null : document.getElementById(panelId);
+        const bar = document.querySelector("[data-pokie-primary-action-bar]");
+        const tabs = [...document.querySelectorAll(".studio-design-section-tabs [role=\"tab\"]")];
+        return {
+            orientation: tabList?.getAttribute("aria-orientation") ?? "",
+            direction: tabList === null || tabList === undefined ? "" : getComputedStyle(tabList).flexDirection,
+            tabRight: tabList?.getBoundingClientRect().right ?? 0,
+            panelLeft: panel?.getBoundingClientRect().left ?? 0,
+            panelWidth: panel?.getBoundingClientRect().width ?? 0,
+            barLeft: bar?.getBoundingClientRect().left ?? 0,
+            distinctRows: new Set(tabs.map((tab) => Math.round(tab.getBoundingClientRect().y))).size,
+            scrollWidth: document.documentElement.scrollWidth,
+            clientWidth: document.documentElement.clientWidth,
+        };
+    });
+    expect(layout.orientation).toBe("vertical");
+    expect(layout.direction).toBe("column");
+    expect(layout.panelLeft).toBeGreaterThan(layout.tabRight);
+    expect(layout.panelWidth).toBeGreaterThan(800);
+    expect(Math.abs(layout.barLeft - layout.panelLeft)).toBeLessThanOrEqual(1);
+    expect(layout.distinctRows).toBe(8);
+    expect(layout.scrollWidth).toBe(layout.clientWidth);
+});
+
 test("the mobile editor, projects and docs keep one compact hierarchy", async ({page}) => {
     test.setTimeout(300_000);
     await page.setViewportSize({width: 390, height: 844});

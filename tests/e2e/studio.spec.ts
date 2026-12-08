@@ -20,6 +20,14 @@ async function chooseDifferentStart(page: Page) {
 }
 
 async function openMathTools(page: Page) {
+    // The guided creation page keeps the checks in the final Review step. The saved project's
+    // Game design tab still uses its own disclosure, so fall back to that when no Review tab exists.
+    const reviewTab = page.locator(".studio-design-tabs").getByRole("tab", {name: /Review/});
+    if (await reviewTab.count() > 0) {
+        if (await reviewTab.getAttribute("aria-selected") !== "true") await reviewTab.click();
+        await page.getByRole("button", {name: "Preview exact math"}).waitFor({state: "visible", timeout: 60_000});
+        return;
+    }
     if (await page.getByRole("button", {name: "Hide Math & model details"}).count() > 0) return;
     const show = page.getByRole("button", {name: "Show Math & model details"});
     const preview = page.getByRole("button", {name: "Preview exact math"});
@@ -1760,27 +1768,19 @@ test("browser Back protects a dirty start-card design until the author leaves", 
     await expect(page.getByRole("tab", {name: /Game basics/})).toHaveCount(0);
 });
 
-test("Show tools opens in place and closes from either end", async ({page}) => {
+test("the Review step hosts the model and exact math tools", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
-    const show = page.getByRole("button", {name: "Show Math & model details"});
-    await show.scrollIntoViewIfNeeded();
-    const before = await show.boundingBox();
-    expect(before).not.toBeNull();
-    await show.click();
-    const hide = page.getByRole("button", {name: "Hide Math & model details", exact: true});
-    await expect(hide).toBeVisible();
-    const after = await hide.boundingBox();
-    expect(after).not.toBeNull();
-    expect(Math.abs(after!.y - before!.y)).toBeLessThan(8);
+    const basics = page.getByRole("tab", {name: /Game basics/});
+    const review = page.getByRole("tab", {name: /Review/});
+    await expect(basics).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("button", {name: "Preview exact math"})).toBeHidden();
+    await review.click();
+    await expect(review).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("button", {name: "Show model", exact: true})).toBeVisible();
     await expect(page.getByRole("button", {name: "Preview exact math"})).toBeVisible();
-
-    const end = page.getByRole("button", {name: "Hide Math & model details at the end"});
-    await end.scrollIntoViewIfNeeded();
-    await expect(end).toBeInViewport();
-    await end.click();
-    await expect(show).toBeVisible();
-    await expect(show).toBeInViewport();
+    await basics.click();
+    await expect(page.getByRole("button", {name: "Preview exact math"})).toBeHidden();
 });
 
 test("Edit full design offers a clear return to its project", async ({page}) => {

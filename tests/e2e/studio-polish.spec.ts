@@ -14,6 +14,14 @@ async function openDeveloperTools(page: Page) {
 }
 
 async function openMathTools(page: Page) {
+    // The guided creation page keeps the checks in the final Review step. The saved project's
+    // Game design tab still uses its own disclosure, so fall back to that when no Review tab exists.
+    const reviewTab = page.locator(".studio-design-tabs").getByRole("tab", {name: /Review/});
+    if (await reviewTab.count() > 0) {
+        if (await reviewTab.getAttribute("aria-selected") !== "true") await reviewTab.click();
+        await page.getByRole("button", {name: "Preview exact math"}).waitFor({state: "visible", timeout: 60_000});
+        return;
+    }
     if (await page.getByRole("button", {name: "Hide Math & model details"}).count() > 0) return;
     const show = page.getByRole("button", {name: "Show Math & model details"});
     const preview = page.getByRole("button", {name: "Preview exact math"});

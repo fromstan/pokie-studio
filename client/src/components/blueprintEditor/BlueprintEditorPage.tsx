@@ -1,6 +1,6 @@
 import {Alert, Anchor, Badge, Button, Collapse, Divider, Drawer, Group, Menu, SegmentedControl, Tabs, Text, Title} from "@mantine/core";
 import {useDisclosure} from "@mantine/hooks";
-import {IconArrowLeft, IconCopy, IconCopyPlus, IconDeviceFloppy, IconMathFunction, IconSettings} from "@tabler/icons-react";
+import {IconArrowLeft, IconChecklist, IconCopy, IconCopyPlus, IconDeviceFloppy, IconSettings} from "@tabler/icons-react";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useLocation, useNavigate} from "react-router-dom";
 import {checkBlueprintSource, loadBlueprint, previewBlueprintMath, saveBlueprint, saveManagedBlueprint, validateBlueprint} from "../../api/apiClient";
@@ -35,8 +35,8 @@ import {useDesignFocusVisibility} from "../../hooks/useDesignFocusVisibility";
 import {readFreeGames} from "../../domain/blueprintFormOps";
 import {createRandomGameName} from "../../domain/gameIdentity";
 import {ProjectSwitchCancelledError, useConfirmedProjectOpen, useOpenProject} from "../../hooks/useOpenProject";
-import {CollapsiblePageSection} from "../common/CollapsiblePageSection";
 import {ErrorState} from "../common/ErrorState";
+import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
 import {RecoveryNotice} from "../common/RecoveryNotice";
 import {BetsList} from "./BetsList";
@@ -1839,6 +1839,39 @@ export function BlueprintEditorPage({
             ...(shapeBalanceNotice.total === undefined ? {} : {total: shapeBalanceNotice.total}),
         }
         : undefined;
+    const reviewContent = (
+        <PageSection legend="Review" icon={<IconChecklist size={18} stroke={1.7} aria-hidden="true" />}>
+            <div data-pokie-check-model-math="true">
+                <GameModelPreviewPanel key={`gamemodel-${editor.formGeneration}`} embedded blueprint={blueprint} sourcePath={blueprintPath} revision={editor.state.revision} />
+                <Divider my="md" />
+                <BlueprintMathPreviewPanel
+                    key={`mathpreview-${editor.formGeneration}`}
+                    embedded
+                    blueprint={blueprint}
+                    onStatusChange={setMathPreviewStatus}
+                    onSaveAndTune={guided ? () => handleGuidedSave(true) : undefined}
+                    saveAndTuneDisabledReason={guided ? saveAndTuneDisabledReason : undefined}
+                    onBalancePaytable={canBalanceSavedPaytable ? (request) => {
+                        handleBalancePaytable(request.targetRtp, request.scope).catch(() => undefined);
+                    } : undefined}
+                    balancePaytablePending={shapeBalanceNotice.status === "loading"}
+                    balancePaytableNotice={canBalanceSavedPaytable ? balancePaytableNotice : undefined}
+                    balancePaytableProgress={canBalanceSavedPaytable ? balancePaytableProgress : undefined}
+                    hasFreeGames={hasFreeGamesConfigured}
+                    onSaveAsNewProject={canBalanceSavedPaytable ? () => setSaveAsNewProjectOpen(true) : undefined}
+                    onOpenOverview={savingBackToSource ? () => {
+                        const root = blueprintPath?.replace(/[\\/][^\\/]*$/, "");
+                        if (root !== undefined && root.length > 0) {
+                            navigate(`/project/${encodeURIComponent(root)}/overview`, {
+                                state: {exactMathAfterOpen: true},
+                            });
+                        }
+                    } : undefined}
+                />
+            </div>
+        </PageSection>
+    );
+
     const formModeContent = guided ? (
         <SectionedFormEditor
             key={editor.formGeneration}
@@ -1855,6 +1888,7 @@ export function BlueprintEditorPage({
             initialSection={activeDesignSection}
             onSectionChange={setActiveDesignSection}
             onFreeGamesAdded={() => setFreeGamesBalanceOffer(true)}
+            reviewContent={reviewContent}
         />
     ) : (
         <div key={editor.formGeneration}>
@@ -1964,12 +1998,14 @@ export function BlueprintEditorPage({
                             {returnTo === undefined ? "Back to starts" : (returnLabel ?? "Back")}
                         </Button>
                     )}
-                    <Title id="design-game-heading" order={1}>{showStartingPoint ? "Design Your Game" : gameName}</Title>
-                    {!showStartingPoint && (
-                        <Text c="dimmed" size="sm" mb="md">
-                            {savingBackToSource ? "Saved design" : "Draft · not saved"}
-                        </Text>
-                    )}
+                    <Group gap="sm" align="center" wrap="wrap" mb={showStartingPoint ? undefined : "md"}>
+                        <Title id="design-game-heading" order={1}>{showStartingPoint ? "Design Your Game" : gameName}</Title>
+                        {!showStartingPoint && (
+                            <Badge color={savingBackToSource ? "teal" : "gray"} variant="light" size="lg" tt="none">
+                                {savingBackToSource ? "Saved design" : "Draft · not saved"}
+                            </Badge>
+                        )}
+                    </Group>
                     {persistedDraft && !draftRecoveryDismissed && (
                         <div data-pokie-draft-recovery="true" style={{marginBottom: "var(--mantine-spacing-md)"}}>
                             <RecoveryNotice
@@ -2413,43 +2449,6 @@ export function BlueprintEditorPage({
             {!showStartingPoint && ((!guided && mode === "json") ? jsonPanel : formModeContent)}
 
             {!guided && validationPanel}
-            {!showStartingPoint && (
-                <CollapsiblePageSection
-                    legend="Math & model"
-                    icon={<IconMathFunction size={18} stroke={1.7} />}
-                    summary="Optional model and exact-math checks. Nothing is saved."
-                    detailsLabel="tools"
-                >
-                    <div data-pokie-check-model-math="true">
-                        <GameModelPreviewPanel key={`gamemodel-${editor.formGeneration}`} embedded blueprint={blueprint} sourcePath={blueprintPath} revision={editor.state.revision} />
-                        <Divider my="md" />
-                        <BlueprintMathPreviewPanel
-                            key={`mathpreview-${editor.formGeneration}`}
-                            embedded
-                            blueprint={blueprint}
-                            onStatusChange={setMathPreviewStatus}
-                            onSaveAndTune={guided ? () => handleGuidedSave(true) : undefined}
-                            saveAndTuneDisabledReason={guided ? saveAndTuneDisabledReason : undefined}
-                            onBalancePaytable={canBalanceSavedPaytable ? (request) => {
-                                handleBalancePaytable(request.targetRtp, request.scope).catch(() => undefined);
-                            } : undefined}
-                            balancePaytablePending={shapeBalanceNotice.status === "loading"}
-                            balancePaytableNotice={canBalanceSavedPaytable ? balancePaytableNotice : undefined}
-                            balancePaytableProgress={canBalanceSavedPaytable ? balancePaytableProgress : undefined}
-                            hasFreeGames={hasFreeGamesConfigured}
-                            onSaveAsNewProject={canBalanceSavedPaytable ? () => setSaveAsNewProjectOpen(true) : undefined}
-                            onOpenOverview={savingBackToSource ? () => {
-                                const root = blueprintPath?.replace(/[\\/][^\\/]*$/, "");
-                                if (root !== undefined && root.length > 0) {
-                                    navigate(`/project/${encodeURIComponent(root)}/overview`, {
-                                        state: {exactMathAfterOpen: true},
-                                    });
-                                }
-                            } : undefined}
-                        />
-                    </div>
-                </CollapsiblePageSection>
-            )}
             {!guided && buildPanel}
             {guided && (
                 <Drawer

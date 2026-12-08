@@ -28,7 +28,8 @@ const TONE_LABEL: Record<ChecklistTone, string> = {done: "Ready", pending: "To d
 
 function sectionItems(view: BlueprintValidationView, fieldIssues: Record<string, string>): ChecklistItem[] {
     const fieldErrorCounts = fieldIssueCountsBySection(fieldIssues);
-    return BLUEPRINT_SECTIONS.map((section) => {
+    // Review is a read-only summary of the same checks, not another section to complete.
+    return BLUEPRINT_SECTIONS.filter((section) => section.id !== "review").map((section) => {
         const status = withFieldErrors(describeSectionStatus(section.id, view), fieldErrorCounts[section.id] ?? 0);
         if (status.tone === "success") {
             return {id: section.id, label: section.label, tone: "done", detail: "Valid in the current design."};

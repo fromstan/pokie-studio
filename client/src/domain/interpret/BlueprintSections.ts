@@ -7,7 +7,7 @@ import type {BlueprintValidationView} from "./BlueprintEditor";
 // human-readable `message` -- location info is only inferable from `code` prefixes, so that's what this
 // classifies on. This is a pure display categorization over results the validator already produced, not
 // a re-implementation of any check: the canonical rules stay exactly where they are, server-side.
-export type BlueprintSectionId = "basics" | "layout" | "symbols" | "reels" | "paytable" | "bets" | "mechanics";
+export type BlueprintSectionId = "basics" | "layout" | "symbols" | "reels" | "paytable" | "bets" | "mechanics" | "review";
 
 export const BLUEPRINT_SECTIONS: {id: BlueprintSectionId; label: string}[] = [
     {id: "basics", label: "Game basics"},
@@ -17,6 +17,7 @@ export const BLUEPRINT_SECTIONS: {id: BlueprintSectionId; label: string}[] = [
     {id: "paytable", label: "Paytable"},
     {id: "bets", label: "Bets"},
     {id: "mechanics", label: "Mechanics"},
+    {id: "review", label: "Review"},
 ];
 
 // Every `blueprint-*` issue code from GameBlueprintValidator.ts falls under exactly one of these
@@ -32,6 +33,8 @@ const SECTION_CODE_PREFIXES: Record<BlueprintSectionId, string[]> = {
     paytable: ["blueprint-paytable-", "blueprint-symbol-missing-payout"],
     bets: ["blueprint-availablebets-", "blueprint-betmode-", "blueprint-betmodes-"],
     mechanics: ["blueprint-mechanics-", "weighted-bonus-"],
+    // Review is a read-only summary of the same checks, not a field-owning section.
+    review: [],
 };
 
 function sectionForIssue(issue: ValidationIssue): BlueprintSectionId | undefined {
@@ -105,6 +108,15 @@ export function withFieldErrors(status: SectionStatus, fieldErrorCount: number):
 export function describeSectionStatus(sectionId: BlueprintSectionId, view: BlueprintValidationView): SectionStatus {
     if (view.status === "inconclusive" || view.status === "idle" || view.status === "stale" || view.status === "loading" || view.status === "error") {
         return {tone: "neutral", errorCount: 0, warningCount: 0};
+    }
+    // Review has no fields of its own; its badge must describe the whole design so it cannot show a
+    // green check while another section still has an error.
+    if (sectionId === "review") {
+        const errorCount = view.status === "invalid" ? view.errors.length : 0;
+        const warningCount = view.warnings.length;
+        if (errorCount > 0) return {tone: "error", errorCount, warningCount};
+        if (warningCount > 0) return {tone: "warning", errorCount: 0, warningCount};
+        return {tone: "success", errorCount: 0, warningCount: 0};
     }
     const allIssues = view.status === "invalid" ? [...view.errors, ...view.warnings] : view.warnings;
     const {bySection} = classifyIssuesBySection(allIssues);

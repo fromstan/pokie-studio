@@ -1,4 +1,4 @@
-import {BLUEPRINT_SECTIONS, classifyIssuesBySection} from "../../client/src/domain/interpret/BlueprintSections.js";
+import {BLUEPRINT_SECTIONS, classifyIssuesBySection, describeSectionStatus} from "../../client/src/domain/interpret/BlueprintSections.js";
 
 describe("guided design sections", () => {
     it("exposes mechanics as its own section instead of folding features into bets", () => {
@@ -10,7 +10,24 @@ describe("guided design sections", () => {
             "paytable",
             "bets",
             "mechanics",
+            "review",
         ]);
+    });
+
+    it("gives the read-only review step the whole design's status", () => {
+        expect(describeSectionStatus("review", {
+            status: "invalid",
+            errors: [
+                {code: "blueprint-info-name", severity: "error", message: "name"},
+                {code: "blueprint-bets-min", severity: "error", message: "bet"},
+            ],
+            warnings: [{code: "blueprint-mechanics-freegames-invalid", severity: "warning", message: "free games"}],
+        })).toEqual({tone: "error", errorCount: 2, warningCount: 1});
+        expect(describeSectionStatus("review", {
+            status: "ok",
+            warnings: [{code: "blueprint-winmodel-paylines-ignored", severity: "warning", message: "paylines"}],
+        })).toEqual({tone: "warning", errorCount: 0, warningCount: 1});
+        expect(describeSectionStatus("review", {status: "loading"})).toEqual({tone: "neutral", errorCount: 0, warningCount: 0});
     });
 
     it("routes feature and win-model validation to the section that owns the field", () => {
