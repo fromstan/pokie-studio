@@ -86,47 +86,52 @@ export function StartingPointPanel({
     ];
 
     return (
-        <PageSection legend={legend} icon={<IconCompass size={18} stroke={1.7} />}>
-            <div className="studio-start-list">
-                {groups.map((group) => (
-                    <section
-                        key={group.id}
-                        className={`studio-start-group studio-start-group--${group.id}`}
-                        aria-labelledby={`studio-start-${group.id}`}
-                    >
-                        <Text component="h3" id={`studio-start-${group.id}`} className="studio-start-group-label">{group.label}</Text>
-                        <div className="studio-start-options">
-                            {group.options.map((option) => (
-                                <button
-                                    key={option.title}
-                                    type="button"
-                                    className="studio-start-option"
-                                    aria-label={option.selectLabel}
-                                    data-pokie-starter-choice={option.isStarter === true ? "true" : undefined}
-                                    onClick={option.onSelect}
-                                >
-                                    <span className="studio-start-option-art">
-                                        <StartIllustration variant={option.illustration} />
-                                    </span>
-                                    <span className="studio-start-option-copy">
-                                        <span className="studio-start-option-title">{option.title}</span>
-                                        <span className="studio-start-option-summary">{option.summary}</span>
-                                    </span>
-                                    <span className="studio-start-option-action">
-                                        Select
-                                        <IconArrowRight className="studio-start-option-arrow" size={16} stroke={1.7} aria-hidden="true" />
-                                    </span>
-                                </button>
-                            ))}
-                        </div>
-                    </section>
-                ))}
-            </div>
-            <Text size="xs" c="dimmed" mt="sm">
-                <Anchor component="button" type="button" onClick={onDeveloperTools} style={{display: "inline-flex", alignItems: "center", gap: 4, minHeight: 44}}>
-                    <IconSettings size={16} stroke={1.7} aria-hidden="true" /> Developer tools
-                </Anchor>
-            </Text>
-        </PageSection>
+        <div className="studio-start-section">
+            <PageSection
+                legend={legend}
+                icon={<IconCompass size={18} stroke={1.7} />}
+                action={(
+                    <Anchor component="button" type="button" className="studio-start-tools" onClick={onDeveloperTools}>
+                        <IconSettings size={15} stroke={1.7} aria-hidden="true" /> Developer tools
+                    </Anchor>
+                )}
+            >
+                <div className="studio-start-list">
+                    {groups.map((group) => (
+                        <section
+                            key={group.id}
+                            className={`studio-start-group studio-start-group--${group.id}`}
+                            aria-labelledby={`studio-start-${group.id}`}
+                        >
+                            <Text component="h3" id={`studio-start-${group.id}`} className="studio-start-group-label">{group.label}</Text>
+                            <div className="studio-start-options">
+                                {group.options.map((option) => (
+                                    <button
+                                        key={option.title}
+                                        type="button"
+                                        className="studio-start-option"
+                                        aria-label={option.selectLabel}
+                                        data-pokie-starter-choice={option.isStarter === true ? "true" : undefined}
+                                        onClick={option.onSelect}
+                                    >
+                                        <span className="studio-start-option-art">
+                                            <StartIllustration variant={option.illustration} />
+                                        </span>
+                                        <span className="studio-start-option-copy">
+                                            <span className="studio-start-option-title">{option.title}</span>
+                                            <span className="studio-start-option-summary">{option.summary}</span>
+                                        </span>
+                                        <span className="studio-start-option-action">
+                                            Select
+                                            <IconArrowRight className="studio-start-option-arrow" size={16} stroke={1.7} aria-hidden="true" />
+                                        </span>
+                                    </button>
+                                ))}
+                            </div>
+                        </section>
+                    ))}
+                </div>
+            </PageSection>
+        </div>
     );
 }

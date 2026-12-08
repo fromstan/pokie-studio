@@ -2492,31 +2492,41 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 }
 
 /* Starting choices are a menu, not a card grid: a group label names the intent, and every option
-   is one row with a schematic, a factual summary and a single Select action. */
+   is one row with a schematic, a factual summary and a single Select action. The section, its
+   rule and the rows share one content column; the footer still spans the page. */
+.studio-start-section {
+    max-width: 960px;
+}
+
 .studio-start-list {
     display: grid;
-    max-width: 960px;
     min-width: 0;
     gap: var(--mantine-spacing-lg);
 }
 
 .studio-start-group {
-    display: grid;
-    grid-template-columns: 132px minmax(0, 1fr);
-    gap: var(--mantine-spacing-md);
-    align-items: start;
     min-width: 0;
 }
 
 .studio-start-group-label {
-    margin: 0;
-    padding-top: 6px;
+    margin: 0 0 var(--mantine-spacing-sm);
     color: var(--mantine-color-dimmed);
     font-size: var(--mantine-font-size-xs);
     font-weight: 700;
     letter-spacing: 0.06em;
     line-height: 1.3;
     text-transform: uppercase;
+}
+
+.studio-start-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 44px;
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 500;
+    white-space: nowrap;
 }
 
 .studio-start-options {
@@ -2608,17 +2618,6 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 .studio-start-option:hover .studio-start-option-arrow,
 .studio-start-option:focus-visible .studio-start-option-arrow {
     transform: translateX(2px);
-}
-
-@media (max-width: 48em) {
-    .studio-start-group {
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--mantine-spacing-xs);
-    }
-
-    .studio-start-group-label {
-        padding-top: 0;
-    }
 }
 
 @media (max-width: 36em) {
