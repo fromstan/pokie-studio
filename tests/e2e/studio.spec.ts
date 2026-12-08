@@ -261,22 +261,75 @@ test("Layout exposes the lines, ways and clusters win model", async ({page}) => 
     await expect(page.getByLabel("Minimum cluster size")).toBeVisible();
 });
 
-test("fractional or non-numeric reel and row sizes are rejected without changing the design", async ({page}) => {
+test("layout counts use steppers and redraw the board preview", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
+    await page.getByRole("tab", {name: /Layout/}).click();
+    const reels = page.locator('[data-pokie-layout-count="reels"]');
+    const rows = page.locator('[data-pokie-layout-count="rows"]');
+    const board = page.locator("[data-pokie-layout-preview] [data-pokie-board-preview]");
+    await expect(reels).toHaveText("5");
+    await expect(rows).toHaveText("3");
+    await expect(board.locator(".board-cell")).toHaveCount(15);
+
+    await page.getByRole("button", {name: "Increase reels"}).click();
+    await expect(reels).toHaveText("6");
+    await expect(board.locator(".board-cell")).toHaveCount(18);
+    await page.getByRole("button", {name: "Increase rows"}).click();
+    await expect(rows).toHaveText("4");
+    await expect(board.locator(".board-cell")).toHaveCount(24);
+
+    await page.getByRole("button", {name: "Decrease rows"}).click();
+    await expect(rows).toHaveText("3");
+    await expect(board.locator(".board-cell")).toHaveCount(18);
+    await page.getByRole("button", {name: "Decrease rows"}).click();
+    await expect(rows).toHaveText("2");
+    await expect(board.locator(".board-cell")).toHaveCount(12);
+    await page.getByRole("button", {name: "Decrease rows"}).click();
+    await expect(rows).toHaveText("1");
+    await expect(board.locator(".board-cell")).toHaveCount(6);
+    await expect(page.getByRole("button", {name: "Decrease rows"})).toBeDisabled();
+
+    await page.getByRole("button", {name: "Increase rows"}).click();
+    await expect(rows).toHaveText("2");
+    await expect(board.locator(".board-cell")).toHaveCount(12);
+});
+
+test("reducing reels with authored paylines asks before trimming them", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Layout/}).click();
+    const reels = page.locator('[data-pokie-layout-count="reels"]');
+    await page.getByRole("button", {name: "Decrease reels"}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Reduce reels from 5 to 4?");
+    await dialog.getByRole("button", {name: "Cancel", exact: true}).click();
+    await expect(reels).toHaveText("5");
 
-    const reels = page.getByRole("textbox", {name: "Reels", exact: true});
-    await reels.fill("1.5");
-    await reels.blur();
-    await expect(reels).toHaveValue("5");
-    await expect(page.getByText("Reels must be a whole number of at least 1.")).toBeVisible();
+    await page.getByRole("button", {name: "Decrease reels"}).click();
+    await page.getByRole("dialog").getByRole("button", {name: "Confirm", exact: true}).click();
+    await expect(reels).toHaveText("4");
+});
 
-    const rows = page.getByRole("textbox", {name: "Rows", exact: true});
-    await rows.fill("abc");
-    await rows.blur();
-    await expect(rows).toHaveValue("3");
-    await expect(page.getByText("Rows must be a whole number of at least 1.")).toBeVisible();
+test("paylines preview each authored line and all lines together", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /Layout/}).click();
+    const overview = page.locator("[data-pokie-payline-overview]");
+    await expect(overview).toBeVisible();
+    await expect(overview.locator(".studio-board-line")).toHaveCount(5);
+    await expect(overview.locator(".board-cell")).toHaveCount(15);
+
+    const cards = page.locator(".studio-payline-card");
+    await expect(cards).toHaveCount(5);
+    for (let index = 0; index < 5; index += 1) {
+        await expect(cards.nth(index).locator(".studio-board-line")).toHaveCount(1);
+    }
+
+    await cards.nth(2).hover();
+    await expect(overview.locator(".studio-board-line--active")).toHaveCount(1);
+    await expect(overview.locator(".studio-board-line--dimmed")).toHaveCount(4);
+    await expect(overview.locator(".board-cell--on-line")).toHaveCount(5);
 });
 
 test("switching to symbol weights fills a valid table from the current reels", async ({page}) => {
@@ -2521,7 +2574,7 @@ test.describe.serial("managed project labels", () => {
 
         await page.getByRole("button", {name: "Find any win", exact: true}).click();
         await expect(
-            page.getByText(/This paid round is complete: 1 spin, 1 screen; total stake \d+(?:\.\d+)?, total payout [1-9]\d*(?:\.\d+)?/),
+            page.getByText(/This paid round is complete: 1 spin, 1 screen; total stake \d+(?:\.\d+)?, total payout (?:0\.\d*[1-9]\d*|[1-9]\d*(?:\.\d+)?)/),
         ).toBeVisible({timeout: 30_000});
         const scenarioSummary = page.locator("[data-pokie-scenario-summary]");
         await expect(scenarioSummary).toContainText(/Searched \d+ spins?/);

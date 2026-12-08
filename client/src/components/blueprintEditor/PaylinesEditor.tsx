@@ -12,6 +12,7 @@ import {BufferedNumberInput} from "../common/BufferedNumberInput";
 import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
+import {BoardPreview} from "./BoardPreview";
 import {PaylinePresetsModal} from "./PaylinePresetsModal";
 
 function asPaylines(value: unknown): number[][] {
@@ -24,11 +25,16 @@ function asPaylines(value: unknown): number[][] {
 
 export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, unknown>; mutate: BlueprintMutate}) {
     const paylines = asPaylines(blueprint.paylines);
+    const previewReels =
+        typeof blueprint.reels === "number" && Number.isInteger(blueprint.reels) && blueprint.reels > 0
+            ? blueprint.reels
+            : 1;
     const previewRows =
         typeof blueprint.rows === "number" && Number.isInteger(blueprint.rows) && blueprint.rows > 0
             ? blueprint.rows
             : 1;
     const [presetsOpened, setPresetsOpened] = useState(false);
+    const [activeLine, setActiveLine] = useState<number>();
 
     return (
         <PageSection legend="Paylines">
@@ -41,45 +47,53 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
                     Layout changes must also update that geometry.
                 </Text>
             )}
-            <Text size="sm" fw={600} mb="sm">
-                {paylines.length} authored {paylines.length === 1 ? "line" : "lines"} · row numbers start at 1 (top row
-                = 1).
-            </Text>
+            <div className="studio-payline-overview" data-pokie-payline-overview="true">
+                <div className="studio-payline-overview-board">
+                    <BoardPreview
+                        reels={previewReels}
+                        rows={previewRows}
+                        paylines={paylines}
+                        activeLine={activeLine}
+                    />
+                </div>
+                <div className="studio-payline-overview-copy">
+                    <Text size="sm" fw={600}>
+                        {paylines.length} authored {paylines.length === 1 ? "line" : "lines"} · row numbers start at 1
+                        (top row = 1).
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                        {paylines.length > 0
+                            ? "All lines are drawn together. Hover or focus a line below to isolate it."
+                            : "No authored lines; the engine uses one horizontal line per row."}
+                    </Text>
+                </div>
+            </div>
             <div className="studio-payline-grid">
                 {paylines.map((line, lineIndex) => (
-                    <fieldset key={lineIndex} className="studio-payline-card">
+                    <fieldset
+                        key={lineIndex}
+                        className="studio-payline-card"
+                        onMouseEnter={() => setActiveLine(lineIndex)}
+                        onMouseLeave={() => setActiveLine(undefined)}
+                        onFocus={() => setActiveLine(lineIndex)}
+                        onBlur={(event) => {
+                            const next = event.relatedTarget;
+                            if (!(next instanceof Node) || !event.currentTarget.contains(next)) {
+                                setActiveLine(undefined);
+                            }
+                        }}
+                    >
                         <legend>Payline {lineIndex + 1}</legend>
-                        <Group justify="space-between" mb="sm">
-                            {line.every((row) => Number.isSafeInteger(row) && row >= 0) && (
-                                <svg
-                                    className="studio-payline-sketch"
-                                    viewBox={`0 0 ${Math.max(1, line.length) * 24} 72`}
-                                    aria-hidden="true"
-                                    focusable="false"
-                                >
-                                    {line.map((row, reel) => (
-                                        <circle
-                                            key={reel}
-                                            cx={12 + reel * 24}
-                                            cy={12 + (row * 48) / Math.max(1, previewRows - 1, ...line)}
-                                            r="4"
-                                        />
-                                    ))}
-                                    <polyline
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="2"
-                                        points={line
-                                            .map(
-                                                (row, reel) =>
-                                                    `${12 + reel * 24},${
-                                                        12 + (row * 48) / Math.max(1, previewRows - 1, ...line)
-                                                    }`,
-                                            )
-                                            .join(" ")}
-                                    />
-                                </svg>
-                            )}
+                        <Group justify="space-between" align="center" mb="sm" wrap="wrap">
+                            <div className="studio-payline-card-preview">
+                                <BoardPreview
+                                    compact
+                                    reels={previewReels}
+                                    rows={previewRows}
+                                    paylines={[line]}
+                                    activeLine={0}
+                                />
+                            </div>
                             <Text size="sm" c="dimmed">
                                 Rows: {line.map((row) => row + 1).join(" → ") || "No reels"}
                             </Text>

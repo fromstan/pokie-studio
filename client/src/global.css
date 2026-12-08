@@ -1099,9 +1099,177 @@ body,
     grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
     gap: var(--mantine-spacing-xs);
 }
-.studio-payline-sketch { width: 7rem; height: 3rem; color: light-dark(#8b3214, #e69b78); fill: currentColor; }
 .studio-payline-edit > summary { cursor: pointer; font-weight: 600; font-size: var(--mantine-font-size-sm); padding-block: .4rem; }
 .studio-payline-edit[open] > summary { margin-bottom: .4rem; }
+
+/* A board schematic shared by the Layout counters and the payline overview. It is drawn directly on
+   the page, not inside another card. */
+.studio-board-preview {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.studio-board-preview .board-cell {
+    fill: light-dark(#f7f5ee, var(--mantine-color-dark-6));
+    stroke: light-dark(#c9c8be, var(--mantine-color-dark-4));
+    stroke-width: 1;
+}
+
+.studio-board-preview .board-cell--on-line {
+    fill: light-dark(var(--mantine-color-copper-1), var(--mantine-color-dark-5));
+    stroke: light-dark(var(--mantine-color-copper-4), var(--mantine-color-copper-5));
+}
+
+.studio-board-preview .board-label {
+    fill: var(--mantine-color-dimmed);
+    font-family: var(--mantine-font-family);
+    font-size: 9px;
+    font-weight: 600;
+}
+
+.studio-board-preview .studio-board-line {
+    fill: none;
+    stroke: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.5;
+}
+
+.studio-board-preview .studio-board-line--active {
+    opacity: 1;
+    stroke-width: 2.6;
+}
+
+.studio-board-preview .studio-board-line--dimmed {
+    opacity: 0.12;
+}
+
+.studio-board-preview .board-point {
+    fill: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+/* Layout: two explicit count steppers on the left, the selected board on the right. */
+.studio-layout-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: var(--mantine-spacing-xl);
+    align-items: start;
+}
+
+.studio-layout-controls {
+    min-width: 0;
+}
+
+.studio-layout-counters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--mantine-spacing-lg);
+}
+
+.studio-layout-counter {
+    min-width: 0;
+}
+
+.studio-layout-counter-label {
+    margin-bottom: 4px;
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 600;
+}
+
+.studio-layout-counter-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.studio-layout-counter-controls .mantine-ActionIcon-root {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+}
+
+.studio-layout-counter-value {
+    min-width: 44px;
+    color: var(--mantine-color-text);
+    font-size: var(--mantine-font-size-xl);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    text-align: center;
+}
+
+.studio-layout-preview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.studio-layout-preview .studio-board-preview {
+    width: 100%;
+    max-width: 240px;
+}
+
+.studio-layout-preview-label {
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* Paylines: show every authored line together, then the same board per line. */
+.studio-payline-overview {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: var(--mantine-spacing-lg);
+    align-items: center;
+    margin-bottom: var(--mantine-spacing-md);
+    padding-bottom: var(--mantine-spacing-sm);
+    border-bottom: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+}
+
+.studio-payline-overview-board {
+    min-width: 0;
+}
+
+.studio-payline-overview-board .studio-board-preview {
+    width: 100%;
+    max-width: 260px;
+}
+
+.studio-payline-overview-copy {
+    min-width: 0;
+}
+
+.studio-payline-card-preview {
+    width: 7rem;
+    flex: none;
+}
+
+.studio-payline-card-preview .studio-board-preview {
+    width: 100%;
+    max-width: 7rem;
+}
+
+@media (max-width: 48em) {
+    .studio-layout-workspace,
+    .studio-payline-overview {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-layout-preview {
+        align-items: flex-start;
+    }
+
+    .studio-layout-preview .studio-board-preview,
+    .studio-payline-overview-board .studio-board-preview {
+        max-width: 220px;
+    }
+}
 
 /* Keep the reference footer at the bottom of the viewport when the page is short, while still
    letting it flow after the content when the page is taller than the screen. */
