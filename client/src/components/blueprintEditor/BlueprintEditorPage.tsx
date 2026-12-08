@@ -1061,7 +1061,7 @@ export function BlueprintEditorPage({
 
     // Discard the current draft and return to the original start screen. Dirty designs and saved
     // projects ask first; the reset is deliberate, not a side effect of opening a tool. When the
-    // editor was opened from the start cards, it has its own history entry, so Back to starts uses
+    // editor was opened from the start menu, it has its own history entry, so Back to starts uses
     // the browser's own Back path and leaves no stale editor entry behind.
     const resetToStartChoices = (): void => {
         closeDeveloperToolsDrawer();
@@ -1100,7 +1100,7 @@ export function BlueprintEditorPage({
         }
     };
 
-    // A start card is usually tapped after the landing page scrolled down. Once the card disappears,
+    // A start row is usually tapped after the landing page scrolled down. Once the row disappears,
     // return to the top so the sticky save bar never covers the first controls of the editor.
     const scrollDesignTop = (): void => {
         window.requestAnimationFrame(() => window.scrollTo({top: 0, behavior: "auto"}));
@@ -1769,12 +1769,12 @@ export function BlueprintEditorPage({
         importedFromParSheetPath === undefined &&
         initialParSheetPath === undefined &&
         recoveryRequest === undefined;
-    // The start cards are usually tapped after scrolling down on a phone. Once the chosen card hides
+    // The start rows are usually tapped after scrolling down on a phone. Once the chosen card hides
     // them, return to the top before the sticky save bar paints over the new editor controls.
     const wasShowingStartingPointRef = useRef(showStartingPoint);
     useEffect(() => {
         if (wasShowingStartingPointRef.current && !showStartingPoint) {
-            // Give the editor its own history entry when it was opened from the in-page start cards.
+            // Give the editor its own history entry when it was opened from the in-page start menu.
             // The URL does not change, but Browser Back can then return to the choices instead of
             // skipping past Home. Route-driven entries (a project, the Projects list, a recovery job)
             // already have their own history entry and must not gain a duplicate one.

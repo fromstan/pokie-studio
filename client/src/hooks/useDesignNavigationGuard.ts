@@ -90,7 +90,7 @@ export function useDesignNavigationGuard(isDirty: boolean): DesignNavigationGuar
                 && nextState.initialBlueprintPath !== currentState?.initialBlueprintPath)
             || (typeof nextState?.initialParSheetPath === "string"
                 && nextState.initialParSheetPath !== currentState?.initialParSheetPath);
-        // Opening a start card adds a same-URL history entry (see BlueprintEditorPage's own marker).
+        // Opening a start row adds a same-URL history entry (see BlueprintEditorPage's own marker).
         // Browser Back from that entry returns to the choices and discards the in-memory draft, so it
         // must ask exactly like any other exit when that draft is dirty.
         const leavingStartedDesign = currentLocation.pathname === "/home/design"

@@ -123,20 +123,29 @@ test("the starting-point launcher keeps every start option visible", async ({pag
     await expect(launcher).toBeVisible();
     const box = await launcher.boundingBox();
     expect(box).not.toBeNull();
-    // All five new-game options are visible at once: three paths and two standard shapes. Importing a
-    // PAR sheet or opening an existing project lives on Projects, not on this new-game launcher.
-    expect(box!.height).toBeLessThan(620);
+    // All five new-game options are visible at once: two ways to begin fresh and three ready-made
+    // slot structures. Importing a PAR sheet or opening an existing project lives on Projects, not on
+    // this new-game launcher.
+    const options = page.locator(".studio-start-option");
+    await expect(options).toHaveCount(5);
+    const lastOption = await options.last().boundingBox();
+    const viewport = page.viewportSize();
+    expect(lastOption).not.toBeNull();
+    expect(viewport).not.toBeNull();
+    expect(lastOption!.y + lastOption!.height).toBeLessThanOrEqual(viewport!.height);
     await expect(page.getByRole("button", {name: "Select Classic Slot"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select start from scratch"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select random game"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select Ways Slot"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select Clusters Slot", exact: true})).toBeVisible();
-    const tiles = page.locator(".studio-start-tile");
-    await expect(tiles).toHaveCount(5);
     await expect(page.getByText("Start fresh", {exact: true})).toBeVisible();
     await expect(page.getByText("Ready-made slots", {exact: true})).toBeVisible();
-    await expect(tiles.nth(0)).toContainText("Start from scratch");
-    await expect(tiles.nth(1)).toContainText("Random game");
+    await expect(options.nth(0)).toContainText("Start from scratch");
+    await expect(options.nth(1)).toContainText("Random game");
+    const previewTitle = page.locator(".studio-start-preview-title");
+    await expect(previewTitle).toHaveText("Start from scratch");
+    await page.getByRole("button", {name: "Select Ways Slot"}).hover();
+    await expect(previewTitle).toHaveText("Ways Slot");
 });
 
 test("the guided landing offers the starting paths before the full form", async ({page}) => {

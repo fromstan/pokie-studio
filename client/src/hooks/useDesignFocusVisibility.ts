@@ -12,7 +12,7 @@ export function useDesignFocusVisibility(ref: RefObject<HTMLDivElement | null>, 
             const control = document.activeElement;
             if (!(control instanceof HTMLElement) || !region.contains(control) || !control.isConnected) return;
             // Section tabs are focused programmatically when a draft becomes invalid. Keeping a tab
-            // visible after the start cards collapse would scroll the new editor straight past its
+            // visible after the start rows collapse would scroll the new editor straight past its
             // title; tabs are already reachable and the page should stay where the author is.
             if (control.getAttribute("role") === "tab") return;
             const bounds = control.getBoundingClientRect();

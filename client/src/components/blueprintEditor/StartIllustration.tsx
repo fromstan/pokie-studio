@@ -1,7 +1,7 @@
 import type {ReactElement} from "react";
 import {CLASSIC_5_PAYLINES} from "../../domain/paylinePresets";
 
-export type StartCardIllustrationVariant =
+export type StartIllustrationVariant =
     | "blank"
     | "generated"
     | "starter"
@@ -120,7 +120,7 @@ function clusterCells(grid: Grid, cells: ReadonlyArray<readonly [number, number]
     return <g>{highlights}{links}{symbols}</g>;
 }
 
-function IllustrationContent({variant}: {variant: StartCardIllustrationVariant}) {
+function IllustrationContent({variant}: {variant: StartIllustrationVariant}) {
     switch (variant) {
         case "blank":
             return (
@@ -167,11 +167,11 @@ function IllustrationContent({variant}: {variant: StartCardIllustrationVariant})
 }
 
 /**
- * A small square preview of the mechanic a starting tile will apply: empty reels, generated symbols,
- * paylines, adjacent ways, clusters. It is decorative because the tile's own title already names the
+ * A small schematic of the mechanic a starting row will apply: empty reels, generated symbols,
+ * paylines, adjacent ways, clusters. It is decorative because the row's own title already names the
  * choice.
  */
-export function StartCardIllustration({variant}: {variant: StartCardIllustrationVariant}) {
+export function StartIllustration({variant}: {variant: StartIllustrationVariant}) {
     return (
         <svg
             className="studio-start-illustration"
@@ -179,7 +179,6 @@ export function StartCardIllustration({variant}: {variant: StartCardIllustration
             aria-hidden="true"
             focusable="false"
         >
-            <rect className="bg" x={1} y={1} width={62} height={62} rx={4} />
             <IllustrationContent variant={variant} />
         </svg>
     );

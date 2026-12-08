@@ -2423,37 +2423,25 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
 }
 
-.studio-output-icon {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
-}
-
-/* Small square mechanic previews on the starting-choice cards. */
+/* Small mechanic schematics on the starting-choice rows. They are drawn directly on the page,
+   without a panel behind them, so a start reads as a menu entry rather than a content card. */
 .studio-start-illustration {
     display: block;
     width: 100%;
     height: auto;
-    border-radius: 4px;
-}
-
-.studio-start-illustration .bg {
-    fill: light-dark(#fffdf6, var(--mantine-color-dark-7));
-    stroke: light-dark(#d5d6cf, var(--mantine-color-dark-4));
-    stroke-width: 1;
 }
 
 .studio-start-illustration .cell {
-    fill: light-dark(#f3f0e7, var(--mantine-color-dark-6));
-    stroke: light-dark(#e4e3da, var(--mantine-color-dark-5));
-    stroke-width: 0.8;
+    fill: light-dark(#ece9df, var(--mantine-color-dark-6));
+    stroke: light-dark(#c9c8be, var(--mantine-color-dark-4));
+    stroke-width: 0.9;
 }
 
 .studio-start-illustration .cell-dashed {
-    fill: light-dark(#fbfaf5, var(--mantine-color-dark-7));
-    stroke: light-dark(#b9c1bc, var(--mantine-color-dark-4));
-    stroke-dasharray: 2 2;
+    fill: light-dark(#f8f6ed, var(--mantine-color-dark-7));
+    stroke: light-dark(#8e9a94, var(--mantine-color-dark-3));
+    stroke-width: 1.1;
+    stroke-dasharray: 2.2 2.2;
 }
 
 .studio-start-illustration .accent {
@@ -2473,7 +2461,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 }
 
 .studio-start-illustration .muted {
-    fill: light-dark(var(--mantine-color-gray-4), var(--mantine-color-gray-5));
+    fill: light-dark(var(--mantine-color-gray-5), var(--mantine-color-gray-5));
 }
 
 .studio-start-illustration .line {
@@ -2485,7 +2473,8 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 
 .studio-start-illustration .muted-line {
     fill: none;
-    stroke: light-dark(var(--mantine-color-gray-4), var(--mantine-color-gray-5));
+    stroke: light-dark(var(--mantine-color-gray-6), var(--mantine-color-gray-4));
+    stroke-width: 1.6;
     stroke-linecap: round;
 }
 
@@ -2502,24 +2491,141 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     opacity: 0.35;
 }
 
-
-/* Starting choices are a gallery, not a row of bordered cards: the illustration is the click
-   target, the title and arrow sit underneath, and the two intents stay visually grouped. */
-.studio-start-groups {
+/* Starting choices are a workbench, not a card grid: a group label names the intent, every option
+   is one row with a schematic, a factual summary and a single Select action, and a large specimen
+   of the highlighted row sits beside the list. */
+.studio-start-workbench {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    gap: var(--mantine-spacing-xl);
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: var(--mantine-spacing-lg);
     align-items: start;
 }
 
+.studio-start-list {
+    display: grid;
+    min-width: 0;
+    gap: var(--mantine-spacing-lg);
+}
+
 .studio-start-group {
+    display: grid;
+    grid-template-columns: 132px minmax(0, 1fr);
+    gap: var(--mantine-spacing-md);
+    align-items: start;
     min-width: 0;
 }
 
 .studio-start-group-label {
+    margin: 0;
+    padding-top: 6px;
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1.3;
+    text-transform: uppercase;
+}
+
+.studio-start-options {
+    min-width: 0;
+    border-top: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+}
+
+.studio-start-option {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr) auto;
+    gap: var(--mantine-spacing-md);
+    align-items: center;
+    width: 100%;
+    min-height: 104px;
+    padding: 8px 10px;
+    border: 0;
+    border-bottom: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.studio-start-option:hover,
+.studio-start-option:focus-visible {
+    background: light-dark(#f5f2e8, var(--mantine-color-dark-7));
+    box-shadow: inset 3px 0 0 light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-start-option:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: -2px;
+}
+
+.studio-start-option-art {
+    display: block;
+    width: 88px;
+    transition: transform 120ms ease;
+}
+
+.studio-start-option:hover .studio-start-option-art,
+.studio-start-option:focus-visible .studio-start-option-art {
+    transform: translateX(2px);
+}
+
+.studio-start-option-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.studio-start-option-title {
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.studio-start-option-summary {
+    max-width: 62ch;
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-sm);
+    line-height: 1.35;
+    text-wrap: pretty;
+}
+
+.studio-start-option-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding-top: 2px;
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.studio-start-option-arrow {
+    flex: none;
+    transition: transform 120ms ease;
+}
+
+.studio-start-option:hover .studio-start-option-arrow,
+.studio-start-option:focus-visible .studio-start-option-arrow {
+    transform: translateX(2px);
+}
+
+.studio-start-preview {
+    min-width: 0;
+    padding-top: 2px;
+}
+
+.studio-start-preview-kicker {
+    margin-bottom: var(--mantine-spacing-sm);
     padding-bottom: var(--mantine-spacing-xs);
     border-bottom: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
-    margin-bottom: var(--mantine-spacing-md);
     color: var(--mantine-color-dimmed);
     font-size: var(--mantine-font-size-xs);
     font-weight: 700;
@@ -2527,72 +2633,66 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     text-transform: uppercase;
 }
 
-.studio-start-tiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-    gap: var(--mantine-spacing-md);
+.studio-start-preview-art {
+    width: 100%;
+    max-width: 280px;
+    margin-inline: auto;
 }
 
-.studio-start-tile {
-    display: flex;
-    flex-direction: column;
-    gap: var(--mantine-spacing-xs);
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    border-radius: var(--mantine-radius-md);
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
-}
-
-.studio-start-tile .studio-start-illustration {
-    transition: transform 140ms ease, box-shadow 140ms ease;
-}
-
-.studio-start-tile:hover .studio-start-illustration {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 18px light-dark(#172d3b14, #00000038);
-}
-
-.studio-start-tile:focus-visible {
-    outline: 2px solid var(--mantine-primary-color-filled);
-    outline-offset: 4px;
-}
-
-.studio-start-tile-caption {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--mantine-spacing-xs);
-    min-width: 0;
-}
-
-.studio-start-tile-title {
-    min-width: 0;
+.studio-start-preview-title {
+    margin-top: var(--mantine-spacing-sm);
+    font-size: var(--mantine-font-size-lg);
     font-weight: 600;
-    line-height: 1.25;
-    overflow-wrap: anywhere;
+    line-height: 1.3;
 }
 
-.studio-start-tile-arrow {
-    flex: none;
-    margin-top: 1px;
+.studio-start-preview-summary {
+    max-width: 42ch;
     color: var(--mantine-color-dimmed);
-    transition: color 140ms ease, transform 140ms ease;
+    font-size: var(--mantine-font-size-sm);
+    line-height: 1.4;
+    text-wrap: pretty;
 }
 
-.studio-start-tile:hover .studio-start-tile-arrow,
-.studio-start-tile:focus-visible .studio-start-tile-arrow {
-    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
-    transform: translate(2px, -2px);
+@media (max-width: 80em) {
+    .studio-start-workbench {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-start-preview {
+        display: none;
+    }
 }
 
 @media (max-width: 48em) {
-    .studio-start-groups {
+    .studio-start-group {
         grid-template-columns: minmax(0, 1fr);
-        gap: var(--mantine-spacing-xl);
+        gap: var(--mantine-spacing-xs);
+    }
+
+    .studio-start-group-label {
+        padding-top: 0;
+    }
+}
+
+@media (max-width: 36em) {
+    .studio-start-option {
+        grid-template-columns: 56px minmax(0, 1fr) auto;
+        gap: 10px;
+        min-height: 72px;
+        padding: 8px 6px;
+    }
+
+    .studio-start-option-art {
+        width: 56px;
+    }
+
+    .studio-start-option-summary {
+        font-size: var(--mantine-font-size-xs);
+    }
+
+    .studio-start-option-action {
+        gap: 4px;
+        font-size: 10px;
     }
 }
