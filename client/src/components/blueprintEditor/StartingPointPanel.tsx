@@ -1,6 +1,5 @@
 import {Anchor, Text} from "@mantine/core";
 import {IconArrowRight, IconCompass, IconSettings} from "@tabler/icons-react";
-import {useState} from "react";
 import {PageSection} from "../common/PageSection";
 import {StartIllustration, type StartIllustrationVariant} from "./StartIllustration";
 
@@ -14,10 +13,9 @@ type StartOption = {
 };
 
 /**
- * The first thing a new author sees before the full editor. The five starts are a menu of rows
- * grouped by intent, with a large specimen of the highlighted choice beside it. The rows carry all
- * the information and the single Select action; the specimen is decorative, so nothing depends on
- * hovering it before a choice can be made.
+ * The first thing a new author sees before the full editor. The five starts are a menu of rows:
+ * two ways to begin fresh and three ready-made slot structures. Every row carries a schematic, a
+ * short factual summary and one Select action, so the choice stays a menu rather than a card grid.
  */
 export function StartingPointPanel({
     legend = "Choose a starting point",
@@ -87,57 +85,42 @@ export function StartingPointPanel({
         },
     ];
 
-    const [preview, setPreview] = useState<StartOption>(groups[0]!.options[0]!);
-
     return (
         <PageSection legend={legend} icon={<IconCompass size={18} stroke={1.7} />}>
-            <div className="studio-start-workbench">
-                <div className="studio-start-list">
-                    {groups.map((group) => (
-                        <section
-                            key={group.id}
-                            className={`studio-start-group studio-start-group--${group.id}`}
-                            aria-labelledby={`studio-start-${group.id}`}
-                        >
-                            <Text component="h3" id={`studio-start-${group.id}`} className="studio-start-group-label">{group.label}</Text>
-                            <div className="studio-start-options">
-                                {group.options.map((option) => (
-                                    <button
-                                        key={option.title}
-                                        type="button"
-                                        className="studio-start-option"
-                                        aria-label={option.selectLabel}
-                                        data-pokie-starter-choice={option.isStarter === true ? "true" : undefined}
-                                        onClick={option.onSelect}
-                                        onPointerEnter={() => setPreview(option)}
-                                        onFocus={() => setPreview(option)}
-                                    >
-                                        <span className="studio-start-option-art">
-                                            <StartIllustration variant={option.illustration} />
-                                        </span>
-                                        <span className="studio-start-option-copy">
-                                            <span className="studio-start-option-title">{option.title}</span>
-                                            <span className="studio-start-option-summary">{option.summary}</span>
-                                        </span>
-                                        <span className="studio-start-option-action">
-                                            Select
-                                            <IconArrowRight className="studio-start-option-arrow" size={16} stroke={1.7} aria-hidden="true" />
-                                        </span>
-                                    </button>
-                                ))}
-                            </div>
-                        </section>
-                    ))}
-                </div>
-
-                <div className="studio-start-preview" aria-hidden="true">
-                    <Text className="studio-start-preview-kicker">Start preview</Text>
-                    <div className="studio-start-preview-art">
-                        <StartIllustration variant={preview.illustration} />
-                    </div>
-                    <Text className="studio-start-preview-title">{preview.title}</Text>
-                    <Text className="studio-start-preview-summary">{preview.summary}</Text>
-                </div>
+            <div className="studio-start-list">
+                {groups.map((group) => (
+                    <section
+                        key={group.id}
+                        className={`studio-start-group studio-start-group--${group.id}`}
+                        aria-labelledby={`studio-start-${group.id}`}
+                    >
+                        <Text component="h3" id={`studio-start-${group.id}`} className="studio-start-group-label">{group.label}</Text>
+                        <div className="studio-start-options">
+                            {group.options.map((option) => (
+                                <button
+                                    key={option.title}
+                                    type="button"
+                                    className="studio-start-option"
+                                    aria-label={option.selectLabel}
+                                    data-pokie-starter-choice={option.isStarter === true ? "true" : undefined}
+                                    onClick={option.onSelect}
+                                >
+                                    <span className="studio-start-option-art">
+                                        <StartIllustration variant={option.illustration} />
+                                    </span>
+                                    <span className="studio-start-option-copy">
+                                        <span className="studio-start-option-title">{option.title}</span>
+                                        <span className="studio-start-option-summary">{option.summary}</span>
+                                    </span>
+                                    <span className="studio-start-option-action">
+                                        Select
+                                        <IconArrowRight className="studio-start-option-arrow" size={16} stroke={1.7} aria-hidden="true" />
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+                    </section>
+                ))}
             </div>
             <Text size="xs" c="dimmed" mt="sm">
                 <Anchor component="button" type="button" onClick={onDeveloperTools} style={{display: "inline-flex", alignItems: "center", gap: 4, minHeight: 44}}>

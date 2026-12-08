@@ -2491,18 +2491,11 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     opacity: 0.35;
 }
 
-/* Starting choices are a workbench, not a card grid: a group label names the intent, every option
-   is one row with a schematic, a factual summary and a single Select action, and a large specimen
-   of the highlighted row sits beside the list. */
-.studio-start-workbench {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 280px;
-    gap: var(--mantine-spacing-lg);
-    align-items: start;
-}
-
+/* Starting choices are a menu, not a card grid: a group label names the intent, and every option
+   is one row with a schematic, a factual summary and a single Select action. */
 .studio-start-list {
     display: grid;
+    max-width: 960px;
     min-width: 0;
     gap: var(--mantine-spacing-lg);
 }
@@ -2615,53 +2608,6 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 .studio-start-option:hover .studio-start-option-arrow,
 .studio-start-option:focus-visible .studio-start-option-arrow {
     transform: translateX(2px);
-}
-
-.studio-start-preview {
-    min-width: 0;
-    padding-top: 2px;
-}
-
-.studio-start-preview-kicker {
-    margin-bottom: var(--mantine-spacing-sm);
-    padding-bottom: var(--mantine-spacing-xs);
-    border-bottom: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
-    color: var(--mantine-color-dimmed);
-    font-size: var(--mantine-font-size-xs);
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-}
-
-.studio-start-preview-art {
-    width: 100%;
-    max-width: 280px;
-    margin-inline: auto;
-}
-
-.studio-start-preview-title {
-    margin-top: var(--mantine-spacing-sm);
-    font-size: var(--mantine-font-size-lg);
-    font-weight: 600;
-    line-height: 1.3;
-}
-
-.studio-start-preview-summary {
-    max-width: 42ch;
-    color: var(--mantine-color-dimmed);
-    font-size: var(--mantine-font-size-sm);
-    line-height: 1.4;
-    text-wrap: pretty;
-}
-
-@media (max-width: 80em) {
-    .studio-start-workbench {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .studio-start-preview {
-        display: none;
-    }
 }
 
 @media (max-width: 48em) {

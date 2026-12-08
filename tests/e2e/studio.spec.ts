@@ -142,10 +142,6 @@ test("the starting-point launcher keeps every start option visible", async ({pag
     await expect(page.getByText("Ready-made slots", {exact: true})).toBeVisible();
     await expect(options.nth(0)).toContainText("Start from scratch");
     await expect(options.nth(1)).toContainText("Random game");
-    const previewTitle = page.locator(".studio-start-preview-title");
-    await expect(previewTitle).toHaveText("Start from scratch");
-    await page.getByRole("button", {name: "Select Ways Slot"}).hover();
-    await expect(previewTitle).toHaveText("Ways Slot");
 });
 
 test("the guided landing offers the starting paths before the full form", async ({page}) => {
