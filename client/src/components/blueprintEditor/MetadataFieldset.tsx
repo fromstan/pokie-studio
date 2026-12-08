@@ -126,7 +126,6 @@ export function MetadataFieldset({
                         withAsterisk
                         required
                         aria-label="Game name"
-                        description="Display title in Studio and Projects. Spaces are fine."
                         rightSection={(
                             <Group gap={0} wrap="nowrap">
                                 <ActionIcon
@@ -172,7 +171,6 @@ export function MetadataFieldset({
                         withAsterisk
                         required
                         aria-label="Game id"
-                        description="Stable key for files and project identity. Lowercase letters, numbers and hyphens. Auto-filled from Game name."
                         value={idValue}
                         onInput={(event) => setInfoField("id", event.currentTarget.value)}
                         onChange={(event) => setInfoField("id", event.currentTarget.value)}
