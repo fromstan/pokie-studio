@@ -131,10 +131,12 @@ test("the starting-point launcher keeps every start option visible", async ({pag
     await expect(page.getByRole("button", {name: "Select random game"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select Ways Slot"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select Clusters Slot", exact: true})).toBeVisible();
-    const fresh = page.locator(".studio-starting-path--fresh");
-    await expect(fresh).toHaveCount(2);
-    await expect(fresh.nth(0)).toContainText("Start from scratch");
-    await expect(fresh.nth(1)).toContainText("Random game");
+    const tiles = page.locator(".studio-start-tile");
+    await expect(tiles).toHaveCount(5);
+    await expect(page.getByText("Start fresh", {exact: true})).toBeVisible();
+    await expect(page.getByText("Ready-made slots", {exact: true})).toBeVisible();
+    await expect(tiles.nth(0)).toContainText("Start from scratch");
+    await expect(tiles.nth(1)).toContainText("Random game");
 });
 
 test("the guided landing offers the starting paths before the full form", async ({page}) => {

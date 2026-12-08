@@ -1,12 +1,20 @@
-import {Anchor, Button, Group, Paper, SimpleGrid, Stack, Text} from "@mantine/core";
-import {IconCompass, IconSettings} from "@tabler/icons-react";
+import {Anchor, Text} from "@mantine/core";
+import {IconArrowUpRight, IconCompass, IconSettings} from "@tabler/icons-react";
 import {PageSection} from "../common/PageSection";
 import {StartCardIllustration, type StartCardIllustrationVariant} from "./StartCardIllustration";
 
+type StartOption = {
+    title: string;
+    selectLabel: string;
+    illustration: StartCardIllustrationVariant;
+    onSelect: () => void;
+    isStarter?: boolean;
+};
+
 /**
- * The first thing a new author sees before the full editor. Every start path is visible at once:
- * starter, blank, generated, PAR import, existing game, and the five standard structural shapes.
- * They all use the same card treatment; the standard shapes identify themselves as demos in copy.
+ * The first thing a new author sees before the full editor. Five starts are arranged as a gallery:
+ * two ways to begin fresh and three ready-made slot structures. The illustration itself is the
+ * selection surface, so there is one action per choice instead of a card plus a repeated button.
  */
 export function StartingPointPanel({
     legend = "Choose a starting point",
@@ -25,62 +33,57 @@ export function StartingPointPanel({
     onGenerateTemplate: () => void;
     onDeveloperTools: () => void;
 }) {
-    const standardShapes: Array<{title: string; selectLabel: string; illustration: StartCardIllustrationVariant; onSelect: () => void}> = [
-        {title: "Ways Slot", selectLabel: "Select Ways Slot", illustration: "ways243", onSelect: onStartWays},
-        {title: "Clusters Slot", selectLabel: "Select Clusters Slot", illustration: "clusters", onSelect: onStartClusters},
+    const groups: Array<{id: string; label: string; options: StartOption[]}> = [
+        {
+            id: "fresh",
+            label: "Start fresh",
+            options: [
+                {title: "Start from scratch", selectLabel: "Select start from scratch", illustration: "blank", onSelect: onStartBlank},
+                {title: "Random game", selectLabel: "Select random game", illustration: "generated", onSelect: onGenerateTemplate},
+            ],
+        },
+        {
+            id: "ready",
+            label: "Ready-made slots",
+            options: [
+                {title: "Classic Slot", selectLabel: "Select Classic Slot", illustration: "starter", onSelect: onStartLine, isStarter: true},
+                {title: "Ways Slot", selectLabel: "Select Ways Slot", illustration: "ways243", onSelect: onStartWays},
+                {title: "Clusters Slot", selectLabel: "Select Clusters Slot", illustration: "clusters", onSelect: onStartClusters},
+            ],
+        },
     ];
-
-    const cardHeader = (variant: StartCardIllustrationVariant, title: string, meta?: string) => (
-        <Group gap="sm" align="flex-start" wrap="nowrap">
-            <StartCardIllustration variant={variant} />
-            <Stack gap={2} style={{minWidth: 0}}>
-                <Text fw={700}>{title}</Text>
-                {meta !== undefined && <Text size="xs" c="dimmed">{meta}</Text>}
-            </Stack>
-        </Group>
-    );
 
     return (
         <PageSection legend={legend} icon={<IconCompass size={18} stroke={1.7} />}>
-            <SimpleGrid cols={{base: 1, sm: 2, lg: 5}} spacing="sm">
-                <Paper p="md" className="studio-starting-path studio-starting-path--fresh">
-                    <Stack gap="xs" h="100%" justify="space-between">
-                        <Stack gap={4}>
-                            {cardHeader("blank", "Start from scratch")}
-                        </Stack>
-                        <Button variant="default" aria-label="Select start from scratch" onClick={onStartBlank}>Select</Button>
-                    </Stack>
-                </Paper>
-
-                <Paper p="md" className="studio-starting-path studio-starting-path--fresh">
-                    <Stack gap="xs" h="100%" justify="space-between">
-                        <Stack gap={4}>
-                            {cardHeader("generated", "Random game")}
-                        </Stack>
-                        <Button variant="default" aria-label="Select random game" onClick={onGenerateTemplate}>Select</Button>
-                    </Stack>
-                </Paper>
-
-                <Paper p="md" className="studio-starting-path" data-pokie-starter-choice="true">
-                    <Stack gap="xs" h="100%" justify="space-between">
-                        <Stack gap={4}>
-                            {cardHeader("starter", "Classic Slot")}
-                        </Stack>
-                        <Button variant="default" aria-label="Select Classic Slot" onClick={onStartLine}>Select</Button>
-                    </Stack>
-                </Paper>
-
-                {standardShapes.map((shape) => (
-                    <Paper key={shape.title} p="md" className="studio-starting-path">
-                        <Stack gap="xs" h="100%" justify="space-between">
-                            <Stack gap={4}>
-                                {cardHeader(shape.illustration, shape.title)}
-                            </Stack>
-                            <Button variant="default" aria-label={shape.selectLabel} onClick={shape.onSelect}>Select</Button>
-                        </Stack>
-                    </Paper>
+            <div className="studio-start-groups">
+                {groups.map((group) => (
+                    <section
+                        key={group.id}
+                        className={`studio-start-group studio-start-group--${group.id}`}
+                        aria-labelledby={`studio-start-${group.id}`}
+                    >
+                        <Text component="h3" id={`studio-start-${group.id}`} className="studio-start-group-label">{group.label}</Text>
+                        <div className="studio-start-tiles">
+                            {group.options.map((option) => (
+                                <button
+                                    key={option.title}
+                                    type="button"
+                                    className="studio-start-tile"
+                                    aria-label={option.selectLabel}
+                                    data-pokie-starter-choice={option.isStarter === true ? "true" : undefined}
+                                    onClick={option.onSelect}
+                                >
+                                    <StartCardIllustration variant={option.illustration} />
+                                    <span className="studio-start-tile-caption">
+                                        <span className="studio-start-tile-title">{option.title}</span>
+                                        <IconArrowUpRight className="studio-start-tile-arrow" size={18} stroke={1.7} aria-hidden="true" />
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+                    </section>
                 ))}
-            </SimpleGrid>
+            </div>
             <Text size="xs" c="dimmed" mt="sm">
                 <Anchor component="button" type="button" onClick={onDeveloperTools} style={{display: "inline-flex", alignItems: "center", gap: 4, minHeight: 44}}>
                     <IconSettings size={16} stroke={1.7} aria-hidden="true" /> Developer tools

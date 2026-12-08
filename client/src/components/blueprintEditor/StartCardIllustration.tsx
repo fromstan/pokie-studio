@@ -167,21 +167,19 @@ function IllustrationContent({variant}: {variant: StartCardIllustrationVariant})
 }
 
 /**
- * A small square preview of the mechanic a starting card will apply: empty reels, generated symbols,
- * paylines, adjacent ways, clusters, a PAR spreadsheet, or a stack of existing projects. It is
- * decorative because the card's own title and description already name the choice.
+ * A small square preview of the mechanic a starting tile will apply: empty reels, generated symbols,
+ * paylines, adjacent ways, clusters. It is decorative because the tile's own title already names the
+ * choice.
  */
-export function StartCardIllustration({variant, size = 60}: {variant: StartCardIllustrationVariant; size?: number}) {
+export function StartCardIllustration({variant}: {variant: StartCardIllustrationVariant}) {
     return (
         <svg
             className="studio-start-illustration"
-            width={size}
-            height={size}
             viewBox="0 0 64 64"
             aria-hidden="true"
             focusable="false"
         >
-            <rect className="bg" x={1} y={1} width={62} height={62} rx={10} />
+            <rect className="bg" x={1} y={1} width={62} height={62} rx={4} />
             <IllustrationContent variant={variant} />
         </svg>
     );

@@ -1083,21 +1083,6 @@ body,
     margin-top: var(--mantine-spacing-xs);
 }
 
-/* The starting paths are decisions, not a toolbar: equal-height cards give the starter, blank
-   design, generated template, PAR import and an existing game the same visual weight. Every
-   standard shape stays visible below them. */
-.studio-starting-path {
-    height: 100%;
-    min-width: 0;
-}
-
-/* The two create-from-scratch paths lead the list and share a warm surface with a copper top edge.
-   They are new work, while the other cards reuse a starter, a workbook or an existing game. */
-.studio-starting-path--fresh {
-    background: light-dark(var(--mantine-color-copper-0), #223038);
-    box-shadow: inset 0 3px 0 light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
-}
-
 /* The save panel is the end of the page, not a sticky bar over the form. The editor is a flex
    column so this block can be ordered after every editing surface without moving its JSX. */
 .studio-design-editor {
@@ -2227,19 +2212,6 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     border-radius: 0;
 }
 
-/* Starting choices read as flat option columns, separated by a rule. */
-.studio-page .studio-starting-path {
-    padding: var(--mantine-spacing-sm) 0;
-    border-top: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
-    border-radius: 0;
-    background: transparent;
-}
-
-.studio-page .studio-starting-path--fresh {
-    padding-inline-start: var(--mantine-spacing-sm);
-    border-inline-start: 3px solid light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
-}
-
 /* The status, undo and save areas are quiet rules, not cards. */
 .studio-page .studio-readiness,
 .studio-page .studio-undo-bar,
@@ -2414,12 +2386,6 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
 }
 
-.studio-starting-path-icon {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
-}
 
 .studio-project-type-icon {
     display: inline-flex;
@@ -2467,8 +2433,9 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 /* Small square mechanic previews on the starting-choice cards. */
 .studio-start-illustration {
     display: block;
-    flex: none;
-    border-radius: 10px;
+    width: 100%;
+    height: auto;
+    border-radius: 4px;
 }
 
 .studio-start-illustration .bg {
@@ -2533,4 +2500,99 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     stroke-width: 3;
     stroke-linecap: round;
     opacity: 0.35;
+}
+
+
+/* Starting choices are a gallery, not a row of bordered cards: the illustration is the click
+   target, the title and arrow sit underneath, and the two intents stay visually grouped. */
+.studio-start-groups {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: var(--mantine-spacing-xl);
+    align-items: start;
+}
+
+.studio-start-group {
+    min-width: 0;
+}
+
+.studio-start-group-label {
+    padding-bottom: var(--mantine-spacing-xs);
+    border-bottom: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    margin-bottom: var(--mantine-spacing-md);
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.studio-start-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: var(--mantine-spacing-md);
+}
+
+.studio-start-tile {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-xs);
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--mantine-radius-md);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.studio-start-tile .studio-start-illustration {
+    transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.studio-start-tile:hover .studio-start-illustration {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px light-dark(#172d3b14, #00000038);
+}
+
+.studio-start-tile:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 4px;
+}
+
+.studio-start-tile-caption {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--mantine-spacing-xs);
+    min-width: 0;
+}
+
+.studio-start-tile-title {
+    min-width: 0;
+    font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.studio-start-tile-arrow {
+    flex: none;
+    margin-top: 1px;
+    color: var(--mantine-color-dimmed);
+    transition: color 140ms ease, transform 140ms ease;
+}
+
+.studio-start-tile:hover .studio-start-tile-arrow,
+.studio-start-tile:focus-visible .studio-start-tile-arrow {
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+    transform: translate(2px, -2px);
+}
+
+@media (max-width: 48em) {
+    .studio-start-groups {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--mantine-spacing-xl);
+    }
 }

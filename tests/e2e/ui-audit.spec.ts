@@ -87,7 +87,7 @@ test("mobile project paths keep their differentiating tail and every control is 
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await chooseDifferentStart(page);
     await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
-    const startCardButtons = page.locator(".studio-starting-path button");
+    const startCardButtons = page.locator(".studio-start-tile");
     expect(await startCardButtons.count()).toBeGreaterThan(0);
     const heights = await startCardButtons.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().height));
     expect(heights.every((height) => height >= 44)).toBe(true);
