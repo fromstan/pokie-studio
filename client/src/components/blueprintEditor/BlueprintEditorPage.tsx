@@ -1631,7 +1631,7 @@ export function BlueprintEditorPage({
     }, [editor.state.revision, guidedSavePending, saveGuard, validationView]);
 
     // A collision is recoverable without asking the author to invent an id: the server offers the first
-    // free managed sibling (for example starter-slot-2), and this applies it to the draft so the next
+    // free managed sibling (for example classic-slot-2), and this applies it to the draft so the next
     // Create click is valid. Never applied automatically: a Game id is identity, not a cosmetic name.
     const applySuggestedGameId = (suggestedGameId: string): void => {
         mutateBlueprint((draft) => {
@@ -1646,7 +1646,7 @@ export function BlueprintEditorPage({
     };
     const suggestedGameId = managedSaveView.status === "failed" ? managedSaveView.suggestedGameId : undefined;
     // Older/damaged collisions may not carry a server suggestion. Never invent a clickable id in that
-    // case: the client cannot know which sibling ids are free, and a "try starter-slot-2" that is
+    // case: the client cannot know which sibling ids are free, and a "try classic-slot-2" that is
     // itself taken reads as a broken product. Keep the field error, let the author choose, and only
     // offer a one-click candidate when the server has actually checked one.
     const collisionNeedsFieldError = managedSaveView.status === "failed"

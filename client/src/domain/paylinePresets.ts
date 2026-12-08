@@ -58,6 +58,15 @@ const FIVE_BY_THREE_LINES: number[][] = [
     [0, 1, 2, 2, 2],
 ];
 
+/** The five-line classic set: top, middle and bottom horizontals, then the two diagonals. */
+export const CLASSIC_5_PAYLINES: number[][] = [
+    FIVE_BY_THREE_LINES[1]!,
+    FIVE_BY_THREE_LINES[0]!,
+    FIVE_BY_THREE_LINES[2]!,
+    FIVE_BY_THREE_LINES[3]!,
+    FIVE_BY_THREE_LINES[4]!,
+];
+
 // Order matches LinesDefinitionsFor5x4.ts's own id order (0..15) exactly.
 const FIVE_BY_FOUR_LINES: number[][] = [
     [0, 0, 0, 0, 0],
@@ -81,7 +90,7 @@ const FIVE_BY_FOUR_LINES: number[][] = [
 export const PAYLINE_PRESETS: PaylinePreset[] = [
     {id: "5x3-center", label: "Center (1 line)", reels: 5, rows: 3, lines: FIVE_BY_THREE_LINES.slice(0, 1)},
     {id: "5x3-horizontals", label: "3 horizontals", reels: 5, rows: 3, lines: FIVE_BY_THREE_LINES.slice(0, 3)},
-    {id: "5x3-classic-5", label: "Classic 5", reels: 5, rows: 3, lines: FIVE_BY_THREE_LINES.slice(0, 5)},
+    {id: "5x3-classic-5", label: "Classic 5", reels: 5, rows: 3, lines: CLASSIC_5_PAYLINES},
     {id: "5x3-classic-9", label: "Classic 9", reels: 5, rows: 3, lines: FIVE_BY_THREE_LINES.slice(0, 9)},
     {id: "5x3-classic-10", label: "Classic 10", reels: 5, rows: 3, lines: FIVE_BY_THREE_LINES.slice(0, 10)},
     {id: "5x3-classic-20", label: "Classic 20", reels: 5, rows: 3, lines: FIVE_BY_THREE_LINES.slice(0, 20)},

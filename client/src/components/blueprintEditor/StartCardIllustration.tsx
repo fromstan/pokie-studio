@@ -1,4 +1,5 @@
 import type {ReactElement} from "react";
+import {CLASSIC_5_PAYLINES} from "../../domain/paylinePresets";
 
 export type StartCardIllustrationVariant =
     | "blank"
@@ -82,20 +83,16 @@ function filledGrid(grid: Grid, seedOffset = 0): ReactElement {
     return <g>{symbols}</g>;
 }
 
-function payoffLines(grid: Grid, count: 3 | 5): ReactElement {
-    const paths: ReactElement[] = [];
-    for (let index = 0; index < count; index += 1) {
-        const row = index % grid.rows;
-        const start = center(grid, 0, row);
-        const end = center(grid, grid.cols - 1, row);
-        if (index >= 3) {
-            const peak = center(grid, 2, (row + 1) % grid.rows);
-            paths.push(<path key={`line-${index}`} className="line" d={`M${start.x} ${start.y} L${peak.x} ${peak.y} L${end.x} ${start.y}`} strokeWidth={1.25} />);
-        } else {
-            paths.push(<path key={`line-${index}`} className="line" d={`M${start.x} ${start.y} H${end.x}`} strokeWidth={1.4} />);
-        }
-    }
-    return <g>{paths}</g>;
+function actualPaylines(grid: Grid, lines: readonly number[][]): ReactElement {
+    return (
+        <g>
+            {lines.map((line, index) => {
+                const points = line.map((row, column) => center(grid, column, row));
+                const d = points.map((point, pointIndex) => `${pointIndex === 0 ? "M" : "L"}${point.x} ${point.y}`).join(" ");
+                return <path key={`payline-${index}`} className="line" d={d} strokeWidth={1.15} />;
+            })}
+        </g>
+    );
 }
 
 function waysArrows(grid: Grid): ReactElement {
@@ -150,7 +147,7 @@ function IllustrationContent({variant}: {variant: StartCardIllustrationVariant})
                 <g>
                     {topDots()}
                     {gridCells(FIVE_BY_THREE)}
-                    {payoffLines(FIVE_BY_THREE, 3)}
+                    {actualPaylines(FIVE_BY_THREE, CLASSIC_5_PAYLINES)}
                 </g>
             );
         case "par":
