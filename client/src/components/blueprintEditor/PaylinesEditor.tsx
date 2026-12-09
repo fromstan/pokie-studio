@@ -8,7 +8,6 @@ import {
     setPaylineCell,
 } from "../../domain/blueprintFormOps";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
-import {BufferedNumberInput} from "../common/BufferedNumberInput";
 import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
@@ -86,16 +85,13 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
                         }}
                     >
                         <legend>Payline {lineIndex + 1}</legend>
-                        <Text size="sm" c="dimmed" mb="sm">
-                            Rows: {line.map((row) => row + 1).join(" → ") || "No reels"}
-                        </Text>
                         <div className="studio-payline-editor">
                             <div
                                 className="studio-payline-picker"
                                 role="group"
                                 aria-label={`Payline ${lineIndex + 1} row picker`}
                                 data-pokie-payline-picker={lineIndex + 1}
-                                style={{display: "grid", gap: 2, marginBottom: "var(--mantine-spacing-sm)"}}
+                                style={{display: "grid", gap: 2}}
                             >
                                 {Array.from({length: previewRows}, (_, rowIndex) => (
                                     <Group key={rowIndex} gap={2} wrap="nowrap" align="center">
@@ -113,29 +109,6 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
                                             </Button>
                                         ))}
                                     </Group>
-                                ))}
-                            </div>
-                            <div className="studio-payline-cells">
-                                {line.map((row, reelIndex) => (
-                                    <BufferedNumberInput
-                                        key={reelIndex}
-                                        aria-label={`Payline ${lineIndex + 1} reel ${reelIndex + 1} row`}
-                                        label={`Reel ${reelIndex + 1}`}
-                                        hideControls
-                                        min={1}
-                                        step={1}
-                                        value={row + 1}
-                                        onCommit={(value) => {
-                                            if (!Number.isInteger(value)) {
-                                                // Row numbers are whole numbers. Leaving 1.5 in the field while
-                                                // silently keeping row 1 made the displayed line disagree with the
-                                                // saved design; keep the draft visible but block Save until fixed.
-                                                return "Payline rows must be whole numbers.";
-                                            }
-                                            mutate((b) => setPaylineCell(b, lineIndex, reelIndex, value - 1));
-                                            return true;
-                                        }}
-                                    />
                                 ))}
                             </div>
                         </div>

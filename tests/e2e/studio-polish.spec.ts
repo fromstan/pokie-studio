@@ -29,24 +29,19 @@ async function openMathTools(page: Page) {
     if (await show.isVisible().catch(() => false)) await show.click();
 }
 
-test("a fractional payline row restores the committed row instead of displaying an unsaved value", async ({page}) => {
+test("a payline card is edited directly on its paint grid", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Layout/}).click();
     const firstCard = page.locator(".studio-payline-card").first();
-    const row = firstCard.getByRole("textbox", {name: "Payline 1 reel 1 row"});
-    await expect(row).toHaveValue("1");
-
-    await row.fill("1.5");
-    await row.blur();
-    await expect(row).toHaveValue("1");
-    await expect(firstCard.getByText("Rows: 1 → 1 → 1 → 1 → 1")).toBeVisible();
-
-    // A whole row still commits and redraws the summary.
-    await row.fill("2");
-    await row.blur();
-    await expect(row).toHaveValue("2");
-    await expect(firstCard.getByText("Rows: 2 → 1 → 1 → 1 → 1")).toBeVisible();
+    const top = firstCard.getByRole("button", {name: "Set payline 1 reel 1 to row 1"});
+    const middle = firstCard.getByRole("button", {name: "Set payline 1 reel 1 to row 2"});
+    await expect(top).toHaveAttribute("aria-pressed", "true");
+    await middle.click();
+    await expect(middle).toHaveAttribute("aria-pressed", "true");
+    await expect(top).toHaveAttribute("aria-pressed", "false");
+    await expect(firstCard.getByRole("textbox")).toHaveCount(0);
+    await expect(firstCard.getByText(/^Rows:/)).toHaveCount(0);
 });
 
 test("the Classic 20 payline preset opens a paintable grid", async ({page}) => {
@@ -63,8 +58,10 @@ test("the Classic 20 payline preset opens a paintable grid", async ({page}) => {
     await expect(page.getByText(/20 authored lines/)).toBeVisible({timeout: 30_000});
 
     const firstCard = page.locator(".studio-payline-card").first();
-    await firstCard.getByRole("button", {name: "Set payline 1 reel 1 to row 3"}).click();
-    await expect(firstCard.getByText("Rows: 3 → 2 → 2 → 2 → 2")).toBeVisible();
+    const painted = firstCard.getByRole("button", {name: "Set payline 1 reel 1 to row 3"});
+    await painted.click();
+    await expect(painted).toHaveAttribute("aria-pressed", "true");
+    await expect(firstCard.getByText(/^Rows:/)).toHaveCount(0);
 });
 
 test("standard 5×3 ways shape drops the dormant line table", async ({page}) => {
