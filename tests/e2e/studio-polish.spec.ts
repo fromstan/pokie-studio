@@ -48,6 +48,10 @@ test("a payline card is edited directly on its paint grid", async ({page}) => {
     expect(actions).not.toBeNull();
     expect(actions!.x).toBeGreaterThanOrEqual(grid!.x - 1);
     expect(actions!.x).toBeLessThan(grid!.x + 48);
+    const remove = await firstCard.getByRole("button", {name: "Remove payline 1"}).boundingBox();
+    expect(remove).not.toBeNull();
+    expect(remove!.x + remove!.width).toBeGreaterThanOrEqual(grid!.x + grid!.width - 2);
+    expect(remove!.x + remove!.width).toBeLessThanOrEqual(grid!.x + grid!.width + 2);
 });
 
 test("the Classic 20 payline preset opens a paintable grid", async ({page}) => {

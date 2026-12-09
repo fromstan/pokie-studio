@@ -1095,7 +1095,25 @@ body,
 }
 .studio-payline-card legend { font-weight: 700; padding-inline: .4rem; }
 .studio-payline-editor {
+    width: max-content;
+    max-width: 100%;
     margin-top: var(--mantine-spacing-xs);
+}
+
+.studio-payline-actions {
+    width: 100%;
+    margin-top: var(--mantine-spacing-xs);
+}
+
+.studio-payline-actions .studio-row-actions {
+    width: 100%;
+    flex-wrap: nowrap;
+}
+
+/* Delete is the destructive edge action: keep it on the right edge of the paint grid, not beside
+   the line's other controls. */
+.studio-payline-actions .studio-row-actions .mantine-ActionIcon-root:last-child {
+    margin-inline-start: auto;
 }
 
 /* A board schematic shared by the Layout counters and the payline overview. It is drawn directly on

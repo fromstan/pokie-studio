@@ -111,24 +111,24 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
                                     </Group>
                                 ))}
                             </div>
+                            <div className="studio-payline-actions">
+                                <RowActions
+                                    itemLabel={`payline ${lineIndex + 1}`}
+                                    onDuplicate={() => mutate((b) => duplicatePaylineAt(b, lineIndex))}
+                                    onRemove={() => mutate((b) => removePaylineAt(b, lineIndex))}
+                                    onMoveUp={
+                                        lineIndex > 0
+                                            ? () => mutate((b) => movePaylineAt(b, lineIndex, lineIndex - 1))
+                                            : undefined
+                                    }
+                                    onMoveDown={
+                                        lineIndex < paylines.length - 1
+                                            ? () => mutate((b) => movePaylineAt(b, lineIndex, lineIndex + 1))
+                                            : undefined
+                                    }
+                                />
+                            </div>
                         </div>
-                        <Group justify="flex-start" mt="xs">
-                            <RowActions
-                                itemLabel={`payline ${lineIndex + 1}`}
-                                onDuplicate={() => mutate((b) => duplicatePaylineAt(b, lineIndex))}
-                                onRemove={() => mutate((b) => removePaylineAt(b, lineIndex))}
-                                onMoveUp={
-                                    lineIndex > 0
-                                        ? () => mutate((b) => movePaylineAt(b, lineIndex, lineIndex - 1))
-                                        : undefined
-                                }
-                                onMoveDown={
-                                    lineIndex < paylines.length - 1
-                                        ? () => mutate((b) => movePaylineAt(b, lineIndex, lineIndex + 1))
-                                        : undefined
-                                }
-                            />
-                        </Group>
                     </fieldset>
                 ))}
             </div>
