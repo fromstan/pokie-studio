@@ -1281,6 +1281,60 @@ body,
     text-transform: uppercase;
 }
 
+/* The Layout tab is a board rail beside the payline canvas on wide screens, not a stack of
+   full-width sections. Colors and section rules stay the same; only the arrangement changes. */
+.studio-layout-split {
+    display: grid;
+    gap: var(--mantine-spacing-xl);
+    align-items: start;
+    min-width: 0;
+}
+
+.studio-layout-pane {
+    min-width: 0;
+}
+
+.studio-layout-pane-title {
+    margin: 0 0 var(--mantine-spacing-sm);
+    padding-bottom: var(--mantine-spacing-xs);
+    border-bottom: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    font-family: var(--mantine-font-family-headings);
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.studio-layout-split .studio-layout-workspace {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.studio-layout-split .studio-layout-preview {
+    align-items: flex-start;
+}
+
+@media (min-width: 80em) {
+    .studio-layout-split:not(.studio-layout-split--single) {
+        grid-template-columns: 320px minmax(0, 1fr);
+    }
+
+    .studio-layout-split:not(.studio-layout-split--single) .studio-layout-pane--board {
+        position: sticky;
+        top: calc(var(--app-shell-header-offset, 60px) + var(--mantine-spacing-md));
+    }
+
+    .studio-layout-split--single {
+        max-width: 760px;
+    }
+
+    .studio-layout-split--single .studio-layout-workspace {
+        grid-template-columns: minmax(0, 1fr) 260px;
+    }
+
+    .studio-layout-split--single .studio-layout-preview {
+        align-items: center;
+    }
+}
+
 /* Win evaluation belongs to the same board setup as the dimensions: one Layout section, two
    connected control groups. */
 .studio-layout-model-section {

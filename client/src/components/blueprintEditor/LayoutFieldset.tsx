@@ -74,10 +74,13 @@ export function LayoutFieldset({
     blueprint,
     mutate,
     issues = [],
+    embedded = false,
 }: {
     blueprint: Record<string, unknown>;
     mutate: BlueprintMutate;
     issues?: ValidationIssue[];
+    /** Render inside the split Layout workspace instead of its own PageSection. */
+    embedded?: boolean;
 }) {
     const confirm = useConfirm();
     const reels = typeof blueprint.reels === "number" && Number.isInteger(blueprint.reels) && blueprint.reels >= 1
@@ -124,8 +127,8 @@ export function LayoutFieldset({
         });
     };
 
-    return (
-        <PageSection legend="Layout">
+    const content = (
+        <>
             <Text size="sm" c="dimmed" mb="sm" style={{maxWidth: "62ch"}}>
                 Reels are the columns, rows are the board height. Reducing reels can remove custom paylines or reel
                 data; Studio asks first.
@@ -164,6 +167,12 @@ export function LayoutFieldset({
             <div className="studio-layout-model-section">
                 <WinModelControls blueprint={blueprint} mutate={mutate} />
             </div>
-        </PageSection>
+        </>
+    );
+
+    return embedded ? (
+        <div className="studio-layout-body">{content}</div>
+    ) : (
+        <PageSection legend="Layout">{content}</PageSection>
     );
 }

@@ -60,9 +60,9 @@ test("dragging a payline's handle reorders its card", async ({page}) => {
     await page.getByRole("tab", {name: /Layout/}).click();
     const cards = page.locator(".studio-payline-card");
     await expect(cards).toHaveCount(5);
-    await cards.nth(2).scrollIntoViewIfNeeded();
+    await cards.nth(1).scrollIntoViewIfNeeded();
     await page.waitForTimeout(250);
-    await cards.nth(0).getByRole("button", {name: "Reorder payline 1"}).dragTo(cards.nth(2));
+    await cards.nth(0).getByRole("button", {name: "Reorder payline 1"}).dragTo(cards.nth(1));
     await expect(cards.nth(0).getByRole("button", {name: "Set payline 1 reel 1 to row 2"})).toHaveAttribute("aria-pressed", "true");
     await expect(cards.nth(0).getByRole("button", {name: "Set payline 1 reel 1 to row 1"})).toHaveAttribute("aria-pressed", "false");
 });

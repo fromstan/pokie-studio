@@ -24,7 +24,16 @@ function asPaylines(value: unknown): number[][] {
         : [];
 }
 
-export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, unknown>; mutate: BlueprintMutate}) {
+export function PaylinesEditor({
+    blueprint,
+    mutate,
+    embedded = false,
+}: {
+    blueprint: Record<string, unknown>;
+    mutate: BlueprintMutate;
+    /** Render inside the split Layout workspace instead of its own PageSection. */
+    embedded?: boolean;
+}) {
     const paylines = asPaylines(blueprint.paylines);
     const previewReels =
         typeof blueprint.reels === "number" && Number.isInteger(blueprint.reels) && blueprint.reels > 0
@@ -54,8 +63,8 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
         mutate((b) => movePaylineAt(b, from, to));
     };
 
-    return (
-        <PageSection legend="Paylines">
+    const content = (
+        <>
             <Text size="sm" c="dimmed" mb="sm">
                 Optional — omit to use the engine&apos;s default (one horizontal line per row).
             </Text>
@@ -225,6 +234,12 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
                 blueprint={blueprint}
                 mutate={mutate}
             />
-        </PageSection>
+        </>
+    );
+
+    return embedded ? (
+        <div className="studio-paylines-body">{content}</div>
+    ) : (
+        <PageSection legend="Paylines">{content}</PageSection>
     );
 }

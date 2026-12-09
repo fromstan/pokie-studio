@@ -21,13 +21,11 @@ import type {BlueprintMutate, ReelGenerationModeDraftsRef, ReelStripGenerationDr
 import {IssueList} from "../common/IssueList";
 import {StatusBadge} from "../common/StatusBadge";
 import {BetsList} from "./BetsList";
-import {LayoutFieldset} from "./LayoutFieldset";
+import {LayoutWorkspace} from "./LayoutWorkspace";
 import {MetadataFieldset} from "./MetadataFieldset";
-import {PaylinesEditor} from "./PaylinesEditor";
 import {PaytableEditor} from "./PaytableEditor";
 import {ReelGenerationModeSelector} from "./ReelGenerationModeSelector";
 import {SymbolsTable} from "./SymbolsTable";
-import {isLineWinModel} from "./WinModelControls";
 
 const SECTION_ICONS: Record<BlueprintSectionId, ReactNode> = {
     basics: <IconInfoCircle size={16} stroke={1.7} aria-hidden="true" />,
@@ -228,12 +226,11 @@ export function SectionedFormEditor({
                     {visitedSections.has("layout") && <>
                         <IssueList title="Errors" issues={crossFieldOnly(classifiedErrors.bySection.layout)} />
                         <IssueList title="Warnings" issues={crossFieldOnly(classifiedWarnings.bySection.layout)} />
-                        <LayoutFieldset
+                        <LayoutWorkspace
                             blueprint={blueprint}
                             mutate={mutate}
                             issues={[...classifiedErrors.bySection.layout, ...classifiedWarnings.bySection.layout]}
                         />
-                        {isLineWinModel(blueprint) && <PaylinesEditor blueprint={blueprint} mutate={mutate} />}
                     </>}
                 </Tabs.Panel>
 
