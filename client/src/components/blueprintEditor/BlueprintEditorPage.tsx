@@ -248,6 +248,17 @@ export function BlueprintEditorPage({
     // the last valid value while the screen still showed the rejected one.
     const [fieldIssues, setFieldIssues] = useState<Record<string, string>>({});
     const fieldIssuesRef = useRef<Record<string, string>>({});
+    // Server validation and the authored-payline requirement stay quiet while the author fills the
+    // form. The first Save click reveals them; field-level input errors remain immediate.
+    const [validationRevealed, setValidationRevealed] = useState(() =>
+        initialPath !== undefined || initialParSheetPath !== undefined || recoveryRequest !== undefined);
+    // Home keeps this editor mounted while switching between projects and tabs. A saved or imported
+    // source can arrive after mount, and its validation must be visible immediately.
+    useEffect(() => {
+        if (initialPath !== undefined || initialParSheetPath !== undefined || recoveryRequest !== undefined) {
+            setValidationRevealed(true);
+        }
+    }, [initialPath, initialParSheetPath, recoveryRequest]);
     const hasFieldIssues = Object.keys(fieldIssues).length > 0;
     const fieldIssueEntries = (() => {
         const seen = new Set<BlueprintSectionId>();
@@ -994,6 +1005,7 @@ export function BlueprintEditorPage({
 
     const handleChooseBlank = (): void => {
         setStartingPointDismissed(true);
+        setValidationRevealed(false);
         lastValidationBlockedRef.current = true;
         forgetRecoveredDraft();
         const snapshot = captureReplaceSnapshot();
@@ -1034,6 +1046,7 @@ export function BlueprintEditorPage({
     // handleChooseBlank's own.
     const handleUseRandomBlueprint = (blueprint: unknown): void => {
         setStartingPointDismissed(true);
+        setValidationRevealed(false);
         forgetRecoveredDraft();
         const snapshot = captureReplaceSnapshot();
         resetDraftIdentity();
@@ -1066,6 +1079,7 @@ export function BlueprintEditorPage({
     // the browser's own Back path and leaves no stale editor entry behind.
     const resetToStartChoices = (): void => {
         closeDeveloperToolsDrawer();
+        setValidationRevealed(false);
         suppressDraftAutosaveRef.current = true;
         clearPersistedBlueprintDraft();
         setPersistedDraft(undefined);
@@ -1570,7 +1584,8 @@ export function BlueprintEditorPage({
     });
 
     const handleGuidedSave = (tuneRtp = false): void => {
-        if (hasFieldIssues || lineModelWithoutPaylines) {
+        setValidationRevealed(true);
+        if (isFreshBlank || hasFieldIssues || lineModelWithoutPaylines) {
             return;
         }
         if (shapeBalanceNotice.status === "loading") {
@@ -1695,20 +1710,20 @@ export function BlueprintEditorPage({
     // Create/Save while the first pointer's Overview transition is pending.
     const paytableBalancePending = shapeBalanceNotice.status === "loading";
     const guidedActionPending = managedSaveView.status === "loading" || validationView.status === "loading" || workspaceOpenPending || guidedSavePending;
-    // A validation in flight does not disable the primary action: click-to-save is queued and
-    // completes against the validated revision. Only a definitively blocking result disables it.
-    // A paytable balance is different: it mutates the draft asynchronously, so saving during it would
-    // persist the pre-scale design while the page is about to present the scaled one.
-    const guidedActionDisabled = isFreshBlank || lineModelWithoutPaylines || hasFieldIssues || sequenceDraftDirty || paytableBalancePending || managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending || sourceDrift !== undefined ||
-        validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive" ||
+    // Server validation and the authored-payline requirement are revealed by the first Save click.
+    // Local field issues (an invalid number still visible in an input) remain immediate and blocking.
+    // Operational work (a running paytable scale or save) always blocks.
+    const serverValidationBlocking = validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive" ||
         ((validationView.status === "loading" || validationView.status === "stale") && lastValidationBlockedRef.current);
+    const guidedActionDisabled = isFreshBlank || hasFieldIssues || sequenceDraftDirty || paytableBalancePending || managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending || sourceDrift !== undefined ||
+        (validationRevealed && (lineModelWithoutPaylines || serverValidationBlocking));
     let guidedActionTitle: string | undefined;
     if (isFreshBlank) {
         guidedActionTitle = "Add symbols, a paytable and reels before saving.";
-    } else if (lineModelWithoutPaylines) {
-        guidedActionTitle = "Add at least one payline before saving this line-model game.";
     } else if (hasFieldIssues) {
         guidedActionTitle = "Fix the highlighted field values in the form before saving.";
+    } else if (validationRevealed && lineModelWithoutPaylines) {
+        guidedActionTitle = "Add at least one payline before saving this line-model game.";
     } else if (paytableBalancePending) {
         guidedActionTitle = "Wait for the paytable scale to finish so the saved design matches the preview.";
     } else if (sourceDrift !== undefined) {
@@ -1719,15 +1734,15 @@ export function BlueprintEditorPage({
     let saveAndTuneDisabledReason: string | undefined;
     if (hasFieldIssues) {
         saveAndTuneDisabledReason = "Fix the highlighted field values in the form before saving and tuning.";
-    } else if (lineModelWithoutPaylines) {
+    } else if (validationRevealed && lineModelWithoutPaylines) {
         saveAndTuneDisabledReason = "Add at least one payline before saving and tuning.";
     } else if (paytableBalancePending) {
         saveAndTuneDisabledReason = "Wait for the paytable scale to finish before saving and tuning.";
     } else if (managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending) {
         saveAndTuneDisabledReason = "Wait for the current save to finish.";
-    } else if (validationView.status === "loading") {
+    } else if (validationRevealed && validationView.status === "loading") {
         saveAndTuneDisabledReason = "Wait for the design check to finish.";
-    } else if (validationView.status !== "ok") {
+    } else if (validationRevealed && validationView.status !== "ok") {
         saveAndTuneDisabledReason = "Fix the design checks before saving and tuning.";
     } else if (sequenceDraftDirty) {
         saveAndTuneDisabledReason = "Apply or cancel whole-sequence edits first.";
@@ -1747,7 +1762,7 @@ export function BlueprintEditorPage({
         guidedActionLabel = savingBackToSource ? "Save to source file" : "Save & open workspace";
     }
     let guidedActionDescriptionId: string | undefined;
-    if (lineModelWithoutPaylines) {
+    if (validationRevealed && lineModelWithoutPaylines) {
         guidedActionDescriptionId = "blueprint-paylines-required";
     } else if (workspaceOpenPending) {
         guidedActionDescriptionId = "blueprint-create-game-opening";
@@ -1899,7 +1914,8 @@ export function BlueprintEditorPage({
             onSectionChange={setActiveDesignSection}
             onFreeGamesAdded={() => setFreeGamesBalanceOffer(true)}
             reviewContent={reviewContent}
-            layoutErrorMessage={lineModelWithoutPaylines ? "At least one payline is required." : undefined}
+            layoutErrorMessage={validationRevealed && lineModelWithoutPaylines ? "At least one payline is required." : undefined}
+            validationRevealed={validationRevealed}
         />
     ) : (
         <div key={editor.formGeneration}>
@@ -2033,11 +2049,13 @@ export function BlueprintEditorPage({
                             <StartingPointPanel
                                 onStartLine={() => {
                                     setStarterModeNotice(undefined);
+                                    setValidationRevealed(false);
                                     setStartingPointDismissed(true);
                                     scrollDesignTop();
                                 }}
                                 onStartWays={() => {
                                     setStarterModeNotice("ways");
+                                    setValidationRevealed(false);
                                     setStartingPointDismissed(true);
                                     mutateBlueprint((draft) => {
                                         // Ways do not read the line table. Remove the dormant authored
@@ -2050,6 +2068,7 @@ export function BlueprintEditorPage({
                                 }}
                                 onStartClusters={() => {
                                     setStarterModeNotice("clusters");
+                                    setValidationRevealed(false);
                                     setStartingPointDismissed(true);
                                     mutateBlueprint((draft) => {
                                         Reflect.deleteProperty(draft, "paylines");
@@ -2166,7 +2185,7 @@ export function BlueprintEditorPage({
                             Your game was saved. Studio is opening its workspace.
                             </Text>
                         )}
-                        {lineModelWithoutPaylines && (
+                        {validationRevealed && lineModelWithoutPaylines && (
                             <Alert id="blueprint-paylines-required" color="red" variant="light" mb="sm" title="Add at least one payline" data-pokie-paylines-required="true">
                                 A line-model game needs at least one authored payline before it can be saved.
                             </Alert>
@@ -2389,7 +2408,16 @@ export function BlueprintEditorPage({
                             </Group>
                         </div>
                     )}
-                    {!showStartingPoint && !isFreshBlank && <ReadinessChecklist validationView={validationView} mathPreviewStatus={mathPreviewStatus} savedDesign={savingBackToSource} fieldIssues={fieldIssues} paylinesRequired={lineModelWithoutPaylines} onRetryValidation={handleValidate} />}
+                    {!showStartingPoint && !isFreshBlank && (validationRevealed || hasFieldIssues || (validationView.status === "ok" && validationView.warnings.length === 0 && !lineModelWithoutPaylines)) && (
+                        <ReadinessChecklist
+                            validationView={validationView}
+                            mathPreviewStatus={mathPreviewStatus}
+                            savedDesign={savingBackToSource}
+                            fieldIssues={fieldIssues}
+                            paylinesRequired={validationRevealed && lineModelWithoutPaylines}
+                            onRetryValidation={handleValidate}
+                        />
+                    )}
                 </>
             )}
 

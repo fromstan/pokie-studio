@@ -372,11 +372,18 @@ test("a line-model design requires at least one payline before saving", async ({
     for (let index = 0; index < 5; index += 1) {
         await page.getByRole("button", {name: "Remove payline 1"}).click();
     }
+    const required = page.getByText("At least one payline is required before this line-model game can be saved.", {exact: true});
     await expect(page.getByText("No paylines yet", {exact: true})).toBeVisible();
-    await expect(page.getByText("At least one payline is required before this line-model game can be saved.", {exact: true})).toBeVisible();
+    await expect(required).toHaveCount(0);
+    await expect(page.locator("[data-pokie-paylines-required]")).toHaveCount(0);
+    await expect(page.getByRole("tab", {name: /Layout 1 error/})).toHaveCount(0);
+    const save = page.getByRole("button", {name: "Save & open workspace"});
+    await expect(save).toBeEnabled();
+
+    await save.click();
+    await expect(required).toBeVisible();
     await expect(page.locator("[data-pokie-paylines-required]")).toBeVisible();
     await expect(page.getByRole("tab", {name: /Layout 1 error/})).toBeVisible();
-    const save = page.getByRole("button", {name: "Save & open workspace"});
     await expect(save).toBeDisabled();
 
     await page.getByRole("button", {name: "Add payline"}).click();

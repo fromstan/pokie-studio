@@ -28,11 +28,14 @@ export function PaylinesEditor({
     blueprint,
     mutate,
     embedded = false,
+    showRequired = true,
 }: {
     blueprint: Record<string, unknown>;
     mutate: BlueprintMutate;
     /** Render inside the split Layout workspace instead of its own PageSection. */
     embedded?: boolean;
+    /** Show the red required-payline state. The guided page defers it until the first Save click. */
+    showRequired?: boolean;
 }) {
     const paylines = asPaylines(blueprint.paylines);
     const previewReels =
@@ -81,14 +84,16 @@ export function PaylinesEditor({
                     />
                 </div>
                 <div className="studio-payline-overview-copy">
-                    <Text size="sm" fw={600} c={paylines.length === 0 ? "red" : undefined}>
+                    <Text size="sm" fw={600} c={paylines.length === 0 && showRequired ? "red" : undefined}>
                         {paylines.length === 0
                             ? "No paylines yet"
                             : `${paylines.length} authored ${paylines.length === 1 ? "line" : "lines"} · row numbers start at 1 (top row = 1).`}
                     </Text>
-                    <Text size="xs" c={paylines.length === 0 ? "red" : "dimmed"}>
+                    <Text size="xs" c={paylines.length === 0 && showRequired ? "red" : "dimmed"}>
                         {paylines.length === 0
-                            ? "At least one payline is required before this line-model game can be saved."
+                            ? (showRequired
+                                ? "At least one payline is required before this line-model game can be saved."
+                                : "Add a payline to start authoring this line-model game.")
                             : "All lines are drawn together. Drag a card's handle to reorder; hover or focus it to isolate."}
                     </Text>
                 </div>
@@ -204,7 +209,7 @@ export function PaylinesEditor({
                 ))}
             </div>
             <QuickActions>
-                <Button variant={paylines.length === 0 ? "filled" : "default"} onClick={() => mutate((b) => addPayline(b))}>
+                <Button variant={paylines.length === 0 && showRequired ? "filled" : "default"} onClick={() => mutate((b) => addPayline(b))}>
                     Add payline
                 </Button>
                 <Button

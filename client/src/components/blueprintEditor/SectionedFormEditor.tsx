@@ -71,6 +71,7 @@ export function SectionedFormEditor({
     onFreeGamesAdded,
     reviewContent,
     layoutErrorMessage,
+    validationRevealed,
 }: {
     blueprint: Record<string, unknown>;
     mutate: BlueprintMutate;
@@ -92,6 +93,8 @@ export function SectionedFormEditor({
     reviewContent?: ReactNode;
     /** A page-level Layout requirement that is not a server validation issue, e.g. required paylines. */
     layoutErrorMessage?: string;
+    /** Server validation is quiet until the first Save click. Local field issues remain visible. */
+    validationRevealed: boolean;
 }) {
     const [activeSection, setActiveSection] = useState<BlueprintSectionId>(initialSection ?? "basics");
     // The wide workspace gets a vertical step rail; compact widths keep the horizontal tab strip.
@@ -153,7 +156,7 @@ export function SectionedFormEditor({
     // that actually has an error -- if every error is cross-field/unclassified (no section has one),
     // there's nothing meaningful to jump to, so this is a no-op.
     useEffect(() => {
-        if (validationView.status !== "invalid") {
+        if (!validationRevealed || validationView.status !== "invalid") {
             return;
         }
         const firstErrorSection = BLUEPRINT_SECTIONS.find((section) => describeSectionStatus(section.id, validationView).tone === "error");
@@ -164,11 +167,11 @@ export function SectionedFormEditor({
         // Move focus without dragging the page down. On a fresh Blank design the first error is
         // expected, and scrolling straight past the title/readiness summary reads like a crash.
         tabRefs[firstErrorSection.id].current?.focus({preventScroll: true});
-    }, [activateSection, tabRefs, validationView]);
+    }, [activateSection, tabRefs, validationRevealed, validationView]);
 
-    const errors: ValidationIssue[] = validationView.status === "invalid" ? validationView.errors : [];
+    const errors: ValidationIssue[] = validationRevealed && validationView.status === "invalid" ? validationView.errors : [];
     const warnings: ValidationIssue[] =
-        validationView.status === "invalid" || validationView.status === "ok" ? validationView.warnings : [];
+        validationRevealed && (validationView.status === "invalid" || validationView.status === "ok") ? validationView.warnings : [];
     const classifiedErrors = classifyIssuesBySection(errors);
     const classifiedWarnings = classifyIssuesBySection(warnings);
     const unclassified = [...classifiedErrors.unclassified, ...classifiedWarnings.unclassified];
@@ -193,9 +196,12 @@ export function SectionedFormEditor({
                         const fieldErrorCount = section.id === "review"
                             ? Object.keys(fieldIssues ?? {}).length
                             : fieldErrorCounts[section.id] ?? 0;
-                        const status = section.id === "layout" && layoutErrorMessage !== undefined
-                            ? {tone: "error" as const, errorCount: 1, warningCount: 0}
-                            : withFieldErrors(describeSectionStatus(section.id, validationView), fieldErrorCount);
+                        const baseStatus = !validationRevealed
+                            ? {tone: "neutral" as const, errorCount: 0, warningCount: 0}
+                            : section.id === "layout" && layoutErrorMessage !== undefined
+                                ? {tone: "error" as const, errorCount: 1, warningCount: 0}
+                                : describeSectionStatus(section.id, validationView);
+                        const status = withFieldErrors(baseStatus, fieldErrorCount);
                         const statusText = describeSectionStatusText(status);
                         return (
                             <Tabs.Tab
@@ -235,6 +241,7 @@ export function SectionedFormEditor({
                             blueprint={blueprint}
                             mutate={mutate}
                             issues={[...classifiedErrors.bySection.layout, ...classifiedWarnings.bySection.layout]}
+                            validationRevealed={validationRevealed}
                         />
                     </>}
                 </Tabs.Panel>

@@ -15,10 +15,12 @@ export function LayoutWorkspace({
     blueprint,
     mutate,
     issues,
+    validationRevealed,
 }: {
     blueprint: Record<string, unknown>;
     mutate: BlueprintMutate;
     issues: ValidationIssue[];
+    validationRevealed: boolean;
 }) {
     const hasPaylines = isLineWinModel(blueprint);
 
@@ -34,7 +36,7 @@ export function LayoutWorkspace({
             {hasPaylines && (
                 <section className="studio-layout-pane studio-layout-pane--paylines" aria-labelledby="layout-paylines-heading">
                     <Text component="h2" id="layout-paylines-heading" className="studio-layout-pane-title">Paylines</Text>
-                    <PaylinesEditor embedded blueprint={blueprint} mutate={mutate} />
+                    <PaylinesEditor embedded blueprint={blueprint} mutate={mutate} showRequired={validationRevealed} />
                 </section>
             )}
         </div>
