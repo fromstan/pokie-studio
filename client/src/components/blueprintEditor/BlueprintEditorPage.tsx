@@ -1,6 +1,6 @@
 import {Alert, Anchor, Badge, Button, Collapse, Divider, Drawer, Group, Menu, SegmentedControl, Tabs, Text, Title} from "@mantine/core";
 import {useDisclosure} from "@mantine/hooks";
-import {IconArrowLeft, IconChecklist, IconCopy, IconCopyPlus, IconDeviceFloppy, IconSettings} from "@tabler/icons-react";
+import {IconArrowLeft, IconChecklist, IconCopy, IconCopyPlus, IconDeviceFloppy, IconPlus, IconSettings} from "@tabler/icons-react";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useLocation, useNavigate} from "react-router-dom";
 import {checkBlueprintSource, loadBlueprint, previewBlueprintMath, saveBlueprint, saveManagedBlueprint, validateBlueprint} from "../../api/apiClient";
@@ -143,7 +143,7 @@ function isStructurallyBlank(blueprint: Record<string, unknown>): boolean {
 // `guided`/`initialPath`/`initialParSheetPath` are purely additive -- omitted (the removed "Advanced
 // Tools" raw editor's own usage), this component renders exactly as it always has. `guided` adds a step
 // indicator + next-step hint and tucks JSON mode/Load-by-path/Save/PAR Sheet Import-Export/package builds
-// behind a "developer tools" disclosure. Save & open workspace saves the draft and opens its workspace;
+// behind a "developer tools" disclosure. Create game saves the draft and opens its workspace;
 // exporting a package works directly off the draft without requiring a saved source. `initialPath`, when set, auto-loads that blueprint
 // on mount, reusing the exact same handleLoad a manual Load click would use. `initialParSheetPath` (set
 // when Home's own Projects "Import Project" action detects a PAR sheet -- see HomePage's own doc
@@ -1755,11 +1755,11 @@ export function BlueprintEditorPage({
     const savingBackToSource = blueprintPath !== undefined && overwriteConfirmedForPath === blueprintPath;
     let guidedActionLabel: string;
     if (managedSaveView.status === "loading") {
-        guidedActionLabel = "Saving…";
+        guidedActionLabel = savingBackToSource ? "Saving…" : "Creating…";
     } else if (workspaceOpenPending) {
         guidedActionLabel = "Opening…";
     } else {
-        guidedActionLabel = savingBackToSource ? "Save to source file" : "Save & open workspace";
+        guidedActionLabel = savingBackToSource ? "Save to source file" : "Create game";
     }
     let guidedActionDescriptionId: string | undefined;
     if (validationRevealed && lineModelWithoutPaylines) {
@@ -2116,7 +2116,7 @@ export function BlueprintEditorPage({
                             <Button
                                 id="blueprint-create-game"
                                 data-pokie-validation-state={validationView.status}
-                                leftSection={<IconDeviceFloppy size={16} stroke={1.7} aria-hidden="true" />}
+                                leftSection={savingBackToSource ? <IconDeviceFloppy size={16} stroke={1.7} aria-hidden="true" /> : <IconPlus size={16} stroke={1.7} aria-hidden="true" />}
                                 onClick={() => handleGuidedSave()}
                                 disabled={guidedActionDisabled}
                                 aria-describedby={guidedActionDescriptionId}

@@ -81,7 +81,7 @@ export function BlueprintLoadSaveControls({
                 Save
             </Button>
             <Text size="xs" c="dimmed" style={{flexBasis: "100%"}}>
-                Raw .json copy tools. Save & open workspace stores the managed project in Projects.
+                Raw .json copy tools. Create game stores the managed project in Projects.
             </Text>
         </QuickActions>
     );
