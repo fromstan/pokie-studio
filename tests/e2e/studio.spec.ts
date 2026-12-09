@@ -311,7 +311,7 @@ test("reducing reels with authored paylines asks before trimming them", async ({
     await expect(reels).toHaveText("4");
 });
 
-test("paylines preview each authored line and all lines together", async ({page}) => {
+test("the payline overview shows all authored lines and isolates a hovered line", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Layout/}).click();
@@ -322,10 +322,6 @@ test("paylines preview each authored line and all lines together", async ({page}
 
     const cards = page.locator(".studio-payline-card");
     await expect(cards).toHaveCount(5);
-    for (let index = 0; index < 5; index += 1) {
-        await expect(cards.nth(index).locator(".studio-board-line")).toHaveCount(1);
-    }
-
     await cards.nth(2).hover();
     await expect(overview.locator(".studio-board-line--active")).toHaveCount(1);
     await expect(overview.locator(".studio-board-line--dimmed")).toHaveCount(4);

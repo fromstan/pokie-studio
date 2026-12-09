@@ -86,20 +86,9 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
                         }}
                     >
                         <legend>Payline {lineIndex + 1}</legend>
-                        <Group justify="space-between" align="center" mb="sm" wrap="wrap">
-                            <div className="studio-payline-card-preview">
-                                <BoardPreview
-                                    compact
-                                    reels={previewReels}
-                                    rows={previewRows}
-                                    paylines={[line]}
-                                    activeLine={0}
-                                />
-                            </div>
-                            <Text size="sm" c="dimmed">
-                                Rows: {line.map((row) => row + 1).join(" → ") || "No reels"}
-                            </Text>
-                        </Group>
+                        <Text size="sm" c="dimmed" mb="sm">
+                            Rows: {line.map((row) => row + 1).join(" → ") || "No reels"}
+                        </Text>
                         <div className="studio-payline-editor">
                             <div
                                 className="studio-payline-picker"
