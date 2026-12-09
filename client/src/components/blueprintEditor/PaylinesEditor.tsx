@@ -65,9 +65,6 @@ export function PaylinesEditor({
 
     const content = (
         <>
-            <Text size="sm" c="dimmed" mb="sm">
-                Optional — omit to use the engine&apos;s default (one horizontal line per row).
-            </Text>
             {blueprint.screenGeometry !== undefined && (
                 <Text size="sm" mb="sm">
                     Payline rows are evaluation-local. Edit screenGeometry in the JSON view; the form preserves it.
@@ -84,14 +81,15 @@ export function PaylinesEditor({
                     />
                 </div>
                 <div className="studio-payline-overview-copy">
-                    <Text size="sm" fw={600}>
-                        {paylines.length} authored {paylines.length === 1 ? "line" : "lines"} · row numbers start at 1
-                        (top row = 1).
+                    <Text size="sm" fw={600} c={paylines.length === 0 ? "red" : undefined}>
+                        {paylines.length === 0
+                            ? "No paylines yet"
+                            : `${paylines.length} authored ${paylines.length === 1 ? "line" : "lines"} · row numbers start at 1 (top row = 1).`}
                     </Text>
-                    <Text size="xs" c="dimmed">
-                        {paylines.length > 0
-                            ? "All lines are drawn together. Drag a card's handle to reorder; hover or focus it to isolate."
-                            : "No authored lines; the engine uses one horizontal line per row."}
+                    <Text size="xs" c={paylines.length === 0 ? "red" : "dimmed"}>
+                        {paylines.length === 0
+                            ? "At least one payline is required before this line-model game can be saved."
+                            : "All lines are drawn together. Drag a card's handle to reorder; hover or focus it to isolate."}
                     </Text>
                 </div>
             </div>
@@ -206,7 +204,7 @@ export function PaylinesEditor({
                 ))}
             </div>
             <QuickActions>
-                <Button variant="default" onClick={() => mutate((b) => addPayline(b))}>
+                <Button variant={paylines.length === 0 ? "filled" : "default"} onClick={() => mutate((b) => addPayline(b))}>
                     Add payline
                 </Button>
                 <Button

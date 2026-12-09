@@ -26,10 +26,13 @@ type ChecklistItem = {
 const TONE_COLOR: Record<ChecklistTone, string> = {done: "green", pending: "gray", optional: "gray", later: "gray", checking: "blue", warning: "yellow", error: "red"};
 const TONE_LABEL: Record<ChecklistTone, string> = {done: "Ready", pending: "To do", optional: "Optional", later: "After save", checking: "Checking", warning: "Review", error: "Blocked"};
 
-function sectionItems(view: BlueprintValidationView, fieldIssues: Record<string, string>): ChecklistItem[] {
+function sectionItems(view: BlueprintValidationView, fieldIssues: Record<string, string>, paylinesRequired: boolean): ChecklistItem[] {
     const fieldErrorCounts = fieldIssueCountsBySection(fieldIssues);
     // Review is a read-only summary of the same checks, not another section to complete.
     return BLUEPRINT_SECTIONS.filter((section) => section.id !== "review").map((section) => {
+        if (section.id === "layout" && paylinesRequired) {
+            return {id: section.id, label: section.label, tone: "error", detail: "At least one payline is required."};
+        }
         const status = withFieldErrors(describeSectionStatus(section.id, view), fieldErrorCounts[section.id] ?? 0);
         if (status.tone === "success") {
             return {id: section.id, label: section.label, tone: "done", detail: "Valid in the current design."};
@@ -101,20 +104,23 @@ export function ReadinessChecklist({
     mathPreviewStatus,
     savedDesign = false,
     fieldIssues = {},
+    paylinesRequired = false,
     onRetryValidation,
 }: {
     validationView: BlueprintValidationView;
     mathPreviewStatus: BlueprintMathPreviewStatus;
     savedDesign?: boolean;
     fieldIssues?: Record<string, string>;
+    /** A line-model design must author at least one payline before it can be saved. */
+    paylinesRequired?: boolean;
     /** Visible retry for a validation request that failed outright. */
     onRetryValidation?: () => void;
 }) {
-    const items = [...sectionItems(validationView, fieldIssues), ...mathItems(mathPreviewStatus, savedDesign)];
+    const items = [...sectionItems(validationView, fieldIssues, paylinesRequired), ...mathItems(mathPreviewStatus, savedDesign)];
     const remaining = items.filter((item) => item.tone !== "done" && item.tone !== "later" && item.tone !== "optional");
     const remainingNames = remaining.map((item) => item.label).join(", ");
     const checking = validationView.status === "loading" || validationView.status === "stale";
-    const blocked = Object.keys(fieldIssues).length > 0 || validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive";
+    const blocked = paylinesRequired || Object.keys(fieldIssues).length > 0 || validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive";
     const [opened, setOpened] = useState(false);
     const [elapsedSeconds, setElapsedSeconds] = useState(0);
     const contentId = useId();

@@ -70,6 +70,7 @@ export function SectionedFormEditor({
     onSectionChange,
     onFreeGamesAdded,
     reviewContent,
+    layoutErrorMessage,
 }: {
     blueprint: Record<string, unknown>;
     mutate: BlueprintMutate;
@@ -89,6 +90,8 @@ export function SectionedFormEditor({
     onFreeGamesAdded?: () => void;
     /** The read-only model and exact-math checks, shown as the final Review step. */
     reviewContent?: ReactNode;
+    /** A page-level Layout requirement that is not a server validation issue, e.g. required paylines. */
+    layoutErrorMessage?: string;
 }) {
     const [activeSection, setActiveSection] = useState<BlueprintSectionId>(initialSection ?? "basics");
     // The wide workspace gets a vertical step rail; compact widths keep the horizontal tab strip.
@@ -190,7 +193,9 @@ export function SectionedFormEditor({
                         const fieldErrorCount = section.id === "review"
                             ? Object.keys(fieldIssues ?? {}).length
                             : fieldErrorCounts[section.id] ?? 0;
-                        const status = withFieldErrors(describeSectionStatus(section.id, validationView), fieldErrorCount);
+                        const status = section.id === "layout" && layoutErrorMessage !== undefined
+                            ? {tone: "error" as const, errorCount: 1, warningCount: 0}
+                            : withFieldErrors(describeSectionStatus(section.id, validationView), fieldErrorCount);
                         const statusText = describeSectionStatusText(status);
                         return (
                             <Tabs.Tab

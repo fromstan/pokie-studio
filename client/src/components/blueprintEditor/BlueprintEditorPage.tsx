@@ -58,6 +58,7 @@ import {ReelGenerationModeSelector} from "./ReelGenerationModeSelector";
 import {SaveAsNewProjectModal} from "./SaveAsNewProjectModal";
 import {SectionedFormEditor} from "./SectionedFormEditor";
 import {SymbolsTable} from "./SymbolsTable";
+import {isLineWinModel} from "./WinModelControls";
 
 type StarterModeNotice = "ways" | "clusters";
 
@@ -1569,7 +1570,7 @@ export function BlueprintEditorPage({
     });
 
     const handleGuidedSave = (tuneRtp = false): void => {
-        if (hasFieldIssues) {
+        if (hasFieldIssues || lineModelWithoutPaylines) {
             return;
         }
         if (shapeBalanceNotice.status === "loading") {
@@ -1671,6 +1672,9 @@ export function BlueprintEditorPage({
     };
 
     const {blueprint, revision} = editor.state;
+    const lineModelWithoutPaylines = guided
+        && isLineWinModel(blueprint)
+        && (!Array.isArray(blueprint.paylines) || blueprint.paylines.length === 0);
     const blueprintInfo = typeof blueprint.info === "object" && blueprint.info !== null && !Array.isArray(blueprint.info)
         ? blueprint.info as Record<string, unknown>
         : undefined;
@@ -1695,12 +1699,14 @@ export function BlueprintEditorPage({
     // completes against the validated revision. Only a definitively blocking result disables it.
     // A paytable balance is different: it mutates the draft asynchronously, so saving during it would
     // persist the pre-scale design while the page is about to present the scaled one.
-    const guidedActionDisabled = isFreshBlank || hasFieldIssues || sequenceDraftDirty || paytableBalancePending || managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending || sourceDrift !== undefined ||
+    const guidedActionDisabled = isFreshBlank || lineModelWithoutPaylines || hasFieldIssues || sequenceDraftDirty || paytableBalancePending || managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending || sourceDrift !== undefined ||
         validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive" ||
         ((validationView.status === "loading" || validationView.status === "stale") && lastValidationBlockedRef.current);
     let guidedActionTitle: string | undefined;
     if (isFreshBlank) {
         guidedActionTitle = "Add symbols, a paytable and reels before saving.";
+    } else if (lineModelWithoutPaylines) {
+        guidedActionTitle = "Add at least one payline before saving this line-model game.";
     } else if (hasFieldIssues) {
         guidedActionTitle = "Fix the highlighted field values in the form before saving.";
     } else if (paytableBalancePending) {
@@ -1713,6 +1719,8 @@ export function BlueprintEditorPage({
     let saveAndTuneDisabledReason: string | undefined;
     if (hasFieldIssues) {
         saveAndTuneDisabledReason = "Fix the highlighted field values in the form before saving and tuning.";
+    } else if (lineModelWithoutPaylines) {
+        saveAndTuneDisabledReason = "Add at least one payline before saving and tuning.";
     } else if (paytableBalancePending) {
         saveAndTuneDisabledReason = "Wait for the paytable scale to finish before saving and tuning.";
     } else if (managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending) {
@@ -1739,7 +1747,9 @@ export function BlueprintEditorPage({
         guidedActionLabel = savingBackToSource ? "Save to source file" : "Save & open workspace";
     }
     let guidedActionDescriptionId: string | undefined;
-    if (workspaceOpenPending) {
+    if (lineModelWithoutPaylines) {
+        guidedActionDescriptionId = "blueprint-paylines-required";
+    } else if (workspaceOpenPending) {
         guidedActionDescriptionId = "blueprint-create-game-opening";
     } else if (managedSaveView.status === "loading") {
         guidedActionDescriptionId = "blueprint-create-game-saving";
@@ -1889,6 +1899,7 @@ export function BlueprintEditorPage({
             onSectionChange={setActiveDesignSection}
             onFreeGamesAdded={() => setFreeGamesBalanceOffer(true)}
             reviewContent={reviewContent}
+            layoutErrorMessage={lineModelWithoutPaylines ? "At least one payline is required." : undefined}
         />
     ) : (
         <div key={editor.formGeneration}>
@@ -2155,6 +2166,11 @@ export function BlueprintEditorPage({
                             Your game was saved. Studio is opening its workspace.
                             </Text>
                         )}
+                        {lineModelWithoutPaylines && (
+                            <Alert id="blueprint-paylines-required" color="red" variant="light" mb="sm" title="Add at least one payline" data-pokie-paylines-required="true">
+                                A line-model game needs at least one authored payline before it can be saved.
+                            </Alert>
+                        )}
                         {hasFieldIssues && (
                             <Alert color="red" variant="light" mb="sm" title="Fix the highlighted field values before saving" data-pokie-field-issues="true">
                                 {fieldIssueEntries.slice(0, 3).map((entry) => (
@@ -2373,7 +2389,7 @@ export function BlueprintEditorPage({
                             </Group>
                         </div>
                     )}
-                    {!showStartingPoint && !isFreshBlank && <ReadinessChecklist validationView={validationView} mathPreviewStatus={mathPreviewStatus} savedDesign={savingBackToSource} fieldIssues={fieldIssues} onRetryValidation={handleValidate} />}
+                    {!showStartingPoint && !isFreshBlank && <ReadinessChecklist validationView={validationView} mathPreviewStatus={mathPreviewStatus} savedDesign={savingBackToSource} fieldIssues={fieldIssues} paylinesRequired={lineModelWithoutPaylines} onRetryValidation={handleValidate} />}
                 </>
             )}
 

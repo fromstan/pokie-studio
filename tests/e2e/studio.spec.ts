@@ -365,6 +365,25 @@ test("a payline preset saved from the Paylines section appears under Custom pres
     await expect(page.getByText(/10 authored lines/)).toBeVisible({timeout: 30_000});
 });
 
+test("a line-model design requires at least one payline before saving", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /Layout/}).click();
+    for (let index = 0; index < 5; index += 1) {
+        await page.getByRole("button", {name: "Remove payline 1"}).click();
+    }
+    await expect(page.getByText("No paylines yet", {exact: true})).toBeVisible();
+    await expect(page.getByText("At least one payline is required before this line-model game can be saved.", {exact: true})).toBeVisible();
+    await expect(page.locator("[data-pokie-paylines-required]")).toBeVisible();
+    await expect(page.getByRole("tab", {name: /Layout 1 error/})).toBeVisible();
+    const save = page.getByRole("button", {name: "Save & open workspace"});
+    await expect(save).toBeDisabled();
+
+    await page.getByRole("button", {name: "Add payline"}).click();
+    await expect(page.getByText("No paylines yet", {exact: true})).toHaveCount(0);
+    await expect(save).toBeEnabled({timeout: 60_000});
+});
+
 test("switching to symbol weights fills a valid table from the current reels", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();

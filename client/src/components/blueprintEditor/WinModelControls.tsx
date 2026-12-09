@@ -36,7 +36,7 @@ export function isLineWinModel(blueprint: Record<string, unknown>): boolean {
 }
 
 const WIN_MODEL_DESCRIPTIONS: Record<WinModelType, string> = {
-    lines: "Wins follow the authored paylines. With none, the engine uses one horizontal line per row.",
+    lines: "Wins follow the authored paylines. At least one line is required.",
     ways: "Wins match symbols on adjacent reels, left to right.",
     clusters: "Wins form in connected groups anywhere on the board.",
 };
