@@ -332,6 +332,28 @@ test("paylines preview each authored line and all lines together", async ({page}
     await expect(overview.locator(".board-cell--on-line")).toHaveCount(5);
 });
 
+test("a payline preset saved from the Paylines section appears under Custom presets", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /Layout/}).click();
+    await page.getByRole("button", {name: "Save as preset", exact: true}).click();
+    const saveDialog = page.getByRole("dialog", {name: "Save payline preset"});
+    await expect(saveDialog).toBeVisible();
+    await saveDialog.getByLabel("Preset name").fill("E2E custom lines");
+    await saveDialog.getByRole("button", {name: "Save preset", exact: true}).click();
+    await expect(saveDialog).toBeHidden();
+
+    await page.getByRole("button", {name: "Apply preset…"}).click();
+    const presets = page.getByRole("dialog", {name: "Apply payline preset"});
+    const custom = presets.locator('[data-pokie-custom-preset-name="E2E custom lines"]');
+    await expect(custom).toBeVisible();
+    await expect(custom.locator(".studio-board-line")).toHaveCount(5);
+    await expect(custom.locator(".board-cell")).toHaveCount(15);
+    await custom.scrollIntoViewIfNeeded();
+    await custom.getByRole("button", {name: "Append lines"}).click();
+    await expect(page.getByText(/10 authored lines/)).toBeVisible({timeout: 30_000});
+});
+
 test("switching to symbol weights fills a valid table from the current reels", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();

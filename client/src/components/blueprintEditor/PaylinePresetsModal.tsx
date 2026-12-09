@@ -1,4 +1,4 @@
-import {ActionIcon, Button, Group, Modal, ScrollArea, Stack, Table, Text, TextInput} from "@mantine/core";
+import {ActionIcon, Button, Group, Modal, ScrollArea, Stack, Table, Text} from "@mantine/core";
 import {IconTrash} from "@tabler/icons-react";
 import {useEffect, useState} from "react";
 import {applyPaylineSet} from "../../domain/blueprintFormOps";
@@ -6,7 +6,6 @@ import {
     deleteCustomPaylineSet,
     listCustomPaylineSets,
     renameCustomPaylineSet,
-    saveCustomPaylineSet,
     type CustomPaylineSet,
 } from "../../domain/customPaylineSets";
 import {
@@ -18,7 +17,6 @@ import {
 import {useConfirm} from "../../hooks/useConfirm";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {BufferedTextInput} from "../common/BufferedTextInput";
-import {QuickActions} from "../common/QuickActions";
 import {BoardPreview} from "./BoardPreview";
 
 function asPaylines(value: unknown): number[][] {
@@ -139,13 +137,11 @@ export function PaylinePresetsModal({
     const rows = typeof blueprint.rows === "number" ? blueprint.rows : 1;
     const currentLines = asPaylines(blueprint.paylines);
 
-    const [customSets, setCustomSets] = useState<CustomPaylineSet[]>([]);
-    const [saveName, setSaveName] = useState("");
+    const [customPresets, setCustomPresets] = useState<CustomPaylineSet[]>([]);
 
     useEffect(() => {
         if (opened) {
-            setCustomSets(listCustomPaylineSets());
-            setSaveName("");
+            setCustomPresets(listCustomPaylineSets());
         }
     }, [opened]);
 
@@ -175,28 +171,18 @@ export function PaylinePresetsModal({
         apply();
     }
 
-    function handleSave(): void {
-        const name = saveName.trim();
-        if (name.length === 0 || currentLines.length === 0) {
-            return;
-        }
-        saveCustomPaylineSet(name, reels, rows, currentLines);
-        setCustomSets(listCustomPaylineSets());
-        setSaveName("");
-    }
-
     function handleRename(set: CustomPaylineSet, value: string): void {
         const trimmed = value.trim();
         if (trimmed.length === 0 || trimmed === set.name) {
             return;
         }
         renameCustomPaylineSet(set.id, trimmed);
-        setCustomSets(listCustomPaylineSets());
+        setCustomPresets(listCustomPaylineSets());
     }
 
     function handleDelete(set: CustomPaylineSet): void {
         deleteCustomPaylineSet(set.id);
-        setCustomSets(listCustomPaylineSets());
+        setCustomPresets(listCustomPaylineSets());
     }
 
     return (
@@ -211,28 +197,28 @@ export function PaylinePresetsModal({
                 </ScrollArea.Autosize>
 
                 <Stack gap="xs">
-                    <Text fw={500} size="sm">
-                        Custom sets
+                    <Text component="h3" fw={500} size="sm" m={0}>
+                        Custom presets
                     </Text>
-                    {customSets.length === 0 && (
+                    {customPresets.length === 0 && (
                         <Text size="xs" c="dimmed">
-                            No saved custom sets yet -- build paylines above, then save them below to reuse later.
+                            No saved custom presets yet. Use Save as preset in the Paylines section to create one.
                         </Text>
                     )}
-                    {customSets.length > 0 && (
+                    {customPresets.length > 0 && (
                         <Table.ScrollContainer minWidth={480}>
                             <Table verticalSpacing="xs">
                                 <Table.Tbody>
-                                    {customSets.map((set) => {
+                                    {customPresets.map((set) => {
                                         const compatibility = describePaylineSetCompatibility(set.reels, set.rows, reels, rows);
                                         return (
-                                            <Table.Tr key={set.id}>
+                                            <Table.Tr key={set.id} data-pokie-custom-preset-name={set.name}>
                                                 <Table.Td>
                                                     <PaylineSetPreview lines={set.lines} reels={set.reels} rows={set.rows} />
                                                 </Table.Td>
                                                 <Table.Td style={{minWidth: 180}}>
                                                     <BufferedTextInput
-                                                        aria-label={`Custom set "${set.name}" name`}
+                                                        aria-label={`Custom preset "${set.name}" name`}
                                                         value={set.name}
                                                         onCommit={(value) => handleRename(set, value)}
                                                     />
@@ -246,7 +232,7 @@ export function PaylinePresetsModal({
                                                     )}
                                                 </Table.Td>
                                                 <Table.Td>
-                                                    <Group gap="xs" wrap="nowrap">
+                                                    <Group gap="xs" wrap="wrap" justify="flex-end">
                                                         <Button
                                                             size="xs"
                                                             variant={currentLines.length > 0 ? "light" : "default"}
@@ -269,7 +255,7 @@ export function PaylinePresetsModal({
                                                         <Text size="xs" c="dimmed">
                                                             Current {currentLines.length} → {set.lines.length}
                                                         </Text>
-                                                        <ActionIcon variant="subtle" color="red" aria-label={`Delete custom set "${set.name}"`} onClick={() => handleDelete(set)}>
+                                                        <ActionIcon variant="subtle" color="red" aria-label={`Delete custom preset "${set.name}"`} onClick={() => handleDelete(set)}>
                                                             <IconTrash size={16} />
                                                         </ActionIcon>
                                                     </Group>
@@ -281,17 +267,6 @@ export function PaylinePresetsModal({
                             </Table>
                         </Table.ScrollContainer>
                     )}
-                    <QuickActions>
-                        <TextInput
-                            placeholder="Name this layout"
-                            aria-label="New custom set name"
-                            value={saveName}
-                            onChange={(event) => setSaveName(event.currentTarget.value)}
-                        />
-                        <Button variant="default" disabled={saveName.trim().length === 0 || currentLines.length === 0} onClick={handleSave}>
-                            Save current paylines as custom set
-                        </Button>
-                    </QuickActions>
                 </Stack>
 
                 <Group justify="flex-end">

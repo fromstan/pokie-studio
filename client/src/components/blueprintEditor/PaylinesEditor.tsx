@@ -14,6 +14,7 @@ import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
 import {BoardPreview} from "./BoardPreview";
 import {PaylinePresetsModal} from "./PaylinePresetsModal";
+import {SavePaylinePresetModal} from "./SavePaylinePresetModal";
 
 function asPaylines(value: unknown): number[][] {
     return Array.isArray(value)
@@ -34,6 +35,7 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
             ? blueprint.rows
             : 1;
     const [presetsOpened, setPresetsOpened] = useState(false);
+    const [savePresetOpened, setSavePresetOpened] = useState(false);
     const [activeLine, setActiveLine] = useState<number>();
 
     return (
@@ -173,10 +175,25 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
                 <Button variant="default" onClick={() => mutate((b) => addPayline(b))}>
                     Add payline
                 </Button>
+                <Button
+                    variant="default"
+                    onClick={() => setSavePresetOpened(true)}
+                    disabled={paylines.length === 0}
+                    title={paylines.length === 0 ? "Author at least one payline before saving a preset." : "Save these lines as a reusable custom preset."}
+                >
+                    Save as preset
+                </Button>
                 <Button variant="default" onClick={() => setPresetsOpened(true)}>
                     Apply preset…
                 </Button>
             </QuickActions>
+            <SavePaylinePresetModal
+                opened={savePresetOpened}
+                onClose={() => setSavePresetOpened(false)}
+                reels={previewReels}
+                rows={previewRows}
+                lines={paylines}
+            />
             <PaylinePresetsModal
                 opened={presetsOpened}
                 onClose={() => setPresetsOpened(false)}
