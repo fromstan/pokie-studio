@@ -37,7 +37,7 @@ import {BetsList} from "../blueprintEditor/BetsList";
 import {BetModesEditor} from "../blueprintEditor/BetModesEditor";
 import {FreeGamesFieldset} from "../blueprintEditor/FreeGamesFieldset";
 import {LayoutFieldset} from "../blueprintEditor/LayoutFieldset";
-import {isLineWinModel, WinModelFieldset} from "../blueprintEditor/WinModelFieldset";
+import {isLineWinModel} from "../blueprintEditor/WinModelControls";
 import {MetadataFieldset} from "../blueprintEditor/MetadataFieldset";
 import {PaylinesEditor} from "../blueprintEditor/PaylinesEditor";
 import {PaytableEditor} from "../blueprintEditor/PaytableEditor";
@@ -1194,7 +1194,6 @@ export function GameModelSections({
                             mutate={edit.mutate}
                             issues={sectionFieldIssues("layout", edit)}
                         />
-                        <WinModelFieldset blueprint={edit.blueprint} mutate={edit.mutate} />
                         {isLineWinModel(edit.blueprint) && (
                             <PaylinesEditor blueprint={edit.blueprint} mutate={edit.mutate} />
                         )}

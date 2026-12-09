@@ -1281,6 +1281,42 @@ body,
     text-transform: uppercase;
 }
 
+/* Win evaluation belongs to the same board setup as the dimensions: one Layout section, two
+   connected control groups. */
+.studio-layout-model-section {
+    margin-top: var(--mantine-spacing-lg);
+    padding-top: var(--mantine-spacing-md);
+    border-top: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+}
+
+.studio-layout-subheading {
+    margin: 0 0 var(--mantine-spacing-xs);
+    font-family: var(--mantine-font-family);
+    font-size: var(--mantine-font-size-md);
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.studio-win-model {
+    max-width: 640px;
+}
+
+.studio-win-model .mantine-SegmentedControl-root {
+    max-width: 520px;
+}
+
+.studio-win-model-cluster {
+    max-width: 220px;
+}
+
+@media (max-width: 36em) {
+    .studio-win-model,
+    .studio-win-model .mantine-SegmentedControl-root,
+    .studio-win-model-cluster {
+        max-width: none;
+    }
+}
+
 /* Paylines: show every authored line together, then the same board per line. */
 .studio-payline-overview {
     display: grid;

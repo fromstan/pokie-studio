@@ -253,11 +253,12 @@ test("Layout exposes the lines, ways and clusters win model", async ({page}) => 
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Layout/}).click();
-    await page.getByRole("combobox").click();
-    await page.getByRole("option", {name: /Ways/}).click();
+    const winModel = page.getByRole("radiogroup", {name: "Win model"});
+    await winModel.getByText("Ways", {exact: true}).click();
+    await expect(page.getByRole("radio", {name: "Ways"})).toBeChecked();
     await expect(page.getByText("Paylines are not used by this win model", {exact: true})).toBeVisible();
-    await page.getByRole("combobox").click();
-    await page.getByRole("option", {name: /Clusters/}).click();
+    await winModel.getByText("Clusters", {exact: true}).click();
+    await expect(page.getByRole("radio", {name: "Clusters"})).toBeChecked();
     await expect(page.getByLabel("Minimum cluster size")).toBeVisible();
 });
 
@@ -420,7 +421,7 @@ test("the starter can open directly in ways or clusters mode", async ({page}) =>
     await expect(page.locator('[data-pokie-starter-mode-notice="clusters"]')).toContainText("paytable and reel weights are unchanged");
     await expect(page.locator('[data-pokie-starter-mode-notice="clusters"]')).toBeInViewport();
     await page.getByRole("tab", {name: /Layout/}).click();
-    await expect(page.getByRole("combobox", {name: "Win model"})).toHaveValue("Clusters — connected groups");
+    await expect(page.getByRole("radio", {name: "Clusters"})).toBeChecked();
     await expect(page.getByLabel("Minimum cluster size")).toBeVisible();
 });
 

@@ -27,7 +27,7 @@ import {PaylinesEditor} from "./PaylinesEditor";
 import {PaytableEditor} from "./PaytableEditor";
 import {ReelGenerationModeSelector} from "./ReelGenerationModeSelector";
 import {SymbolsTable} from "./SymbolsTable";
-import {isLineWinModel, WinModelFieldset} from "./WinModelFieldset";
+import {isLineWinModel} from "./WinModelControls";
 
 const SECTION_ICONS: Record<BlueprintSectionId, ReactNode> = {
     basics: <IconInfoCircle size={16} stroke={1.7} aria-hidden="true" />,
@@ -233,7 +233,6 @@ export function SectionedFormEditor({
                             mutate={mutate}
                             issues={[...classifiedErrors.bySection.layout, ...classifiedWarnings.bySection.layout]}
                         />
-                        <WinModelFieldset blueprint={blueprint} mutate={mutate} />
                         {isLineWinModel(blueprint) && <PaylinesEditor blueprint={blueprint} mutate={mutate} />}
                     </>}
                 </Tabs.Panel>

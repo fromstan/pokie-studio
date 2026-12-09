@@ -8,6 +8,7 @@ import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {FieldWarningText} from "../common/FieldWarningText";
 import {PageSection} from "../common/PageSection";
 import {BoardPreview} from "./BoardPreview";
+import {WinModelControls} from "./WinModelControls";
 
 function CountStepper({
     label,
@@ -159,6 +160,9 @@ export function LayoutFieldset({
                         {previewReels} {previewReels === 1 ? "reel" : "reels"} × {previewRows} {previewRows === 1 ? "row" : "rows"}
                     </Text>
                 </div>
+            </div>
+            <div className="studio-layout-model-section">
+                <WinModelControls blueprint={blueprint} mutate={mutate} />
             </div>
         </PageSection>
     );
