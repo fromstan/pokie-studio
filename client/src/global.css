@@ -1499,6 +1499,11 @@ body,
     gap: var(--mantine-spacing-sm);
 }
 
+/* The save bar is only its action group; no repeated title or description. */
+.studio-editor-toolbar-row--save-only {
+    justify-content: flex-end;
+}
+
 .studio-editor-toolbar-row .studio-save-actions {
     margin-bottom: 0;
 }

@@ -2111,11 +2111,7 @@ export function BlueprintEditorPage({
                     )}
                     {!showStartingPoint && (
                     <div className="studio-create-action-bar studio-editor-toolbar" data-pokie-primary-action-bar>
-                        <div className="studio-editor-toolbar-row">
-                            <div>
-                                <Text fw={600}>Save this design</Text>
-                                <Text size="xs" c="dimmed">Opens the project workspace when saved.</Text>
-                            </div>
+                        <div className="studio-editor-toolbar-row studio-editor-toolbar-row--save-only">
                             <QuickActions className="studio-save-actions">
                             <Button
                                 id="blueprint-create-game"
