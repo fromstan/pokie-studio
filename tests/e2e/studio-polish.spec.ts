@@ -42,6 +42,12 @@ test("a payline card is edited directly on its paint grid", async ({page}) => {
     await expect(top).toHaveAttribute("aria-pressed", "false");
     await expect(firstCard.getByRole("textbox")).toHaveCount(0);
     await expect(firstCard.getByText(/^Rows:/)).toHaveCount(0);
+    const grid = await firstCard.getByRole("group", {name: "Payline 1 row picker"}).boundingBox();
+    const actions = await firstCard.locator(".studio-row-actions").boundingBox();
+    expect(grid).not.toBeNull();
+    expect(actions).not.toBeNull();
+    expect(actions!.x).toBeGreaterThanOrEqual(grid!.x - 1);
+    expect(actions!.x).toBeLessThan(grid!.x + 48);
 });
 
 test("the Classic 20 payline preset opens a paintable grid", async ({page}) => {

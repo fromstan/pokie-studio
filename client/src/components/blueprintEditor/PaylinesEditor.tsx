@@ -112,7 +112,7 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
                                 ))}
                             </div>
                         </div>
-                        <Group justify="flex-end" mt="sm">
+                        <Group justify="flex-start" mt="xs">
                             <RowActions
                                 itemLabel={`payline ${lineIndex + 1}`}
                                 onDuplicate={() => mutate((b) => duplicatePaylineAt(b, lineIndex))}
