@@ -1099,8 +1099,9 @@ body,
     grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
     gap: var(--mantine-spacing-xs);
 }
-.studio-payline-edit > summary { cursor: pointer; font-weight: 600; font-size: var(--mantine-font-size-sm); padding-block: .4rem; }
-.studio-payline-edit[open] > summary { margin-bottom: .4rem; }
+.studio-payline-editor {
+    margin-top: var(--mantine-spacing-xs);
+}
 
 /* A board schematic shared by the Layout counters and the payline overview. It is drawn directly on
    the page, not inside another card. */

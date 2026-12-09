@@ -100,8 +100,7 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
                                 Rows: {line.map((row) => row + 1).join(" → ") || "No reels"}
                             </Text>
                         </Group>
-                        <details className="studio-payline-edit">
-                            <summary>Paint on a grid or edit as numbers</summary>
+                        <div className="studio-payline-editor">
                             <div
                                 className="studio-payline-picker"
                                 role="group"
@@ -150,7 +149,7 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
                                     />
                                 ))}
                             </div>
-                        </details>
+                        </div>
                         <Group justify="flex-end" mt="sm">
                             <RowActions
                                 itemLabel={`payline ${lineIndex + 1}`}

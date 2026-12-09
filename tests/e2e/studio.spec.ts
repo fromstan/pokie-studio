@@ -332,6 +332,19 @@ test("paylines preview each authored line and all lines together", async ({page}
     await expect(overview.locator(".board-cell--on-line")).toHaveCount(5);
 });
 
+test("adding a payline opens its full editor without another disclosure", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
+    await page.getByRole("tab", {name: /Layout/}).click();
+    await page.getByRole("button", {name: "Add payline"}).click();
+    const card = page.locator(".studio-payline-card").first();
+    await expect(card).toBeVisible();
+    await expect(card.getByRole("group", {name: "Payline 1 row picker"})).toBeVisible();
+    await expect(card.getByRole("textbox", {name: "Payline 1 reel 1 row"})).toBeVisible();
+    await expect(card.getByRole("button", {name: "Set payline 1 reel 1 to row 1"})).toBeVisible();
+    await expect(page.getByText("Paint on a grid or edit as numbers")).toHaveCount(0);
+});
+
 test("a payline preset saved from the Paylines section appears under Custom presets", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();

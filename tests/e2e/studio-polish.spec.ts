@@ -34,7 +34,6 @@ test("a fractional payline row restores the committed row instead of displaying 
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Layout/}).click();
     const firstCard = page.locator(".studio-payline-card").first();
-    await firstCard.getByText("Paint on a grid or edit as numbers").click();
     const row = firstCard.getByRole("textbox", {name: "Payline 1 reel 1 row"});
     await expect(row).toHaveValue("1");
 
@@ -64,7 +63,6 @@ test("the Classic 20 payline preset opens a paintable grid", async ({page}) => {
     await expect(page.getByText(/20 authored lines/)).toBeVisible({timeout: 30_000});
 
     const firstCard = page.locator(".studio-payline-card").first();
-    await firstCard.getByText("Paint on a grid or edit as numbers").click();
     await firstCard.getByRole("button", {name: "Set payline 1 reel 1 to row 3"}).click();
     await expect(firstCard.getByText("Rows: 3 → 2 → 2 → 2 → 2")).toBeVisible();
 });
