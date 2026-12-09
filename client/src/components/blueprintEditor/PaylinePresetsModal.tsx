@@ -202,11 +202,6 @@ export function PaylinePresetsModal({
     return (
         <Modal opened={opened} onClose={onClose} title="Apply payline preset" size="lg">
             <Stack gap="md">
-                <Text size="sm" c="dimmed">
-                    Current layout: {reels} reels × {rows} rows. Replace swaps every payline for the preset&apos;s; Append adds the preset&apos;s lines to
-                    what&apos;s already there.
-                </Text>
-
                 <ScrollArea.Autosize mah={320}>
                     <Stack gap="md">
                         {shapeGroups.map((group) => (
