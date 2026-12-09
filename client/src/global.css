@@ -1250,6 +1250,16 @@ body,
     flex: none;
 }
 
+/* Preset rows use the same real board, slightly larger than the per-line card preview. */
+.studio-payline-preset-preview {
+    width: 7.5rem;
+}
+
+.studio-payline-preset-preview .studio-board-preview {
+    width: 100%;
+    max-width: 7.5rem;
+}
+
 .studio-payline-card-preview .studio-board-preview {
     width: 100%;
     max-width: 7rem;

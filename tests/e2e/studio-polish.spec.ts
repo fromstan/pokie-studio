@@ -57,6 +57,8 @@ test("the Classic 20 payline preset opens a paintable grid", async ({page}) => {
     await page.getByRole("button", {name: "Apply preset…"}).click();
     const presets = page.getByRole("dialog", {name: "Apply payline preset"});
     const classic = presets.getByRole("row").filter({hasText: "Classic 20"});
+    await expect(classic.locator(".studio-board-line")).toHaveCount(20);
+    await expect(classic.locator(".board-cell")).toHaveCount(15);
     await classic.getByRole("button", {name: "Replace all lines"}).click();
     await page.getByRole("dialog", {name: "Replace all paylines"}).getByRole("button", {name: "Confirm", exact: true}).click();
     await expect(page.getByText(/20 authored lines/)).toBeVisible({timeout: 30_000});

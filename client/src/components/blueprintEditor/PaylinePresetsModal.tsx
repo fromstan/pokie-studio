@@ -10,7 +10,6 @@ import {
     type CustomPaylineSet,
 } from "../../domain/customPaylineSets";
 import {
-    computePaylineSetPreviewCounts,
     describePaylineSetCompatibility,
     groupPaylinePresetsByShape,
     PAYLINE_PRESETS,
@@ -20,6 +19,7 @@ import {useConfirm} from "../../hooks/useConfirm";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {BufferedTextInput} from "../common/BufferedTextInput";
 import {QuickActions} from "../common/QuickActions";
+import {BoardPreview} from "./BoardPreview";
 
 function asPaylines(value: unknown): number[][] {
     return Array.isArray(value) ? value.map((line) => (Array.isArray(line) ? line.filter((cell): cell is number => typeof cell === "number") : [])) : [];
@@ -29,31 +29,12 @@ function lineCountLabel(lineCount: number): string {
     return `${lineCount} line${lineCount === 1 ? "" : "s"}`;
 }
 
-// A shaded reels×rows grid -- one cell per grid position, shaded by how many of the set's lines pass
-// through it -- so someone can tell "3 horizontals" from "classic 9" at a glance without reading every
-// line's raw row indexes.
-function PaylineMiniPreview({lines, reels, rows}: {lines: number[][]; reels: number; rows: number}) {
-    const counts = computePaylineSetPreviewCounts(lines, reels, rows);
-    const maxCount = Math.max(1, ...counts.flat());
+// A real reels×rows board with every set's line drawn on it. The previous heatmap was too faint and
+// abstract to read inside the preset table; the actual paths make each preset recognizable at a glance.
+function PaylineSetPreview({lines, reels, rows}: {lines: number[][]; reels: number; rows: number}) {
     return (
-        <div
-            role="img"
-            aria-label={`Preview: ${reels} × ${rows}, ${lineCountLabel(lines.length)}`}
-            style={{display: "grid", gridTemplateColumns: `repeat(${reels}, 12px)`, gridTemplateRows: `repeat(${rows}, 12px)`, gap: 2}}
-        >
-            {counts.flatMap((rowCounts, rowIndex) =>
-                rowCounts.map((count, reelIndex) => (
-                    <div
-                        key={`${rowIndex}-${reelIndex}`}
-                        style={{
-                            width: 12,
-                            height: 12,
-                            borderRadius: 2,
-                            backgroundColor: count === 0 ? "var(--mantine-color-gray-2)" : `rgba(34, 139, 230, ${0.3 + 0.7 * (count / maxCount)})`,
-                        }}
-                    />
-                )),
-            )}
+        <div className="studio-payline-preset-preview">
+            <BoardPreview compact reels={reels} rows={rows} paylines={lines} />
         </div>
     );
 }
@@ -93,7 +74,7 @@ function PresetShapeGroupSection({
                     {group.presets.map((preset) => (
                         <Table.Tr key={preset.id}>
                             <Table.Td>
-                                <PaylineMiniPreview lines={preset.lines} reels={preset.reels} rows={preset.rows} />
+                                <PaylineSetPreview lines={preset.lines} reels={preset.reels} rows={preset.rows} />
                             </Table.Td>
                             <Table.Td>
                                 <Text size="sm">{preset.label}</Text>
@@ -252,7 +233,7 @@ export function PaylinePresetsModal({
                                         return (
                                             <Table.Tr key={set.id}>
                                                 <Table.Td>
-                                                    <PaylineMiniPreview lines={set.lines} reels={set.reels} rows={set.rows} />
+                                                    <PaylineSetPreview lines={set.lines} reels={set.reels} rows={set.rows} />
                                                 </Table.Td>
                                                 <Table.Td style={{minWidth: 180}}>
                                                     <BufferedTextInput

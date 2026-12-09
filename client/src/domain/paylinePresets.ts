@@ -142,16 +142,4 @@ export function describePaylineSetCompatibility(setReels: number, setRows: numbe
     return {compatible: true};
 }
 
-// One count per (row, reel) cell -- how many of the set's lines pass through it -- for the mini preview
-// grid. Callers render `rows` rows of `reels` columns from this matrix.
-export function computePaylineSetPreviewCounts(lines: number[][], reels: number, rows: number): number[][] {
-    const grid = new Array(rows).fill(null).map(() => new Array(reels).fill(0));
-    lines.forEach((line) => {
-        line.forEach((row, reelIndex) => {
-            if (row >= 0 && row < rows && reelIndex < reels && grid[row]) {
-                grid[row][reelIndex] += 1;
-            }
-        });
-    });
-    return grid;
-}
+
