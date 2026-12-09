@@ -1099,6 +1099,52 @@ body,
     max-width: 100%;
     margin-top: var(--mantine-spacing-xs);
 }
+.studio-payline-card {
+    position: relative;
+}
+
+/* Only the grip starts a drag, so paint-grid clicks and line actions never become accidental drags. */
+.studio-payline-drag-handle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    color: var(--mantine-color-dimmed);
+    opacity: 0.7;
+    cursor: grab;
+    user-select: none;
+    transition: color 120ms ease, opacity 120ms ease, background-color 120ms ease;
+}
+
+.studio-payline-drag-handle:active {
+    cursor: grabbing;
+}
+
+.studio-payline-card:hover .studio-payline-drag-handle,
+.studio-payline-drag-handle:focus-visible {
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+    opacity: 1;
+}
+
+.studio-payline-drag-handle:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: -2px;
+}
+
+.studio-payline-card--dragging {
+    opacity: 0.35;
+}
+
+.studio-payline-card--drop-target {
+    outline: 2px solid light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+    outline-offset: 4px;
+    background: light-dark(var(--mantine-color-copper-0), var(--mantine-color-dark-7));
+}
+
 
 .studio-payline-actions {
     width: 100%;

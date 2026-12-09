@@ -1,5 +1,6 @@
 import {Button, Group, Text} from "@mantine/core";
-import {useState} from "react";
+import {IconGripVertical} from "@tabler/icons-react";
+import {useEffect, useRef, useState} from "react";
 import {
     addPayline,
     duplicatePaylineAt,
@@ -36,6 +37,22 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
     const [presetsOpened, setPresetsOpened] = useState(false);
     const [savePresetOpened, setSavePresetOpened] = useState(false);
     const [activeLine, setActiveLine] = useState<number>();
+    const [dragIndex, setDragIndex] = useState<number>();
+    const [dropTarget, setDropTarget] = useState<number>();
+    const [focusAfterMove, setFocusAfterMove] = useState<number>();
+    const handleRefs = useRef<Array<HTMLSpanElement | null>>([]);
+
+    useEffect(() => {
+        if (focusAfterMove === undefined) return;
+        handleRefs.current[focusAfterMove]?.focus();
+        setFocusAfterMove(undefined);
+    }, [focusAfterMove, paylines]);
+
+    const reorder = (from: number, to: number): void => {
+        if (from === to) return;
+        setFocusAfterMove(to);
+        mutate((b) => movePaylineAt(b, from, to));
+    };
 
     return (
         <PageSection legend="Paylines">
@@ -64,7 +81,7 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
                     </Text>
                     <Text size="xs" c="dimmed">
                         {paylines.length > 0
-                            ? "All lines are drawn together. Hover or focus a line below to isolate it."
+                            ? "All lines are drawn together. Drag a card's handle to reorder; hover or focus it to isolate."
                             : "No authored lines; the engine uses one horizontal line per row."}
                     </Text>
                 </div>
@@ -73,7 +90,7 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
                 {paylines.map((line, lineIndex) => (
                     <fieldset
                         key={lineIndex}
-                        className="studio-payline-card"
+                        className={`studio-payline-card${dragIndex === lineIndex ? " studio-payline-card--dragging" : ""}${dropTarget === lineIndex && dragIndex !== lineIndex ? " studio-payline-card--drop-target" : ""}`}
                         onMouseEnter={() => setActiveLine(lineIndex)}
                         onMouseLeave={() => setActiveLine(undefined)}
                         onFocus={() => setActiveLine(lineIndex)}
@@ -83,8 +100,65 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
                                 setActiveLine(undefined);
                             }
                         }}
+                        onDragOver={(event) => {
+                            if (dragIndex === undefined) return;
+                            event.preventDefault();
+                            event.dataTransfer.dropEffect = "move";
+                            if (dropTarget !== lineIndex) setDropTarget(lineIndex);
+                        }}
+                        onDragLeave={(event) => {
+                            const next = event.relatedTarget;
+                            if (!(next instanceof Node) || !event.currentTarget.contains(next)) {
+                                setDropTarget((current) => current === lineIndex ? undefined : current);
+                            }
+                        }}
+                        onDrop={(event) => {
+                            event.preventDefault();
+                            const from = dragIndex;
+                            setDragIndex(undefined);
+                            setDropTarget(undefined);
+                            if (from !== undefined) reorder(from, lineIndex);
+                        }}
                     >
                         <legend>Payline {lineIndex + 1}</legend>
+                        <span
+                            ref={(node) => {
+                                handleRefs.current[lineIndex] = node;
+                            }}
+                            className="studio-payline-drag-handle"
+                            role="button"
+                            tabIndex={0}
+                            draggable
+                            aria-label={`Reorder payline ${lineIndex + 1}`}
+                            aria-keyshortcuts="ArrowUp ArrowDown"
+                            title="Drag to reorder. Use the up and down arrow keys to move."
+                            onKeyDown={(event) => {
+                                if (event.key === "ArrowUp" && lineIndex > 0) {
+                                    event.preventDefault();
+                                    reorder(lineIndex, lineIndex - 1);
+                                } else if (event.key === "ArrowDown" && lineIndex < paylines.length - 1) {
+                                    event.preventDefault();
+                                    reorder(lineIndex, lineIndex + 1);
+                                }
+                            }}
+                            onDragStart={(event) => {
+                                setActiveLine(undefined);
+                                setDragIndex(lineIndex);
+                                setDropTarget(undefined);
+                                event.dataTransfer.effectAllowed = "move";
+                                event.dataTransfer.setData("text/plain", String(lineIndex));
+                                const card = event.currentTarget.closest(".studio-payline-card");
+                                if (card instanceof HTMLElement) {
+                                    event.dataTransfer.setDragImage(card, 16, 16);
+                                }
+                            }}
+                            onDragEnd={() => {
+                                setDragIndex(undefined);
+                                setDropTarget(undefined);
+                            }}
+                        >
+                            <IconGripVertical size={18} stroke={1.8} aria-hidden="true" />
+                        </span>
                         <div className="studio-payline-editor">
                             <div
                                 className="studio-payline-picker"
@@ -116,16 +190,6 @@ export function PaylinesEditor({blueprint, mutate}: {blueprint: Record<string, u
                                     itemLabel={`payline ${lineIndex + 1}`}
                                     onDuplicate={() => mutate((b) => duplicatePaylineAt(b, lineIndex))}
                                     onRemove={() => mutate((b) => removePaylineAt(b, lineIndex))}
-                                    onMoveUp={
-                                        lineIndex > 0
-                                            ? () => mutate((b) => movePaylineAt(b, lineIndex, lineIndex - 1))
-                                            : undefined
-                                    }
-                                    onMoveDown={
-                                        lineIndex < paylines.length - 1
-                                            ? () => mutate((b) => movePaylineAt(b, lineIndex, lineIndex + 1))
-                                            : undefined
-                                    }
                                 />
                             </div>
                         </div>

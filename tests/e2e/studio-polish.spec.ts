@@ -54,6 +54,31 @@ test("a payline card is edited directly on its paint grid", async ({page}) => {
     expect(remove!.x + remove!.width).toBeLessThanOrEqual(grid!.x + grid!.width + 2);
 });
 
+test("dragging a payline's handle reorders its card", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /Layout/}).click();
+    const cards = page.locator(".studio-payline-card");
+    await expect(cards).toHaveCount(5);
+    await cards.nth(2).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(250);
+    await cards.nth(0).getByRole("button", {name: "Reorder payline 1"}).dragTo(cards.nth(2));
+    await expect(cards.nth(0).getByRole("button", {name: "Set payline 1 reel 1 to row 2"})).toHaveAttribute("aria-pressed", "true");
+    await expect(cards.nth(0).getByRole("button", {name: "Set payline 1 reel 1 to row 1"})).toHaveAttribute("aria-pressed", "false");
+});
+
+test("a payline handle can be moved with the keyboard", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /Layout/}).click();
+    const cards = page.locator(".studio-payline-card");
+    await cards.nth(0).getByRole("button", {name: "Reorder payline 1"}).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(cards.nth(0).getByRole("button", {name: "Set payline 1 reel 1 to row 2"})).toHaveAttribute("aria-pressed", "true");
+    await expect(cards.nth(1).getByRole("button", {name: "Set payline 2 reel 1 to row 1"})).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", {name: "Reorder payline 2"})).toBeFocused();
+});
+
 test("the Classic 20 payline preset opens a paintable grid", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
