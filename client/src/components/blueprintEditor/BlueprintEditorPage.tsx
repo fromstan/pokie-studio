@@ -1586,6 +1586,9 @@ export function BlueprintEditorPage({
     const handleGuidedSave = (tuneRtp = false): void => {
         setValidationRevealed(true);
         if (isFreshBlank || hasFieldIssues || lineModelWithoutPaylines) {
+            if (validationView.status !== "loading") {
+                handleValidateRef.current();
+            }
             return;
         }
         if (shapeBalanceNotice.status === "loading") {
@@ -1713,18 +1716,12 @@ export function BlueprintEditorPage({
     // Server validation and the authored-payline requirement are revealed by the first Save click.
     // Local field issues (an invalid number still visible in an input) remain immediate and blocking.
     // Operational work (a running paytable scale or save) always blocks.
-    const serverValidationBlocking = validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive" ||
-        ((validationView.status === "loading" || validationView.status === "stale") && lastValidationBlockedRef.current);
-    const guidedActionDisabled = isFreshBlank || hasFieldIssues || sequenceDraftDirty || paytableBalancePending || managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending || sourceDrift !== undefined ||
-        (validationRevealed && (lineModelWithoutPaylines || serverValidationBlocking));
+    // Create is deliberately clickable even when required fields are missing. Its job on that click is
+    // to reveal the first validation problem and highlight the fields, not to look dead. Only work that
+    // would race an in-flight operation keeps it disabled.
+    const guidedActionDisabled = sequenceDraftDirty || paytableBalancePending || managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending || sourceDrift !== undefined;
     let guidedActionTitle: string | undefined;
-    if (isFreshBlank) {
-        guidedActionTitle = "Add symbols, a paytable and reels before saving.";
-    } else if (hasFieldIssues) {
-        guidedActionTitle = "Fix the highlighted field values in the form before saving.";
-    } else if (validationRevealed && lineModelWithoutPaylines) {
-        guidedActionTitle = "Add at least one payline before saving this line-model game.";
-    } else if (paytableBalancePending) {
+    if (paytableBalancePending) {
         guidedActionTitle = "Wait for the paytable scale to finish so the saved design matches the preview.";
     } else if (sourceDrift !== undefined) {
         guidedActionTitle = "Reload the changed saved version before saving.";
@@ -1732,18 +1729,10 @@ export function BlueprintEditorPage({
         guidedActionTitle = "Studio is checking the latest edit, then it will save and open the workspace.";
     }
     let saveAndTuneDisabledReason: string | undefined;
-    if (hasFieldIssues) {
-        saveAndTuneDisabledReason = "Fix the highlighted field values in the form before saving and tuning.";
-    } else if (validationRevealed && lineModelWithoutPaylines) {
-        saveAndTuneDisabledReason = "Add at least one payline before saving and tuning.";
-    } else if (paytableBalancePending) {
+    if (paytableBalancePending) {
         saveAndTuneDisabledReason = "Wait for the paytable scale to finish before saving and tuning.";
     } else if (managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending) {
         saveAndTuneDisabledReason = "Wait for the current save to finish.";
-    } else if (validationRevealed && validationView.status === "loading") {
-        saveAndTuneDisabledReason = "Wait for the design check to finish.";
-    } else if (validationRevealed && validationView.status !== "ok") {
-        saveAndTuneDisabledReason = "Fix the design checks before saving and tuning.";
     } else if (sequenceDraftDirty) {
         saveAndTuneDisabledReason = "Apply or cancel whole-sequence edits first.";
     } else if (sourceDrift !== undefined) {
@@ -1762,7 +1751,9 @@ export function BlueprintEditorPage({
         guidedActionLabel = savingBackToSource ? "Save" : "Create";
     }
     let guidedActionDescriptionId: string | undefined;
-    if (validationRevealed && lineModelWithoutPaylines) {
+    if (validationRevealed && isFreshBlank) {
+        guidedActionDescriptionId = "blueprint-fresh-blank-required";
+    } else if (validationRevealed && lineModelWithoutPaylines) {
         guidedActionDescriptionId = "blueprint-paylines-required";
     } else if (workspaceOpenPending) {
         guidedActionDescriptionId = "blueprint-create-game-opening";
@@ -2181,7 +2172,12 @@ export function BlueprintEditorPage({
                             Your game was saved. Studio is opening its workspace.
                             </Text>
                         )}
-                        {validationRevealed && lineModelWithoutPaylines && (
+                        {validationRevealed && isFreshBlank && (
+                            <Alert id="blueprint-fresh-blank-required" color="red" variant="light" mb="sm" title="Add symbols, a paytable and reels" data-pokie-fresh-blank-required="true">
+                                The draft is still empty. Fill the required game sections, then Create will be ready.
+                            </Alert>
+                        )}
+                        {validationRevealed && lineModelWithoutPaylines && !isFreshBlank && (
                             <Alert id="blueprint-paylines-required" color="red" variant="light" mb="sm" title="Add at least one payline" data-pokie-paylines-required="true">
                                 A line-model game needs at least one authored payline before it can be saved.
                             </Alert>

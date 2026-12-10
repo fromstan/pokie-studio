@@ -365,6 +365,22 @@ test("a payline preset saved from the Paylines section appears under Custom pres
     await expect(page.getByText(/10 authored lines/)).toBeVisible({timeout: 30_000});
 });
 
+test("Create stays active and highlights empty required fields", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByLabel("Game name").fill("");
+    await page.getByLabel("Game id").fill("");
+    const create = page.getByRole("button", {name: "Create"});
+    await expect(create).toBeEnabled();
+    await create.click();
+    await expect(page.getByLabel("Game name")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByText("Enter a game name.", {exact: true})).toBeVisible();
+    await expect(page.getByLabel("Game id")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByText("Enter a game id.", {exact: true})).toBeVisible();
+    await expect(create).toBeEnabled();
+    await expect(page).toHaveURL(/#\/home\/design/);
+});
+
 test("a line-model design requires at least one payline before saving", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
@@ -384,7 +400,7 @@ test("a line-model design requires at least one payline before saving", async ({
     await expect(required).toBeVisible();
     await expect(page.locator("[data-pokie-paylines-required]")).toBeVisible();
     await expect(page.getByRole("tab", {name: /Layout 1 error/})).toBeVisible();
-    await expect(save).toBeDisabled();
+    await expect(save).toBeEnabled();
 
     await page.getByRole("button", {name: "Add payline"}).click();
     await expect(page.getByText("No paylines yet", {exact: true})).toHaveCount(0);

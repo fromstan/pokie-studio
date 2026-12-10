@@ -421,25 +421,25 @@ test("a non-numeric bet draft stays visible, explains itself, and blocks saving 
     await expect(bet).toHaveValue("abc");
     await expect(bet).toHaveAttribute("data-error", "true");
     await expect(page.locator("[data-pokie-field-issues]")).toBeVisible();
-    await expect(create).toBeDisabled();
+    await expect(create).toBeEnabled();
 
     await bet.fill("");
     await bet.blur();
     await expect(bet).toHaveValue("");
     await expect(page.locator("[data-pokie-field-issues]")).toBeVisible();
-    await expect(create).toBeDisabled();
+    await expect(create).toBeEnabled();
 
     await bet.fill("-5");
     await bet.blur();
     await expect(bet).toHaveValue("-5");
     await expect(page.getByText("Enter a bet amount greater than 0.").first()).toBeVisible();
-    await expect(create).toBeDisabled();
+    await expect(create).toBeEnabled();
 
     await bet.fill("0");
     await bet.blur();
     await expect(bet).toHaveValue("0");
     await expect(page.getByText("Enter a bet amount greater than 0.").first()).toBeVisible();
-    await expect(create).toBeDisabled();
+    await expect(create).toBeEnabled();
 
     await bet.fill("1");
     await bet.blur();
@@ -480,7 +480,7 @@ test("a negative max-win cap stays visible, explains itself, and blocks saving",
     await expect(maxWin).toHaveValue("-5");
     await expect(page.getByText("Enter a max win cap greater than 0.").first()).toBeVisible();
     await expect(page.locator("[data-pokie-field-issues]")).toBeVisible();
-    await expect(create).toBeDisabled();
+    await expect(create).toBeEnabled();
 
     await maxWin.fill("10");
     await maxWin.blur();
@@ -502,7 +502,7 @@ test("a non-numeric payout draft stays visible, explains itself, and blocks savi
     await expect(payout).toHaveValue("abc");
     await expect(page.getByText("Payout must be a number.").first()).toBeVisible();
     await expect(page.locator("[data-pokie-field-issues]")).toBeVisible();
-    await expect(create).toBeDisabled();
+    await expect(create).toBeEnabled();
 
     await payout.fill("4.8");
     await payout.blur();

@@ -441,7 +441,10 @@ test("field errors own their tab and never leave a green readiness claim", async
     await expect(page.getByRole("tab", {name: "Bets 1 error"})).toBeVisible();
     await expect(page.getByText("Draft is ready to save", {exact: true})).toHaveCount(0);
     await expect(page.locator("[data-pokie-readiness-checklist]")).toContainText(/Blocked by .*Bets/);
-    await expect(page.getByRole("button", {name: "Create"})).toBeDisabled();
+    const create = page.getByRole("button", {name: "Create"});
+    await expect(create).toBeEnabled();
+    await create.click();
+    await expect(page.getByRole("tab", {name: "Bets 1 error"})).toBeVisible();
 
     await page.getByRole("tab", {name: /Game basics/}).click();
     await expect(page.getByRole("tab", {name: /Game basics/})).toHaveAttribute("aria-selected", "true");

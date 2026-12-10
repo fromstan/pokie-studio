@@ -21,6 +21,13 @@ function readMaxWin(blueprint: Record<string, unknown>): number | undefined {
     return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
+function requiredInfoMessage(message: string | undefined, label: string): string | undefined {
+    if (message !== undefined && /must be a non-empty string/i.test(message)) {
+        return `Enter ${label}.`;
+    }
+    return message;
+}
+
 type InfoField = "id" | "name" | "version" | "description" | "author";
 
 // `legend` defaults to "Metadata" (the raw/non-guided editor's own, unchanged label) -- the guided
@@ -160,7 +167,7 @@ export function MetadataFieldset({
                         // even while focus remains here. onChange also covers change-only controls.
                         onInput={(event) => setName(event.currentTarget.value)}
                         onChange={(event) => setName(event.currentTarget.value)}
-                        error={fieldErrorMessage(issues, "info.name")}
+                        error={requiredInfoMessage(fieldErrorMessage(issues, "info.name"), "a game name")}
                     />
                     <FieldWarningText message={fieldWarningMessage(issues, "info.name")} />
                 </div>
@@ -174,7 +181,7 @@ export function MetadataFieldset({
                         value={idValue}
                         onInput={(event) => setInfoField("id", event.currentTarget.value)}
                         onChange={(event) => setInfoField("id", event.currentTarget.value)}
-                        error={fieldErrorMessage(issues, "info.id") ?? (gameIdConflict === undefined ? undefined : "That Game id is already taken.")}
+                        error={requiredInfoMessage(fieldErrorMessage(issues, "info.id"), "a game id") ?? (gameIdConflict === undefined ? undefined : "That Game id is already taken.")}
                     />
                     {gameIdConflict !== undefined && (
                         gameIdConflict.suggestedGameId !== undefined && gameIdConflict.onUseSuggested !== undefined ? (
@@ -201,7 +208,7 @@ export function MetadataFieldset({
                         value={readInfo("version")}
                         onInput={(event) => setInfoField("version", event.currentTarget.value)}
                         onChange={(event) => setInfoField("version", event.currentTarget.value)}
-                        error={fieldErrorMessage(issues, "info.version")}
+                        error={requiredInfoMessage(fieldErrorMessage(issues, "info.version"), "a version")}
                     />
                     <FieldWarningText message={fieldWarningMessage(issues, "info.version")} />
                 </div>
