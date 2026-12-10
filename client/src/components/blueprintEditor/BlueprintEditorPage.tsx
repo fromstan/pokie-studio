@@ -1,10 +1,10 @@
 import {Alert, Anchor, Badge, Button, Collapse, Divider, Drawer, Group, Menu, SegmentedControl, Tabs, Text, Title} from "@mantine/core";
 import {useDisclosure} from "@mantine/hooks";
 import {IconArrowLeft, IconChecklist, IconCopy, IconCopyPlus, IconDeviceFloppy, IconSettings} from "@tabler/icons-react";
-import {useCallback, useEffect, useRef, useState} from "react";
+import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {useLocation, useNavigate} from "react-router-dom";
 import {checkBlueprintSource, loadBlueprint, previewBlueprintMath, saveBlueprint, saveManagedBlueprint, validateBlueprint} from "../../api/apiClient";
-import type {ParSheetConversionEvidence, StudioProjectRegistryView} from "../../api/types";
+import type {ParSheetConversionEvidence, StudioProjectRegistryView, ValidationIssue} from "../../api/types";
 import {useAllowNextDesignNavigation} from "../../context/DesignNavigationGuardContext";
 import {BlueprintFieldIssuesProvider} from "../../context/BlueprintFieldIssuesContext";
 import {useStudioApi} from "../../context/StudioApiProvider";
@@ -1704,6 +1704,66 @@ export function BlueprintEditorPage({
         && isStructurallyBlank(blueprint)
         && blueprintPath === undefined
         && importedFromParSheetPath === undefined;
+    const symbolsEmpty = !Array.isArray(blueprint.symbols) || blueprint.symbols.length === 0;
+    // Save must not look like it only found one problem because the server response has not arrived
+    // yet. These prompts mirror the validator's own required-field checks, so every empty required
+    // section gets its badge and message immediately; once the canonical result lands, its identical
+    // issue replaces the prompt instead of being counted twice.
+    const requiredIssues = useMemo<ValidationIssue[]>(() => {
+        if (!validationRevealed) return [];
+        const issues: ValidationIssue[] = [];
+        const info = blueprint.info;
+        if (typeof info !== "object" || info === null || Array.isArray(info)) {
+            issues.push({
+                code: "blueprint-info-missing",
+                severity: "error",
+                message: '"info" must be an object with non-empty "id"/"name"/"version" strings.',
+            });
+        } else {
+            for (const field of ["name", "id", "version"] as const) {
+                const value = (info as Record<string, unknown>)[field];
+                if (typeof value !== "string" || value.trim().length === 0) {
+                    issues.push({
+                        code: `blueprint-info-invalid-${field}`,
+                        severity: "error",
+                        path: `info.${field}`,
+                        message: `"info.${field}" must be a non-empty string.`,
+                    });
+                }
+            }
+        }
+        const symbols = blueprint.symbols;
+        if (!Array.isArray(symbols) || symbols.length === 0 || symbols.some((symbol) => typeof symbol !== "string" || symbol.length === 0)) {
+            issues.push({
+                code: "blueprint-symbols-invalid",
+                severity: "error",
+                message: '"symbols" must be a non-empty array of non-empty strings.',
+            });
+        }
+        const paytable = blueprint.paytable;
+        if (typeof paytable !== "object" || paytable === null || Array.isArray(paytable)) {
+            issues.push({
+                code: "blueprint-paytable-missing",
+                severity: "error",
+                message: '"paytable" must be an object mapping symbol ids to {matchCount: betMultiplier}.',
+            });
+        } else if (Object.keys(paytable).length === 0) {
+            issues.push({
+                code: "blueprint-paytable-empty",
+                severity: "warning",
+                message: 'The authored empty "paytable" pays zero for every symbol.',
+            });
+        }
+        const bets = blueprint.availableBets;
+        if (bets !== undefined && (!Array.isArray(bets) || bets.length === 0 || !bets.every((bet) => typeof bet === "number" && Number.isFinite(bet) && bet > 0))) {
+            issues.push({
+                code: "blueprint-availablebets-invalid",
+                severity: "error",
+                message: '"availableBets", if present, must be a non-empty array of finite positive numbers.',
+            });
+        }
+        return issues;
+    }, [blueprint, validationRevealed]);
 
     // A pending automatic validation is a prerequisite of the guided save, so the one conflicting
     // primary action must look and behave busy for that whole validation/save sequence. Editing stays
@@ -1753,6 +1813,8 @@ export function BlueprintEditorPage({
     let guidedActionDescriptionId: string | undefined;
     if (validationRevealed && isFreshBlank) {
         guidedActionDescriptionId = "blueprint-fresh-blank-required";
+    } else if (validationRevealed && symbolsEmpty) {
+        guidedActionDescriptionId = "blueprint-symbols-required";
     } else if (validationRevealed && lineModelWithoutPaylines) {
         guidedActionDescriptionId = "blueprint-paylines-required";
     } else if (workspaceOpenPending) {
@@ -1907,6 +1969,7 @@ export function BlueprintEditorPage({
             reviewContent={reviewContent}
             layoutErrorMessage={validationRevealed && lineModelWithoutPaylines ? "At least one payline is required." : undefined}
             validationRevealed={validationRevealed}
+            localIssues={requiredIssues}
         />
     ) : (
         <div key={editor.formGeneration}>
@@ -2174,7 +2237,14 @@ export function BlueprintEditorPage({
                         )}
                         {validationRevealed && isFreshBlank && (
                             <Alert id="blueprint-fresh-blank-required" color="red" variant="light" mb="sm" title="Add symbols, a paytable and reels" data-pokie-fresh-blank-required="true">
-                                The draft is still empty. Fill the required game sections, then Create will be ready.
+                                This draft is still empty. Add the required sections below; Create stays available and
+                                will save the design once it is ready.
+                            </Alert>
+                        )}
+                        {validationRevealed && !isFreshBlank && symbolsEmpty && (
+                            <Alert id="blueprint-symbols-required" color="red" variant="light" mb="sm" title="Add at least one symbol" data-pokie-symbols-required="true">
+                                The Symbols section is still empty. A game needs at least one symbol on its reels
+                                before it can be saved.
                             </Alert>
                         )}
                         {validationRevealed && lineModelWithoutPaylines && !isFreshBlank && (
@@ -2407,6 +2477,7 @@ export function BlueprintEditorPage({
                             savedDesign={savingBackToSource}
                             fieldIssues={fieldIssues}
                             paylinesRequired={validationRevealed && lineModelWithoutPaylines}
+                            localIssues={requiredIssues}
                             onRetryValidation={handleValidate}
                         />
                     )}

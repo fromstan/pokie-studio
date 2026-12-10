@@ -381,6 +381,68 @@ test("Create stays active and highlights empty required fields", async ({page}) 
     await expect(page).toHaveURL(/#\/home\/design/);
 });
 
+test("Create lights every empty required section before validation settles", async ({page}) => {
+    // Hold the canonical response long enough to prove the first click already names the empty
+    // required sections instead of waiting for the server round trip.
+    await page.route("**/api/home/blueprints/validate", async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 2_000));
+        await route.continue();
+    });
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
+    const create = page.getByRole("button", {name: "Create"});
+    await create.click();
+
+    const symbols = page.getByRole("tab", {name: /Symbols 1 error/});
+    await expect(symbols).toBeVisible({timeout: 1_000});
+    await expect(symbols).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", {name: /Layout 1 error/})).toBeVisible();
+    await expect(page.getByRole("tab", {name: /Paytable 1 warning/})).toBeVisible();
+    await expect(page.locator("[data-pokie-fresh-blank-required]")).toBeVisible();
+
+    await page.getByRole("tab", {name: /^Paytable/}).click();
+    await expect(page.locator("[data-pokie-paytable-empty]")).toBeVisible();
+
+    await page.getByRole("tab", {name: /^Symbols/}).click();
+    await expect(page.locator("[data-pokie-symbols-empty]")).toBeVisible();
+    await expect(page.getByText("No symbols yet. Add the first symbol id below.", {exact: true})).toBeVisible();
+
+    await page.getByLabel("New symbol id").fill("A");
+    await page.getByRole("button", {name: "Add symbol", exact: true}).click();
+    await expect(page.locator("[data-pokie-symbols-empty]")).toHaveCount(0);
+    await expect(page.getByRole("tab", {name: /Symbols 1 error/})).toHaveCount(0);
+    await expect(page.getByRole("tab", {name: /^Symbols/})).toHaveAttribute("aria-selected", "true");
+});
+
+test("Save names an empty Symbols section even when the paylines are present", async ({page}) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-empty-symbols-"));
+    const file = path.join(dir, "empty-symbols.blueprint.json");
+    fs.writeFileSync(file, JSON.stringify({
+        info: {id: "empty-symbols-save", name: "Empty Symbols Save", version: "0.1.0"},
+        reels: 5,
+        rows: 3,
+        symbols: [],
+        paytable: {A: {"3": 1}},
+        availableBets: [1],
+        paylines: [[1, 1, 1, 1, 1]],
+    }, null, 2));
+    try {
+        await page.goto("/#/home/design");
+        await openDeveloperTools(page);
+        await page.getByLabel("Load from path").fill(file);
+        await page.getByRole("button", {name: "Load", exact: true}).click();
+        await page.getByLabel("Game name").waitFor({timeout: 30_000});
+        await page.locator("#blueprint-create-game").click();
+
+        await expect(page.getByRole("tab", {name: /Symbols 1 error/})).toBeVisible();
+        await expect(page.locator("[data-pokie-symbols-required]")).toBeVisible();
+        await expect(page.locator("[data-pokie-symbols-empty]")).toBeVisible();
+        await expect(page.getByRole("tab", {name: /Layout 1 error/})).toHaveCount(0);
+    } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 test("a line-model design requires at least one payline before saving", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();

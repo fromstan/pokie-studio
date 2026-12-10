@@ -1,7 +1,7 @@
 import {ExistingMechanicsFieldset} from "./ExistingMechanicsFieldset";
 import {FreeGamesFieldset} from "./FreeGamesFieldset";
 import {BetModesEditor} from "./BetModesEditor";
-import {Tabs} from "@mantine/core";
+import {Alert, Tabs} from "@mantine/core";
 import {useMediaQuery} from "@mantine/hooks";
 import {IconCards, IconChecklist, IconCoins, IconCurrencyDollar, IconInfoCircle, IconLayoutGrid, IconRecycle, IconSettings} from "@tabler/icons-react";
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from "react";
@@ -13,8 +13,11 @@ import {
     describeSectionStatus,
     describeSectionStatusText,
     fieldIssueCountsBySection,
+    mergeValidationIssues,
     withFieldErrors,
+    withSectionIssues,
     type BlueprintSectionId,
+    type SectionStatus,
 } from "../../domain/interpret/BlueprintSections";
 import type {BlueprintValidationView} from "../../domain/interpret/BlueprintEditor";
 import type {BlueprintMutate, ReelGenerationModeDraftsRef, ReelStripGenerationDraftsRef} from "../../hooks/useBlueprintEditor";
@@ -26,6 +29,19 @@ import {MetadataFieldset} from "./MetadataFieldset";
 import {PaytableEditor} from "./PaytableEditor";
 import {ReelGenerationModeSelector} from "./ReelGenerationModeSelector";
 import {SymbolsTable} from "./SymbolsTable";
+
+function emptySymbols(blueprint: Record<string, unknown>): boolean {
+    return !Array.isArray(blueprint.symbols) || blueprint.symbols.length === 0;
+}
+
+function emptyPaytable(blueprint: Record<string, unknown>): boolean {
+    const paytable = blueprint.paytable;
+    return typeof paytable === "object" && paytable !== null && !Array.isArray(paytable) && Object.keys(paytable).length === 0;
+}
+
+function isCompletedValidation(view: BlueprintValidationView): boolean {
+    return view.status === "invalid" || view.status === "ok" || view.status === "error" || view.status === "inconclusive";
+}
 
 const SECTION_ICONS: Record<BlueprintSectionId, ReactNode> = {
     basics: <IconInfoCircle size={16} stroke={1.7} aria-hidden="true" />,
@@ -72,6 +88,7 @@ export function SectionedFormEditor({
     reviewContent,
     layoutErrorMessage,
     validationRevealed,
+    localIssues = [],
 }: {
     blueprint: Record<string, unknown>;
     mutate: BlueprintMutate;
@@ -95,6 +112,12 @@ export function SectionedFormEditor({
     layoutErrorMessage?: string;
     /** Server validation is quiet until the first Save click. Local field issues remain visible. */
     validationRevealed: boolean;
+    /**
+     * Immediate prompts for required-but-empty fields, computed from the current draft. They fill the
+     * gap between the Save click and the asynchronous validation response and reuse the server's own
+     * issue text, so a settled response replaces them without duplicating the message.
+     */
+    localIssues?: ValidationIssue[];
 }) {
     const [activeSection, setActiveSection] = useState<BlueprintSectionId>(initialSection ?? "basics");
     // The wide workspace gets a vertical step rail; compact widths keep the horizontal tab strip.
@@ -150,28 +173,85 @@ export function SectionedFormEditor({
         review: reviewTabRef,
     }), []);
 
-    // Fires exactly once per *new* invalid result (keyed on validationView's own identity -- a fresh
-    // object every time setValidationView runs, including a re-validate that's still invalid), never on
-    // a later manual tab switch. Jumps to and focuses the first section (in BLUEPRINT_SECTIONS order)
-    // that actually has an error -- if every error is cross-field/unclassified (no section has one),
-    // there's nothing meaningful to jump to, so this is a no-op.
+    // Only the local prompts that the canonical result does not already contain. Keeping this set
+    // separate means the tab counts stay truthful once the server response lands: the prompt is
+    // replaced by the server's own issue instead of being counted twice.
+    const localOnlyIssues = useMemo(() => {
+        if (!validationRevealed) return [];
+        const existing = validationView.status === "invalid"
+            ? [...validationView.errors, ...validationView.warnings]
+            : validationView.status === "ok"
+                ? validationView.warnings
+                : [];
+        return mergeValidationIssues(existing, localIssues).slice(existing.length);
+    }, [localIssues, validationRevealed, validationView]);
+
+    // The tab rail is the one place that shows every section at once, so it is the best immediate
+    // signal that the whole required set is incomplete -- not only the section Save happens to focus.
+    const statusById = useMemo(() => {
+        const localBySection = classifyIssuesBySection(localOnlyIssues).bySection;
+        return Object.fromEntries(BLUEPRINT_SECTIONS.map((section) => {
+            const base: SectionStatus = !validationRevealed
+                ? {tone: "neutral", errorCount: 0, warningCount: 0}
+                : section.id === "layout" && layoutErrorMessage !== undefined
+                    ? {tone: "error", errorCount: 1, warningCount: 0}
+                    : describeSectionStatus(section.id, validationView);
+            const localForSection = section.id === "review" ? localOnlyIssues : localBySection[section.id];
+            return [section.id, withSectionIssues(base, localForSection)];
+        })) as Record<BlueprintSectionId, SectionStatus>;
+    }, [layoutErrorMessage, localOnlyIssues, validationRevealed, validationView]);
+
+    // A completed validation result only knows about field-owning sections. Layout's synthetic
+    // required-payline prompt and Review's whole-design mirror must not win this search, or a routine
+    // revalidation after an edit would pull focus into a summary tab.
+    const firstCompletedErrorSectionId = useMemo(
+        () => BLUEPRINT_SECTIONS.find((section) =>
+            section.id !== "layout" && section.id !== "review" && statusById[section.id].tone === "error")?.id,
+        [statusById],
+    );
+
+    // An empty Symbols section is the root gap on a fresh game, even though the Layout tab also has
+    // its own required-payline error. Prefer a real field/server error over the synthetic Layout
+    // reminder, then fall back to Layout when that is the only thing left to fix.
+    const firstErrorSectionId = useMemo(() => {
+        if (firstCompletedErrorSectionId !== undefined) return firstCompletedErrorSectionId;
+        if (statusById.layout.tone === "error") return "layout";
+        // Review mirrors the whole design, so it is only the fallback when no field-owning section
+        // reported the issue (for example an unclassified structural error).
+        return BLUEPRINT_SECTIONS.find((section) => statusById[section.id].tone === "error")?.id;
+    }, [firstCompletedErrorSectionId, statusById]);
+
+    const previousValidationRevealedRef = useRef(validationRevealed);
+    const previousCompletedValidationRef = useRef<BlueprintValidationView | undefined>(
+        isCompletedValidation(validationView) ? validationView : undefined,
+    );
+    // Fires on the first Save click -- so the immediate local required-field prompts get focus -- and
+    // on a newly completed server result, matching the old invalid-result behavior. Intermediate
+    // loading/stale transitions and edits that merely clear a local prompt never steal focus from the
+    // field the author is typing in.
     useEffect(() => {
-        if (!validationRevealed || validationView.status !== "invalid") {
-            return;
-        }
-        const firstErrorSection = BLUEPRINT_SECTIONS.find((section) => describeSectionStatus(section.id, validationView).tone === "error");
-        if (!firstErrorSection) {
-            return;
-        }
-        activateSection(firstErrorSection.id);
+        const justRevealed = validationRevealed && !previousValidationRevealedRef.current;
+        const completed = isCompletedValidation(validationView);
+        const completedResult = completed && validationView !== previousCompletedValidationRef.current;
+        previousValidationRevealedRef.current = validationRevealed;
+        if (completed) previousCompletedValidationRef.current = validationView;
+        if (!justRevealed && !completedResult) return;
+        const target = justRevealed ? firstErrorSectionId : firstCompletedErrorSectionId;
+        if (target === undefined) return;
+        activateSection(target);
         // Move focus without dragging the page down. On a fresh Blank design the first error is
         // expected, and scrolling straight past the title/readiness summary reads like a crash.
-        tabRefs[firstErrorSection.id].current?.focus({preventScroll: true});
-    }, [activateSection, tabRefs, validationRevealed, validationView]);
+        tabRefs[target].current?.focus({preventScroll: true});
+    }, [activateSection, firstCompletedErrorSectionId, firstErrorSectionId, tabRefs, validationRevealed, validationView]);
 
-    const errors: ValidationIssue[] = validationRevealed && validationView.status === "invalid" ? validationView.errors : [];
-    const warnings: ValidationIssue[] =
-        validationRevealed && (validationView.status === "invalid" || validationView.status === "ok") ? validationView.warnings : [];
+    const errors = mergeValidationIssues(
+        validationRevealed && validationView.status === "invalid" ? validationView.errors : [],
+        localOnlyIssues.filter((issue) => issue.severity === "error"),
+    );
+    const warnings = mergeValidationIssues(
+        validationRevealed && (validationView.status === "invalid" || validationView.status === "ok") ? validationView.warnings : [],
+        localOnlyIssues.filter((issue) => issue.severity === "warning"),
+    );
     const classifiedErrors = classifyIssuesBySection(errors);
     const classifiedWarnings = classifyIssuesBySection(warnings);
     const unclassified = [...classifiedErrors.unclassified, ...classifiedWarnings.unclassified];
@@ -196,12 +276,7 @@ export function SectionedFormEditor({
                         const fieldErrorCount = section.id === "review"
                             ? Object.keys(fieldIssues ?? {}).length
                             : fieldErrorCounts[section.id] ?? 0;
-                        const baseStatus = !validationRevealed
-                            ? {tone: "neutral" as const, errorCount: 0, warningCount: 0}
-                            : section.id === "layout" && layoutErrorMessage !== undefined
-                                ? {tone: "error" as const, errorCount: 1, warningCount: 0}
-                                : describeSectionStatus(section.id, validationView);
-                        const status = withFieldErrors(baseStatus, fieldErrorCount);
+                        const status = withFieldErrors(statusById[section.id], fieldErrorCount);
                         const statusText = describeSectionStatusText(status);
                         return (
                             <Tabs.Tab
@@ -248,7 +323,17 @@ export function SectionedFormEditor({
 
                 <Tabs.Panel value="symbols">
                     {visitedSections.has("symbols") && <>
-                        <IssueList title="Errors" issues={crossFieldOnly(classifiedErrors.bySection.symbols)} />
+                        {validationRevealed && emptySymbols(blueprint) && (
+                            <Alert color="red" variant="light" mb="sm" title="Add at least one symbol" data-pokie-symbols-empty="true">
+                                A game needs at least one symbol on its reels before it can be saved. Add the first
+                                symbol id below.
+                            </Alert>
+                        )}
+                        <IssueList
+                            title="Errors"
+                            issues={crossFieldOnly(classifiedErrors.bySection.symbols)
+                                .filter((issue) => !(emptySymbols(blueprint) && issue.code === "blueprint-symbols-invalid"))}
+                        />
                         <IssueList title="Warnings" issues={crossFieldOnly(classifiedWarnings.bySection.symbols)} />
                         <SymbolsTable blueprint={blueprint} mutate={mutate} />
                     </>}
@@ -264,8 +349,17 @@ export function SectionedFormEditor({
 
                 <Tabs.Panel value="paytable">
                     {visitedSections.has("paytable") && <>
+                        {validationRevealed && emptyPaytable(blueprint) && (
+                            <Alert color="yellow" variant="light" mb="sm" title="Add at least one payout" data-pokie-paytable-empty="true">
+                                A paytable with no rows pays zero for every symbol. Add a payout row below.
+                            </Alert>
+                        )}
                         <IssueList title="Errors" issues={crossFieldOnly(classifiedErrors.bySection.paytable)} />
-                        <IssueList title="Warnings" issues={crossFieldOnly(classifiedWarnings.bySection.paytable)} />
+                        <IssueList
+                            title="Warnings"
+                            issues={crossFieldOnly(classifiedWarnings.bySection.paytable)
+                                .filter((issue) => !(emptyPaytable(blueprint) && issue.code === "blueprint-paytable-empty"))}
+                        />
                         <PaytableEditor blueprint={blueprint} mutate={mutate} />
                     </>}
                 </Tabs.Panel>

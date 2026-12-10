@@ -111,6 +111,13 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                         </Table.Tr>
                     </Table.Thead>
                     <Table.Tbody>
+                        {symbols.length === 0 && (
+                            <Table.Tr data-pokie-symbols-empty-row="true">
+                                <Table.Td colSpan={5}>
+                                    <Text size="sm" c="dimmed">No symbols yet. Add the first symbol id below.</Text>
+                                </Table.Td>
+                            </Table.Tr>
+                        )}
                         {symbols.map((symbolId, index) => (
                             <Table.Tr key={index}>
                                 <Table.Td>

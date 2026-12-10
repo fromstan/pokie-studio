@@ -67,6 +67,44 @@ export function classifyIssuesBySection(issues: ValidationIssue[]): {
 
 export type SectionStatus = {tone: "neutral" | "success" | "warning" | "error"; errorCount: number; warningCount: number};
 
+// Required-field checks run locally as soon as the author asks to save, before the asynchronous
+// server validation settles. They intentionally reuse the server's own code/message text so the
+// merged display only adds an issue while the request is still in flight and never duplicates it
+// once the canonical result arrives.
+export function mergeValidationIssues(existing: ValidationIssue[], additions: ValidationIssue[]): ValidationIssue[] {
+    if (additions.length === 0) return existing;
+    const seen = new Set(existing.map(validationIssueKey));
+    const merged = existing.slice();
+    for (const issue of additions) {
+        const key = validationIssueKey(issue);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push(issue);
+    }
+    return merged;
+}
+
+function validationIssueKey(issue: ValidationIssue): string {
+    return `${issue.code}\u0000${issue.severity}\u0000${issue.path ?? ""}\u0000${issue.message}`;
+}
+
+// Adds section-local issue counts (usually the immediate required-field checks) to the canonical
+// status without letting a warning overwrite an existing error tone.
+export function withSectionIssues(status: SectionStatus, issues: ValidationIssue[]): SectionStatus {
+    let errors = 0;
+    let warnings = 0;
+    for (const issue of issues) {
+        if (issue.severity === "error") errors += 1;
+        else if (issue.severity === "warning") warnings += 1;
+    }
+    if (errors === 0 && warnings === 0) return status;
+    return {
+        tone: errors > 0 ? "error" : status.tone === "error" ? "error" : "warning",
+        errorCount: status.errorCount + errors,
+        warningCount: status.warningCount + warnings,
+    };
+}
+
 // Numeric inputs keep an invalid draft visible until the author fixes it. Those drafts are not in the
 // Blueprint yet, so they carry their own page-level keys rather than validation issue paths. Map the
 // known key families back to the section that owns the field so the tab badge, readiness checklist and

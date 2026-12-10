@@ -3,11 +3,15 @@ import {IconListDetails, IconRefresh} from "@tabler/icons-react";
 import {useEffect, useId, useRef, useState} from "react";
 import {
     BLUEPRINT_SECTIONS,
+    classifyIssuesBySection,
     describeSectionStatus,
     fieldIssueCountsBySection,
+    mergeValidationIssues,
     withFieldErrors,
+    withSectionIssues,
     type BlueprintSectionId,
 } from "../../domain/interpret/BlueprintSections";
+import type {ValidationIssue} from "../../api/types";
 import type {BlueprintValidationView} from "../../domain/interpret/BlueprintEditor";
 import type {BlueprintMathPreviewStatus} from "./BlueprintMathPreviewPanel";
 import {IssueList} from "../common/IssueList";
@@ -26,14 +30,21 @@ type ChecklistItem = {
 const TONE_COLOR: Record<ChecklistTone, string> = {done: "green", pending: "gray", optional: "gray", later: "gray", checking: "blue", warning: "yellow", error: "red"};
 const TONE_LABEL: Record<ChecklistTone, string> = {done: "Ready", pending: "To do", optional: "Optional", later: "After save", checking: "Checking", warning: "Review", error: "Blocked"};
 
-function sectionItems(view: BlueprintValidationView, fieldIssues: Record<string, string>, paylinesRequired: boolean): ChecklistItem[] {
+function sectionItems(
+    view: BlueprintValidationView,
+    fieldIssues: Record<string, string>,
+    paylinesRequired: boolean,
+    localIssues: ValidationIssue[],
+): ChecklistItem[] {
     const fieldErrorCounts = fieldIssueCountsBySection(fieldIssues);
+    const localBySection = classifyIssuesBySection(localIssues).bySection;
     // Review is a read-only summary of the same checks, not another section to complete.
     return BLUEPRINT_SECTIONS.filter((section) => section.id !== "review").map((section) => {
         if (section.id === "layout" && paylinesRequired) {
             return {id: section.id, label: section.label, tone: "error", detail: "At least one payline is required."};
         }
-        const status = withFieldErrors(describeSectionStatus(section.id, view), fieldErrorCounts[section.id] ?? 0);
+        const baseStatus = withFieldErrors(describeSectionStatus(section.id, view), fieldErrorCounts[section.id] ?? 0);
+        const status = withSectionIssues(baseStatus, localBySection[section.id]);
         if (status.tone === "success") {
             return {id: section.id, label: section.label, tone: "done", detail: "Valid in the current design."};
         }
@@ -105,6 +116,7 @@ export function ReadinessChecklist({
     savedDesign = false,
     fieldIssues = {},
     paylinesRequired = false,
+    localIssues = [],
     onRetryValidation,
 }: {
     validationView: BlueprintValidationView;
@@ -113,14 +125,23 @@ export function ReadinessChecklist({
     fieldIssues?: Record<string, string>;
     /** A line-model design must author at least one payline before it can be saved. */
     paylinesRequired?: boolean;
+    /** Immediate required-field prompts shown until the server validation result catches up. */
+    localIssues?: ValidationIssue[];
     /** Visible retry for a validation request that failed outright. */
     onRetryValidation?: () => void;
 }) {
-    const items = [...sectionItems(validationView, fieldIssues, paylinesRequired), ...mathItems(mathPreviewStatus, savedDesign)];
+    const existingIssues = validationView.status === "invalid"
+        ? [...validationView.errors, ...validationView.warnings]
+        : validationView.status === "ok"
+            ? validationView.warnings
+            : [];
+    const localOnlyIssues = mergeValidationIssues(existingIssues, localIssues).slice(existingIssues.length);
+    const items = [...sectionItems(validationView, fieldIssues, paylinesRequired, localOnlyIssues), ...mathItems(mathPreviewStatus, savedDesign)];
     const remaining = items.filter((item) => item.tone !== "done" && item.tone !== "later" && item.tone !== "optional");
     const remainingNames = remaining.map((item) => item.label).join(", ");
     const checking = validationView.status === "loading" || validationView.status === "stale";
-    const blocked = paylinesRequired || Object.keys(fieldIssues).length > 0 || validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive";
+    const localErrors = localOnlyIssues.some((issue) => issue.severity === "error");
+    const blocked = paylinesRequired || localErrors || Object.keys(fieldIssues).length > 0 || validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive";
     const [opened, setOpened] = useState(false);
     const [elapsedSeconds, setElapsedSeconds] = useState(0);
     const contentId = useId();
