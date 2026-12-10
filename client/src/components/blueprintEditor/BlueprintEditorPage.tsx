@@ -1759,7 +1759,7 @@ export function BlueprintEditorPage({
     } else if (workspaceOpenPending) {
         guidedActionLabel = "Opening…";
     } else {
-        guidedActionLabel = savingBackToSource ? "Save to source file" : "Create game";
+        guidedActionLabel = savingBackToSource ? "Save" : "Create game";
     }
     let guidedActionDescriptionId: string | undefined;
     if (validationRevealed && lineModelWithoutPaylines) {
@@ -2164,7 +2164,7 @@ export function BlueprintEditorPage({
                                     variant="light"
                                     tt="none"
                                     data-pokie-unsaved-indicator="true"
-                                    title="This draft differs from the saved design. Save to source file before leaving if you want to keep it."
+                                    title="This draft differs from the saved design. Save before leaving if you want to keep it."
                                 >
                                     Unsaved changes
                                 </Badge>

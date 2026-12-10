@@ -191,7 +191,7 @@ export function ReadinessChecklist({
                 ? " Exact preview calculated (not certified)."
                 : " Exact math optional.";
             detail = savedDesign
-                ? `Structure is valid.${exactPreview} Save to source file updates this design.`
+                ? `Structure is valid.${exactPreview} Save updates this design.`
                 : `Structure is valid.${exactPreview}`;
         }
     } else if (blocked) {

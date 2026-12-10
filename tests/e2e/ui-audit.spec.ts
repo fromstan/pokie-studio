@@ -770,7 +770,7 @@ test("the mobile editor, projects and docs keep one compact hierarchy", async ({
     await createStarterProject(page, "audit-mobile-hierarchy");
     await openProjectTab(page, "Game design");
     await page.getByRole("button", {name: "Edit full design", exact: true}).click();
-    await page.getByRole("button", {name: /Save to source file/}).waitFor({timeout: 60_000});
+    await page.locator("#blueprint-create-game").waitFor({timeout: 60_000});
 
     const savePanel = await page.evaluate(() => {
         const bar = document.querySelector("[data-pokie-primary-action-bar]");

@@ -342,7 +342,7 @@ test("a saved structural ways design can be scaled to about 96% from the full ed
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
     await page.getByRole("button", {name: "Game design", exact: true}).click();
     await page.getByRole("button", {name: "Edit full design", exact: true}).click();
-    await expect(page.getByRole("button", {name: "Save to source file", exact: true})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Save", exact: true})).toBeVisible();
     await openMathTools(page);
     await page.getByRole("button", {name: "Scale paytable to 96% RTP"}).click();
     const result = page.locator('[data-pokie-balance-paytable-result="true"]');
@@ -382,11 +382,11 @@ test("a free-games design can be scaled to a whole-round target and saved as a s
     await expect(wizard.getByRole("checkbox", {name: /Also add .* as a Wild/})).toBeChecked();
     await wizard.getByRole("checkbox", {name: /I understand this is a demo starting point/}).check();
     await wizard.getByRole("button", {name: "Add scatter and free games"}).click();
-    await page.getByRole("button", {name: "Save to source file"}).click();
+    await page.getByRole("button", {name: "Save"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
     await page.getByRole("button", {name: "Game design", exact: true}).click();
     await page.getByRole("button", {name: "Edit full design", exact: true}).click();
-    await expect(page.getByRole("button", {name: "Save to source file", exact: true})).toBeVisible({timeout: 60_000});
+    await expect(page.getByRole("button", {name: "Save", exact: true})).toBeVisible({timeout: 60_000});
     await openMathTools(page);
     await expect(page.getByRole("combobox", {name: "Paytable scale RTP scope"})).toHaveValue(/Whole paid round/, {timeout: 60_000});
     await page.getByRole("button", {name: "Scale paytable to 96% RTP"}).click();
@@ -651,7 +651,7 @@ test("a generated reel keeps counts and weights tables independent when switchin
         await openDeveloperTools(page);
         await page.getByLabel("Load from path").fill(projectPath);
         await page.getByRole("button", {name: "Load", exact: true}).first().click();
-        const save = page.getByRole("button", {name: /^(Create game|Save to source file)$/});
+        const save = page.locator("#blueprint-create-game");
         await expect(save).toBeEnabled({timeout: 60_000});
         await save.click();
         await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
@@ -702,14 +702,14 @@ test("an external source edit is surfaced before the guided Save can silently do
         await openDeveloperTools(page);
         await page.getByLabel("Load from path").fill(projectPath);
         await page.getByRole("button", {name: "Load", exact: true}).first().click();
-        const save = page.getByRole("button", {name: /^(Create game|Save to source file)$/});
+        const save = page.locator("#blueprint-create-game");
         await expect(save).toBeEnabled({timeout: 60_000});
         await save.click();
         await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 
         await page.getByRole("button", {name: "Game design", exact: true}).click();
         await page.getByRole("button", {name: "Edit full design", exact: true}).click();
-        await expect(page.getByRole("button", {name: "Save to source file", exact: true})).toBeVisible({timeout: 60_000});
+        await expect(page.getByRole("button", {name: "Save", exact: true})).toBeVisible({timeout: 60_000});
 
         const changed = JSON.parse(fs.readFileSync(projectPath, "utf8")) as {info: {name: string}};
         changed.info.name = "Changed Outside Studio";
@@ -892,7 +892,7 @@ test("a pending paid round keeps its own bet instead of showing a next-round sel
         await openDeveloperTools(page);
         await page.getByLabel("Load from path").fill(projectPath);
         await page.getByRole("button", {name: "Load", exact: true}).first().click();
-        const save = page.getByRole("button", {name: /^(Create game|Save to source file)$/});
+        const save = page.locator("#blueprint-create-game");
         await expect(save).toBeEnabled({timeout: 60_000});
         await save.click();
         await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
@@ -971,7 +971,7 @@ test("Find winning free games returns a settled feature with a payout", async ({
         await page.waitForTimeout(300);
         const loadConfirm = page.getByRole("button", {name: "Confirm", exact: true});
         if (await loadConfirm.isVisible().catch(() => false)) await loadConfirm.click();
-        const save = page.getByRole("button", {name: /^(Create game|Save to source file)$/});
+        const save = page.locator("#blueprint-create-game");
         await expect(save).toBeEnabled({timeout: 60_000});
         await save.click();
         const overview = page.getByRole("button", {name: "Overview", exact: true});
@@ -1029,7 +1029,7 @@ test("Finish whole round records every screen and inspects the paid trigger", as
         await page.waitForTimeout(300);
         const loadConfirm = page.getByRole("button", {name: "Confirm", exact: true});
         if (await loadConfirm.isVisible().catch(() => false)) await loadConfirm.click();
-        const save = page.getByRole("button", {name: /^(Create game|Save to source file)$/});
+        const save = page.locator("#blueprint-create-game");
         await expect(save).toBeEnabled({timeout: 60_000});
         await save.click();
         const overview = page.getByRole("button", {name: "Overview", exact: true});

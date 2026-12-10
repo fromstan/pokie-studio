@@ -1020,7 +1020,7 @@ test("regenerating one mode over an edited multi-mode outcome table names the pr
         await expect(payout).toHaveValue("4");
         await payout.fill("5");
         await payout.blur();
-        await page.getByRole("button", {name: /^Save to source file$/}).click();
+        await page.getByRole("button", {name: /^Save$/}).click();
         await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
 
         const staleCard = await openTableCard();
@@ -1906,7 +1906,7 @@ test("Edit full design offers a clear return to its project", async ({page}) => 
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
     await page.getByRole("button", {name: "Game design", exact: true}).click();
     await page.getByRole("button", {name: "Edit full design", exact: true}).click();
-    await expect(page.getByRole("button", {name: /Save to source file/})).toBeVisible({timeout: 60_000});
+    await expect(page.locator("#blueprint-create-game")).toBeVisible({timeout: 60_000});
     const back = page.getByRole("button", {name: "Back to project"});
     await expect(back).toBeVisible();
     await expect(page.getByRole("button", {name: "Return to project"})).toBeVisible();
@@ -3279,7 +3279,7 @@ test("free games exact math includes a total RTP reference", async ({page}) => {
     await openDeveloperTools(page);
     await page.getByLabel("Load from path").fill(projectPath);
     await page.getByRole("button", {name: "Load", exact: true}).first().click();
-    const save = page.getByRole("button", {name: /^(Create game|Save to source file)$/});
+    const save = page.locator("#blueprint-create-game");
     await expect(save).toBeEnabled({timeout: 60_000});
     await save.click();
     // A preceding test may still own an outcome-library job. Opening the saved project then correctly
@@ -3434,7 +3434,7 @@ test("Replay groups free spins under the paid round's full spin count", async ({
     await openDeveloperTools(page);
     await page.getByLabel("Load from path").fill(projectPath);
     await page.getByRole("button", {name: "Load", exact: true}).first().click();
-    const save = page.getByRole("button", {name: /^(Create game|Save to source file)$/});
+    const save = page.locator("#blueprint-create-game");
     await expect(save).toBeEnabled({timeout: 60_000});
     await save.click();
     // A preceding test may still own a durable job. Opening the freshly saved project can then ask
@@ -3534,7 +3534,7 @@ test("Play offers a one-click finish and labels a feature screen's own win", asy
     await openDeveloperTools(page);
     await page.getByLabel("Load from path").fill(projectPath);
     await page.getByRole("button", {name: "Load", exact: true}).first().click();
-    const save = page.getByRole("button", {name: /^(Create game|Save to source file)$/});
+    const save = page.locator("#blueprint-create-game");
     await expect(save).toBeEnabled({timeout: 60_000});
     await save.click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
@@ -3584,7 +3584,7 @@ test("browser Back during a Play feature is guarded", async ({page}) => {
     await openDeveloperTools(page);
     await page.getByLabel("Load from path").fill(projectPath);
     await page.getByRole("button", {name: "Load", exact: true}).first().click();
-    const save = page.getByRole("button", {name: /^(Create game|Save to source file)$/});
+    const save = page.locator("#blueprint-create-game");
     await expect(save).toBeEnabled({timeout: 60_000});
     await save.click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
@@ -3668,7 +3668,7 @@ test("PAR import never presents an invalid definition comparison as a clean matc
     await page.getByRole("button", {name: "Load", exact: true}).first().click();
     // Loading a design wholesale remounts the editor (including the PAR import panel), so wait for the
     // loaded design's own Save control before typing a path this remount would otherwise clear.
-    const save = page.getByRole("button", {name: /^(Create game|Save to source file)$/});
+    const save = page.locator("#blueprint-create-game");
     await expect(save).toBeEnabled({timeout: 60_000});
     await openDeveloperTools(page);
     await page.getByRole("tab", {name: "PAR", exact: true}).click();
