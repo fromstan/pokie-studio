@@ -1,6 +1,6 @@
 import {Alert, Anchor, Badge, Button, Collapse, Divider, Drawer, Group, Menu, SegmentedControl, Tabs, Text, Title} from "@mantine/core";
 import {useDisclosure} from "@mantine/hooks";
-import {IconArrowLeft, IconChecklist, IconCopy, IconCopyPlus, IconDeviceFloppy, IconPlus, IconSettings} from "@tabler/icons-react";
+import {IconArrowLeft, IconChecklist, IconCopy, IconCopyPlus, IconDeviceFloppy, IconSettings} from "@tabler/icons-react";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useLocation, useNavigate} from "react-router-dom";
 import {checkBlueprintSource, loadBlueprint, previewBlueprintMath, saveBlueprint, saveManagedBlueprint, validateBlueprint} from "../../api/apiClient";
@@ -2116,7 +2116,7 @@ export function BlueprintEditorPage({
                             <Button
                                 id="blueprint-create-game"
                                 data-pokie-validation-state={validationView.status}
-                                leftSection={savingBackToSource ? <IconDeviceFloppy size={16} stroke={1.7} aria-hidden="true" /> : <IconPlus size={16} stroke={1.7} aria-hidden="true" />}
+                                leftSection={savingBackToSource ? <IconDeviceFloppy size={16} stroke={1.7} aria-hidden="true" /> : undefined}
                                 onClick={() => handleGuidedSave()}
                                 disabled={guidedActionDisabled}
                                 aria-describedby={guidedActionDescriptionId}
