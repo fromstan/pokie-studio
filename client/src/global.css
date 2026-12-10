@@ -1521,6 +1521,11 @@ body,
     font-size: var(--mantine-font-size-lg);
 }
 
+/* The primary action and its overflow menu share one exact height. */
+#blueprint-create-game {
+    height: 44px;
+}
+
 .studio-source-file {
     margin-top: var(--mantine-spacing-xs);
 }

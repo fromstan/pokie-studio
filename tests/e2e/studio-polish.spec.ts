@@ -155,7 +155,7 @@ test("a large optimization search is disclosed and needs acknowledgement", async
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill(`optimizer-large-${Date.now()}`);
     await page.getByLabel("Game name").fill("Optimizer Large Search");
-    await page.getByRole("button", {name: "Create game"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
     const run = page.getByRole("button", {name: "Run optimization"});
     await expect(run).toBeEnabled({timeout: 30_000});
@@ -187,7 +187,7 @@ test("an exact table is reused across tabs and can suggest optimization candidat
     await openMathTools(page);
     await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
-    await page.getByRole("button", {name: "Create game"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
 
@@ -290,7 +290,7 @@ test("an authored max-win cap is saved and works in exact math and Play", async 
     await page.getByLabel("Max win cap").fill("10");
     await page.getByLabel("Max win cap").press("Tab");
     await expect(page.getByLabel("Max win cap")).toHaveValue("10");
-    await page.getByRole("button", {name: "Create game"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
     await page.getByRole("button", {name: "Save exact outcome table"}).click();
     await expect(page.getByText("At a glance", {exact: true})).toBeVisible({timeout: 180_000});
@@ -319,7 +319,7 @@ test("an authored max-win cap is saved and works in exact math and Play", async 
     await expect(page.getByText(/This paid round is complete/i).first()).toBeVisible({timeout: 30_000});
 });
 
-test("Create game keeps the first click that blurs an edited field", async ({page}) => {
+test("Create keeps the first click that blurs an edited field", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
@@ -327,7 +327,7 @@ test("Create game keeps the first click that blurs an edited field", async ({pag
     await page.getByLabel("Game name").fill("Blur Create");
     // Deliberately do not press Tab or wait for the debounce: the click itself commits the blur
     // and used to be swallowed when the primary action re-rendered as disabled before mouseup.
-    await page.getByRole("button", {name: "Create game"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 });
 
@@ -338,7 +338,7 @@ test("a saved structural ways design can be scaled to about 96% from the full ed
     await page.getByRole("button", {name: /Select Ways Slot/}).click();
     await page.getByLabel("Game id").fill(id);
     await page.getByLabel("Game name").fill("Saved Scale");
-    await page.getByRole("button", {name: "Create game"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
     await page.getByRole("button", {name: "Game design", exact: true}).click();
     await page.getByRole("button", {name: "Edit full design", exact: true}).click();
@@ -371,7 +371,7 @@ test("a free-games design can be scaled to a whole-round target and saved as a s
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill(id);
     await page.getByLabel("Game name").fill("Feature Scale E2E");
-    await page.getByRole("button", {name: "Create game"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
     await page.getByRole("button", {name: "Game design", exact: true}).click();
     await page.getByRole("button", {name: "Edit full design", exact: true}).click();
@@ -411,7 +411,7 @@ test("a non-numeric bet draft stays visible, explains itself, and blocks saving 
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Bets/}).click();
     const bet = page.getByRole("textbox", {name: "Bet 1", exact: true});
-    const create = page.getByRole("button", {name: /^(Create game|Checking design…)$/});
+    const create = page.getByRole("button", {name: /^(Create|Checking design…)$/});
     await expect(bet).toHaveValue("1");
 
     // The old behavior restored the committed value but still let Save succeed, so the author never
@@ -472,7 +472,7 @@ test("a negative max-win cap stays visible, explains itself, and blocks saving",
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     const maxWin = page.getByLabel("Max win cap");
-    const create = page.getByRole("button", {name: /^(Create game|Checking design…)$/});
+    const create = page.getByRole("button", {name: /^(Create|Checking design…)$/});
     await expect(maxWin).toHaveValue("");
 
     await maxWin.fill("-5");
@@ -494,7 +494,7 @@ test("a non-numeric payout draft stays visible, explains itself, and blocks savi
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Paytable/}).click();
     const payout = page.getByRole("textbox", {name: "A, 3 symbols payout"});
-    const create = page.getByRole("button", {name: /^(Create game|Checking design…)$/});
+    const create = page.getByRole("button", {name: /^(Create|Checking design…)$/});
     await expect(payout).toHaveValue("4.8");
 
     await payout.fill("abc");
@@ -796,7 +796,7 @@ test("a taken Game id offers a free sibling that actually saves", async ({page})
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill(baseId);
     await page.getByLabel("Game name").fill("Collision E2E");
-    await page.getByRole("button", {name: "Create game"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 
     // Start a second design with the same id. The server, not a client-side guess, must name a free
@@ -804,11 +804,11 @@ test("a taken Game id offers a free sibling that actually saves", async ({page})
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill(baseId);
-    await page.getByRole("button", {name: "Create game"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     const suggestion = page.getByRole("button", {name: new RegExp(`^Use ${baseId}-\\d+$`)}).first();
     await expect(suggestion).toBeVisible({timeout: 30_000});
     await suggestion.click();
-    await page.getByRole("button", {name: "Create game"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 });
 
@@ -818,7 +818,7 @@ test("an overlong Game id reports a length fix instead of a generic save failure
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill("a".repeat(300));
     await page.getByLabel("Game name").fill("Long Id E2E");
-    const create = page.getByRole("button", {name: /^(Create game|Checking design…)$/});
+    const create = page.getByRole("button", {name: /^(Create|Checking design…)$/});
     await expect(create).toBeEnabled({timeout: 60_000});
     await create.click();
     await expect(
@@ -834,7 +834,7 @@ test("a Play session can start with preview credits", async ({page}) => {
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill(id);
     await page.getByLabel("Game name").fill("Credits E2E");
-    await page.getByRole("button", {name: "Create game"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 
     await page.getByRole("button", {name: "Play", exact: true}).click();
@@ -855,7 +855,7 @@ test("a bet above the session's credits is disabled with an actionable message",
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill(id);
     await page.getByLabel("Game name").fill("Short Credits E2E");
-    await page.getByRole("button", {name: "Create game"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 
     await page.getByRole("button", {name: "Play", exact: true}).click();
