@@ -415,6 +415,24 @@ test("Create lights every empty required section before validation settles", asy
     await expect(page.getByRole("tab", {name: /^Symbols/})).toHaveAttribute("aria-selected", "true");
 });
 
+test("the Review tab explains the issues behind its badge", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
+    await page.locator("#blueprint-create-game").click();
+
+    const review = page.getByRole("tab", {name: /^Review/});
+    await expect(review).toContainText("2 errors");
+    await review.click();
+    const issues = page.locator("[data-pokie-review-issues]");
+    await expect(issues).toBeVisible();
+    await expect(issues).toContainText("2 errors to fix before saving");
+    await expect(issues).toContainText("Add at least one symbol.");
+    await expect(issues).toContainText("Add at least one payout.");
+
+    await issues.getByRole("button", {name: "Symbols", exact: true}).click();
+    await expect(page.getByRole("tab", {name: /^Symbols/})).toHaveAttribute("aria-selected", "true");
+});
+
 test("Save names an empty Symbols section even when the paylines are present", async ({page}) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-empty-symbols-"));
     const file = path.join(dir, "empty-symbols.blueprint.json");

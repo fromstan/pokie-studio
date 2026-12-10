@@ -1,7 +1,7 @@
 import {ExistingMechanicsFieldset} from "./ExistingMechanicsFieldset";
 import {FreeGamesFieldset} from "./FreeGamesFieldset";
 import {BetModesEditor} from "./BetModesEditor";
-import {Alert, Tabs} from "@mantine/core";
+import {Alert, Anchor, List, Stack, Tabs, Text} from "@mantine/core";
 import {useMediaQuery} from "@mantine/hooks";
 import {IconCards, IconChecklist, IconCoins, IconCurrencyDollar, IconInfoCircle, IconLayoutGrid, IconRecycle, IconSettings} from "@tabler/icons-react";
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from "react";
@@ -14,6 +14,7 @@ import {
     describeSectionStatusText,
     fieldIssueCountsBySection,
     mergeValidationIssues,
+    sectionForFieldIssueKey,
     withFieldErrors,
     withSectionIssues,
     type BlueprintSectionId,
@@ -37,6 +38,60 @@ function emptySymbols(blueprint: Record<string, unknown>): boolean {
 
 function isCompletedValidation(view: BlueprintValidationView): boolean {
     return view.status === "invalid" || view.status === "ok" || view.status === "error" || view.status === "inconclusive";
+}
+
+const FRIENDLY_REVIEW_MESSAGES: Record<string, string> = {
+    "blueprint-info-missing": "Enter the game name, id and version.",
+    "blueprint-info-invalid-name": "Enter a game name.",
+    "blueprint-info-invalid-id": "Enter a game id.",
+    "blueprint-info-invalid-version": "Enter a version.",
+    "blueprint-symbols-invalid": "Add at least one symbol.",
+    "blueprint-paytable-missing": "Add a paytable.",
+    "blueprint-paytable-empty": "Add at least one payout.",
+    "blueprint-availablebets-invalid": "Add at least one valid bet.",
+};
+
+function friendlyReviewMessage(code: string, message: string): string {
+    return FRIENDLY_REVIEW_MESSAGES[code] ?? message;
+}
+
+type ReviewProblem = {key: string; message: string};
+type ReviewGroup = {id: BlueprintSectionId | "other"; label: string; errors: ReviewProblem[]; warnings: ReviewProblem[]};
+
+function reviewProblemGroups(
+    errors: ReturnType<typeof classifyIssuesBySection>,
+    warnings: ReturnType<typeof classifyIssuesBySection>,
+    fieldIssues: Record<string, string>,
+): ReviewGroup[] {
+    const groups = new Map<string, ReviewGroup>();
+    const group = (id: BlueprintSectionId | "other", label: string): ReviewGroup => {
+        const existing = groups.get(id);
+        if (existing !== undefined) return existing;
+        const created: ReviewGroup = {id, label, errors: [], warnings: []};
+        groups.set(id, created);
+        return created;
+    };
+    for (const section of BLUEPRINT_SECTIONS) {
+        if (section.id === "review") continue;
+        const sectionGroup = group(section.id, section.label);
+        for (const issue of errors.bySection[section.id]) {
+            sectionGroup.errors.push({key: `${issue.code}-${issue.path ?? ""}-${issue.message}`, message: friendlyReviewMessage(issue.code, issue.message)});
+        }
+        for (const issue of warnings.bySection[section.id]) {
+            sectionGroup.warnings.push({key: `${issue.code}-${issue.path ?? ""}-${issue.message}`, message: friendlyReviewMessage(issue.code, issue.message)});
+        }
+    }
+    const other = group("other", "Other");
+    for (const issue of [...errors.unclassified, ...warnings.unclassified]) {
+        const target = issue.severity === "error" ? other.errors : other.warnings;
+        target.push({key: `${issue.code}-${issue.path ?? ""}-${issue.message}`, message: friendlyReviewMessage(issue.code, issue.message)});
+    }
+    for (const [key, message] of Object.entries(fieldIssues)) {
+        const section = BLUEPRINT_SECTIONS.find((candidate) => candidate.id === sectionForFieldIssueKey(key));
+        const target = section === undefined ? other : group(section.id, section.label);
+        target.errors.push({key: `field-${key}`, message});
+    }
+    return [...groups.values()].filter((candidate) => candidate.errors.length > 0 || candidate.warnings.length > 0);
 }
 
 const SECTION_ICONS: Record<BlueprintSectionId, ReactNode> = {
@@ -251,6 +306,9 @@ export function SectionedFormEditor({
     const classifiedErrors = classifyIssuesBySection(errors);
     const classifiedWarnings = classifyIssuesBySection(warnings);
     const unclassified = [...classifiedErrors.unclassified, ...classifiedWarnings.unclassified];
+    const reviewGroups = reviewProblemGroups(classifiedErrors, classifiedWarnings, fieldIssues ?? {});
+    const reviewErrorCount = reviewGroups.reduce((count, group) => count + group.errors.length, 0);
+    const reviewWarningCount = reviewGroups.reduce((count, group) => count + group.warnings.length, 0);
 
     return (
         <div>
@@ -396,7 +454,48 @@ export function SectionedFormEditor({
                 </Tabs.Panel>
 
                 <Tabs.Panel value="review">
-                    {visitedSections.has("review") && reviewContent}
+                    {visitedSections.has("review") && <>
+                        {reviewGroups.length > 0 && (
+                            <Alert
+                                color={reviewErrorCount > 0 ? "red" : "yellow"}
+                                variant="light"
+                                mb="sm"
+                                title={reviewErrorCount > 0
+                                    ? `${reviewErrorCount} error${reviewErrorCount === 1 ? "" : "s"} to fix before saving`
+                                    : `${reviewWarningCount} warning${reviewWarningCount === 1 ? "" : "s"} to review`}
+                                data-pokie-review-issues="true"
+                            >
+                                <Stack gap="sm">
+                                    {reviewGroups.map((group) => (
+                                        <div key={group.id}>
+                                            {group.id === "other" ? (
+                                                <Text fw={600} size="sm">{group.label}</Text>
+                                            ) : (
+                                                <Anchor
+                                                    component="button"
+                                                    type="button"
+                                                    fw={600}
+                                                    size="sm"
+                                                    onClick={() => activateSection(group.id as BlueprintSectionId)}
+                                                >
+                                                    {group.label}
+                                                </Anchor>
+                                            )}
+                                            <List size="sm" spacing={2}>
+                                                {group.errors.map((problem) => (
+                                                    <List.Item key={problem.key}>{problem.message}</List.Item>
+                                                ))}
+                                                {group.warnings.map((problem) => (
+                                                    <List.Item key={problem.key} c="dimmed">{problem.message}</List.Item>
+                                                ))}
+                                            </List>
+                                        </div>
+                                    ))}
+                                </Stack>
+                            </Alert>
+                        )}
+                        {reviewContent}
+                    </>}
                 </Tabs.Panel>
             </Tabs>
         </div>
