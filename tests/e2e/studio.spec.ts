@@ -397,7 +397,7 @@ test("Create lights every empty required section before validation settles", asy
     await expect(symbols).toBeVisible({timeout: 1_000});
     await expect(symbols).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tab", {name: /Layout 1 error/})).toBeVisible();
-    await expect(page.getByRole("tab", {name: /Paytable 1 warning/})).toBeVisible();
+    await expect(page.getByRole("tab", {name: /Paytable 1 error/})).toBeVisible();
     await expect(page.locator("[data-pokie-fresh-blank-required]")).toBeVisible();
 
     await page.getByRole("tab", {name: /^Paytable/}).click();
@@ -438,6 +438,38 @@ test("Save names an empty Symbols section even when the paylines are present", a
         await expect(page.locator("[data-pokie-symbols-required]")).toBeVisible();
         await expect(page.locator("[data-pokie-symbols-empty]")).toBeVisible();
         await expect(page.getByRole("tab", {name: /Layout 1 error/})).toHaveCount(0);
+    } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test("Studio refuses an empty paytable even though the shared validator only warns", async ({page}) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-empty-paytable-"));
+    const file = path.join(dir, "empty-paytable.blueprint.json");
+    fs.writeFileSync(file, JSON.stringify({
+        info: {id: "empty-paytable-save", name: "Empty Paytable Save", version: "0.1.0"},
+        reels: 5,
+        rows: 3,
+        symbols: ["A"],
+        paytable: {},
+        availableBets: [1],
+        paylines: [[1, 1, 1, 1, 1]],
+    }, null, 2));
+    try {
+        await page.goto("/#/home/design");
+        await openDeveloperTools(page);
+        await page.getByLabel("Load from path").fill(file);
+        await page.getByRole("button", {name: "Load", exact: true}).click();
+        await page.getByLabel("Game name").waitFor({timeout: 30_000});
+        const save = page.locator("#blueprint-create-game");
+        await expect(save).toBeEnabled();
+        await save.click();
+
+        await expect(page.getByRole("tab", {name: /Paytable 1 error/})).toBeVisible();
+        await expect(page.locator("#blueprint-paytable-required")).toBeVisible();
+        await expect(page.locator("[data-pokie-paytable-empty]")).toBeVisible();
+        await expect(page.getByText("Add at least one payout", {exact: true}).first()).toBeVisible();
+        await expect(page).toHaveURL(/#\/home\/design/);
     } finally {
         fs.rmSync(dir, {recursive: true, force: true});
     }

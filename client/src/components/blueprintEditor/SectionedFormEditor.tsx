@@ -20,6 +20,7 @@ import {
     type SectionStatus,
 } from "../../domain/interpret/BlueprintSections";
 import type {BlueprintValidationView} from "../../domain/interpret/BlueprintEditor";
+import {hasEmptyPaytable} from "../../domain/interpret/BlueprintValidationPolicy";
 import type {BlueprintMutate, ReelGenerationModeDraftsRef, ReelStripGenerationDraftsRef} from "../../hooks/useBlueprintEditor";
 import {IssueList} from "../common/IssueList";
 import {StatusBadge} from "../common/StatusBadge";
@@ -32,11 +33,6 @@ import {SymbolsTable} from "./SymbolsTable";
 
 function emptySymbols(blueprint: Record<string, unknown>): boolean {
     return !Array.isArray(blueprint.symbols) || blueprint.symbols.length === 0;
-}
-
-function emptyPaytable(blueprint: Record<string, unknown>): boolean {
-    const paytable = blueprint.paytable;
-    return typeof paytable === "object" && paytable !== null && !Array.isArray(paytable) && Object.keys(paytable).length === 0;
 }
 
 function isCompletedValidation(view: BlueprintValidationView): boolean {
@@ -349,16 +345,27 @@ export function SectionedFormEditor({
 
                 <Tabs.Panel value="paytable">
                     {visitedSections.has("paytable") && <>
-                        {validationRevealed && emptyPaytable(blueprint) && (
-                            <Alert color="yellow" variant="light" mb="sm" title="Add at least one payout" data-pokie-paytable-empty="true">
-                                A paytable with no rows pays zero for every symbol. Add a payout row below.
+                        {validationRevealed && hasEmptyPaytable(blueprint) && (
+                            <Alert
+                                color="red"
+                                variant="light"
+                                mb="sm"
+                                title="Add at least one payout"
+                                data-pokie-paytable-empty="true"
+                                data-pokie-paytable-required="true"
+                            >
+                                A paytable with no rows pays zero for every symbol. Add a payout row before saving.
                             </Alert>
                         )}
-                        <IssueList title="Errors" issues={crossFieldOnly(classifiedErrors.bySection.paytable)} />
+                        <IssueList
+                            title="Errors"
+                            issues={crossFieldOnly(classifiedErrors.bySection.paytable)
+                                .filter((issue) => !(hasEmptyPaytable(blueprint) && issue.code === "blueprint-paytable-empty"))}
+                        />
                         <IssueList
                             title="Warnings"
                             issues={crossFieldOnly(classifiedWarnings.bySection.paytable)
-                                .filter((issue) => !(emptyPaytable(blueprint) && issue.code === "blueprint-paytable-empty"))}
+                                .filter((issue) => !(hasEmptyPaytable(blueprint) && issue.code === "blueprint-paytable-empty"))}
                         />
                         <PaytableEditor blueprint={blueprint} mutate={mutate} />
                     </>}

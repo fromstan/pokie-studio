@@ -11,6 +11,7 @@ import {useStudioApi} from "../../context/StudioApiProvider";
 import {clearPersistedBlueprintDraft, loadPersistedBlueprintDraft, savePersistedBlueprintDraft} from "../../domain/blueprintDraftStorage";
 import {createBlankBlueprint, createRecommendedBlueprint} from "../../domain/blueprintEditorState";
 import {BLUEPRINT_SECTIONS, sectionForFieldIssueKey, type BlueprintSectionId} from "../../domain/interpret/BlueprintSections";
+import {hasEmptyPaytable, requireAuthoredPaytable} from "../../domain/interpret/BlueprintValidationPolicy";
 import {errorMessage} from "../../domain/errorMessage";
 import {balanceMetricsFromView, type PaytableBalanceNotice, type PaytableBalanceScope} from "../../domain/paytableBalance";
 import {
@@ -1553,6 +1554,7 @@ export function BlueprintEditorPage({
     const getValidatedGuidedSaveState = (): ReturnType<typeof editor.getCurrentState> | undefined => {
         if (Object.keys(fieldIssuesRef.current).length > 0) return undefined;
         const currentState = editor.getCurrentState();
+        if (hasEmptyPaytable(currentState.blueprint)) return undefined;
         const completedValidation = completedValidationRef.current;
         return !editor.modeDrafts.current.wholeSequenceDraft?.dirty && sourceDrift === undefined && completedValidation?.validation.status === "ok"
             && completedValidation.revision === currentState.revision
@@ -1585,7 +1587,7 @@ export function BlueprintEditorPage({
 
     const handleGuidedSave = (tuneRtp = false): void => {
         setValidationRevealed(true);
-        if (isFreshBlank || hasFieldIssues || lineModelWithoutPaylines) {
+        if (isFreshBlank || hasFieldIssues || paytableEmpty || lineModelWithoutPaylines) {
             if (validationView.status !== "loading") {
                 handleValidateRef.current();
             }
@@ -1705,6 +1707,14 @@ export function BlueprintEditorPage({
         && blueprintPath === undefined
         && importedFromParSheetPath === undefined;
     const symbolsEmpty = !Array.isArray(blueprint.symbols) || blueprint.symbols.length === 0;
+    const paytableEmpty = hasEmptyPaytable(blueprint);
+    // The shared validator calls an empty paytable a warning because a zero-pay model still executes.
+    // Studio does not consider such a game ready to save, so its display view promotes that warning
+    // to an error while the canonical server result stays available for source/validation bookkeeping.
+    const displayValidationView = useMemo(
+        () => requireAuthoredPaytable(validationView, blueprint),
+        [blueprint, validationView],
+    );
     // Save must not look like it only found one problem because the server response has not arrived
     // yet. These prompts mirror the validator's own required-field checks, so every empty required
     // section gets its badge and message immediately; once the canonical result lands, its identical
@@ -1747,10 +1757,10 @@ export function BlueprintEditorPage({
                 severity: "error",
                 message: '"paytable" must be an object mapping symbol ids to {matchCount: betMultiplier}.',
             });
-        } else if (Object.keys(paytable).length === 0) {
+        } else if (paytableEmpty) {
             issues.push({
                 code: "blueprint-paytable-empty",
-                severity: "warning",
+                severity: "error",
                 message: 'The authored empty "paytable" pays zero for every symbol.',
             });
         }
@@ -1791,6 +1801,8 @@ export function BlueprintEditorPage({
     let saveAndTuneDisabledReason: string | undefined;
     if (paytableBalancePending) {
         saveAndTuneDisabledReason = "Wait for the paytable scale to finish before saving and tuning.";
+    } else if (validationRevealed && paytableEmpty) {
+        saveAndTuneDisabledReason = "Add at least one payout before saving and tuning.";
     } else if (managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending) {
         saveAndTuneDisabledReason = "Wait for the current save to finish.";
     } else if (sequenceDraftDirty) {
@@ -1815,6 +1827,8 @@ export function BlueprintEditorPage({
         guidedActionDescriptionId = "blueprint-fresh-blank-required";
     } else if (validationRevealed && symbolsEmpty) {
         guidedActionDescriptionId = "blueprint-symbols-required";
+    } else if (validationRevealed && paytableEmpty) {
+        guidedActionDescriptionId = "blueprint-paytable-required";
     } else if (validationRevealed && lineModelWithoutPaylines) {
         guidedActionDescriptionId = "blueprint-paylines-required";
     } else if (workspaceOpenPending) {
@@ -1833,7 +1847,7 @@ export function BlueprintEditorPage({
             buildBlockedMessage = "Reload or save the changed source before building.";
         } else if (jsonDraftDirty) {
             buildBlockedMessage = "Apply or discard the JSON edit before building.";
-        } else if (validationView.status === "invalid") {
+        } else if (displayValidationView.status === "invalid") {
             buildBlockedMessage = "Fix the validation errors above before building.";
         } else if (managedSaveView.status === "loading" || workspaceOpenPending) {
             buildBlockedMessage = "Wait for this design to finish saving and opening before building.";
@@ -1885,7 +1899,7 @@ export function BlueprintEditorPage({
         }
     }, [designStarted, showStartingPoint]);
     const validationPanel = (
-        <BlueprintValidationPanel view={validationView} fieldIssueCount={Object.keys(fieldIssues).length} onValidate={handleValidate} automatic={guided} onCancel={() => {
+        <BlueprintValidationPanel view={displayValidationView} fieldIssueCount={Object.keys(fieldIssues).length} onValidate={handleValidate} automatic={guided} onCancel={() => {
             validateRequestIdRef.current++;
             validationAbortRef.current?.abort();
             completedValidationRef.current = undefined;
@@ -1958,7 +1972,7 @@ export function BlueprintEditorPage({
             drafts={editor.drafts}
             modeDrafts={editor.modeDrafts}
             revision={revision}
-            validationView={validationView}
+            validationView={displayValidationView}
             fieldIssues={fieldIssues}
             gameIdConflict={gameIdConflict}
             onGameIdChanged={dismissSaveFailureOnGameIdEdit}
@@ -2038,7 +2052,7 @@ export function BlueprintEditorPage({
                 isCurrentDraft={isCurrentDraft}
                 onBuilt={handleBuilt}
                 onRestoreBuilt={handleRestoreBuilt}
-                blocked={guided ? validationView.status !== "ok" || sourceDrift !== undefined || jsonDraftDirty || guidedActionPending : validationView.status === "invalid"}
+                blocked={guided ? displayValidationView.status !== "ok" || sourceDrift !== undefined || jsonDraftDirty || guidedActionPending : displayValidationView.status === "invalid"}
                 blockedMessage={buildBlockedMessage}
             />
         </div>
@@ -2169,7 +2183,7 @@ export function BlueprintEditorPage({
                             <QuickActions className="studio-save-actions">
                             <Button
                                 id="blueprint-create-game"
-                                data-pokie-validation-state={validationView.status}
+                                data-pokie-validation-state={displayValidationView.status}
                                 leftSection={savingBackToSource ? <IconDeviceFloppy size={16} stroke={1.7} aria-hidden="true" /> : undefined}
                                 onClick={() => handleGuidedSave()}
                                 disabled={guidedActionDisabled}
@@ -2245,6 +2259,12 @@ export function BlueprintEditorPage({
                             <Alert id="blueprint-symbols-required" color="red" variant="light" mb="sm" title="Add at least one symbol" data-pokie-symbols-required="true">
                                 The Symbols section is still empty. A game needs at least one symbol on its reels
                                 before it can be saved.
+                            </Alert>
+                        )}
+                        {validationRevealed && !isFreshBlank && paytableEmpty && (
+                            <Alert id="blueprint-paytable-required" color="red" variant="light" mb="sm" title="Add at least one payout" data-pokie-paytable-required="true">
+                                The paytable is still empty, so this game would pay zero. Add at least one payout row
+                                before saving.
                             </Alert>
                         )}
                         {validationRevealed && lineModelWithoutPaylines && !isFreshBlank && (
@@ -2470,9 +2490,9 @@ export function BlueprintEditorPage({
                             </Group>
                         </div>
                     )}
-                    {!showStartingPoint && !isFreshBlank && (validationRevealed || hasFieldIssues || (validationView.status === "ok" && validationView.warnings.length === 0 && !lineModelWithoutPaylines)) && (
+                    {!showStartingPoint && !isFreshBlank && (validationRevealed || hasFieldIssues || (displayValidationView.status === "ok" && displayValidationView.warnings.length === 0 && !lineModelWithoutPaylines)) && (
                         <ReadinessChecklist
-                            validationView={validationView}
+                            validationView={displayValidationView}
                             mathPreviewStatus={mathPreviewStatus}
                             savedDesign={savingBackToSource}
                             fieldIssues={fieldIssues}
