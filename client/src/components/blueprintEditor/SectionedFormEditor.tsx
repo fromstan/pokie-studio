@@ -320,7 +320,7 @@ export function SectionedFormEditor({
                 <Tabs.Panel value="symbols">
                     {visitedSections.has("symbols") && <>
                         {validationRevealed && emptySymbols(blueprint) && (
-                            <Alert color="red" variant="light" mb="sm" title="Add at least one symbol" data-pokie-symbols-empty="true">
+                            <Alert id="blueprint-symbols-empty" color="red" variant="light" mb="sm" title="Add at least one symbol" data-pokie-symbols-empty="true">
                                 A game needs at least one symbol on its reels before it can be saved. Add the first
                                 symbol id below.
                             </Alert>

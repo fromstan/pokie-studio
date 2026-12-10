@@ -398,7 +398,8 @@ test("Create lights every empty required section before validation settles", asy
     await expect(symbols).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tab", {name: /Layout 1 error/})).toBeVisible();
     await expect(page.getByRole("tab", {name: /Paytable 1 error/})).toBeVisible();
-    await expect(page.locator("[data-pokie-fresh-blank-required]")).toBeVisible();
+    await expect(page.locator("[data-pokie-fresh-blank-required]")).toHaveCount(0);
+    await expect(page.locator("[data-pokie-symbols-empty]")).toBeVisible();
 
     await page.getByRole("tab", {name: /^Paytable/}).click();
     await expect(page.locator("[data-pokie-paytable-empty]")).toBeVisible();

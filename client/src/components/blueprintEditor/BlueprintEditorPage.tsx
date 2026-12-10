@@ -1824,7 +1824,7 @@ export function BlueprintEditorPage({
     }
     let guidedActionDescriptionId: string | undefined;
     if (validationRevealed && isFreshBlank) {
-        guidedActionDescriptionId = "blueprint-fresh-blank-required";
+        guidedActionDescriptionId = "blueprint-symbols-empty";
     } else if (validationRevealed && symbolsEmpty) {
         guidedActionDescriptionId = "blueprint-symbols-required";
     } else if (validationRevealed && paytableEmpty) {
@@ -2248,12 +2248,6 @@ export function BlueprintEditorPage({
                             <Text id="blueprint-create-game-opening" role="status" c="dimmed" size="sm" mb="sm">
                             Your game was saved. Studio is opening its workspace.
                             </Text>
-                        )}
-                        {validationRevealed && isFreshBlank && (
-                            <Alert id="blueprint-fresh-blank-required" color="red" variant="light" mb="sm" title="Add symbols, a paytable and reels" data-pokie-fresh-blank-required="true">
-                                This draft is still empty. Add the required sections below; Create stays available and
-                                will save the design once it is ready.
-                            </Alert>
                         )}
                         {validationRevealed && !isFreshBlank && symbolsEmpty && (
                             <Alert id="blueprint-symbols-required" color="red" variant="light" mb="sm" title="Add at least one symbol" data-pokie-symbols-required="true">
