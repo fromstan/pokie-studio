@@ -790,7 +790,10 @@ test("the mobile editor, projects and docs keep one compact hierarchy", async ({
     expect(savePanel.height).toBeLessThan(200);
     expect(savePanel.sourceOpen).toBe(false);
     expect(savePanel.moreDisplay).not.toBe("none");
-    await page.locator(".studio-save-more").click();
+    await expect(page.getByText("Saved design is ready to update", {exact: true})).toBeVisible({timeout: 60_000});
+    const more = page.locator(".studio-save-more");
+    await more.scrollIntoViewIfNeeded();
+    await more.click();
     await expect(page.getByRole("menuitem", {name: "Save as new project", exact: true})).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toBeHidden();
