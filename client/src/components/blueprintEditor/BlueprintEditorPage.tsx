@@ -1932,7 +1932,7 @@ export function BlueprintEditorPage({
         }
         : undefined;
     const reviewContent = (
-        <PageSection legend="Review" icon={<IconChecklist size={18} stroke={1.7} aria-hidden="true" />}>
+        <PageSection legend="Summary" icon={<IconChecklist size={18} stroke={1.7} aria-hidden="true" />}>
             <div data-pokie-check-model-math="true">
                 <GameModelPreviewPanel key={`gamemodel-${editor.formGeneration}`} embedded blueprint={blueprint} sourcePath={blueprintPath} revision={editor.state.revision} />
                 <Divider my="md" />

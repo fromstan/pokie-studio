@@ -106,7 +106,7 @@ const SECTION_ICONS: Record<BlueprintSectionId, ReactNode> = {
 };
 
 // The guided Design Game editor's field groups, reorganized into seven editable sections plus a
-// read-only Review step instead of one long flat scroll -- same field components as the raw/non-guided
+// read-only Summary step instead of one long flat scroll -- same field components as the raw/non-guided
 // editor (SymbolsTable, BetsList, etc.),
 // just regrouped and each now showing its own filtered slice of the *same* validateBlueprint result
 // (see BlueprintSections.ts's own doc comment on why this is a display categorization, not a new
@@ -157,7 +157,7 @@ export function SectionedFormEditor({
     onSectionChange?: (section: BlueprintSectionId) => void;
     /** Lets the guided editor recommend a whole-round RTP scale as soon as free games are added. */
     onFreeGamesAdded?: () => void;
-    /** The read-only model and exact-math checks, shown as the final Review step. */
+    /** The read-only model and exact-math checks, shown as the final Summary step. */
     reviewContent?: ReactNode;
     /** A page-level Layout requirement that is not a server validation issue, e.g. required paylines. */
     layoutErrorMessage?: string;
@@ -253,7 +253,7 @@ export function SectionedFormEditor({
     }, [layoutErrorMessage, localOnlyIssues, validationRevealed, validationView]);
 
     // A completed validation result only knows about field-owning sections. Layout's synthetic
-    // required-payline prompt and Review's whole-design mirror must not win this search, or a routine
+    // required-payline prompt and Summary's whole-design mirror must not win this search, or a routine
     // revalidation after an edit would pull focus into a summary tab.
     const firstCompletedErrorSectionId = useMemo(
         () => BLUEPRINT_SECTIONS.find((section) =>
@@ -267,7 +267,7 @@ export function SectionedFormEditor({
     const firstErrorSectionId = useMemo(() => {
         if (firstCompletedErrorSectionId !== undefined) return firstCompletedErrorSectionId;
         if (statusById.layout.tone === "error") return "layout";
-        // Review mirrors the whole design, so it is only the fallback when no field-owning section
+        // Summary mirrors the whole design, so it is only the fallback when no field-owning section
         // reported the issue (for example an unclassified structural error).
         return BLUEPRINT_SECTIONS.find((section) => statusById[section.id].tone === "error")?.id;
     }, [firstCompletedErrorSectionId, statusById]);

@@ -738,7 +738,7 @@ test("exact math, paytable headings and replay rows keep their desktop hierarchy
 test("the wide design workspace keeps a vertical step rail and one content edge", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
-    await expect(page.getByRole("tab", {name: /Review/})).toBeVisible();
+    await expect(page.getByRole("tab", {name: /Summary/})).toBeVisible();
     const layout = await page.evaluate(() => {
         const tabList = document.querySelector(".studio-design-section-tabs");
         const activeTab = tabList?.querySelector('[aria-selected="true"]');

@@ -38,7 +38,7 @@ function sectionItems(
 ): ChecklistItem[] {
     const fieldErrorCounts = fieldIssueCountsBySection(fieldIssues);
     const localBySection = classifyIssuesBySection(localIssues).bySection;
-    // Review is a read-only summary of the same checks, not another section to complete.
+    // Summary is a read-only aggregate of the same checks, not another section to complete.
     return BLUEPRINT_SECTIONS.filter((section) => section.id !== "review").map((section) => {
         if (section.id === "layout" && paylinesRequired) {
             return {id: section.id, label: section.label, tone: "error", detail: "At least one payline is required."};

@@ -17,7 +17,7 @@ export const BLUEPRINT_SECTIONS: {id: BlueprintSectionId; label: string}[] = [
     {id: "paytable", label: "Paytable"},
     {id: "bets", label: "Bets"},
     {id: "mechanics", label: "Mechanics"},
-    {id: "review", label: "Review"},
+    {id: "review", label: "Summary"},
 ];
 
 // Every `blueprint-*` issue code from GameBlueprintValidator.ts falls under exactly one of these
@@ -33,7 +33,7 @@ const SECTION_CODE_PREFIXES: Record<BlueprintSectionId, string[]> = {
     paytable: ["blueprint-paytable-", "blueprint-symbol-missing-payout"],
     bets: ["blueprint-availablebets-", "blueprint-betmode-", "blueprint-betmodes-"],
     mechanics: ["blueprint-mechanics-", "weighted-bonus-"],
-    // Review is a read-only summary of the same checks, not a field-owning section.
+    // Summary is a read-only aggregate of the same checks, not a field-owning section.
     review: [],
 };
 
@@ -147,7 +147,7 @@ export function describeSectionStatus(sectionId: BlueprintSectionId, view: Bluep
     if (view.status === "inconclusive" || view.status === "idle" || view.status === "stale" || view.status === "loading" || view.status === "error") {
         return {tone: "neutral", errorCount: 0, warningCount: 0};
     }
-    // Review has no fields of its own; its badge must describe the whole design so it cannot show a
+    // Summary has no fields of its own; its badge must describe the whole design so it cannot show a
     // green check while another section still has an error.
     if (sectionId === "review") {
         const errorCount = view.status === "invalid" ? view.errors.length : 0;

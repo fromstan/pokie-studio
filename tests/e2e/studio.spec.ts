@@ -20,9 +20,9 @@ async function chooseDifferentStart(page: Page) {
 }
 
 async function openMathTools(page: Page) {
-    // The guided creation page keeps the checks in the final Review step. The saved project's
-    // Game design tab still uses its own disclosure, so fall back to that when no Review tab exists.
-    const reviewTab = page.locator(".studio-design-tabs").getByRole("tab", {name: /Review/});
+    // The guided creation page keeps the checks in the final Summary step. The saved project's
+    // Game design tab still uses its own disclosure, so fall back to that when no Summary tab exists.
+    const reviewTab = page.locator(".studio-design-tabs").getByRole("tab", {name: /Summary/});
     if (await reviewTab.count() > 0) {
         if (await reviewTab.getAttribute("aria-selected") !== "true") await reviewTab.click();
         await page.getByRole("button", {name: "Preview exact math"}).waitFor({state: "visible", timeout: 60_000});
@@ -415,12 +415,12 @@ test("Create lights every empty required section before validation settles", asy
     await expect(page.getByRole("tab", {name: /^Symbols/})).toHaveAttribute("aria-selected", "true");
 });
 
-test("the Review tab explains the issues behind its badge", async ({page}) => {
+test("the Summary tab explains the issues behind its badge", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select start from scratch"}).click();
     await page.locator("#blueprint-create-game").click();
 
-    const review = page.getByRole("tab", {name: /^Review/});
+    const review = page.getByRole("tab", {name: /^Summary/});
     await expect(review).toContainText("2 errors");
     await review.click();
     const issues = page.locator("[data-pokie-review-issues]");
@@ -2009,11 +2009,11 @@ test("browser Back protects a dirty start-card design until the author leaves", 
     await expect(page.getByRole("tab", {name: /Game basics/})).toHaveCount(0);
 });
 
-test("the Review step hosts the model and exact math tools", async ({page}) => {
+test("the Summary step hosts the model and exact math tools", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     const basics = page.getByRole("tab", {name: /Game basics/});
-    const review = page.getByRole("tab", {name: /Review/});
+    const review = page.getByRole("tab", {name: /Summary/});
     await expect(basics).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("button", {name: "Preview exact math"})).toBeHidden();
     await review.click();
