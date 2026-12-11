@@ -433,11 +433,9 @@ test("the Summary tab explains the issues behind its badge", async ({page}) => {
     await expect(issues).toContainText("3 errors to fix before saving");
     await expect(issues).toContainText("Add at least one symbol.");
     await expect(issues).toContainText("Add at least one payout.");
-    await expect(issues).toContainText("At least one payline is required.");
-
-    await expect(page.getByText("Engine default paylines", {exact: true})).toBeVisible();
-    await expect(page.getByText("3 (engine default)", {exact: true})).toBeVisible();
-    await expect(page.getByText(/No paylines are authored in this draft/)).toBeVisible();
+    await expect(issues).toContainText(/At least one payline is required\.|Add at least one payline\./);
+    await expect(page.getByText("Engine default paylines", {exact: true})).toHaveCount(0);
+    await expect(page.getByText(/^Payline \d+:/)).toHaveCount(0);
 
     await issues.getByRole("button", {name: "Symbols", exact: true}).click();
     await expect(page.getByRole("tab", {name: /^Symbols/})).toHaveAttribute("aria-selected", "true");

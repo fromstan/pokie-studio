@@ -31,6 +31,10 @@ const STARTER_BLUEPRINT: Record<string, unknown> = {
     reels: 5,
     rows: 3,
     symbols: [],
+    // Explicitly empty, not omitted: an omitted line-model "paylines" field makes the engine fall
+    // back to its built-in default lines, which makes a blank Studio design look as if it already
+    // has lines the author never added.
+    paylines: [],
     paytable: {},
     availableBets: [1],
 };

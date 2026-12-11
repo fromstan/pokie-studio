@@ -1947,6 +1947,7 @@ export function BlueprintEditorPage({
                     key={`mathpreview-${editor.formGeneration}`}
                     embedded
                     autoRun={activeDesignSection === "review"}
+                    disabledReason={lineModelWithoutPaylines ? "Add at least one payline in Layout before calculating exact math." : undefined}
                     blueprint={blueprint}
                     onStatusChange={setMathPreviewStatus}
                     onSaveAndTune={guided ? () => handleGuidedSave(true) : undefined}

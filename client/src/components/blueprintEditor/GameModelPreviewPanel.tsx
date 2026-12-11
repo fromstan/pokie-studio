@@ -14,6 +14,26 @@ import {isLineWinModel} from "./WinModelControls";
 
 type PreviewState = {status: "idle"} | {status: "loading"} | {status: "error"; message: string} | {status: "loaded"; projection: GameModelProjection};
 
+// The core projection reports the engine's built-in horizontal lines when a line-model blueprint
+// omits "paylines". Studio now always authors that field explicitly (empty on a new design), so the
+// preview should describe the draft -- zero paylines to add -- rather than an invisible engine fallback.
+function authoredPaylineProjection(
+    projection: GameModelProjection,
+    blueprint: Record<string, unknown>,
+): GameModelProjection {
+    if (!isLineWinModel(blueprint)) return projection;
+    const authored = blueprint.paylines;
+    if (Array.isArray(authored) && authored.length > 0) return projection;
+    if (projection.layout.status !== "available") return projection;
+    return {
+        ...projection,
+        layout: {
+            ...projection.layout,
+            data: {...projection.layout.data, paylineCount: 0, paylines: []},
+        },
+    };
+}
+
 // Design Game's own live preview of the exact same read-only Game Model view the Project Workspace's
 // Game Model tab shows for a saved Blueprint project (GameModelTab.tsx) -- both render GameModelSections
 // over a GameModelProjection, and both projections come from the exact same core
@@ -80,10 +100,6 @@ export function GameModelPreviewPanel({
     const blueprintRecord = typeof blueprint === "object" && blueprint !== null && !Array.isArray(blueprint)
         ? blueprint as Record<string, unknown>
         : {};
-    const paylinesNote = isLineWinModel(blueprintRecord)
-        && (!Array.isArray(blueprintRecord.paylines) || blueprintRecord.paylines.length === 0)
-        ? "No paylines are authored in this draft. These are the engine's built-in default lines; add at least one payline in Layout before saving."
-        : undefined;
 
     const content = (
         <>
@@ -103,9 +119,8 @@ export function GameModelPreviewPanel({
             {state.status === "loading" && <LoadingState label="Building preview…" />}
             {state.status === "loaded" && (
                 <GameModelSections
-                    projection={state.projection}
+                    projection={authoredPaylineProjection(state.projection, blueprintRecord)}
                     reelsSampleControls={{onNewSample: handleNewSample, loading: false}}
-                    paylinesNote={paylinesNote}
                 />
             )}
         </>

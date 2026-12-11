@@ -1,7 +1,7 @@
 import {validateAuthoredMechanics} from "@fromstan/pokie-core/browser";
 import {ExistingMechanicsFieldset} from "../blueprintEditor/ExistingMechanicsFieldset";
 import {PackageExtractionDiagnostics} from "./PackageExtractionDiagnostics";
-import {Alert, Badge, Button, Group, NativeSelect, NumberInput, Table, Tabs, Text} from "@mantine/core";
+import {Badge, Button, Group, NativeSelect, NumberInput, Table, Tabs, Text} from "@mantine/core";
 import {getReelGenerationMode} from "../../domain/blueprintFormOps";
 import {useState} from "react";
 import type {
@@ -1027,7 +1027,7 @@ function BasicsSection({section}: {section: GameModelProjection["basics"]}) {
 }
 
 // Read-only "Layout" -- same reasoning as BasicsSection above.
-function LayoutSection({section, paylinesNote}: {section: GameModelProjection["layout"]; paylinesNote?: string}) {
+function LayoutSection({section}: {section: GameModelProjection["layout"]}) {
     if (section.status === "unavailable") {
         return <UnavailableSection reason={section.reason} />;
     }
@@ -1047,18 +1047,9 @@ function LayoutSection({section, paylinesNote}: {section: GameModelProjection["l
                 </div>
                 <div>
                     <dt>Paylines</dt>
-                    <dd>
-                        {section.data.winModel.type === "lines"
-                            ? `${section.data.paylineCount ?? 0}${paylinesNote === undefined ? "" : " (engine default)"}`
-                            : "n/a for this win model"}
-                    </dd>
+                    <dd>{section.data.winModel.type === "lines" ? section.data.paylineCount ?? 0 : "n/a for this win model"}</dd>
                 </div>
             </dl>
-            {paylinesNote !== undefined && (
-                <Alert color="yellow" variant="light" mt="xs" title="Engine default paylines">
-                    {paylinesNote}
-                </Alert>
-            )}
             {section.data.winModel.type === "lines" &&
                 section.data.paylines !== undefined &&
                 section.data.paylines.length > 0 && (
@@ -1151,7 +1142,6 @@ export function GameModelSections({
     onPreviewRetry,
     onOpenExactMathOverview,
     reelsSampleControls,
-    paylinesNote,
 }: {
     projection: GameModelProjection;
     edit?: GameModelEditController;
@@ -1166,8 +1156,6 @@ export function GameModelSections({
     /** Open Overview with the exact-table action armed; see BlueprintMathPreviewPanel's own doc. */
     onOpenExactMathOverview?: () => void;
     reelsSampleControls?: GameModelReelsSampleControls;
-    /** Explain that a line model's displayed paylines are the engine fallback, not authored lines. */
-    paylinesNote?: string;
 }) {
     const editingBasics = edit?.ready === true && edit.activeSection === "basics";
     const editingLayout = edit?.ready === true && edit.activeSection === "layout";
@@ -1211,7 +1199,7 @@ export function GameModelSections({
                         )}
                     </fieldset>
                 ) : (
-                    <LayoutSection section={projection.layout} paylinesNote={paylinesNote} />
+                    <LayoutSection section={projection.layout} />
                 )}
             </PageSection>
 

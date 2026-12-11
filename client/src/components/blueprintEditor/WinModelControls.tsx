@@ -54,6 +54,9 @@ export function WinModelControls({blueprint, mutate}: {blueprint: Record<string,
             return;
         }
         draft.winModel = {type};
+        // Returning to Lines after removing the dormant line table must start empty, not let the
+        // engine's built-in defaults masquerade as authored paylines.
+        if (type === "lines" && !Array.isArray(draft.paylines)) draft.paylines = [];
     });
 
     return (

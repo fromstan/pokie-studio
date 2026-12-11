@@ -46,6 +46,7 @@ const FRIENDLY_REVIEW_MESSAGES: Record<string, string> = {
     "blueprint-info-invalid-id": "Enter a game id.",
     "blueprint-info-invalid-version": "Enter a version.",
     "blueprint-symbols-invalid": "Add at least one symbol.",
+    "blueprint-paylines-invalid": "Add at least one payline.",
     "blueprint-paytable-missing": "Add a paytable.",
     "blueprint-paytable-empty": "Add at least one payout.",
     "blueprint-availablebets-invalid": "Add at least one valid bet.",
