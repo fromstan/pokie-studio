@@ -10,6 +10,7 @@ import {ErrorState} from "../common/ErrorState";
 import {LoadingState} from "../common/LoadingState";
 import {PageSection} from "../common/PageSection";
 import {GameModelSections} from "../project/GameModelSections";
+import {isLineWinModel} from "./WinModelControls";
 
 type PreviewState = {status: "idle"} | {status: "loading"} | {status: "error"; message: string} | {status: "loaded"; projection: GameModelProjection};
 
@@ -76,6 +77,14 @@ export function GameModelPreviewPanel({
         setSharedWeightsSampleSeed(Math.floor(Math.random() * 1_000_000));
     }
 
+    const blueprintRecord = typeof blueprint === "object" && blueprint !== null && !Array.isArray(blueprint)
+        ? blueprint as Record<string, unknown>
+        : {};
+    const paylinesNote = isLineWinModel(blueprintRecord)
+        && (!Array.isArray(blueprintRecord.paylines) || blueprintRecord.paylines.length === 0)
+        ? "No paylines are authored in this draft. These are the engine's built-in default lines; add at least one payline in Layout before saving."
+        : undefined;
+
     const content = (
         <>
             {embedded && <Title order={3}>Model</Title>}
@@ -93,7 +102,11 @@ export function GameModelPreviewPanel({
             )}
             {state.status === "loading" && <LoadingState label="Building preview…" />}
             {state.status === "loaded" && (
-                <GameModelSections projection={state.projection} reelsSampleControls={{onNewSample: handleNewSample, loading: false}} />
+                <GameModelSections
+                    projection={state.projection}
+                    reelsSampleControls={{onNewSample: handleNewSample, loading: false}}
+                    paylinesNote={paylinesNote}
+                />
             )}
         </>
     );

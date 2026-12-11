@@ -426,13 +426,18 @@ test("the Summary tab explains the issues behind its badge", async ({page}) => {
     await page.locator("#blueprint-create-game").click();
 
     const review = page.getByRole("tab", {name: /^Summary/});
-    await expect(review).toContainText("2 errors");
+    await expect(review).toContainText("3 errors");
     await review.click();
     const issues = page.locator("[data-pokie-review-issues]");
     await expect(issues).toBeVisible();
-    await expect(issues).toContainText("2 errors to fix before saving");
+    await expect(issues).toContainText("3 errors to fix before saving");
     await expect(issues).toContainText("Add at least one symbol.");
     await expect(issues).toContainText("Add at least one payout.");
+    await expect(issues).toContainText("At least one payline is required.");
+
+    await expect(page.getByText("Engine default paylines", {exact: true})).toBeVisible();
+    await expect(page.getByText("3 (engine default)", {exact: true})).toBeVisible();
+    await expect(page.getByText(/No paylines are authored in this draft/)).toBeVisible();
 
     await issues.getByRole("button", {name: "Symbols", exact: true}).click();
     await expect(page.getByRole("tab", {name: /^Symbols/})).toHaveAttribute("aria-selected", "true");

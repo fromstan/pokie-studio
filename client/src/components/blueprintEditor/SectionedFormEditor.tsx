@@ -62,6 +62,7 @@ function reviewProblemGroups(
     errors: ReturnType<typeof classifyIssuesBySection>,
     warnings: ReturnType<typeof classifyIssuesBySection>,
     fieldIssues: Record<string, string>,
+    requiredPaylineMessage?: string,
 ): ReviewGroup[] {
     const groups = new Map<string, ReviewGroup>();
     const group = (id: BlueprintSectionId | "other", label: string): ReviewGroup => {
@@ -90,6 +91,9 @@ function reviewProblemGroups(
         const section = BLUEPRINT_SECTIONS.find((candidate) => candidate.id === sectionForFieldIssueKey(key));
         const target = section === undefined ? other : group(section.id, section.label);
         target.errors.push({key: `field-${key}`, message});
+    }
+    if (requiredPaylineMessage !== undefined) {
+        group("layout", "Layout").errors.push({key: "layout-required-payline", message: requiredPaylineMessage});
     }
     return [...groups.values()].filter((candidate) => candidate.errors.length > 0 || candidate.warnings.length > 0);
 }
@@ -237,20 +241,31 @@ export function SectionedFormEditor({
         return mergeValidationIssues(existing, localIssues).slice(existing.length);
     }, [localIssues, validationRevealed, validationView]);
 
+    // The required-payline prompt is a page-level rule, not a server issue. Count it in Summary too,
+    // unless the server already reported a Layout error in the same result.
+    const serverReportedLayoutError = validationRevealed
+        && validationView.status === "invalid"
+        && classifyIssuesBySection(validationView.errors).bySection.layout.some((issue) => issue.severity === "error");
+    const requiredPaylineIssue: ValidationIssue | undefined =
+        layoutErrorMessage !== undefined && !serverReportedLayoutError
+            ? {code: "blueprint-paylines-required", severity: "error", message: layoutErrorMessage}
+            : undefined;
+
     // The tab rail is the one place that shows every section at once, so it is the best immediate
     // signal that the whole required set is incomplete -- not only the section Save happens to focus.
     const statusById = useMemo(() => {
         const localBySection = classifyIssuesBySection(localOnlyIssues).bySection;
+        const reviewLocalIssues = requiredPaylineIssue === undefined ? localOnlyIssues : [...localOnlyIssues, requiredPaylineIssue];
         return Object.fromEntries(BLUEPRINT_SECTIONS.map((section) => {
             const base: SectionStatus = !validationRevealed
                 ? {tone: "neutral", errorCount: 0, warningCount: 0}
                 : section.id === "layout" && layoutErrorMessage !== undefined
                     ? {tone: "error", errorCount: 1, warningCount: 0}
                     : describeSectionStatus(section.id, validationView);
-            const localForSection = section.id === "review" ? localOnlyIssues : localBySection[section.id];
+            const localForSection = section.id === "review" ? reviewLocalIssues : localBySection[section.id];
             return [section.id, withSectionIssues(base, localForSection)];
         })) as Record<BlueprintSectionId, SectionStatus>;
-    }, [layoutErrorMessage, localOnlyIssues, validationRevealed, validationView]);
+    }, [layoutErrorMessage, localOnlyIssues, requiredPaylineIssue, validationRevealed, validationView]);
 
     // A completed validation result only knows about field-owning sections. Layout's synthetic
     // required-payline prompt and Summary's whole-design mirror must not win this search, or a routine
@@ -306,7 +321,7 @@ export function SectionedFormEditor({
     const classifiedErrors = classifyIssuesBySection(errors);
     const classifiedWarnings = classifyIssuesBySection(warnings);
     const unclassified = [...classifiedErrors.unclassified, ...classifiedWarnings.unclassified];
-    const reviewGroups = reviewProblemGroups(classifiedErrors, classifiedWarnings, fieldIssues ?? {});
+    const reviewGroups = reviewProblemGroups(classifiedErrors, classifiedWarnings, fieldIssues ?? {}, requiredPaylineIssue?.message);
     const reviewErrorCount = reviewGroups.reduce((count, group) => count + group.errors.length, 0);
     const reviewWarningCount = reviewGroups.reduce((count, group) => count + group.warnings.length, 0);
 
