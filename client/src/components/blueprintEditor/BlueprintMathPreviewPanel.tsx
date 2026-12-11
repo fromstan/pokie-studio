@@ -55,12 +55,18 @@ export function BlueprintMathPreviewPanel({
     hasFreeGames = false,
     onSaveAsNewProject,
     embedded = false,
+    autoRun = false,
 }: {
     blueprint: unknown;
     /** "saved" keeps the same preview mounted after a Game Model save; "draft" is Design Game. */
     mode?: "draft" | "saved";
     /** Render inside a shared "Check model & math" card instead of its own PageSection. */
     embedded?: boolean;
+    /**
+     * Summary shows the exact result immediately instead of hiding it behind a button. The saved
+     * project's Game design tab keeps its explicit action and leaves this false.
+     */
+    autoRun?: boolean;
     /**
      * Present while the saved design's raw content is still being loaded (or could not be loaded).
      * Disables the action instead of sending an empty placeholder draft to the exact-math endpoint.
@@ -223,7 +229,30 @@ export function BlueprintMathPreviewPanel({
             });
     }
 
+    // Summary has no "Preview exact math" action. Open the step and the current draft is enumerated
+    // immediately; leaving the step aborts work that is no longer visible.
+    useEffect(() => {
+        if (autoRun) return undefined;
+        lifecycle.current.generation++;
+        lifecycle.current.active?.abort();
+        if (retryTimer.current !== undefined) {
+            clearTimeout(retryTimer.current);
+            retryTimer.current = undefined;
+        }
+        setState((current) => current.status === "loading" ? {status: "idle"} : current);
+        return undefined;
+    }, [autoRun]);
+
+    useEffect(() => {
+        if (!autoRun || disabledReason !== undefined) return;
+        calculate();
+        // calculate is recreated on each render; these are the inputs that should start a new
+        // enumeration. The reset effect above has already cleared the previous result.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [autoRun, blueprintContent, disabledReason, fetchImpl]);
+
     return (
+        <div data-pokie-exact-math-state={state.status}>
         <MathPreviewSection embedded={embedded}>
             <Title order={3}>{mode === "saved" ? "Exact math preview for the saved design" : "Draft exact math preview"}</Title>
             <Text size="sm" c="dimmed" mb="sm">
@@ -232,9 +261,11 @@ export function BlueprintMathPreviewPanel({
                     : "Exact RTP, hit frequency and volatility for this draft. Exact, not sampled; nothing is saved."}
             </Text>
             <Group align="end" gap="sm" wrap="wrap">
-                <Button variant="default" onClick={calculate} loading={state.status === "loading"} disabled={disabledReason !== undefined}>
-                    Preview exact math
-                </Button>
+                {!autoRun && (
+                    <Button variant="default" onClick={calculate} loading={state.status === "loading"} disabled={disabledReason !== undefined}>
+                        Preview exact math
+                    </Button>
+                )}
                 {onBalancePaytable !== undefined && (
                     <>
                         <NumberInput
@@ -500,6 +531,7 @@ export function BlueprintMathPreviewPanel({
                 </>
             )}
         </MathPreviewSection>
+        </div>
     );
 }
 

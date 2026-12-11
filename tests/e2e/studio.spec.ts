@@ -19,13 +19,17 @@ async function chooseDifferentStart(page: Page) {
     await page.getByRole("button", {name: "Back to starts"}).click();
 }
 
-async function openMathTools(page: Page) {
-    // The guided creation page keeps the checks in the final Summary step. The saved project's
-    // Game design tab still uses its own disclosure, so fall back to that when no Summary tab exists.
+async function openMathTools(page: Page, waitForExactMath = true) {
+    // The guided creation page keeps the checks in the final Summary step and runs both previews as
+    // soon as that step is selected. The saved project's Game design tab still uses its own
+    // disclosure and explicit Preview action, so fall back to that when no Summary tab exists.
     const reviewTab = page.locator(".studio-design-tabs").getByRole("tab", {name: /Summary/});
     if (await reviewTab.count() > 0) {
         if (await reviewTab.getAttribute("aria-selected") !== "true") await reviewTab.click();
-        await page.getByRole("button", {name: "Preview exact math"}).waitFor({state: "visible", timeout: 60_000});
+        await page.locator("[data-pokie-math-preview]").waitFor({state: "visible", timeout: 60_000});
+        if (waitForExactMath) {
+            await expect(page.locator("[data-pokie-exact-math-state]")).toHaveAttribute("data-pokie-exact-math-state", "ok", {timeout: 120_000});
+        }
         return;
     }
     if (await page.getByRole("button", {name: "Hide Math & model details"}).count() > 0) return;
@@ -241,12 +245,13 @@ test("Use the starter opens a design whose save action is reachable", async ({pa
     await expect(create).toBeInViewport();
 });
 
-test("the mathematical definition comparison is collapsed until asked for", async ({page}) => {
+test("the mathematical definition comparison is visible without a disclosure", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await openMathTools(page);
-    await expect(page.getByText("Compare mathematical definitions", {exact: true}).first()).toBeVisible();
-    await expect(page.getByRole("heading", {name: "Mathematical definition comparison"})).toBeHidden();
+    await expect(page.getByText("Compare mathematical definitions", {exact: true})).toHaveCount(0);
+    await expect(page.getByRole("heading", {name: "Mathematical definition comparison"})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Compare saved versus draft"})).toBeDisabled();
 });
 
 test("Layout exposes the lines, ways and clusters win model", async ({page}) => {
@@ -682,7 +687,6 @@ test("Design Game previews exact math from the draft without saving a project", 
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await openMathTools(page);
-    await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(page.getByText("Exact RTP", {exact: true})).toBeVisible({timeout: 60_000});
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible();
     await expect(page.getByText(/Draft only — nothing was saved/)).toBeVisible();
@@ -730,7 +734,6 @@ test("a transient exact-math preview failure retries once", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await openMathTools(page);
-    await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
     expect(failedOnce).toBe(true);
 });
@@ -743,7 +746,6 @@ test("an exact metric that overflows the number range is shown as unavailable in
     await payout.fill("1e308");
     await payout.press("Tab");
     await openMathTools(page);
-    await page.getByRole("button", {name: "Preview exact math"}).click();
 
     await expect(page.getByText("Exact RTP", {exact: true})).toBeVisible({timeout: 60_000});
     // Variance overflows to Infinity for this extreme payout; the JSON transport carries it as null.
@@ -757,7 +759,6 @@ test("Create carries a draft exact-math preview into the saved project", async (
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill("auto-exact-e2e");
     await openMathTools(page);
-    await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(page.getByText("Exact RTP", {exact: true}).first()).toBeVisible({timeout: 60_000});
     await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
@@ -1754,7 +1755,6 @@ test("Design readiness checklist tracks every section and the remaining math ste
     await expect(par).toContainText("After creating the game design");
 
     await openMathTools(page);
-    await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(exactMath).toContainText("Ready", {timeout: 60_000});
     await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible();
 });
@@ -2009,19 +2009,20 @@ test("browser Back protects a dirty start-card design until the author leaves", 
     await expect(page.getByRole("tab", {name: /Game basics/})).toHaveCount(0);
 });
 
-test("the Summary step hosts the model and exact math tools", async ({page}) => {
+test("the Summary step shows the model, comparison and exact math immediately", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     const basics = page.getByRole("tab", {name: /Game basics/});
-    const review = page.getByRole("tab", {name: /Summary/});
+    const summary = page.getByRole("tab", {name: /Summary/});
     await expect(basics).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("button", {name: "Preview exact math"})).toBeHidden();
-    await review.click();
-    await expect(review).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("button", {name: "Show model", exact: true})).toBeVisible();
-    await expect(page.getByRole("button", {name: "Preview exact math"})).toBeVisible();
+    await expect(page.getByRole("button", {name: /Show model|Preview exact math/})).toHaveCount(0);
+    await summary.click();
+    await expect(summary).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("button", {name: /Show model|Preview exact math/})).toHaveCount(0);
+    await expect(page.getByRole("heading", {name: "Mathematical definition comparison"})).toBeVisible();
+    await expect(page.getByText("Exact RTP", {exact: true}).first()).toBeVisible({timeout: 120_000});
     await basics.click();
-    await expect(page.getByRole("button", {name: "Preview exact math"})).toBeHidden();
+    await expect(page.getByText("Exact RTP", {exact: true}).first()).toBeHidden();
 });
 
 test("Edit full design offers a clear return to its project", async ({page}) => {

@@ -13,13 +13,17 @@ async function openDeveloperTools(page: Page) {
     await page.getByRole("button", {name: "Developer tools", exact: true}).click();
 }
 
-async function openMathTools(page: Page) {
-    // The guided creation page keeps the checks in the final Summary step. The saved project's
-    // Game design tab still uses its own disclosure, so fall back to that when no Summary tab exists.
+async function openMathTools(page: Page, waitForExactMath = true) {
+    // The guided creation page keeps the checks in the final Summary step and runs both previews as
+    // soon as that step is selected. The saved project's Game design tab still uses its own
+    // disclosure and explicit Preview action, so fall back to that when no Summary tab exists.
     const reviewTab = page.locator(".studio-design-tabs").getByRole("tab", {name: /Summary/});
     if (await reviewTab.count() > 0) {
         if (await reviewTab.getAttribute("aria-selected") !== "true") await reviewTab.click();
-        await page.getByRole("button", {name: "Preview exact math"}).waitFor({state: "visible", timeout: 60_000});
+        await page.locator("[data-pokie-math-preview]").waitFor({state: "visible", timeout: 60_000});
+        if (waitForExactMath) {
+            await expect(page.locator("[data-pokie-exact-math-state]")).toHaveAttribute("data-pokie-exact-math-state", "ok", {timeout: 120_000});
+        }
         return;
     }
     if (await page.getByRole("button", {name: "Hide Math & model details"}).count() > 0) return;
@@ -185,7 +189,6 @@ test("an exact table is reused across tabs and can suggest optimization candidat
     await page.getByLabel("Game id").fill("polish-cache-e2e");
     await page.getByLabel("Game name").fill("Polish Cache E2E");
     await openMathTools(page);
-    await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
     await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
@@ -343,7 +346,7 @@ test("a saved structural ways design can be scaled to about 96% from the full ed
     await page.getByRole("button", {name: "Game design", exact: true}).click();
     await page.getByRole("button", {name: "Edit full design", exact: true}).click();
     await expect(page.getByRole("button", {name: "Save", exact: true})).toBeVisible();
-    await openMathTools(page);
+    await openMathTools(page, false);
     await page.getByRole("button", {name: "Scale paytable to 96% RTP"}).click();
     const result = page.locator('[data-pokie-balance-paytable-result="true"]');
     await expect(result).toBeVisible({timeout: 120_000});
@@ -387,7 +390,7 @@ test("a free-games design can be scaled to a whole-round target and saved as a s
     await page.getByRole("button", {name: "Game design", exact: true}).click();
     await page.getByRole("button", {name: "Edit full design", exact: true}).click();
     await expect(page.getByRole("button", {name: "Save", exact: true})).toBeVisible({timeout: 60_000});
-    await openMathTools(page);
+    await openMathTools(page, false);
     await expect(page.getByRole("combobox", {name: "Paytable scale RTP scope"})).toHaveValue(/Whole paid round/, {timeout: 60_000});
     await page.getByRole("button", {name: "Scale paytable to 96% RTP"}).click();
     const result = page.locator('[data-pokie-balance-paytable-result="true"]');
@@ -754,7 +757,6 @@ test("Save and tune RTP opens Overview with Optimize math in view", async ({page
     await page.getByLabel("Game name").fill("Tune RTP Port E2E");
     await page.getByLabel("Game name").press("Tab");
     await openMathTools(page);
-    await page.getByRole("button", {name: "Preview exact math"}).click();
     await expect(page.getByText("Exact RTP", {exact: true}).first()).toBeVisible({timeout: 60_000});
     const tune = page.getByRole("button", {name: "Save and tune RTP"});
     await expect(tune).toBeEnabled({timeout: 60_000});

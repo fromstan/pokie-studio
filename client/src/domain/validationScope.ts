@@ -80,7 +80,7 @@ function blueprintMathBadge(
         scope: "math",
         label: "Math: draft not checked",
         color: "gray",
-        detail: "This editable draft has no exact preview yet. A saved project's exact table (if any) does not apply to these edits. Use Preview exact math to check the draft.",
+        detail: "This editable draft has no exact preview yet. A saved project's exact table (if any) does not apply to these edits. Open Summary to check the draft.",
     };
 }
 

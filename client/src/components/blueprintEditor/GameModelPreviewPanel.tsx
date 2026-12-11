@@ -1,5 +1,5 @@
 import {MathDefinitionDiffPreview} from "../common/MathDefinitionDiffPreview";
-import {Button, Text, Title} from "@mantine/core";
+import {Text, Title} from "@mantine/core";
 import {IconEye} from "@tabler/icons-react";
 import {useEffect, useRef, useState} from "react";
 import {previewGameModel} from "../../api/apiClient";
@@ -9,60 +9,71 @@ import {errorMessage} from "../../domain/errorMessage";
 import {ErrorState} from "../common/ErrorState";
 import {LoadingState} from "../common/LoadingState";
 import {PageSection} from "../common/PageSection";
-import {QuickActions} from "../common/QuickActions";
 import {GameModelSections} from "../project/GameModelSections";
 
 type PreviewState = {status: "idle"} | {status: "loading"} | {status: "error"; message: string} | {status: "loaded"; projection: GameModelProjection};
 
-// Design Game's own on-demand live preview of the exact same read-only Game Model view the Project
-// Workspace's Game Model tab shows for a saved Blueprint project (GameModelTab.tsx) -- both render
-// GameModelSections over a GameModelProjection, and both projections come from the exact same core
+// Design Game's own live preview of the exact same read-only Game Model view the Project Workspace's
+// Game Model tab shows for a saved Blueprint project (GameModelTab.tsx) -- both render GameModelSections
+// over a GameModelProjection, and both projections come from the exact same core
 // buildGameModelProjection() (see StudioBlueprintService.previewGameModel's own doc comment for how this
 // panel's own POST reaches it directly against the in-editor draft, with no save/build round trip in
-// between). On-demand (a button, not auto-debounced like Validate) purely to avoid adding a second
-// debounced request alongside BlueprintEditorPage's existing auto-validate one -- the preview is a
-// deliberate "show me" action, not a live-as-you-type view.
-export function GameModelPreviewPanel({blueprint, sourcePath, revision, embedded = false}: {blueprint: unknown; sourcePath?: string; revision?: number; embedded?: boolean}) {
+// between). The Summary step shows the model immediately; it loads whenever that step is active and
+// aborts when the author leaves it.
+export function GameModelPreviewPanel({
+    blueprint,
+    sourcePath,
+    revision,
+    embedded = false,
+    active = true,
+}: {
+    blueprint: unknown;
+    sourcePath?: string;
+    revision?: number;
+    embedded?: boolean;
+    /** The Summary step is selected; hidden steps do not keep a preview request running. */
+    active?: boolean;
+}) {
     const fetchImpl = useStudioApi();
     const [state, setState] = useState<PreviewState>({status: "idle"});
     const lifecycle = useRef({generation: 0, active: undefined as AbortController | undefined});
-    // Both completed and pending previews belong to one applied draft/source. Keep the
-    // request guard as well as abort: a transport may still deliver an obsolete response.
-    useEffect(() => {
-        const requests = lifecycle.current;
-        requests.generation++;
-        requests.active?.abort();
-        setState({status: "idle"});
-        return () => {
-            requests.generation++;
-            requests.active?.abort();
-        };
-    }, [blueprint, sourcePath, revision, fetchImpl]);
     // Undefined keeps the Reels section's own default, reproducible "symbolWeights"/"default" sample --
     // see GameModelTab's own `sharedWeightsSampleSeed` doc comment for why this is only ever set by the
     // "New sample" action below.
     const [sharedWeightsSampleSeed, setSharedWeightsSampleSeed] = useState<number>();
 
-    function handlePreview(seed?: number): void {
-        lifecycle.current.active?.abort();
+    // Both completed and pending previews belong to one applied draft/source. Keep the request guard as
+    // well as abort: a transport may still deliver an obsolete response. The Summary step is the only
+    // consumer, so loading it is the action that asks for the model -- there is no separate button.
+    useEffect(() => {
+        const requests = lifecycle.current;
+        requests.generation++;
+        requests.active?.abort();
+        requests.active = undefined;
+        if (!active) {
+            setState({status: "idle"});
+            return undefined;
+        }
         const controller = new AbortController();
-        lifecycle.current.active = controller;
-        const generation = ++lifecycle.current.generation;
-        const isCurrent = (): boolean => lifecycle.current.generation === generation && !controller.signal.aborted;
+        requests.active = controller;
+        const generation = requests.generation;
+        const isCurrent = (): boolean => requests.generation === generation && !controller.signal.aborted;
         setState({status: "loading"});
-        previewGameModel(fetchImpl, blueprint, seed ?? sharedWeightsSampleSeed, controller.signal)
+        previewGameModel(fetchImpl, blueprint, sharedWeightsSampleSeed, controller.signal)
             .then((projection) => {
                 if (isCurrent()) setState({status: "loaded", projection});
             })
             .catch((error: unknown) => {
                 if (isCurrent()) setState({status: "error", message: errorMessage(error)});
             });
-    }
+        return () => {
+            requests.generation++;
+            controller.abort();
+        };
+    }, [active, blueprint, fetchImpl, revision, sharedWeightsSampleSeed, sourcePath]);
 
     function handleNewSample(): void {
-        const seed = Math.floor(Math.random() * 1_000_000);
-        setSharedWeightsSampleSeed(seed);
-        handlePreview(seed);
+        setSharedWeightsSampleSeed(Math.floor(Math.random() * 1_000_000));
     }
 
     const content = (
@@ -71,31 +82,7 @@ export function GameModelPreviewPanel({blueprint, sourcePath, revision, embedded
             <Text size="xs" c="dimmed" mb="xs">
                 Read-only preview of the fields that will be saved. Use Play after saving to try a round.
             </Text>
-            <details>
-                <summary>Compare mathematical definitions</summary>
-                <MathDefinitionDiffPreview sourcePath={sourcePath} draft={blueprint} revision={revision} />
-            </details>
-            {sourcePath?.endsWith(".json") && (
-                <details>
-                    <summary>Compare current saved file with previous save (.bak)</summary>
-                    <Text size="xs" c="dimmed" mb="xs">
-                        Studio keeps the immediately previous version as <code>.bak</code> on each save. This compares
-                        that previous file with the current saved file; it is available after at least two saves.
-                    </Text>
-                    <MathDefinitionDiffPreview
-                        sourcePath={sourcePath}
-                        initialRightPath={`${sourcePath}.bak`}
-                        revision={revision}
-                        leftLabel="Current saved version"
-                        rightLabel="Previous save (.bak)"
-                    />
-                </details>
-            )}
-            <QuickActions>
-                <Button variant="default" onClick={() => handlePreview()} loading={state.status === "loading"}>
-                    Show model
-                </Button>
-            </QuickActions>
+            <MathDefinitionDiffPreview sourcePath={sourcePath} draft={blueprint} revision={revision} autoCompare />
             {state.status === "error" && (
                 <ErrorState
                     message="We couldn't build this game model preview. Check the game design, then try previewing it again."

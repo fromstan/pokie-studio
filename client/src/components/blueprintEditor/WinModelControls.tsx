@@ -103,7 +103,7 @@ export function WinModelControls({blueprint, mutate}: {blueprint: Record<string,
                     <Text size="sm">
                         The existing lines are kept so you can switch back to Lines, but {winModel.type} wins ignore
                         them.
-                        {hasPaytable(blueprint) ? " The line-game paytable can pay more combinations, so exact RTP will change. Preview exact math after changing the model." : ""}
+                        {hasPaytable(blueprint) ? " The line-game paytable can pay more combinations, so exact RTP will change. Check Summary after changing the model." : ""}
                     </Text>
                     <Button
                         variant="default"
@@ -127,7 +127,7 @@ export function WinModelControls({blueprint, mutate}: {blueprint: Record<string,
                 >
                     <Text size="sm">
                         The line-game paytable can pay more combinations in this model, so exact RTP will change.
-                        Preview exact math before saving.
+                        Check Summary before saving.
                     </Text>
                 </Alert>
             )}

@@ -1934,11 +1934,19 @@ export function BlueprintEditorPage({
     const reviewContent = (
         <PageSection legend="Summary" icon={<IconChecklist size={18} stroke={1.7} aria-hidden="true" />}>
             <div data-pokie-check-model-math="true">
-                <GameModelPreviewPanel key={`gamemodel-${editor.formGeneration}`} embedded blueprint={blueprint} sourcePath={blueprintPath} revision={editor.state.revision} />
+                <GameModelPreviewPanel
+                    key={`gamemodel-${editor.formGeneration}`}
+                    embedded
+                    active={activeDesignSection === "review"}
+                    blueprint={blueprint}
+                    sourcePath={blueprintPath}
+                    revision={editor.state.revision}
+                />
                 <Divider my="md" />
                 <BlueprintMathPreviewPanel
                     key={`mathpreview-${editor.formGeneration}`}
                     embedded
+                    autoRun={activeDesignSection === "review"}
                     blueprint={blueprint}
                     onStatusChange={setMathPreviewStatus}
                     onSaveAndTune={guided ? () => handleGuidedSave(true) : undefined}
@@ -2152,7 +2160,7 @@ export function BlueprintEditorPage({
                     )}
                     {starterModeNotice !== undefined && (
                         <Alert color="yellow" variant="light" title={`${starterModeTitle(starterModeNotice)} layout applied`} mb="md" data-pokie-starter-mode-notice={starterModeNotice}>
-                            {`The win model is now ${starterModeTitle(starterModeNotice)}. The paytable and reel weights are unchanged, so exact RTP will differ. Preview exact math below to see the current result.`}
+                            {`The win model is now ${starterModeTitle(starterModeNotice)}. The paytable and reel weights are unchanged, so exact RTP will differ. Open Summary to see the current exact result.`}
                             {starterModeNotice === "ways" && (
                                 <Group gap="xs" mt="xs" align="center" wrap="wrap">
                                     <Button
@@ -2168,7 +2176,7 @@ export function BlueprintEditorPage({
                                     </Button>
                                     <Text size="xs" c="dimmed">
                                         Scales every paytable payout to the 96% target and applies the result to the draft.
-                                        Preview exact math after scaling. Save stays disabled until the calculation finishes.
+                                        Summary reruns exact math after scaling. Save stays disabled until the calculation finishes.
                                     </Text>
                                 </Group>
                             )}
