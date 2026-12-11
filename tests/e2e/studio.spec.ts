@@ -245,13 +245,13 @@ test("Use the starter opens a design whose save action is reachable", async ({pa
     await expect(create).toBeInViewport();
 });
 
-test("the mathematical definition comparison is visible without a disclosure", async ({page}) => {
+test("an unsaved draft does not show an unavailable source comparison", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await openMathTools(page);
-    await expect(page.getByText("Compare mathematical definitions", {exact: true})).toHaveCount(0);
-    await expect(page.getByRole("heading", {name: "Mathematical definition comparison"})).toBeVisible();
-    await expect(page.getByRole("button", {name: "Compare saved versus draft"})).toBeDisabled();
+    await expect(page.getByRole("heading", {name: "Mathematical definition comparison"})).toHaveCount(0);
+    await expect(page.getByRole("button", {name: "Compare saved versus draft"})).toHaveCount(0);
+    await expect(page.getByText(/Load or save a source/)).toHaveCount(0);
 });
 
 test("Layout exposes the lines, ways and clusters win model", async ({page}) => {
@@ -2009,7 +2009,7 @@ test("browser Back protects a dirty start-card design until the author leaves", 
     await expect(page.getByRole("tab", {name: /Game basics/})).toHaveCount(0);
 });
 
-test("the Summary step shows the model, comparison and exact math immediately", async ({page}) => {
+test("the Summary step shows the model and exact math immediately", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     const basics = page.getByRole("tab", {name: /Game basics/});
@@ -2019,7 +2019,7 @@ test("the Summary step shows the model, comparison and exact math immediately", 
     await summary.click();
     await expect(summary).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("button", {name: /Show model|Preview exact math/})).toHaveCount(0);
-    await expect(page.getByRole("heading", {name: "Mathematical definition comparison"})).toBeVisible();
+    await expect(page.getByRole("heading", {name: "Mathematical definition comparison"})).toHaveCount(0);
     await expect(page.getByText("Exact RTP", {exact: true}).first()).toBeVisible({timeout: 120_000});
     await basics.click();
     await expect(page.getByText("Exact RTP", {exact: true}).first()).toBeHidden();

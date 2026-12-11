@@ -82,7 +82,9 @@ export function GameModelPreviewPanel({
             <Text size="xs" c="dimmed" mb="xs">
                 Read-only preview of the fields that will be saved. Use Play after saving to try a round.
             </Text>
-            <MathDefinitionDiffPreview sourcePath={sourcePath} draft={blueprint} revision={revision} autoCompare />
+            {sourcePath !== undefined && sourcePath.length > 0 && (
+                <MathDefinitionDiffPreview sourcePath={sourcePath} draft={blueprint} revision={revision} autoCompare />
+            )}
             {state.status === "error" && (
                 <ErrorState
                     message="We couldn't build this game model preview. Check the game design, then try previewing it again."
