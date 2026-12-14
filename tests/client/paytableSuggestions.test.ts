@@ -31,7 +31,9 @@ describe("paytable suggestions", () => {
         expect(suggestPaytableEntry(rows(["A", 2, 1], ["A", 3, 2], ["A", 4, 4], ["A", 5, 8]), "A", 5)).toBeUndefined();
     });
 
-    it("extrapolates downward when only a high tier exists", () => {
-        expect(suggestPaytableEntry(rows(["A", 5, 20]), "A", 5)).toEqual({matchCount: 2, payout: 2.5});
+    it("does not backfill a lower tier below the symbol's starting tier", () => {
+        expect(suggestPaytableEntry(rows(["A", 3, 1], ["A", 4, 2], ["A", 5, 4]), "A", 5)).toBeUndefined();
+        expect(suggestPaytableEntry(rows(["A", 5, 20]), "A", 5)).toBeUndefined();
+        expect(suggestPaytableEntry(rows(["A", 3, 1], ["A", 5, 4]), "A", 5)).toEqual({matchCount: 4, payout: 2});
     });
 });

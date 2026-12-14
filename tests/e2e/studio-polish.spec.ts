@@ -564,6 +564,36 @@ test("adding a payout suggests the next tier from the symbol's own progression",
     await expect(page.locator("[data-pokie-paytable-suggestion=true]")).toContainText("B 3 → 2× bet");
 });
 
+test("a 3/4/5 progression advances to the next symbol instead of backfilling a 2-of-a-kind tier", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
+    await page.getByRole("tab", {name: /^Symbols/}).click();
+    for (const symbol of ["A", "B"]) {
+        await page.getByLabel("New symbol id").fill(symbol);
+        await page.getByRole("button", {name: "Add symbol", exact: true}).click();
+    }
+
+    await page.getByRole("tab", {name: /^Paytable/}).click();
+    await page.getByRole("combobox", {name: "Symbol"}).click();
+    await page.getByRole("option", {name: "A", exact: true}).click();
+    const matchCount = page.getByRole("textbox", {name: "Match count", exact: true});
+    const payout = page.getByRole("textbox", {name: "Payout", exact: true});
+    await expect(matchCount).toHaveValue("3");
+    await expect(payout).toHaveValue("1");
+    const add = page.getByRole("button", {name: "Add payout", exact: true});
+    for (const [tier, award] of [["3", "1"], ["4", "2"], ["5", "4"]] as const) {
+        await expect(matchCount).toHaveValue(tier);
+        await expect(payout).toHaveValue(award);
+        await add.click();
+    }
+
+    await expect(page.getByRole("textbox", {name: "A, 5 symbols payout"})).toHaveValue("4");
+    await expect(page.getByRole("textbox", {name: "A, 2 symbols payout"})).toHaveCount(0);
+    await expect(page.getByRole("combobox", {name: "Symbol"})).toHaveValue("B");
+    await expect(matchCount).toHaveValue("3");
+    await expect(payout).toHaveValue("1");
+});
+
 test("adding an impossible or duplicate paytable row explains itself without changing the table", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();

@@ -58,9 +58,11 @@ export function suggestPaytableEntry(
         .sort((left, right) => left.matchCount - right.matchCount);
     const used = new Set(symbolRows.map((row) => row.matchCount));
     const minExisting = symbolRows[0]?.matchCount;
+    // A symbol that already starts at 3 is intentionally a 3/4/5 progression; never backfill a
+    // lower 2-of-a-kind tier the author left out. Only fill gaps at or above the tier they started at.
     const candidate = symbolRows.length === 0
         ? Math.min(3, max)
-        : firstMissingMatchCount(Math.max(2, minExisting ?? 2), max, used) ?? firstMissingMatchCount(2, max, used);
+        : firstMissingMatchCount(Math.max(2, minExisting ?? 2), max, used);
     if (candidate === undefined) return undefined;
 
     const lower = [...symbolRows].reverse().find((row) => row.matchCount < candidate && row.payout > 0);
