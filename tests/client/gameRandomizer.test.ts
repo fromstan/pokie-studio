@@ -5,6 +5,7 @@ import {
     randomPaylines,
     randomPaytableRows,
     randomRoyalSymbols,
+    randomSymbolSpecials,
 } from "../../client/src/domain/gameRandomizer.js";
 import {deriveGameIdFromName} from "../../client/src/domain/gameIdentity.js";
 
@@ -15,7 +16,7 @@ describe("game randomizer", () => {
         const basics = randomGameBasics();
         expect(basics.name.length).toBeGreaterThan(0);
         expect(basics.id).toBe(deriveGameIdFromName(basics.name));
-        expect(["0.1.0", "0.2.0", "0.3.0", "1.0.0"]).toContain(basics.version);
+        expect("version" in basics).toBe(false);
     });
 
     it("picks a realistic royal set of four to six symbols", () => {
@@ -25,6 +26,32 @@ describe("game randomizer", () => {
             expect(symbols.length).toBeLessThanOrEqual(6);
             expect(["A", "K", "Q", "J", "10", "9", "8"].slice(0, symbols.length)).toEqual(symbols);
         }
+    });
+
+    it("marks a wild and/or a different scatter on the generated symbols", () => {
+        let sawWild = false;
+        let sawScatter = false;
+        let sawBoth = false;
+        for (let attempt = 0; attempt < 80; attempt += 1) {
+            const symbols = randomRoyalSymbols();
+            const specials = randomSymbolSpecials(symbols);
+            expect(specials.wilds.length).toBeLessThanOrEqual(1);
+            expect(specials.scatters.length).toBeLessThanOrEqual(1);
+            expect(specials.wilds.length + specials.scatters.length).toBeGreaterThanOrEqual(1);
+            expect(specials.wilds.length + specials.scatters.length).toBeLessThanOrEqual(2);
+            for (const symbol of [...specials.wilds, ...specials.scatters]) {
+                expect(symbols).toContain(symbol);
+            }
+            if (specials.wilds.length > 0 && specials.scatters.length > 0) {
+                expect(specials.wilds[0]).not.toBe(specials.scatters[0]);
+                sawBoth = true;
+            }
+            if (specials.wilds.length > 0) sawWild = true;
+            if (specials.scatters.length > 0) sawScatter = true;
+        }
+        expect(sawWild).toBe(true);
+        expect(sawScatter).toBe(true);
+        expect(sawBoth).toBe(true);
     });
 
     it("picks a realistic board size", () => {
@@ -56,8 +83,9 @@ describe("game randomizer", () => {
             expect(bets.length).toBeGreaterThanOrEqual(6);
             expect(bets.length).toBeLessThanOrEqual(9);
             expect(bets).toEqual([...bets].sort((left, right) => left - right));
-            expect(bets[0]).toBeLessThanOrEqual(1);
+            expect(bets[0]).toBeLessThanOrEqual(5);
             expect(bets[bets.length - 1]).toBeGreaterThanOrEqual(10);
+            for (const bet of bets) expect(Number.isInteger(bet)).toBe(true);
         }
     });
 

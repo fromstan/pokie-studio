@@ -187,10 +187,13 @@ test("a blank design can randomize its basics or clear the title", async ({page}
     expect(await gameId.inputValue()).toBe(initialName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
     await expect(page.locator("#design-game-heading")).toHaveText(initialName);
 
+    const version = page.getByLabel("Version");
+    const initialVersion = await version.inputValue();
     await page.locator("[data-pokie-basics-random]").click();
     await expect(gameName).not.toHaveValue(initialName);
     const rolledName = await gameName.inputValue();
     await expect(gameId).toHaveValue(rolledName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
+    await expect(version).toHaveValue(initialVersion);
 
     await page.getByRole("button", {name: "Clear the title"}).click();
     await expect(gameName).toHaveValue("");
@@ -202,11 +205,13 @@ test("a blank design can randomize its basics or clear the title", async ({page}
     await gameName.fill("Lucky Star");
     await expect(gameId).toHaveValue("lucky-star");
     await gameId.fill("custom-key");
+    await version.fill("2.0.0");
     await page.locator("[data-pokie-basics-random]").click();
     await expect(gameName).not.toHaveValue("Lucky Star");
     const rerolledName = await gameName.inputValue();
     await expect(gameId).toHaveValue(rerolledName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
     await expect(gameId).not.toHaveValue("custom-key");
+    await expect(version).toHaveValue("2.0.0");
 });
 
 test("the starting point offers blank and generated starts directly", async ({page}) => {

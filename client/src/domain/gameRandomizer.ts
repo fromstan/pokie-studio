@@ -3,7 +3,6 @@ import {createRandomGameName, deriveGameIdFromName} from "./gameIdentity";
 export type RandomPaytableRow = {symbolId: string; matchCount: number; payout: number};
 
 const ROYAL_SYMBOLS = ["A", "K", "Q", "J", "10", "9", "8"] as const;
-const BASIC_VERSIONS = ["0.1.0", "0.2.0", "0.3.0", "1.0.0"] as const;
 const BOARD_SIZES = [
     {reels: 5, rows: 3},
     {reels: 5, rows: 3},
@@ -14,7 +13,7 @@ const BOARD_SIZES = [
     {reels: 6, rows: 4},
     {reels: 4, rows: 3},
 ] as const;
-const BET_LADDER = [0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 500] as const;
+const BET_LADDER = [1, 2, 3, 5, 10, 15, 20, 25, 50, 100, 150, 200, 250, 500, 1000] as const;
 
 function randomInt(min: number, max: number): number {
     return min + Math.floor(Math.random() * (max - min + 1));
@@ -28,13 +27,30 @@ function randomBetween(min: number, max: number): number {
     return min + Math.random() * (max - min);
 }
 
-export function randomGameBasics(): {name: string; id: string; version: string} {
+export function randomGameBasics(): {name: string; id: string} {
     const name = createRandomGameName();
-    return {name, id: deriveGameIdFromName(name), version: pick(BASIC_VERSIONS)};
+    return {name, id: deriveGameIdFromName(name)};
 }
 
 export function randomRoyalSymbols(): string[] {
     return ROYAL_SYMBOLS.slice(0, randomInt(4, 6));
+}
+
+/**
+ * Marks one or two distinct symbols as wild/scatter. At least one special is always present;
+ * both are allowed, but the same symbol can never be both.
+ */
+export function randomSymbolSpecials(symbols: readonly string[]): {wilds: string[]; scatters: string[]} {
+    const pool = symbols.filter((symbol) => symbol.length > 0);
+    if (pool.length === 0) return {wilds: [], scatters: []};
+    const mode = pick(["wild", "scatter", "both"] as const);
+    const firstIndex = randomInt(0, pool.length - 1);
+    const first = pool[firstIndex] as string;
+    if (mode === "wild") return {wilds: [first], scatters: []};
+    if (mode === "scatter" || pool.length === 1) return {wilds: [], scatters: [first]};
+    const secondPool = pool.filter((_, index) => index !== firstIndex);
+    const second = pick(secondPool);
+    return {wilds: [first], scatters: [second]};
 }
 
 export function randomBoardSize(): {reels: number; rows: number} {
@@ -87,10 +103,7 @@ export function randomPaylines(reels: number, rows: number): number[][] {
 
 export function randomBets(): number[] {
     const count = randomInt(6, 9);
-    // Keep the top of the ladder at 10x or above; a slot whose maximum bet is 2 credits is not a
-    // realistic starting point.
-    const minStart = Math.max(0, 8 - (count - 1));
-    const start = randomInt(minStart, 3);
+    const start = randomInt(0, 3);
     return BET_LADDER.slice(start, start + count);
 }
 

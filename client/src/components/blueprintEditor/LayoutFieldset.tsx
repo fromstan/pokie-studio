@@ -4,12 +4,12 @@ import {useConfirm} from "../../hooks/useConfirm";
 import type {ValidationIssue} from "../../api/types";
 import {resizePaylinesToReelCount, resizeReelStripGenerationToReelCount, resizeReelStripsToReelCount} from "../../domain/blueprintFormOps";
 import {fieldErrorMessage, fieldWarningMessage} from "../../domain/interpret/BlueprintSections";
-import {randomBoardSize, randomPaylines} from "../../domain/gameRandomizer";
+import {randomBoardSize} from "../../domain/gameRandomizer";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {FieldWarningText} from "../common/FieldWarningText";
 import {PageSection} from "../common/PageSection";
 import {BoardPreview} from "./BoardPreview";
-import {isLineWinModel, WinModelControls} from "./WinModelControls";
+import {WinModelControls} from "./WinModelControls";
 
 function CountStepper({
     label,
@@ -135,8 +135,6 @@ export function LayoutFieldset({
             draft.rows = size.rows;
             resizeReelStripsToReelCount(draft);
             resizeReelStripGenerationToReelCount(draft);
-            if (isLineWinModel(draft)) draft.paylines = randomPaylines(size.reels, size.rows);
-            else resizePaylinesToReelCount(draft);
         });
     };
 
@@ -150,7 +148,7 @@ export function LayoutFieldset({
                 <Button variant="default" onClick={randomizeSize} data-pokie-layout-random-size="true">
                     Random size
                 </Button>
-                <Text size="xs" c="dimmed">Picks a common board and refreshes the line set for it.</Text>
+                <Text size="xs" c="dimmed">Picks a common board size. Use Random lines to reroll the lines separately.</Text>
             </Group>
             <div className="studio-layout-workspace">
                 <div className="studio-layout-controls">

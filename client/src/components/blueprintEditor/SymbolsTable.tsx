@@ -15,7 +15,7 @@ import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
 import {PathBrowseModal} from "../common/PathBrowseModal";
 import {symbolArtworkFromBlueprint, SymbolPresentation} from "../common/SymbolPresentation";
-import {randomRoyalSymbols} from "../../domain/gameRandomizer";
+import {randomRoyalSymbols, randomSymbolSpecials} from "../../domain/gameRandomizer";
 
 export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unknown>; mutate: BlueprintMutate}) {
     const fetchImpl = useStudioApi();
@@ -40,24 +40,29 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
 
     const randomizeSymbols = (): void => {
         const next = randomRoyalSymbols();
+        const specials = randomSymbolSpecials(next);
         const nextSet = new Set(next);
         mutate((draft) => {
             draft.symbols = next;
-            draft.wilds = asStringList(draft.wilds).filter((symbolId) => nextSet.has(symbolId));
-            draft.scatters = asStringList(draft.scatters).filter((symbolId) => nextSet.has(symbolId));
+            draft.wilds = specials.wilds;
+            draft.scatters = specials.scatters;
             if (typeof draft.paytable === "object" && draft.paytable !== null && !Array.isArray(draft.paytable)) {
                 const paytable = {...(draft.paytable as Record<string, unknown>)};
                 for (const symbolId of Object.keys(paytable)) {
-                    if (!nextSet.has(symbolId)) Reflect.deleteProperty(paytable, symbolId);
+                    if (!nextSet.has(symbolId) || specials.wilds.includes(symbolId)) Reflect.deleteProperty(paytable, symbolId);
                 }
                 draft.paytable = paytable;
             }
         });
         setDiagnostic(undefined);
+        const specialText = [
+            ...specials.wilds.map((symbol) => `wild ${symbol}`),
+            ...specials.scatters.map((symbol) => `scatter ${symbol}`),
+        ].join(", ");
         notifications.show({
             color: "teal",
             title: "Symbols randomized",
-            message: `Using ${next.join(", ")}. Wild and scatter flags stay manual.`,
+            message: `Using ${next.join(", ")} · ${specialText}.`,
         });
     };
     const importArtwork = async (symbolId: string, sourcePath: string): Promise<void> => {
@@ -123,7 +128,7 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                     Random
                 </Button>
                 <Text size="xs" c="dimmed">
-                    Picks 4–6 royal symbols from A, K, Q, J, 10, 9, 8. Wild and scatter flags stay manual.
+                    Picks 4–6 royal symbols from A, K, Q, J, 10, 9, 8 and randomly marks a wild and/or a different scatter.
                 </Text>
             </Group>
             <Text size="sm" c="dimmed" mb="xs">

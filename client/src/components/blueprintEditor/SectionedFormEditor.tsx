@@ -326,7 +326,6 @@ export function SectionedFormEditor({
                 : {};
             info.name = random.name;
             info.id = random.id;
-            info.version = random.version;
             draft.info = info;
         });
         onGameIdChanged?.();
@@ -390,7 +389,7 @@ export function SectionedFormEditor({
                             <Button variant="default" onClick={randomizeBasics} data-pokie-basics-random="true">
                                 Random
                             </Button>
-                            <Text size="xs" c="dimmed">Randomizes the game name, id and version. Optional fields stay as they are.</Text>
+                            <Text size="xs" c="dimmed">Randomizes the game name and id. Version and optional fields stay as they are.</Text>
                         </Group>
                         <IssueList title="Errors" issues={crossFieldOnly(classifiedErrors.bySection.basics)} />
                         <IssueList title="Warnings" issues={crossFieldOnly(classifiedWarnings.bySection.basics)} />

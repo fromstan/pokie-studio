@@ -26,7 +26,7 @@ export function BetsList({blueprint, mutate}: {blueprint: Record<string, unknown
                 })} data-pokie-bets-random="true">
                     Random
                 </Button>
-                <Text size="xs" c="dimmed">Creates a realistic bet ladder from low to high.</Text>
+                <Text size="xs" c="dimmed">Creates a realistic whole-number bet ladder from low to high.</Text>
             </Group>
             <Text size="xs" c="dimmed" mb="xs">
                 These are the ordinary bet levels a player can choose. Bet modes are an optional advanced layer

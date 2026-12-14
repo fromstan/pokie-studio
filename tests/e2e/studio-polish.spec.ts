@@ -514,7 +514,7 @@ test("a non-numeric payout draft stays visible, explains itself, and blocks savi
     await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 60_000});
 });
 
-test("Symbols Random picks a realistic royal set and Paytable Random fills it", async ({page}) => {
+test("Symbols Random picks royals with distinct wild/scatter and Paytable Random fills it", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select start from scratch"}).click();
     await page.getByRole("tab", {name: /^Symbols/}).click();
@@ -524,16 +524,33 @@ test("Symbols Random picks a realistic royal set and Paytable Random fills it", 
     expect(symbolCount).toBeGreaterThanOrEqual(4);
     expect(symbolCount).toBeLessThanOrEqual(6);
     const royals = ["A", "K", "Q", "J", "10", "9", "8"];
+    const wildSymbols: string[] = [];
+    const scatterSymbols: string[] = [];
     for (let index = 0; index < symbolCount; index += 1) {
         await expect(ids.nth(index)).toHaveValue(royals[index]!);
+        const symbol = (await ids.nth(index).inputValue()) as string;
+        const wild = await page.getByRole("checkbox", {name: `Symbol ${index + 1} is wild`}).isChecked();
+        const scatter = await page.getByRole("checkbox", {name: `Symbol ${index + 1} is scatter`}).isChecked();
+        expect(wild && scatter).toBe(false);
+        if (wild) wildSymbols.push(symbol);
+        if (scatter) scatterSymbols.push(symbol);
     }
+    expect(wildSymbols.length).toBeLessThanOrEqual(1);
+    expect(scatterSymbols.length).toBeLessThanOrEqual(1);
+    expect(wildSymbols.length + scatterSymbols.length).toBeGreaterThanOrEqual(1);
+    for (const symbol of wildSymbols) expect(scatterSymbols).not.toContain(symbol);
 
     await page.getByRole("tab", {name: /^Paytable/}).click();
     await page.locator("[data-pokie-paytable-random]").click();
     const payouts = page.getByRole("textbox", {name: /symbols payout$/});
-    await expect(payouts).toHaveCount(symbolCount * 3);
-    await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveValue(/^\d+$/);
-    await expect(page.getByRole("textbox", {name: "J, 5 symbols payout"})).toHaveValue(/^\d+$/);
+    const expectedRows = (symbolCount - wildSymbols.length - scatterSymbols.length) * 3 + scatterSymbols.length * 4;
+    await expect(payouts).toHaveCount(expectedRows);
+    const regularSymbol = royals.slice(0, symbolCount).find((symbol) => !wildSymbols.includes(symbol) && !scatterSymbols.includes(symbol));
+    expect(regularSymbol).toBeDefined();
+    await expect(page.getByRole("textbox", {name: `${regularSymbol}, 3 symbols payout`})).toHaveValue(/^\d+$/);
+    if (scatterSymbols.length > 0) {
+        await expect(page.getByRole("textbox", {name: `${scatterSymbols[0]}, 2 symbols payout`})).toHaveValue(/^\d+$/);
+    }
 });
 
 test("Paytable Random fills whole-number rows and Delete all clears it", async ({page}) => {
@@ -563,7 +580,7 @@ test("Paytable Random fills whole-number rows and Delete all clears it", async (
     await expect(payouts).toHaveCount(0);
 });
 
-test("Layout Random size and Random lines create a realistic board", async ({page}) => {
+test("Layout Random size leaves lines alone and Random lines rerolls them separately", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select start from scratch"}).click();
     await page.getByRole("tab", {name: /^Layout/}).click();
@@ -573,16 +590,13 @@ test("Layout Random size and Random lines create a realistic board", async ({pag
     expect([4, 5, 6]).toContain(reels);
     expect([3, 4]).toContain(rows);
     await expect(page.locator("[data-pokie-layout-preview] .board-cell")).toHaveCount(reels * rows);
-
     const cards = page.locator(".studio-payline-card");
+    await expect(cards).toHaveCount(0);
+
+    await page.locator("[data-pokie-paylines-random]").click();
     const generatedCount = await cards.count();
     expect(generatedCount).toBeGreaterThanOrEqual(5);
     expect(generatedCount).toBeLessThanOrEqual(50);
-
-    await page.locator("[data-pokie-paylines-random]").click();
-    const rerolledCount = await cards.count();
-    expect(rerolledCount).toBeGreaterThanOrEqual(5);
-    expect(rerolledCount).toBeLessThanOrEqual(50);
 });
 
 test("Bets Random creates a realistic ascending ladder", async ({page}) => {
@@ -596,9 +610,12 @@ test("Bets Random creates a realistic ascending ladder", async ({page}) => {
     expect(count).toBeLessThanOrEqual(9);
     const values = await bets.evaluateAll((inputs) => inputs.map((input) => Number((input as HTMLInputElement).value)));
     expect(values).toEqual([...values].sort((left, right) => left - right));
-    expect(values[0]).toBeLessThanOrEqual(1);
+    expect(values[0]).toBeLessThanOrEqual(5);
     expect(values[values.length - 1]).toBeGreaterThanOrEqual(10);
-    for (const value of values) expect(value).toBeGreaterThan(0);
+    for (const value of values) {
+        expect(Number.isInteger(value)).toBe(true);
+        expect(value).toBeGreaterThan(0);
+    }
 });
 
 test("adding a payout suggests the next tier from the symbol's own progression", async ({page}) => {
