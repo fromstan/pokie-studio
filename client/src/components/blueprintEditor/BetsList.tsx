@@ -1,6 +1,7 @@
 import {Button, Group, List, Text, TextInput} from "@mantine/core";
 import {useState} from "react";
 import {addBet, duplicateBetAt, moveBetAt, removeBetAt, setBetAt} from "../../domain/blueprintFormOps";
+import {randomBets} from "../../domain/gameRandomizer";
 import {getPositiveDesignNumberError, parseNumericDraft} from "../../domain/numericInput";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {BufferedNumberInput} from "../common/BufferedNumberInput";
@@ -19,6 +20,14 @@ export function BetsList({blueprint, mutate}: {blueprint: Record<string, unknown
 
     return (
         <PageSection legend="Available bets">
+            <Group gap="xs" mb="xs" wrap="wrap" data-pokie-bets-toolbar="true">
+                <Button variant="default" onClick={() => mutate((draft) => {
+                    draft.availableBets = randomBets();
+                })} data-pokie-bets-random="true">
+                    Random
+                </Button>
+                <Text size="xs" c="dimmed">Creates a realistic bet ladder from low to high.</Text>
+            </Group>
             <Text size="xs" c="dimmed" mb="xs">
                 These are the ordinary bet levels a player can choose. Bet modes are an optional advanced layer
                 for ante, buy-feature or metadata-only variants, not a second list of bet levels.

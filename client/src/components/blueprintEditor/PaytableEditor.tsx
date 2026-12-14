@@ -7,7 +7,7 @@ import {duplicatePaytablePayout, removePaytablePayout, replacePaytableRows, setP
 import {parsePayoutInput} from "../../domain/paytableInput";
 import {parsePaytablePaste} from "../../domain/paytablePaste";
 import {parseNumericDraft} from "../../domain/numericInput";
-import {autofillPaytable} from "../../domain/paytableAutofill";
+import {randomPaytableRows} from "../../domain/gameRandomizer";
 import {suggestPaytableEntry, type PaytableSuggestion, type PaytableSuggestionRow} from "../../domain/paytableSuggestions";
 import {useConfirm} from "../../hooks/useConfirm";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
@@ -141,7 +141,7 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
         setPaytableCompleteNotice(undefined);
         setAddPayoutError(undefined);
     };
-    const fillPaytable = (): void => {
+    const randomizePaytable = (): void => {
         const eligible = symbols.filter((symbol) => !wilds.includes(symbol));
         if (eligible.length === 0) {
             notifications.show({
@@ -151,23 +151,13 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
             });
             return;
         }
-        const result = autofillPaytable(rows, symbols, wilds, maxMatchCount);
-        if (result.added === 0) {
-            notifications.show({
-                color: "gray",
-                title: "Paytable already complete",
-                message: result.skippedWilds.length > 0
-                    ? "Wild symbols are skipped; every other symbol already has all match counts."
-                    : "Every symbol already has all match counts.",
-            });
-            return;
-        }
-        mutate((draft) => replacePaytableRows(draft, result.rows));
+        const nextRows = randomPaytableRows(symbols, wilds, asStringList(blueprint.scatters), maxMatchCount);
+        mutate((draft) => replacePaytableRows(draft, nextRows));
         resetAddRow();
         notifications.show({
             color: "teal",
-            title: "Paytable filled",
-            message: `Added ${result.added} payout row${result.added === 1 ? "" : "s"}${result.skippedWilds.length > 0 ? "; wild symbols were skipped." : "."}`,
+            title: "Paytable randomized",
+            message: `Created ${nextRows.length} whole-number payout row${nextRows.length === 1 ? "" : "s"}.`,
         });
     };
     const deleteAllPayouts = (): void => {
@@ -261,15 +251,15 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
     return (
         <PageSection legend="Paytable">
             <Group gap="xs" mb="xs" wrap="wrap" data-pokie-paytable-toolbar="true">
-                <Button variant="default" onClick={fillPaytable} data-pokie-paytable-autofill="true">
-                    Autofill
+                <Button variant="default" onClick={randomizePaytable} data-pokie-paytable-random="true">
+                    Random
                 </Button>
                 <Button variant="light" color="red" onClick={deleteAllPayouts} data-pokie-paytable-delete-all="true">
                     Delete all
                 </Button>
             </Group>
             <Text size="xs" c="dimmed" mb="sm">
-                Autofill keeps existing payouts and completes the missing tiers with whole-number values. Delete all removes every payout row.
+                Random replaces the table with whole-number values based on the current symbols. Delete all removes every payout row.
             </Text>
             <Table.ScrollContainer minWidth={0}>
                 <Table className="studio-paytable-editor-table">

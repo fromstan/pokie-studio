@@ -1,12 +1,12 @@
 import {ActionIcon, Button, Group, SimpleGrid, Text, TextInput} from "@mantine/core";
-import {IconDice5, IconX} from "@tabler/icons-react";
+import {IconX} from "@tabler/icons-react";
 import {BufferedNumberInput} from "../common/BufferedNumberInput";
 import {useEffect, useRef} from "react";
 import type {ValidationIssue} from "../../api/types";
 import {fieldErrorMessage, fieldWarningMessage} from "../../domain/interpret/BlueprintSections";
 import {getPositiveDesignNumberError} from "../../domain/numericInput";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
-import {createRandomGameName, deriveGameIdFromName} from "../../domain/gameIdentity";
+import {deriveGameIdFromName} from "../../domain/gameIdentity";
 import {FieldWarningText} from "../common/FieldWarningText";
 import {PageSection} from "../common/PageSection";
 
@@ -99,18 +99,6 @@ export function MetadataFieldset({
     const nameValue = readInfo("name");
     const idValue = readInfo("id");
     const willDeriveId = idValue.length === 0 || idValue === deriveGameIdFromName(nameValue);
-    const rollTitle = (): void => {
-        const name = createRandomGameName();
-        mutate((b) => {
-            const nextInfo = toRecordCopy(b.info);
-            nextInfo.name = name;
-            if (willDeriveId) {
-                nextInfo.id = deriveGameIdFromName(name);
-            }
-            b.info = nextInfo;
-        });
-        if (willDeriveId) onGameIdChanged?.();
-    };
     const clearTitle = (): void => {
         if (nameValue.length === 0) return;
         mutate((b) => {
@@ -134,33 +122,20 @@ export function MetadataFieldset({
                         required
                         aria-label="Game name"
                         rightSection={(
-                            <Group gap={0} wrap="nowrap">
-                                <ActionIcon
-                                    type="button"
-                                    variant="subtle"
-                                    color="gray"
-                                    size="md"
-                                    aria-label="Generate a random title"
-                                    title="Generate a random title"
-                                    onClick={rollTitle}
-                                >
-                                    <IconDice5 size={16} stroke={1.7} aria-hidden="true" />
-                                </ActionIcon>
-                                <ActionIcon
-                                    type="button"
-                                    variant="subtle"
-                                    color="gray"
-                                    size="md"
-                                    aria-label="Clear the title"
-                                    title="Clear the title"
-                                    onClick={clearTitle}
-                                    disabled={nameValue.length === 0}
-                                >
-                                    <IconX size={16} stroke={1.7} aria-hidden="true" />
-                                </ActionIcon>
-                            </Group>
+                            <ActionIcon
+                                type="button"
+                                variant="subtle"
+                                color="gray"
+                                size="md"
+                                aria-label="Clear the title"
+                                title="Clear the title"
+                                onClick={clearTitle}
+                                disabled={nameValue.length === 0}
+                            >
+                                <IconX size={16} stroke={1.7} aria-hidden="true" />
+                            </ActionIcon>
                         )}
-                        rightSectionWidth={68}
+                        rightSectionWidth={34}
                         rightSectionPointerEvents="all"
                         value={nameValue}
                         // Native input must update the event-time draft before Save/Open completes,

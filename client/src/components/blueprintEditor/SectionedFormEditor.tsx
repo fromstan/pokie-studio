@@ -1,7 +1,7 @@
 import {ExistingMechanicsFieldset} from "./ExistingMechanicsFieldset";
 import {FreeGamesFieldset} from "./FreeGamesFieldset";
 import {BetModesEditor} from "./BetModesEditor";
-import {Alert, Anchor, List, Stack, Tabs, Text} from "@mantine/core";
+import {Alert, Anchor, Button, Group, List, Stack, Tabs, Text} from "@mantine/core";
 import {useMediaQuery} from "@mantine/hooks";
 import {IconCards, IconChecklist, IconCoins, IconCurrencyDollar, IconInfoCircle, IconLayoutGrid, IconRecycle, IconSettings} from "@tabler/icons-react";
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from "react";
@@ -22,6 +22,7 @@ import {
 } from "../../domain/interpret/BlueprintSections";
 import type {BlueprintValidationView} from "../../domain/interpret/BlueprintEditor";
 import {hasEmptyPaytable} from "../../domain/interpret/BlueprintValidationPolicy";
+import {randomGameBasics} from "../../domain/gameRandomizer";
 import type {BlueprintMutate, ReelGenerationModeDraftsRef, ReelStripGenerationDraftsRef} from "../../hooks/useBlueprintEditor";
 import {IssueList} from "../common/IssueList";
 import {StatusBadge} from "../common/StatusBadge";
@@ -317,6 +318,20 @@ export function SectionedFormEditor({
         if (isCompletedValidation(validationView)) focusArmedRef.current = false;
     }, [activateSection, firstErrorSectionId, tabRefs, validationView]);
 
+    const randomizeBasics = (): void => {
+        const random = randomGameBasics();
+        mutate((draft) => {
+            const info = typeof draft.info === "object" && draft.info !== null && !Array.isArray(draft.info)
+                ? {...(draft.info as Record<string, unknown>)}
+                : {};
+            info.name = random.name;
+            info.id = random.id;
+            info.version = random.version;
+            draft.info = info;
+        });
+        onGameIdChanged?.();
+    };
+
     const errors = mergeValidationIssues(
         validationRevealed && validationView.status === "invalid" ? validationView.errors : [],
         localOnlyIssues.filter((issue) => issue.severity === "error"),
@@ -371,6 +386,12 @@ export function SectionedFormEditor({
 
                 <Tabs.Panel value="basics">
                     {visitedSections.has("basics") && <>
+                        <Group mb="xs" gap="xs" wrap="wrap" data-pokie-basics-toolbar="true">
+                            <Button variant="default" onClick={randomizeBasics} data-pokie-basics-random="true">
+                                Random
+                            </Button>
+                            <Text size="xs" c="dimmed">Randomizes the game name, id and version. Optional fields stay as they are.</Text>
+                        </Group>
                         <IssueList title="Errors" issues={crossFieldOnly(classifiedErrors.bySection.basics)} />
                         <IssueList title="Warnings" issues={crossFieldOnly(classifiedWarnings.bySection.basics)} />
                         <MetadataFieldset

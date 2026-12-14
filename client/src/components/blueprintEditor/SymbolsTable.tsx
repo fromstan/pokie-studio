@@ -15,7 +15,7 @@ import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
 import {PathBrowseModal} from "../common/PathBrowseModal";
 import {symbolArtworkFromBlueprint, SymbolPresentation} from "../common/SymbolPresentation";
-import {autofillSymbols, STANDARD_SYMBOLS} from "../../domain/symbolAutofill";
+import {randomRoyalSymbols} from "../../domain/gameRandomizer";
 
 export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unknown>; mutate: BlueprintMutate}) {
     const fetchImpl = useStudioApi();
@@ -38,28 +38,26 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
         }
     };
 
-    const fillSymbols = (): void => {
-        const additions = autofillSymbols(symbols);
-        if (additions.length === 0) {
-            notifications.show({
-                color: "gray",
-                title: "Symbols already filled",
-                message: `The list already has four or more symbols.`,
-            });
-            return;
-        }
-        let problem: string | undefined;
+    const randomizeSymbols = (): void => {
+        const next = randomRoyalSymbols();
+        const nextSet = new Set(next);
         mutate((draft) => {
-            for (const symbolId of additions) {
-                const error = addSymbol(draft, symbolId);
-                if (error !== undefined) problem = error;
+            draft.symbols = next;
+            draft.wilds = asStringList(draft.wilds).filter((symbolId) => nextSet.has(symbolId));
+            draft.scatters = asStringList(draft.scatters).filter((symbolId) => nextSet.has(symbolId));
+            if (typeof draft.paytable === "object" && draft.paytable !== null && !Array.isArray(draft.paytable)) {
+                const paytable = {...(draft.paytable as Record<string, unknown>)};
+                for (const symbolId of Object.keys(paytable)) {
+                    if (!nextSet.has(symbolId)) Reflect.deleteProperty(paytable, symbolId);
+                }
+                draft.paytable = paytable;
             }
         });
-        setDiagnostic(problem);
+        setDiagnostic(undefined);
         notifications.show({
-            color: problem === undefined ? "teal" : "red",
-            title: problem === undefined ? "Symbols filled" : "Symbols partially filled",
-            message: problem ?? `Added ${additions.join(", ")}.`,
+            color: "teal",
+            title: "Symbols randomized",
+            message: `Using ${next.join(", ")}. Wild and scatter flags stay manual.`,
         });
     };
     const importArtwork = async (symbolId: string, sourcePath: string): Promise<void> => {
@@ -121,14 +119,13 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
     return (
         <PageSection legend="Symbols">
             <Group gap="xs" mb="xs" wrap="wrap" data-pokie-symbols-toolbar="true">
-                <Button variant="default" onClick={fillSymbols} data-pokie-symbols-autofill="true">
-                    Autofill
+                <Button variant="default" onClick={randomizeSymbols} data-pokie-symbols-random="true">
+                    Random
                 </Button>
+                <Text size="xs" c="dimmed">
+                    Picks 4–6 royal symbols from A, K, Q, J, 10, 9, 8. Wild and scatter flags stay manual.
+                </Text>
             </Group>
-            <Text size="xs" c="dimmed" mb="sm">
-                Autofill adds the classic {STANDARD_SYMBOLS.join(", ")} symbols until the list has four.
-                Wild and scatter flags stay manual because they change the game rules.
-            </Text>
             <Text size="sm" c="dimmed" mb="xs">
                 Select PNG to give a symbol its artwork. The image is shown in the reel and game views, and is saved
                 with this project when you save it.

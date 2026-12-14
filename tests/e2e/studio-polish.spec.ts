@@ -514,29 +514,29 @@ test("a non-numeric payout draft stays visible, explains itself, and blocks savi
     await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 60_000});
 });
 
-test("Symbols Autofill adds the classic A, K, Q, J set", async ({page}) => {
+test("Symbols Random picks a realistic royal set and Paytable Random fills it", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select start from scratch"}).click();
     await page.getByRole("tab", {name: /^Symbols/}).click();
-    const autofill = page.locator("[data-pokie-symbols-autofill]");
-    await autofill.click();
+    await page.locator("[data-pokie-symbols-random]").click();
     const ids = page.getByRole("textbox", {name: /^Symbol \d+ id$/});
-    await expect(ids).toHaveCount(4);
-    await expect(ids.nth(0)).toHaveValue("A");
-    await expect(ids.nth(1)).toHaveValue("K");
-    await expect(ids.nth(2)).toHaveValue("Q");
-    await expect(ids.nth(3)).toHaveValue("J");
-    await autofill.click();
-    await expect(ids).toHaveCount(4);
+    const symbolCount = await ids.count();
+    expect(symbolCount).toBeGreaterThanOrEqual(4);
+    expect(symbolCount).toBeLessThanOrEqual(6);
+    const royals = ["A", "K", "Q", "J", "10", "9", "8"];
+    for (let index = 0; index < symbolCount; index += 1) {
+        await expect(ids.nth(index)).toHaveValue(royals[index]!);
+    }
 
     await page.getByRole("tab", {name: /^Paytable/}).click();
-    await page.locator("[data-pokie-paytable-autofill]").click();
-    await expect(page.getByRole("textbox", {name: /symbols payout$/})).toHaveCount(12);
-    await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveValue("8");
-    await expect(page.getByRole("textbox", {name: "J, 5 symbols payout"})).toHaveValue("4");
+    await page.locator("[data-pokie-paytable-random]").click();
+    const payouts = page.getByRole("textbox", {name: /symbols payout$/});
+    await expect(payouts).toHaveCount(symbolCount * 3);
+    await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveValue(/^\d+$/);
+    await expect(page.getByRole("textbox", {name: "J, 5 symbols payout"})).toHaveValue(/^\d+$/);
 });
 
-test("Autofill fills the whole paytable and Delete all clears it", async ({page}) => {
+test("Paytable Random fills whole-number rows and Delete all clears it", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select start from scratch"}).click();
     await page.getByRole("tab", {name: /^Symbols/}).click();
@@ -548,18 +548,57 @@ test("Autofill fills the whole paytable and Delete all clears it", async ({page}
     const payouts = page.getByRole("textbox", {name: /symbols payout$/});
     await expect(payouts).toHaveCount(0);
 
-    await page.getByRole("button", {name: "Autofill", exact: true}).click();
+    await page.locator("[data-pokie-paytable-random]").click();
     await expect(payouts).toHaveCount(6);
-    await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveValue("8");
-    await expect(page.getByRole("textbox", {name: "A, 5 symbols payout"})).toHaveValue("32");
-    await expect(page.getByRole("textbox", {name: "B, 3 symbols payout"})).toHaveValue("4");
-    await expect(page.getByRole("textbox", {name: "B, 5 symbols payout"})).toHaveValue("16");
+    const values = await payouts.evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
+    for (const value of values) {
+        expect(value).toMatch(/^\d+$/);
+        expect(Number(value)).toBeGreaterThan(0);
+    }
 
     await page.getByRole("button", {name: "Delete all", exact: true}).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("Delete every payout row");
     await dialog.getByRole("button", {name: "Confirm", exact: true}).click();
     await expect(payouts).toHaveCount(0);
+});
+
+test("Layout Random size and Random lines create a realistic board", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
+    await page.getByRole("tab", {name: /^Layout/}).click();
+    await page.locator("[data-pokie-layout-random-size]").click();
+    const reels = Number(await page.locator('[data-pokie-layout-count="reels"]').innerText());
+    const rows = Number(await page.locator('[data-pokie-layout-count="rows"]').innerText());
+    expect([4, 5, 6]).toContain(reels);
+    expect([3, 4]).toContain(rows);
+    await expect(page.locator("[data-pokie-layout-preview] .board-cell")).toHaveCount(reels * rows);
+
+    const cards = page.locator(".studio-payline-card");
+    const generatedCount = await cards.count();
+    expect(generatedCount).toBeGreaterThanOrEqual(5);
+    expect(generatedCount).toBeLessThanOrEqual(50);
+
+    await page.locator("[data-pokie-paylines-random]").click();
+    const rerolledCount = await cards.count();
+    expect(rerolledCount).toBeGreaterThanOrEqual(5);
+    expect(rerolledCount).toBeLessThanOrEqual(50);
+});
+
+test("Bets Random creates a realistic ascending ladder", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
+    await page.getByRole("tab", {name: /^Bets/}).click();
+    await page.locator("[data-pokie-bets-random]").click();
+    const bets = page.getByRole("textbox", {name: /^Bet \d+$/});
+    const count = await bets.count();
+    expect(count).toBeGreaterThanOrEqual(6);
+    expect(count).toBeLessThanOrEqual(9);
+    const values = await bets.evaluateAll((inputs) => inputs.map((input) => Number((input as HTMLInputElement).value)));
+    expect(values).toEqual([...values].sort((left, right) => left - right));
+    expect(values[0]).toBeLessThanOrEqual(1);
+    expect(values[values.length - 1]).toBeGreaterThanOrEqual(10);
+    for (const value of values) expect(value).toBeGreaterThan(0);
 });
 
 test("adding a payout suggests the next tier from the symbol's own progression", async ({page}) => {

@@ -8,6 +8,7 @@ import {
     removePaylineAt,
     setPaylineCell,
 } from "../../domain/blueprintFormOps";
+import {randomPaylines} from "../../domain/gameRandomizer";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
@@ -209,6 +210,11 @@ export function PaylinesEditor({
                 ))}
             </div>
             <QuickActions>
+                <Button variant="default" onClick={() => mutate((b) => {
+                    b.paylines = randomPaylines(previewReels, previewRows);
+                })} data-pokie-paylines-random="true">
+                    Random lines
+                </Button>
                 <Button variant={paylines.length === 0 && showRequired ? "filled" : "default"} onClick={() => mutate((b) => addPayline(b))}>
                     Add payline
                 </Button>

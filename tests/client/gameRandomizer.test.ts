@@ -1,0 +1,86 @@
+import {
+    randomBets,
+    randomBoardSize,
+    randomGameBasics,
+    randomPaylines,
+    randomPaytableRows,
+    randomRoyalSymbols,
+} from "../../client/src/domain/gameRandomizer.js";
+import {deriveGameIdFromName} from "../../client/src/domain/gameIdentity.js";
+
+const BOARD_SIZES = new Set(["5x3", "5x4", "6x3", "6x4", "4x3"]);
+
+describe("game randomizer", () => {
+    it("creates a usable identity", () => {
+        const basics = randomGameBasics();
+        expect(basics.name.length).toBeGreaterThan(0);
+        expect(basics.id).toBe(deriveGameIdFromName(basics.name));
+        expect(["0.1.0", "0.2.0", "0.3.0", "1.0.0"]).toContain(basics.version);
+    });
+
+    it("picks a realistic royal set of four to six symbols", () => {
+        for (let attempt = 0; attempt < 20; attempt += 1) {
+            const symbols = randomRoyalSymbols();
+            expect(symbols.length).toBeGreaterThanOrEqual(4);
+            expect(symbols.length).toBeLessThanOrEqual(6);
+            expect(["A", "K", "Q", "J", "10", "9", "8"].slice(0, symbols.length)).toEqual(symbols);
+        }
+    });
+
+    it("picks a realistic board size", () => {
+        for (let attempt = 0; attempt < 20; attempt += 1) {
+            const size = randomBoardSize();
+            expect(BOARD_SIZES.has(`${size.reels}x${size.rows}`)).toBe(true);
+        }
+    });
+
+    it("creates unique adjacent paylines with a realistic count", () => {
+        for (let attempt = 0; attempt < 20; attempt += 1) {
+            const lines = randomPaylines(5, 3);
+            expect(lines.length).toBeGreaterThanOrEqual(5);
+            expect(lines.length).toBeLessThanOrEqual(25);
+            expect(new Set(lines.map((line) => line.join(","))).size).toBe(lines.length);
+            for (const line of lines) {
+                expect(line).toHaveLength(5);
+                for (const row of line) {
+                    expect(row).toBeGreaterThanOrEqual(0);
+                    expect(row).toBeLessThan(3);
+                }
+            }
+        }
+    });
+
+    it("creates a sorted realistic bet ladder", () => {
+        for (let attempt = 0; attempt < 20; attempt += 1) {
+            const bets = randomBets();
+            expect(bets.length).toBeGreaterThanOrEqual(6);
+            expect(bets.length).toBeLessThanOrEqual(9);
+            expect(bets).toEqual([...bets].sort((left, right) => left - right));
+            expect(bets[0]).toBeLessThanOrEqual(1);
+            expect(bets[bets.length - 1]).toBeGreaterThanOrEqual(10);
+        }
+    });
+
+    it("creates whole-number, monotonic payouts and skips wilds", () => {
+        for (let attempt = 0; attempt < 20; attempt += 1) {
+            const rows = randomPaytableRows(["A", "K", "Q", "J", "W"], ["W"], [], 5);
+            expect(rows.some((row) => row.symbolId === "W")).toBe(false);
+            for (const symbol of ["A", "K", "Q", "J"]) {
+                const tiers = rows.filter((row) => row.symbolId === symbol);
+                expect(tiers.map((row) => row.matchCount)).toEqual([3, 4, 5]);
+                for (let index = 1; index < tiers.length; index += 1) {
+                    expect(tiers[index]!.payout).toBeGreaterThan(tiers[index - 1]!.payout);
+                }
+                for (const row of tiers) {
+                    expect(Number.isInteger(row.payout)).toBe(true);
+                    expect(row.payout).toBeGreaterThan(0);
+                }
+            }
+        }
+    });
+
+    it("starts scatter payouts at two matches", () => {
+        const rows = randomPaytableRows(["S"], [], ["S"], 5);
+        expect(rows.map((row) => row.matchCount)).toEqual([2, 3, 4, 5]);
+    });
+});
