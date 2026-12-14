@@ -3,7 +3,9 @@ import {suggestPaytableEntry, type PaytableSuggestionRow} from "./paytableSugges
 export type PaytableAutofillResult = {rows: PaytableSuggestionRow[]; added: number; skippedWilds: string[]};
 
 function roundPayout(value: number): number {
-    return Math.max(0.01, Math.round(value * 100) / 100);
+    // Autofill is a starting point, not a spreadsheet export: keep every generated payout a whole
+    // bet multiple so the author is not left with 4.8 / 2.4 / 1.2 style numbers to clean up.
+    return Math.max(1, Math.round(value));
 }
 
 /**
@@ -31,7 +33,7 @@ export function autofillPaytable(
 
     if (!hasEligibleRows) {
         eligible.forEach((symbol, index) => {
-            const basePayout = roundPayout(4.8 / Math.pow(2, index));
+            const basePayout = Math.max(1, Math.round(8 / Math.pow(2, Math.min(index, 3))));
             const start = Math.min(3, max);
             for (let matchCount = start; matchCount <= max; matchCount += 1) {
                 result.push({

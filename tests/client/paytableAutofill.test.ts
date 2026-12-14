@@ -8,10 +8,10 @@ describe("paytable autofill", () => {
     it("seeds a descending 3/4/5 ladder for an empty table", () => {
         const result = autofillPaytable([], ["A", "K", "Q", "J"], [], 5);
         expect(result.added).toBe(12);
-        expect(result.rows).toContainEqual({symbolId: "A", matchCount: 3, payout: 4.8});
-        expect(result.rows).toContainEqual({symbolId: "A", matchCount: 5, payout: 19.2});
-        expect(result.rows).toContainEqual({symbolId: "K", matchCount: 3, payout: 2.4});
-        expect(result.rows).toContainEqual({symbolId: "J", matchCount: 5, payout: 2.4});
+        expect(result.rows).toContainEqual({symbolId: "A", matchCount: 3, payout: 8});
+        expect(result.rows).toContainEqual({symbolId: "A", matchCount: 5, payout: 32});
+        expect(result.rows).toContainEqual({symbolId: "K", matchCount: 3, payout: 4});
+        expect(result.rows).toContainEqual({symbolId: "J", matchCount: 5, payout: 4});
     });
 
     it("preserves authored rows and fills the remaining symbols from them", () => {
@@ -32,6 +32,6 @@ describe("paytable autofill", () => {
 
     it("starts at 2 when the game has only two reels", () => {
         const result = autofillPaytable([], ["A"], [], 2);
-        expect(result.rows).toEqual([{symbolId: "A", matchCount: 2, payout: 4.8}]);
+        expect(result.rows).toEqual([{symbolId: "A", matchCount: 2, payout: 8}]);
     });
 });

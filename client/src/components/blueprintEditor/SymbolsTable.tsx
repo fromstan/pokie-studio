@@ -15,6 +15,7 @@ import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
 import {PathBrowseModal} from "../common/PathBrowseModal";
 import {symbolArtworkFromBlueprint, SymbolPresentation} from "../common/SymbolPresentation";
+import {autofillSymbols, STANDARD_SYMBOLS} from "../../domain/symbolAutofill";
 
 export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unknown>; mutate: BlueprintMutate}) {
     const fetchImpl = useStudioApi();
@@ -37,6 +38,30 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
         }
     };
 
+    const fillSymbols = (): void => {
+        const additions = autofillSymbols(symbols);
+        if (additions.length === 0) {
+            notifications.show({
+                color: "gray",
+                title: "Symbols already filled",
+                message: `The list already has four or more symbols.`,
+            });
+            return;
+        }
+        let problem: string | undefined;
+        mutate((draft) => {
+            for (const symbolId of additions) {
+                const error = addSymbol(draft, symbolId);
+                if (error !== undefined) problem = error;
+            }
+        });
+        setDiagnostic(problem);
+        notifications.show({
+            color: problem === undefined ? "teal" : "red",
+            title: problem === undefined ? "Symbols filled" : "Symbols partially filled",
+            message: problem ?? `Added ${additions.join(", ")}.`,
+        });
+    };
     const importArtwork = async (symbolId: string, sourcePath: string): Promise<void> => {
         setDiagnostic(undefined);
         try {
@@ -95,6 +120,15 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
 
     return (
         <PageSection legend="Symbols">
+            <Group gap="xs" mb="xs" wrap="wrap" data-pokie-symbols-toolbar="true">
+                <Button variant="default" onClick={fillSymbols} data-pokie-symbols-autofill="true">
+                    Autofill
+                </Button>
+            </Group>
+            <Text size="xs" c="dimmed" mb="sm">
+                Autofill adds the classic {STANDARD_SYMBOLS.join(", ")} symbols until the list has four.
+                Wild and scatter flags stay manual because they change the game rules.
+            </Text>
             <Text size="sm" c="dimmed" mb="xs">
                 Select PNG to give a symbol its artwork. The image is shown in the reel and game views, and is saved
                 with this project when you save it.

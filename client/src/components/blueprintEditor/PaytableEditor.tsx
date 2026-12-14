@@ -269,7 +269,7 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
                 </Button>
             </Group>
             <Text size="xs" c="dimmed" mb="sm">
-                Autofill keeps existing payouts and completes the missing tiers. Delete all removes every payout row.
+                Autofill keeps existing payouts and completes the missing tiers with whole-number values. Delete all removes every payout row.
             </Text>
             <Table.ScrollContainer minWidth={0}>
                 <Table className="studio-paytable-editor-table">
