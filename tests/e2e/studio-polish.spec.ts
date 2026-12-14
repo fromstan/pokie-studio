@@ -501,6 +501,25 @@ test("a non-numeric payout draft stays visible, explains itself, and blocks savi
     await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 60_000});
 });
 
+test("Symbols page shows visual cards with payouts, reel placement and role choices", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Symbols/}).click();
+
+    await expect(page.locator(".studio-symbol-card")).toHaveCount(4);
+    const first = page.locator(".studio-symbol-card").first();
+    await expect(first.locator(".studio-symbol-pay-chip").first()).toContainText(/3×\s*4\.8/);
+    await expect(first.locator(".studio-symbol-reel-pill[data-present='true']")).toHaveCount(5);
+    await expect(first).toContainText("Appears on 5 of 5 reels");
+
+    await page.getByRole("checkbox", {name: "Symbol 1 is wild"}).check();
+    await expect(first).toHaveAttribute("data-role", "wild");
+    await page.getByRole("checkbox", {name: "Symbol 1 is scatter"}).check();
+    await expect(first).toHaveAttribute("data-role", "scatter");
+    await expect(page.getByRole("checkbox", {name: "Symbol 1 is wild"})).not.toBeChecked();
+    await expect(page.locator(".studio-symbol-add-panel")).toBeVisible();
+});
+
 test("Symbols Random picks royals with distinct wild/scatter and Paytable Random fills it", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select start from scratch"}).click();
