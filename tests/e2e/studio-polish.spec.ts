@@ -230,34 +230,21 @@ test("a spreadsheet paste replaces the paytable only after validation", async ({
     await expect(page.getByRole("textbox", {name: "Q, 3 symbols payout"})).toHaveCount(0);
 });
 
-test("a wild symbol can be placed on every reel in one confirmed action", async ({page}) => {
+test("Symbols does not offer the Place on all reels shortcut for wild or scatter", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Symbols/}).click();
     await page.getByLabel("New symbol id").fill("W");
     await page.getByRole("button", {name: "Add symbol"}).click();
-    await page.getByRole("checkbox", {name: "Symbol 5 is wild"}).check();
-    await page.getByRole("button", {name: "Place on all reels"}).click();
-    await expect(page.getByText(/changes the reel strips and RTP/i)).toBeVisible();
-    await page.getByRole("button", {name: "Confirm"}).click();
-    await expect(page.getByText("Wild placed on the reels")).toBeVisible({timeout: 30_000});
-    await page.getByRole("tab", {name: /Reels/}).click();
-    expect(await page.getByText("W", {exact: true}).count()).toBeGreaterThanOrEqual(5);
-});
-
-test("a scatter symbol can be placed on every reel in one confirmed action", async ({page}) => {
-    await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select Classic Slot"}).click();
-    await page.getByRole("tab", {name: /Symbols/}).click();
     await page.getByLabel("New symbol id").fill("S");
     await page.getByRole("button", {name: "Add symbol"}).click();
-    await page.getByRole("checkbox", {name: "Symbol 5 is scatter"}).check();
-    await page.getByRole("button", {name: "Place on all reels"}).click();
-    await expect(page.getByText(/changes the reel strips, feature trigger frequency and RTP/i)).toBeVisible();
-    await page.getByRole("button", {name: "Confirm"}).click();
-    await expect(page.getByText("Scatter placed on the reels")).toBeVisible({timeout: 30_000});
-    await page.getByRole("tab", {name: /Reels/}).click();
-    expect(await page.getByText("S", {exact: true}).count()).toBeGreaterThanOrEqual(5);
+    const wild = page.getByRole("checkbox", {name: "Symbol 5 is wild"});
+    const scatter = page.getByRole("checkbox", {name: "Symbol 6 is scatter"});
+    await wild.check();
+    await scatter.check();
+    await expect(wild).toBeChecked();
+    await expect(scatter).toBeChecked();
+    await expect(page.getByRole("button", {name: "Place on all reels"})).toHaveCount(0);
 });
 
 test("an unsaved Design Game draft is offered at the top after a refresh", async ({page}) => {
