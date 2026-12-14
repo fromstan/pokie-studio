@@ -698,6 +698,21 @@ test("Design Game previews exact math from the draft without saving a project", 
     ).toBeVisible();
 });
 
+test("an origin-blocked check explains the local address instead of blaming the design", async ({page}) => {
+    await page.route("**/api/home/blueprints/validate", (route) => route.fulfill({
+        status: 403,
+        contentType: "application/json",
+        body: JSON.stringify({error: "Studio API requests must come from the same Studio origin."}),
+    }));
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.locator("#blueprint-create-game").click();
+    await expect(page.getByText("Address blocked", {exact: true})).toBeVisible({timeout: 30_000});
+    await expect(page.getByText("This Studio address can't run design actions.", {exact: true})).toBeVisible();
+    await expect(page.getByText(/Open the local address printed in the Studio terminal/)).toBeVisible();
+    await expect(page.getByText(/Check the game design/)).toHaveCount(0);
+});
+
 test("a transient validation failure retries once instead of disabling Create permanently", async ({page}) => {
     let failedOnce = false;
     await page.route("**/api/home/blueprints/validate", async (route) => {

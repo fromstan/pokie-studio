@@ -6,6 +6,7 @@ import {previewGameModel} from "../../api/apiClient";
 import type {GameModelProjection} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {errorMessage} from "../../domain/errorMessage";
+import {isStudioOriginError, STUDIO_ORIGIN_ERROR_HELP, STUDIO_ORIGIN_ERROR_MESSAGE} from "../../domain/studioOriginError";
 import {ErrorState} from "../common/ErrorState";
 import {LoadingState} from "../common/LoadingState";
 import {PageSection} from "../common/PageSection";
@@ -112,8 +113,10 @@ export function GameModelPreviewPanel({
             )}
             {state.status === "error" && (
                 <ErrorState
-                    message="We couldn't build this game model preview. Check the game design, then try previewing it again."
-                    detail={state.message}
+                    message={isStudioOriginError(state.message)
+                        ? STUDIO_ORIGIN_ERROR_MESSAGE
+                        : "We couldn't build this game model preview. Check the game design, then try previewing it again."}
+                    detail={isStudioOriginError(state.message) ? STUDIO_ORIGIN_ERROR_HELP : state.message}
                 />
             )}
             {state.status === "loading" && <LoadingState label="Building preview…" />}

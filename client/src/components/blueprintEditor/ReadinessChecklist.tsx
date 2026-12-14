@@ -16,6 +16,7 @@ import type {BlueprintValidationView} from "../../domain/interpret/BlueprintEdit
 import type {BlueprintMathPreviewStatus} from "./BlueprintMathPreviewPanel";
 import {IssueList} from "../common/IssueList";
 import {hasFeatureTerminationWarning} from "../../domain/validationScope";
+import {isStudioOriginError, STUDIO_ORIGIN_ERROR_HELP, STUDIO_ORIGIN_ERROR_MESSAGE} from "../../domain/studioOriginError";
 import {useDisclosureToggleAnchor} from "../../hooks/useDisclosureToggleAnchor";
 
 type ChecklistTone = "done" | "pending" | "optional" | "later" | "checking" | "warning" | "error";
@@ -144,6 +145,7 @@ export function ReadinessChecklist({
     const blocked = paylinesRequired || localErrors || Object.keys(fieldIssues).length > 0 || validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive";
     const [opened, setOpened] = useState(false);
     const [elapsedSeconds, setElapsedSeconds] = useState(0);
+    const originBlocked = validationView.status === "error" && isStudioOriginError(validationView.message);
     const contentId = useId();
     const detailsToggleRef = useRef<HTMLButtonElement>(null);
     const rememberTogglePosition = useDisclosureToggleAnchor(detailsToggleRef);
@@ -173,6 +175,11 @@ export function ReadinessChecklist({
             setOpened(false);
         }
     }, [validationView.status]);
+    // An address-blocked check cannot be fixed by editing the design or retrying; show the local-URL
+    // explanation immediately instead of hiding it behind Details.
+    useEffect(() => {
+        if (originBlocked) setOpened(true);
+    }, [originBlocked]);
 
     const mathWarning = validationView.status === "ok" && hasFeatureTerminationWarning(validationView.advanced);
     const state: "ready" | "warning" | "blocked" | "checking" | "review" | "failed" = validationView.status === "error"
@@ -192,13 +199,13 @@ export function ReadinessChecklist({
         blocked: {label: "Blocked", color: "red"},
         checking: {label: "Checking", color: "blue"},
         review: {label: "Review", color: "yellow"},
-        failed: {label: "Check failed", color: "red"},
+        failed: {label: originBlocked ? "Address blocked" : "Check failed", color: "red"},
     }[state];
     let headline: string;
     let detail: string;
     if (validationView.status === "error") {
-        headline = "Studio couldn't check this design.";
-        detail = "Retry validation, or restart Studio if it keeps failing.";
+        headline = originBlocked ? STUDIO_ORIGIN_ERROR_MESSAGE : "Studio couldn't check this design.";
+        detail = originBlocked ? STUDIO_ORIGIN_ERROR_HELP : "Retry validation, or restart Studio if it keeps failing.";
     } else if (validationView.status === "inconclusive") {
         headline = "Design check was inconclusive.";
         detail = "Review the limits and retry.";
@@ -257,7 +264,7 @@ export function ReadinessChecklist({
                     >
                         <IconListDetails size={14} stroke={1.7} aria-hidden="true" /> Details
                     </Anchor>
-                    {state === "failed" && onRetryValidation !== undefined && (
+                    {state === "failed" && !originBlocked && onRetryValidation !== undefined && (
                         <Button variant="default" size="xs" leftSection={<IconRefresh size={14} stroke={1.7} aria-hidden="true" />} onClick={onRetryValidation}>
                             Retry validation
                         </Button>

@@ -1,6 +1,7 @@
 import {AdvancedValidationPanel} from "../common/AdvancedValidationPanel";
 import {Button, Text} from "@mantine/core";
 import type {BlueprintValidationView} from "../../domain/interpret/BlueprintEditor";
+import {isStudioOriginError, STUDIO_ORIGIN_ERROR_HELP, STUDIO_ORIGIN_ERROR_MESSAGE} from "../../domain/studioOriginError";
 import {ErrorState} from "../common/ErrorState";
 import {IssueList} from "../common/IssueList";
 import {CollapsiblePageSection} from "../common/CollapsiblePageSection";
@@ -9,6 +10,7 @@ import {QuickActions} from "../common/QuickActions";
 
 function statusText(view: BlueprintValidationView, fieldIssueCount: number): string | undefined {
     if (fieldIssueCount > 0) return `Blocked by ${fieldIssueCount} highlighted field value${fieldIssueCount === 1 ? "" : "s"} — fix them before saving.`;
+    if (view.status === "error" && isStudioOriginError(view.message)) return STUDIO_ORIGIN_ERROR_MESSAGE;
     if (view.status === "error") return "Validation failed.";
     if (view.status === "loading" || view.status === "stale") return "Checking structure…";
     if (view.status === "inconclusive") return "Inconclusive — the design check did not complete. Review the analysis limits and retry.";
@@ -37,6 +39,7 @@ export function BlueprintValidationPanel({
     const hasWarnings = view.status === "ok" || view.status === "invalid" || view.status === "inconclusive"
         ? view.warnings.length > 0
         : false;
+    const originBlocked = view.status === "error" && isStudioOriginError(view.message);
     // The readiness checklist owns the in-progress state. Keep this detail card out of the page
     // until there is something concrete to review, so "checking" is not announced three times.
     if (automatic && (view.status === "loading" || view.status === "stale" || view.status === "idle")) {
@@ -70,7 +73,7 @@ export function BlueprintValidationPanel({
                 <LoadingState label="Validating…" />
                 {onCancel && <Button variant="default" onClick={onCancel}>Cancel validation</Button>}
             </>}
-            {automatic && (view.status === "error" || view.status === "inconclusive") && <Button onClick={onValidate}>Retry validation</Button>}
+            {automatic && !originBlocked && (view.status === "error" || view.status === "inconclusive") && <Button onClick={onValidate}>Retry validation</Button>}
             {view.status === "stale" && (
                 <Text c="dimmed" mb="sm">
                     Source changed — checking again…
@@ -78,8 +81,10 @@ export function BlueprintValidationPanel({
             )}
             {view.status === "error" && (
                 <ErrorState
-                    message="Studio couldn't check this design. Retry validation; if it keeps failing, restart Studio and try again."
-                    detail={view.message}
+                    message={originBlocked
+                        ? STUDIO_ORIGIN_ERROR_MESSAGE
+                        : "Studio couldn't check this design. Retry validation; if it keeps failing, restart Studio and try again."}
+                    detail={originBlocked ? STUDIO_ORIGIN_ERROR_HELP : view.message}
                 />
             )}
             {(view.status === "invalid" || view.status === "inconclusive") && <IssueList title="Errors" issues={view.errors ?? []} />}

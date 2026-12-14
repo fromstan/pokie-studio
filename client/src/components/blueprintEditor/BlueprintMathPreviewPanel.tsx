@@ -6,6 +6,7 @@ import {previewBlueprintMath} from "../../api/apiClient";
 import type {StudioBlueprintMathPreviewView} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {errorMessage} from "../../domain/errorMessage";
+import {isStudioOriginError, STUDIO_ORIGIN_ERROR_HELP, STUDIO_ORIGIN_ERROR_MESSAGE} from "../../domain/studioOriginError";
 import {describeFeatureEventLabel} from "../../domain/featureEventLabels";
 import {
     describePaytableBalanceMetricRows,
@@ -435,8 +436,10 @@ export function BlueprintMathPreviewPanel({
             )}
             {state.status === "error" && (
                 <ErrorState
-                    message={mode === "saved" ? "We couldn't calculate exact math for the saved design." : "We couldn't calculate exact math for this draft."}
-                    detail={state.message}
+                    message={isStudioOriginError(state.message)
+                        ? STUDIO_ORIGIN_ERROR_MESSAGE
+                        : mode === "saved" ? "We couldn't calculate exact math for the saved design." : "We couldn't calculate exact math for this draft."}
+                    detail={isStudioOriginError(state.message) ? STUDIO_ORIGIN_ERROR_HELP : state.message}
                 />
             )}
             {state.status === "ok" && (
