@@ -1,6 +1,6 @@
 import {MathDefinitionDiffPreview} from "../common/MathDefinitionDiffPreview";
-import {Text, Title} from "@mantine/core";
-import {IconEye} from "@tabler/icons-react";
+import {Text} from "@mantine/core";
+import {IconChecklist, IconEye} from "@tabler/icons-react";
 import {useEffect, useRef, useState} from "react";
 import {previewGameModel} from "../../api/apiClient";
 import type {GameModelProjection} from "../../api/types";
@@ -11,7 +11,9 @@ import {ErrorState} from "../common/ErrorState";
 import {LoadingState} from "../common/LoadingState";
 import {PageSection} from "../common/PageSection";
 import {GameModelSections} from "../project/GameModelSections";
+import {SummaryModelView} from "./SummaryModelView";
 import {isLineWinModel} from "./WinModelControls";
+import {symbolArtworkFromBlueprint} from "../common/SymbolPresentation";
 
 type PreviewState = {status: "idle"} | {status: "loading"} | {status: "error"; message: string} | {status: "loaded"; projection: GameModelProjection};
 
@@ -102,14 +104,13 @@ export function GameModelPreviewPanel({
         ? blueprint as Record<string, unknown>
         : {};
 
+    const artwork = symbolArtworkFromBlueprint(blueprintRecord);
     const content = (
         <>
-            {embedded && <Title order={3}>Model</Title>}
-            <Text size="xs" c="dimmed" mb="xs">
-                Read-only preview of the fields that will be saved. Use Play after saving to try a round.
-            </Text>
-            {sourcePath !== undefined && sourcePath.length > 0 && (
-                <MathDefinitionDiffPreview sourcePath={sourcePath} draft={blueprint} revision={revision} autoCompare />
+            {!embedded && (
+                <Text size="xs" c="dimmed" mb="xs">
+                    Read-only preview of the fields that will be saved. Use Play after saving to try a round.
+                </Text>
             )}
             {state.status === "error" && (
                 <ErrorState
@@ -121,10 +122,27 @@ export function GameModelPreviewPanel({
             )}
             {state.status === "loading" && <LoadingState label="Building preview…" />}
             {state.status === "loaded" && (
-                <GameModelSections
-                    projection={authoredPaylineProjection(state.projection, blueprintRecord)}
-                    reelsSampleControls={{onNewSample: handleNewSample, loading: false}}
-                />
+                embedded ? (
+                    <SummaryModelView
+                        projection={authoredPaylineProjection(state.projection, blueprintRecord)}
+                        artwork={artwork}
+                        reelsSampleControls={{onNewSample: handleNewSample, loading: false}}
+                    />
+                ) : (
+                    <GameModelSections
+                        projection={authoredPaylineProjection(state.projection, blueprintRecord)}
+                        reelsSampleControls={{onNewSample: handleNewSample, loading: false}}
+                    />
+                )
+            )}
+            {sourcePath !== undefined && sourcePath.length > 0 && (
+                <PageSection
+                    legend="Saved source comparison"
+                    icon={<IconChecklist size={17} stroke={1.7} aria-hidden="true" />}
+                    className="studio-summary-card"
+                >
+                    <MathDefinitionDiffPreview sourcePath={sourcePath} draft={blueprint} revision={revision} autoCompare />
+                </PageSection>
             )}
         </>
     );

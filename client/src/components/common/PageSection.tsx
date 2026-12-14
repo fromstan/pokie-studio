@@ -12,6 +12,7 @@ const PageSectionDepthContext = createContext(0);
 // legend layout.
 export function PageSection({
     id,
+    className,
     legend,
     icon,
     action,
@@ -21,6 +22,7 @@ export function PageSection({
     children,
 }: {
     id?: string;
+    className?: string;
     legend: string;
     /** A decorative icon that helps scanners recognize the section before reading its title. */
     icon?: ReactNode;
@@ -45,7 +47,7 @@ export function PageSection({
     );
     return (
         <Fieldset
-            className="studio-section"
+            className={className === undefined ? "studio-section" : `studio-section ${className}`}
             data-depth={depth}
             data-variant={variant}
             id={id}

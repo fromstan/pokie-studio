@@ -1,4 +1,4 @@
-import {Alert, Anchor, Badge, Button, Collapse, Divider, Drawer, Group, Menu, SegmentedControl, Tabs, Text, Title} from "@mantine/core";
+import {Alert, Anchor, Badge, Button, Collapse, Drawer, Group, Menu, SegmentedControl, Tabs, Text, Title} from "@mantine/core";
 import {useDisclosure} from "@mantine/hooks";
 import {IconArrowLeft, IconChecklist, IconCopy, IconCopyPlus, IconDeviceFloppy, IconSettings} from "@tabler/icons-react";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
@@ -37,7 +37,6 @@ import {readFreeGames} from "../../domain/blueprintFormOps";
 import {createRandomGameName} from "../../domain/gameIdentity";
 import {ProjectSwitchCancelledError, useConfirmedProjectOpen, useOpenProject} from "../../hooks/useOpenProject";
 import {ErrorState} from "../common/ErrorState";
-import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
 import {RecoveryNotice} from "../common/RecoveryNotice";
 import {BetsList} from "./BetsList";
@@ -1936,8 +1935,19 @@ export function BlueprintEditorPage({
         }
         : undefined;
     const reviewContent = (
-        <PageSection legend="Summary" icon={<IconChecklist size={18} stroke={1.7} aria-hidden="true" />}>
-            <div data-pokie-check-model-math="true">
+        <div className="studio-summary" data-pokie-summary="true">
+            <header className="studio-summary-header">
+                <Group gap="xs" align="center">
+                    <span className="studio-summary-title-icon" aria-hidden="true">
+                        <IconChecklist size={22} stroke={1.7} />
+                    </span>
+                    <Title order={2} className="studio-summary-title">Summary</Title>
+                </Group>
+                <Text size="sm" c="dimmed">
+                    Review the design section by section and check the exact math before saving.
+                </Text>
+            </header>
+            <div data-pokie-check-model-math="true" className="studio-summary-content">
                 <GameModelPreviewPanel
                     key={`gamemodel-${editor.formGeneration}`}
                     embedded
@@ -1946,7 +1956,6 @@ export function BlueprintEditorPage({
                     sourcePath={blueprintPath}
                     revision={editor.state.revision}
                 />
-                <Divider my="md" />
                 <BlueprintMathPreviewPanel
                     key={`mathpreview-${editor.formGeneration}`}
                     embedded
@@ -1965,7 +1974,7 @@ export function BlueprintEditorPage({
                     hasFreeGames={hasFreeGamesConfigured}
                     onSaveAsNewProject={canBalanceSavedPaytable ? () => setSaveAsNewProjectOpen(true) : undefined}
                     onOpenOverview={savingBackToSource ? () => {
-                        const root = blueprintPath?.replace(/[\\/][^\\/]*$/, "");
+                        const root = blueprintPath?.replace(/[\/][^\/]*$/, "");
                         if (root !== undefined && root.length > 0) {
                             navigate(`/project/${encodeURIComponent(root)}/overview`, {
                                 state: {exactMathAfterOpen: true},
@@ -1974,7 +1983,7 @@ export function BlueprintEditorPage({
                     } : undefined}
                 />
             </div>
-        </PageSection>
+        </div>
     );
 
     const formModeContent = guided ? (

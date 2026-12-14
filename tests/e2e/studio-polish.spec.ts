@@ -814,6 +814,26 @@ test("reordering bet modes moves their displayed values with them", async ({page
     await expect.poll(() => values("label")).toEqual(["Beta", "Alpha"]);
 });
 
+test("Summary groups the design into visual cards with a board, paylines and reels", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Summary/}).click();
+
+    const board = page.locator("[data-pokie-summary-board] [data-pokie-board-preview]");
+    await expect(board).toBeVisible();
+    await expect(board.locator(".board-cell")).toHaveCount(15);
+    await expect(page.locator(".studio-summary-payline")).toHaveCount(5);
+    await expect(page.locator(".studio-summary-payline").first()).toContainText("Payline 1: 1 → 1 → 1 → 1 → 1");
+    await page.locator(".studio-summary-payline").nth(3).click();
+    await expect(page.locator(".studio-summary-payline").nth(3)).toHaveAttribute("data-active", "true");
+    await expect(page.locator(".studio-summary-symbol-card")).toHaveCount(4);
+    await expect(page.locator(".studio-summary-window-grid")).toBeVisible();
+    await expect(page.locator(".studio-summary-strip-card")).toHaveCount(5);
+    await expect(page.locator(".studio-summary-paytable-symbol")).toHaveCount(4);
+    await expect(page.locator(".studio-summary-metric").first()).toBeVisible({timeout: 60_000});
+    await expect(page.locator(".studio-summary-card")).toHaveCount(9);
+});
+
 test("Reels starts clean and whole sequences begin from the current strips without an error wall", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();

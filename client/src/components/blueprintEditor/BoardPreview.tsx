@@ -8,12 +8,14 @@ export function BoardPreview({
     rows,
     paylines = [],
     activeLine,
+    highlightedCells = [],
     compact = false,
 }: {
     reels: number;
     rows: number;
     paylines?: readonly (readonly number[])[];
     activeLine?: number;
+    highlightedCells?: readonly {reel: number; row: number}[];
     compact?: boolean;
 }) {
     const safeReels = Math.max(1, Math.floor(Number.isFinite(reels) ? reels : 1));
@@ -45,6 +47,8 @@ export function BoardPreview({
     const activePoints = activeLine === undefined ? [] : linePoints(paylines[activeLine] ?? []);
     const isOnActiveLine = (reel: number, row: number) =>
         activePoints.some((point) => point.reel === reel && point.row === row);
+    const isHighlighted = (reel: number, row: number) =>
+        highlightedCells.some((cell) => cell.reel === reel && cell.row === row);
 
     return (
         <svg
@@ -60,7 +64,7 @@ export function BoardPreview({
                 Array.from({length: safeReels}, (_, reel) => (
                     <rect
                         key={`cell-${row}-${reel}`}
-                        className={`board-cell${isOnActiveLine(reel, row) ? " board-cell--on-line" : ""}`}
+                        className={`board-cell${isOnActiveLine(reel, row) ? " board-cell--on-line" : ""}${isHighlighted(reel, row) ? " board-cell--highlight" : ""}`}
                         x={x0 + reel * (cell + gap)}
                         y={y0 + row * (cell + gap)}
                         width={cell}
