@@ -1,9 +1,11 @@
-import {Alert, Badge, Button, Group, List, MultiSelect, NumberInput, Radio, Select, Switch, Table, Text, Textarea} from "@mantine/core";
+import {Alert, Badge, Button, Group, List, MultiSelect, NumberInput, Radio, Select, Switch, Table, Text, Textarea, UnstyledButton} from "@mantine/core";
+import {notifications} from "@mantine/notifications";
 import {IconAlertTriangle, IconCircleCheck} from "@tabler/icons-react";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {previewReelStripGeneration} from "../../api/apiClient";
 import type {ReelStripAnalysis, ReelStripGenerationDiagnostic, StudioReelStripGenerationReelView} from "../../api/types";
 import {asStringList} from "../../domain/asStringList";
+import {describeReelIssue} from "../../domain/reelIssueMessages";
 import {
     addReelStripGenerationLiteralSymbol,
     applyReelStripGenerationEntry,
@@ -42,7 +44,6 @@ import {useConfirm} from "../../hooks/useConfirm";
 import {useDoubleSubmitGuard} from "../../hooks/useDoubleSubmitGuard";
 import {AdvancedDisclosure} from "../common/AdvancedDisclosure";
 import {BoundedListPager} from "../common/BoundedListPager";
-import {BufferedTextInput} from "../common/BufferedTextInput";
 import {CodeBlock} from "../common/CodeBlock";
 import {EmptyState} from "../common/EmptyState";
 import {ErrorState} from "../common/ErrorState";
@@ -135,58 +136,69 @@ function LiteralStripEditor({reelIndex, entry, symbols, mutate, issues}: {reelIn
     }
     const firstVisiblePosition = visiblePage * pageSize;
     const visibleStrip = strip.slice(firstVisiblePosition, firstVisiblePosition + pageSize);
+    const options = Array.from(new Set([...symbols, ...strip]));
 
     return (
         <div>
             {strip.length > pageSize && <BoundedListPager idPrefix={`reel-modeler-${reelIndex + 1}-symbols`} itemLabel="symbols" itemCount={strip.length} page={visiblePage} pageSize={pageSize} onPageChange={setPage} />}
-            <List listStyleType="none" spacing={4}>
-                {visibleStrip.map((symbolId, visiblePosition) => {
-                    const position = firstVisiblePosition + visiblePosition;
-                    return (
-                        <List.Item key={position}>
-                            <Group gap="xs">
-                                <BufferedTextInput
-                                    id={`reel-modeler-${reelIndex + 1}-symbol-${position + 1}`}
-                                    aria-label={`Reel ${reelIndex + 1} symbol ${position + 1}`}
-                                    value={symbolId}
-                                    onCommit={(value) => {
-                                        // Paging blurs the focused row. Merely inspecting it must not
-                                        // clone the draft or invalidate an in-flight Check & Preview.
-                                        if (value !== symbolId) {
-                                            mutate((b) => setReelStripGenerationLiteralSymbolAt(b, reelIndex, position, value));
+            {strip.length === 0 ? (
+                <EmptyState message="No stops on this literal reel yet. Add a symbol below." />
+            ) : (
+                <List listStyleType="none" spacing={6} className="studio-reel-stops">
+                    {visibleStrip.map((symbolId, visiblePosition) => {
+                        const position = firstVisiblePosition + visiblePosition;
+                        return (
+                            <List.Item key={position}>
+                                <div className="studio-reel-stop-row">
+                                    <Text size="xs" c="dimmed" className="studio-reel-stop-position" aria-hidden="true">{position + 1}</Text>
+                                    <Select
+                                        id={`reel-modeler-${reelIndex + 1}-symbol-${position + 1}`}
+                                        searchable
+                                        allowDeselect={false}
+                                        aria-label={`Reel ${reelIndex + 1} symbol ${position + 1}`}
+                                        data={options}
+                                        value={symbolId}
+                                        error={issueFor(issues, `strip.${position}`)}
+                                        onChange={(value) => {
+                                            // Paging blurs the focused row. Merely inspecting it must not
+                                            // clone the draft or invalidate an in-flight Check & Preview.
+                                            if (value !== null && value !== symbolId) {
+                                                mutate((b) => setReelStripGenerationLiteralSymbolAt(b, reelIndex, position, value));
+                                            }
+                                        }}
+                                    />
+                                    <RowActions
+                                        idPrefix={`reel-modeler-${reelIndex + 1}-symbol-${position + 1}`}
+                                        itemLabel={`reel ${reelIndex + 1} symbol ${position + 1}`}
+                                        onDuplicate={() => mutate((b) => duplicateReelStripGenerationLiteralSymbolAt(b, reelIndex, position))}
+                                        onRemove={() => mutate((b) => removeReelStripGenerationLiteralSymbolAt(b, reelIndex, position))}
+                                        onMoveUp={position > 0 ? () => mutate((b) => moveReelStripGenerationLiteralSymbolAt(b, reelIndex, position, position - 1)) : undefined}
+                                        onMoveDown={
+                                            position < strip.length - 1
+                                                ? () => mutate((b) => moveReelStripGenerationLiteralSymbolAt(b, reelIndex, position, position + 1))
+                                                : undefined
                                         }
-                                    }}
-                                />
-                                {issueFor(issues, `strip.${position}`) && <Text c="red" size="xs">{issueFor(issues, `strip.${position}`)}</Text>}
-                                <RowActions
-                                    idPrefix={`reel-modeler-${reelIndex + 1}-symbol-${position + 1}`}
-                                    itemLabel={`reel ${reelIndex + 1} symbol ${position + 1}`}
-                                    onDuplicate={() => mutate((b) => duplicateReelStripGenerationLiteralSymbolAt(b, reelIndex, position))}
-                                    onRemove={() => mutate((b) => removeReelStripGenerationLiteralSymbolAt(b, reelIndex, position))}
-                                    onMoveUp={position > 0 ? () => mutate((b) => moveReelStripGenerationLiteralSymbolAt(b, reelIndex, position, position - 1)) : undefined}
-                                    onMoveDown={
-                                        position < strip.length - 1
-                                            ? () => mutate((b) => moveReelStripGenerationLiteralSymbolAt(b, reelIndex, position, position + 1))
-                                            : undefined
-                                    }
-                                />
-                            </Group>
-                        </List.Item>
-                    );
-                })}
-            </List>
-            <QuickActions>
+                                    />
+                                </div>
+                            </List.Item>
+                        );
+                    })}
+                </List>
+            )}
+            <QuickActions className="studio-reel-add-row">
                 <Select
                     searchable
                     placeholder="Choose symbol"
                     aria-label={`Symbol picker for reel ${reelIndex + 1}`}
-                    data={symbols}
+                    data={options}
                     value={newSymbolId}
                     onChange={setNewSymbolId}
+                    disabled={symbols.length === 0}
                 />
                 <Button
                     variant="default"
                     aria-label={`Add symbol to reel ${reelIndex + 1}`}
+                    disabled={newSymbolId === null}
                     onClick={() => {
                         if (newSymbolId === null) {
                             return;
@@ -229,22 +241,25 @@ function SourceTable({
         mutate((b) => (mode === "symbolCounts" ? removeReelStripGenerationSymbolCount(b, reelIndex, symbolId) : removeReelStripGenerationSymbolWeight(b, reelIndex, symbolId)));
     };
 
+    const entries = Object.entries(values).filter((entry): entry is [string, number] => typeof entry[1] === "number");
     return (
         <div>
-            <Table.ScrollContainer minWidth={320}>
-                <Table>
-                    <Table.Thead>
-                        <Table.Tr>
-                            <Table.Th>Symbol</Table.Th>
-                            <Table.Th>{label}</Table.Th>
-                            <Table.Th />
-                        </Table.Tr>
-                    </Table.Thead>
-                    <Table.Tbody>
-                        {Object.entries(values).map(([symbolId, value]) =>
-                            typeof value === "number" ? (
+            {entries.length === 0 ? (
+                <EmptyState message={`No ${label.toLowerCase()} entries yet. Add the first one below.`} />
+            ) : (
+                <Table.ScrollContainer minWidth={320}>
+                    <Table>
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>Symbol</Table.Th>
+                                <Table.Th>{label}</Table.Th>
+                                <Table.Th />
+                            </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                            {entries.map(([symbolId, value]) => (
                                 <Table.Tr key={symbolId}>
-                                    <Table.Td>{symbolId}</Table.Td>
+                                    <Table.Td><Text fw={500}>{symbolId}</Text></Table.Td>
                                     <Table.Td>
                                         <BufferedNumberInput
                                             aria-label={`${symbolId} ${label.toLowerCase()}`}
@@ -258,13 +273,13 @@ function SourceTable({
                                         <RowActions itemLabel={`${symbolId} ${label.toLowerCase()}`} onRemove={() => removeValue(symbolId)} />
                                     </Table.Td>
                                 </Table.Tr>
-                            ) : null,
-                        )}
-                    </Table.Tbody>
-                </Table>
-            </Table.ScrollContainer>
-            <QuickActions>
-                <Select aria-label="Symbol" data={symbols} value={newSymbol} onChange={setNewSymbol} />
+                            ))}
+                        </Table.Tbody>
+                    </Table>
+                </Table.ScrollContainer>
+            )}
+            <QuickActions className="studio-reel-add-row">
+                <Select aria-label="Symbol" placeholder="Symbol" data={symbols} value={newSymbol} onChange={setNewSymbol} searchable />
                 <NumberInput aria-label={label} placeholder={label} step={mode === "symbolCounts" ? 1 : undefined} value={newValue} onChange={setNewValue} error={issueFor(issues, mode)} />
                 <Button
                     variant="default"
@@ -274,6 +289,8 @@ function SourceTable({
                             return;
                         }
                         setValue(newSymbol, value);
+                        setNewSymbol(null);
+                        setNewValue("");
                     }}
                 >
                     {mode === "symbolCounts" ? "Add count" : "Add weight"}
@@ -696,68 +713,101 @@ function GeneratedEditor({
         const stack = asStackDraft(constraint);
         return total + (stack === undefined ? 0 : stack.minimumLength * (stack.minimumStacks ?? 0));
     }, 0);
+    const lockedCount = Object.keys(asRecord(entry.lockedPositions)).length;
+    const constraintCount = Array.isArray(entry.constraints) ? entry.constraints.length : 0;
+    const advancedSummary = `seed ${typeof entry.seed === "number" ? entry.seed : "—"}, ${lockedCount} lock${lockedCount === 1 ? "" : "s"}, ${constraintCount} rule${constraintCount === 1 ? "" : "s"}, ${typeof entry.maxAttempts === "number" ? `max ${entry.maxAttempts} attempts` : "default attempts"}`;
 
     return (
         <div>
-            <QuickActions>
-                {sourceMode === "symbolCounts" ? (
-                    <NumberInput label="Length (derived from counts)" value={countLength} readOnly description="Sum of the counts; edit counts to change length." error={issueFor(issues, "symbolCounts")} />
-                ) : (
-                    <>
-                        <NumberInput key={lengthKey} label="Length" min={1} step={1} defaultValue={typeof entry.length === "number" ? entry.length : undefined} error={issueFor(issues, "length")} onBlur={(event) => {
-                            const value = Number(event.currentTarget.value);
-                            if (Number.isFinite(value)) mutate((b) => setReelStripGenerationLength(b, reelIndex, value));
-                        }} />
-                        <Button variant="default" size="sm" aria-label={`Set reel ${reelIndex + 1} length automatically from its own counts/weights`} disabled={autoLength === undefined} onClick={() => {
-                            if (autoLength !== undefined) {
-                                mutate((b) => setReelStripGenerationLength(b, reelIndex, autoLength));
-                                setLengthKey((key) => key + 1);
-                            }
-                        }}>Auto length</Button>
-                    </>
+            <div className="studio-reel-config-block">
+                <Text fw={600} size="sm" mb="xs">Source</Text>
+                <Radio.Group
+                    value={sourceMode}
+                    onChange={(value) => mutate((b) => setReelStripGenerationSourceMode(b, drafts.current, reelIndex, value as "symbolCounts" | "symbolWeights"))}
+                >
+                    <Group gap="lg" mb="sm">
+                        <Radio value="symbolCounts" label="Counts" />
+                        <Radio value="symbolWeights" label="Weights" />
+                    </Group>
+                </Radio.Group>
+                <QuickActions>
+                    {sourceMode === "symbolCounts" ? (
+                        <NumberInput
+                            label="Length (derived from counts)"
+                            value={countLength}
+                            readOnly
+                            description="Sum of the counts below."
+                            error={issueFor(issues, "symbolCounts")}
+                        />
+                    ) : (
+                        <>
+                            <NumberInput
+                                key={lengthKey}
+                                label="Length"
+                                min={1}
+                                step={1}
+                                defaultValue={typeof entry.length === "number" ? entry.length : undefined}
+                                error={issueFor(issues, "length")}
+                                onBlur={(event) => {
+                                    const value = Number(event.currentTarget.value);
+                                    if (Number.isFinite(value)) mutate((b) => setReelStripGenerationLength(b, reelIndex, value));
+                                }}
+                            />
+                            <Button
+                                variant="default"
+                                size="sm"
+                                aria-label={`Set reel ${reelIndex + 1} length automatically from its own counts/weights`}
+                                disabled={autoLength === undefined}
+                                onClick={() => {
+                                    if (autoLength !== undefined) {
+                                        mutate((b) => setReelStripGenerationLength(b, reelIndex, autoLength));
+                                        setLengthKey((key) => key + 1);
+                                    }
+                                }}
+                            >
+                                Auto length
+                            </Button>
+                        </>
+                    )}
+                </QuickActions>
+                <SourceTable reelIndex={reelIndex} entry={entry} symbols={symbols} mutate={mutate} issues={issues} />
+                {sourceMode === "symbolCounts" && consumedOccurrences > 0 && (
+                    <Text size="sm" c="dimmed" mt="xs">Stack rules consume at least {consumedOccurrences} counted occurrence(s).</Text>
                 )}
-                <NumberInput
-                    label="Seed"
-                    step={1}
-                    defaultValue={typeof entry.seed === "number" ? entry.seed : undefined}
-                    error={issueFor(issues, "seed")}
-                    onBlur={(event) => {
-                        const value = Number(event.currentTarget.value);
-                        if (Number.isFinite(value)) {
-                            mutate((b) => setReelStripGenerationSeed(b, reelIndex, value));
-                        }
-                    }}
-                />
-                <NumberInput
-                    label="Max attempts"
-                    placeholder="default"
-                    min={1}
-                    step={1}
-                    defaultValue={typeof entry.maxAttempts === "number" ? entry.maxAttempts : undefined}
-                    onBlur={(event) => {
-                        const raw = event.currentTarget.value.trim();
-                        mutate((b) => setReelStripGenerationMaxAttempts(b, reelIndex, raw.length === 0 ? undefined : Number(raw)));
-                    }}
-                />
-            </QuickActions>
+            </div>
 
-            <Radio.Group
-                value={sourceMode}
-                onChange={(value) => mutate((b) => setReelStripGenerationSourceMode(b, drafts.current, reelIndex, value as "symbolCounts" | "symbolWeights"))}
-            >
-                <Group gap="md" mb="sm">
-                    <Radio value="symbolCounts" label="Counts" />
-                    <Radio value="symbolWeights" label="Weights" />
-                </Group>
-            </Radio.Group>
-
-            <SourceTable reelIndex={reelIndex} entry={entry} symbols={symbols} mutate={mutate} issues={issues} />
-            {sourceMode === "symbolCounts" && consumedOccurrences > 0 && <Text size="sm" c="dimmed" mt="xs">Stack rules consume at least {consumedOccurrences} counted occurrence(s).</Text>}
-            <LockedPositions reelIndex={reelIndex} entry={entry} symbols={symbols} mutate={mutate} issues={issues} />
-            <CommonConstraintsEditor reelIndex={reelIndex} entry={entry} symbols={symbols} mutate={mutate} />
-            <StackConstraintsEditor reelIndex={reelIndex} entry={entry} symbols={symbols} mutate={mutate} />
-            <AdvancedDisclosure detail="constraints JSON">
-                <ConstraintsJsonEditor reelIndex={reelIndex} entry={entry} mutate={mutate} issues={issues} />
+            <AdvancedDisclosure detail={advancedSummary} label="advanced settings">
+                <QuickActions>
+                    <NumberInput
+                        label="Seed"
+                        step={1}
+                        defaultValue={typeof entry.seed === "number" ? entry.seed : undefined}
+                        error={issueFor(issues, "seed")}
+                        onBlur={(event) => {
+                            const value = Number(event.currentTarget.value);
+                            if (Number.isFinite(value)) {
+                                mutate((b) => setReelStripGenerationSeed(b, reelIndex, value));
+                            }
+                        }}
+                    />
+                    <NumberInput
+                        label="Max attempts"
+                        placeholder="default"
+                        min={1}
+                        step={1}
+                        defaultValue={typeof entry.maxAttempts === "number" ? entry.maxAttempts : undefined}
+                        onBlur={(event) => {
+                            const raw = event.currentTarget.value.trim();
+                            mutate((b) => setReelStripGenerationMaxAttempts(b, reelIndex, raw.length === 0 ? undefined : Number(raw)));
+                        }}
+                    />
+                </QuickActions>
+                <LockedPositions reelIndex={reelIndex} entry={entry} symbols={symbols} mutate={mutate} issues={issues} />
+                <CommonConstraintsEditor reelIndex={reelIndex} entry={entry} symbols={symbols} mutate={mutate} />
+                <StackConstraintsEditor reelIndex={reelIndex} entry={entry} symbols={symbols} mutate={mutate} />
+                <AdvancedDisclosure label="constraints JSON">
+                    <ConstraintsJsonEditor reelIndex={reelIndex} entry={entry} mutate={mutate} issues={issues} />
+                </AdvancedDisclosure>
             </AdvancedDisclosure>
         </div>
     );
@@ -876,16 +926,11 @@ export function ReelStripGenerationEditor({
     const artwork = symbolArtworkFromBlueprint(blueprint);
     const defaultRows = typeof blueprint.rows === "number" && blueprint.rows > 0 ? blueprint.rows : 3;
 
-    const [activeStep, setActiveStep] = useState(0);
     const [selectedReelIndex, setSelectedReelIndex] = useState<number>();
     const [draftEntry, setDraftEntry] = useState<Record<string, unknown>>();
     // Bumped only when a *fresh* draft is loaded wholesale -- a reel switch or a Discard -- never by an
-    // ordinary field edit within the current session. Used as (part of) a `key` on the Edit-or-generate
-    // step's field editors so every uncontrolled input in that subtree (NumberInput defaultValue,
-    // Textarea defaultValue + its own local parse-error state, the various "add new X" input buffers)
-    // remounts and picks up the fresh draft's own values, instead of silently keeping whatever the
-    // *previous* reel/session last typed into them -- React's own "reset every bit of local state"
-    // primitive, same technique this app already uses for formGeneration/projectKey remounts elsewhere.
+    // ordinary field edit within the current session. Used as (part of) a `key` on the field editors so
+    // every uncontrolled input in that subtree remounts and picks up the fresh draft's own values.
     const [draftGeneration, setDraftGeneration] = useState(0);
     const [preview, setPreview] = useState<ReelStripGenerationPreviewView>({status: "idle"});
     const [draftIssues, setDraftIssues] = useState<DraftIssue[]>([]);
@@ -896,8 +941,7 @@ export function ReelStripGenerationEditor({
 
     // A local staleness signal alongside `revision` -- reel switches and draft edits don't touch the
     // shared blueprint (so they never bump `revision`), but must still invalidate a Check & Preview
-    // request already in flight for a *different* reel or an *earlier* draft. Bumped by selectReel()
-    // below; `revision` itself (via revisionRef) still catches an edit elsewhere in the form.
+    // request already in flight for a *different* reel or an *earlier* draft.
     const requestIdRef = useRef(0);
     const revisionRef = useRef(revision);
     useEffect(() => {
@@ -907,50 +951,30 @@ export function ReelStripGenerationEditor({
     const appliedEntry = selectedReelIndex !== undefined ? entries[selectedReelIndex] : undefined;
     const isDirty = draftEntry !== undefined && appliedEntry !== undefined && hasReelStripGenerationDraftChanged(draftEntry, appliedEntry);
 
-    // Bumps requestIdRef and resets the preview to idle -- shared by every place that invalidates a
-    // previously shown/pending preview (an edit elsewhere in the form, a draft edit, a reel switch, a
-    // Discard) -- and additionally releases resolveGuard if it's currently held. A stale request's own
-    // real fetch keeps running regardless (there's nothing to cancel over plain fetch), but the user must
-    // never be stuck waiting for it to settle before a brand new Check & preview is allowed to start.
-    // Safe to call even when nothing is in flight (end() is idempotent) and safe against ever releasing a
-    // *newer* request's own hold on the guard: checkAndPreview()'s own .then()/.catch() below only calls
-    // endResolve() for a request that's still current by the time it resolves, so a request that
-    // was invalidated here (and already had the guard released for it) can never release it again later
-    // out from under whatever request currently owns it.
     const invalidatePendingPreview = useCallback((): void => {
         requestIdRef.current++;
         setPreview({status: "idle"});
         endResolve();
     }, [endResolve]);
 
-    // Any blueprint change invalidates a previously shown preview -- it described the blueprint as it
-    // was *before* this change, same contract the old flat editor already had. Never touches the current
-    // reel selection or its own draft: an edit elsewhere in the form (e.g. adding a symbol) has nothing
-    // to do with in-progress work on this reel, it only means that work needs re-checking.
+    // Any blueprint change invalidates a previously shown preview. Never touches the current reel
+    // selection or its own draft: an edit elsewhere in the form only means this work needs re-checking.
     useEffect(() => {
         invalidatePendingPreview();
     }, [invalidatePendingPreview, revision]);
 
     // A reel disappearing from the registry (fewer reels configured elsewhere, e.g. "Reels" reduced in
-    // Layout) leaves nothing left to model -- back to Select reel, same "the previously selected item is
-    // gone" reasoning the Deployment tab's own refreshTargets() uses for a removed target.
+    // Layout) leaves nothing left to model -- return to the reel picker.
     useEffect(() => {
         if (selectedReelIndex !== undefined && entries[selectedReelIndex] === undefined) {
             setSelectedReelIndex(undefined);
             setDraftEntry(undefined);
-            setActiveStep(0);
+            setDraftIssues([]);
         }
     }, [entries, selectedReelIndex]);
 
     function selectReel(reelIndex: number): void {
-        // `discardedReelIndex` is only set on the confirmed-switch-away-from-a-dirty-reel path below --
-        // that reel's own local/generated/counts-weights toggle bookkeeping in `drafts` must be cleared
-        // right along with its draftEntry, or a *future* type/source toggle on that same reel (this
-        // session or a later one) would restore values from the very edit the user just chose to discard
-        // (see setReelStripGenerationEntryType/setReelStripGenerationSourceMode's own stash-and-restore
-        // behavior). A same-reel reselect or a switch away from a *clean* reel never abandoned anything,
-        // so this stays untouched then -- the toggle-memory convenience those two functions provide is
-        // only broken for a reel whose in-progress edit was actually thrown away.
+        if (reelIndex === selectedReelIndex) return;
         const proceed = (discardedReelIndex?: number): void => {
             if (discardedReelIndex !== undefined) {
                 drafts.current.delete(discardedReelIndex);
@@ -963,7 +987,6 @@ export function ReelStripGenerationEditor({
             setRows(defaultRows);
             setCopySourceReelIndex(null);
             setDraftGeneration((generation) => generation + 1);
-            setActiveStep(1);
         };
         if (isDirty && selectedReelIndex !== undefined) {
             const leavingReelIndex = selectedReelIndex;
@@ -975,13 +998,8 @@ export function ReelStripGenerationEditor({
 
     // Every field editor above still calls `mutate((b) => someSetter(b, reelIndex, ...))` completely
     // unchanged -- this just points that same call at a scratch stand-in built from the *current* draft
-    // (see makeScratchBlueprint) instead of the shared blueprint, and reads the result back out.
-    //
-    // Also invalidates any preview of this draft via invalidatePendingPreview() -- current, pending, or
-    // about to land -- the same way the revision-change effect above invalidates one for an edit
-    // elsewhere in the form: a preview (shown or still in flight) describes the draft as it was *before*
-    // this edit, so it's bumped stale and cleared back to idle immediately, rather than a slower
-    // in-flight response landing afterward and showing results for a draft that no longer exists.
+    // instead of the shared blueprint, and reads the result back out. Any edit also clears a preview
+    // that described the previous draft.
     const localMutate: BlueprintMutate = (fn) => {
         if (selectedReelIndex === undefined) {
             return;
@@ -1005,14 +1023,6 @@ export function ReelStripGenerationEditor({
         });
     };
 
-    // Double-submit protection here means one thing precisely: a *currently current* request may not be
-    // fired twice. It never means "wait for whatever fetch happens to still be running" -- once a
-    // request is invalidated (invalidatePendingPreview() already released resolveGuard for it), a brand
-    // new one must be allowed to start immediately, without waiting for the old, now-stale fetch to
-    // actually settle. That's why endResolve() below is only ever called from the non-stale branch
-    // of .then()/.catch() (the request that's still current when it resolves) rather than from a shared
-    // .finally() -- a stale request must never release the guard a second time out from under whichever
-    // newer request currently owns it.
     function checkAndPreview(): void {
         if (selectedReelIndex === undefined || draftEntry === undefined || !beginResolve()) {
             return;
@@ -1043,7 +1053,6 @@ export function ReelStripGenerationEditor({
                 endResolve();
                 setPreview(result);
                 setStop(0);
-                setActiveStep(2);
             })
             .catch((error: unknown) => {
                 if (isStale()) {
@@ -1061,7 +1070,6 @@ export function ReelStripGenerationEditor({
         const issues = validateDraftEntry(draftEntry, symbols);
         if (issues.length > 0) {
             setDraftIssues(issues);
-            setActiveStep(1);
             return;
         }
         const entryToApply = cloneRecord(draftEntry);
@@ -1069,15 +1077,17 @@ export function ReelStripGenerationEditor({
             entryToApply.length = Object.values(asRecord(entryToApply.symbolCounts)).reduce<number>((sum, value) => sum + (typeof value === "number" ? value : 0), 0);
         }
         mutate((b) => applyReelStripGenerationEntry(b, selectedReelIndex, entryToApply));
+        notifications.show({
+            color: "teal",
+            title: "Reel updated",
+            message: `Reel ${selectedReelIndex + 1} was updated in the design draft. Save game to keep it.`,
+        });
     }
 
     function discardDraft(): void {
         if (selectedReelIndex === undefined || appliedEntry === undefined) {
             return;
         }
-        // Same reasoning as selectReel()'s own confirmed-switch-away path -- this reel's in-progress
-        // edit is being thrown away, so its type/source toggle bookkeeping must go with it, or toggling
-        // types again (this session or a later one) would restore the very values just discarded.
         drafts.current.delete(selectedReelIndex);
         invalidatePendingPreview();
         setDraftEntry(cloneRecord(appliedEntry));
@@ -1085,12 +1095,8 @@ export function ReelStripGenerationEditor({
         setDraftGeneration((generation) => generation + 1);
     }
 
-    // Replaces the current reel's own draft wholesale with another reel's own *applied* entry (length,
-    // seed, counts-or-weights, locked positions, constraints, literal strip -- whatever that other reel
-    // currently has) -- a starting point to tweak from, never auto-applied itself, same as any other
-    // draft edit. Still requires the explicit Apply step below to actually commit it. Same
-    // confirm-before-discarding-unapplied-work and toggle-bookkeeping-cleanup reasoning as selectReel()'s
-    // own confirmed-switch-away path, since this equally throws away whatever was in progress here.
+    // Replaces the current reel's own draft wholesale with another reel's applied entry -- a starting
+    // point to tweak from, never auto-applied itself.
     function copyFromReel(sourceReelIndex: number): void {
         if (selectedReelIndex === undefined || entries[sourceReelIndex] === undefined) {
             return;
@@ -1099,6 +1105,7 @@ export function ReelStripGenerationEditor({
             drafts.current.delete(selectedReelIndex);
             invalidatePendingPreview();
             setDraftEntry(cloneRecord(entries[sourceReelIndex]));
+            setDraftIssues([]);
             setDraftGeneration((generation) => generation + 1);
         };
         if (isDirty) {
@@ -1113,251 +1120,206 @@ export function ReelStripGenerationEditor({
     const resolvedReelPreview = reelPreview !== undefined && (reelPreview.type === "literal" || reelPreview.success) ? reelPreview : undefined;
     const strip = resolvedReelPreview?.strip;
     const analysis = resolvedReelPreview?.analysis;
-
-    const editReachable = selectedReelIndex !== undefined;
-    const diagnosticsReachable = selectedReelIndex !== undefined && preview.status !== "idle" && preview.status !== "loading";
-    const stopWindowReachable = diagnosticsReachable && strip !== undefined;
-
     const stopValue = typeof stop === "number" ? stop : 0;
     const window = strip !== undefined ? computeReelStopWindow(strip, stopValue, rows) : [];
 
     return (
-        <div>
+        <PageSection legend="Per-reel modeler">
             <Text size="sm" c="dimmed" mb="sm">
-                Each reel is independently a literal strip or a generated one (own length, seed, counts/weights,
-                locked positions, constraints). Editing a reel here never touches the blueprint until you explicitly
-                Apply it — Check &amp; Preview always runs the same core generation/analysis API &quot;pokie
-                build&quot; itself uses, purely in memory.
+                Edit one reel at a time. Changes stay in this reel&apos;s draft until you use them; Check &amp;
+                preview runs the same generator the build uses, in memory.
             </Text>
-
-            <Group gap="xs" mb="md" role="navigation" aria-label="Reel modeler workflow">
-                <Button id="reel-modeler-select" size="xs" variant={activeStep === 0 ? "filled" : "default"} aria-label="Select reel Which reel" onClick={() => setActiveStep(0)}>Select reel</Button>
-                <Button size="xs" variant={activeStep === 1 ? "filled" : "default"} aria-label="Edit or generate Literal or generated" disabled={!editReachable} onClick={() => setActiveStep(1)}>Configure</Button>
-                <Button size="xs" variant={activeStep === 2 || activeStep === 3 ? "filled" : "default"} aria-label="Inspect diagnostics Validation" disabled={!diagnosticsReachable} onClick={() => setActiveStep(2)}>Preview</Button>
-                <Button id="reel-modeler-done" size="xs" variant={activeStep === 4 ? "filled" : "default"} aria-label="Apply Commit or discard" disabled={!editReachable} onClick={() => setActiveStep(4)}>Done</Button>
-            </Group>
-
-            {activeStep === 0 &&
-                (entries.length === 0 ? (
-                    <EmptyState message="No reels configured yet." />
-                ) : (
-                    <List listStyleType="none" spacing="sm">
-                        {entries.map((entry, reelIndex) => (
-                            <List.Item key={reelIndex}>
-                                <Group gap="sm">
-                                    <Text fw={600}>Reel {reelIndex + 1}</Text>
-                                    <Text size="sm" c="dimmed">
-                                        {describeReelStripGenerationEntrySummary(entry)}
-                                    </Text>
-                                    {reelIndex === selectedReelIndex && isDirty && (
-                                        <Badge size="sm" color="yellow">
-                                            Unapplied changes
-                                        </Badge>
-                                    )}
-                                    <Button
-                                        size="xs"
-                                        id={`reel-modeler-select-${reelIndex + 1}`}
-                                        aria-label={`Select reel ${reelIndex + 1}`}
-                                        variant={reelIndex === selectedReelIndex ? "filled" : "default"}
-                                        onClick={() => selectReel(reelIndex)}
-                                    >
-                                        {reelIndex === selectedReelIndex ? "Selected" : "Select"}
-                                    </Button>
-                                </Group>
-                            </List.Item>
-                        ))}
-                    </List>
-                ))}
-
-            {activeStep === 1 &&
-                (selectedReelIndex === undefined || draftEntry === undefined ? (
-                    <EmptyState message="Select a reel first." />
-                ) : (
-                    <div>
-                        <Group gap="sm" mb="sm">
-                            <Text fw={600}>Reel {selectedReelIndex + 1}</Text>
-                            {isDirty && (
-                                <Badge size="sm" color="yellow">
-                                    Unapplied changes
-                                </Badge>
-                            )}
-                        </Group>
-                        {entries.length > 1 && (
-                            <QuickActions>
-                                <Select
-                                    aria-label={`Copy configuration into reel ${selectedReelIndex + 1} from reel`}
-                                    placeholder="Copy from reel…"
-                                    data={entries
-                                        .map((_, index) => index)
-                                        .filter((index) => index !== selectedReelIndex)
-                                        .map((index) => ({value: String(index), label: `Reel ${index + 1}`}))}
-                                    value={copySourceReelIndex}
-                                    onChange={setCopySourceReelIndex}
-                                />
-                                <Button
-                                    variant="default"
-                                    aria-label={`Copy into reel ${selectedReelIndex + 1}`}
-                                    disabled={copySourceReelIndex === null}
-                                    onClick={() => {
-                                        if (copySourceReelIndex === null) {
-                                            return;
-                                        }
-                                        copyFromReel(Number(copySourceReelIndex));
-                                        setCopySourceReelIndex(null);
-                                    }}
+            {entries.length === 0 ? (
+                <EmptyState message="No reels configured yet. Set the number of reels in Layout first." />
+            ) : (
+                <>
+                    <div className="studio-reel-picker" role="group" aria-label="Choose a reel">
+                        {entries.map((entry, reelIndex) => {
+                            const selected = reelIndex === selectedReelIndex;
+                            return (
+                                <UnstyledButton
+                                    key={reelIndex}
+                                    id={`reel-modeler-select-${reelIndex + 1}`}
+                                    type="button"
+                                    className="studio-reel-picker-item"
+                                    data-selected={selected ? "true" : "false"}
+                                    aria-label={`Select reel ${reelIndex + 1}`}
+                                    aria-pressed={selected}
+                                    onClick={() => selectReel(reelIndex)}
                                 >
-                                    Copy
-                                </Button>
-                            </QuickActions>
-                        )}
-                        <Radio.Group
-                            value={draftEntry.type === "generated" ? "generated" : "literal"}
-                            onChange={(value) => localMutate((b) => setReelStripGenerationEntryType(b, drafts.current, selectedReelIndex, value as "literal" | "generated"))}
-                        >
-                            <Group gap="md" mb="sm">
-                                <Radio value="literal" label="Literal" />
-                                <Radio value="generated" label="Generated" />
+                                    <Group gap={6} justify="space-between" wrap="nowrap" w="100%">
+                                        <Text fw={600} size="sm" style={{whiteSpace: "nowrap"}}>Reel {reelIndex + 1}</Text>
+                                        {selected && isDirty && <Badge size="xs" color="yellow" px={5} tt="none">Edited</Badge>}
+                                    </Group>
+                                    <Text size="xs" c="dimmed">{describeReelStripGenerationEntrySummary(entry)}</Text>
+                                </UnstyledButton>
+                            );
+                        })}
+                    </div>
+
+                    {selectedReelIndex !== undefined && draftEntry !== undefined && (
+                        <div className="studio-reel-editor" data-pokie-reel-editor="true">
+                            <Group justify="space-between" align="center" mb="sm" wrap="wrap" gap="xs">
+                                <Group gap="xs">
+                                    <Text fw={600} size="lg">Reel {selectedReelIndex + 1}</Text>
+                                    {isDirty && <Badge size="sm" color="yellow">Unapplied changes</Badge>}
+                                </Group>
+                                {entries.length > 1 && (
+                                    <Group gap="xs" align="flex-end" wrap="wrap">
+                                        <Select
+                                            size="xs"
+                                            aria-label={`Copy configuration into reel ${selectedReelIndex + 1} from reel`}
+                                            placeholder="Copy from reel…"
+                                            data={entries
+                                                .map((_, index) => index)
+                                                .filter((index) => index !== selectedReelIndex)
+                                                .map((index) => ({value: String(index), label: `Reel ${index + 1}`}))}
+                                            value={copySourceReelIndex}
+                                            onChange={setCopySourceReelIndex}
+                                        />
+                                        <Button
+                                            size="xs"
+                                            variant="default"
+                                            aria-label={`Copy into reel ${selectedReelIndex + 1}`}
+                                            disabled={copySourceReelIndex === null}
+                                            onClick={() => {
+                                                if (copySourceReelIndex === null) {
+                                                    return;
+                                                }
+                                                copyFromReel(Number(copySourceReelIndex));
+                                                setCopySourceReelIndex(null);
+                                            }}
+                                        >
+                                            Copy
+                                        </Button>
+                                    </Group>
+                                )}
                             </Group>
-                        </Radio.Group>
-                        {draftEntry.type === "generated" ? (
-                            <GeneratedEditor
-                                key={`${selectedReelIndex}-${draftGeneration}`}
-                                reelIndex={selectedReelIndex}
-                                entry={draftEntry}
-                                symbols={symbols}
-                                mutate={localMutate}
-                                drafts={drafts}
-                                issues={draftIssues}
-                            />
-                        ) : (
-                            <LiteralStripEditor key={`${selectedReelIndex}-${draftGeneration}`} reelIndex={selectedReelIndex} entry={draftEntry} symbols={symbols} mutate={localMutate} issues={draftIssues} />
-                        )}
-
-                        <QuickActions>
-                            <Button aria-label="Check & preview" onClick={checkAndPreview} loading={preview.status === "loading"}>
-                                Preview
-                            </Button>
-                        </QuickActions>
-                        {preview.status === "loading" && <LoadingState label="Working…" />}
-                        {preview.status === "error" && <ErrorState message={preview.message} />}
-                    </div>
-                ))}
-
-            {activeStep === 2 &&
-                (!diagnosticsReachable || preview.status !== "ok" ? (
-                    <EmptyState message="Run Check & preview from Edit or generate first." />
-                ) : (
-                    <div>
-                        {preview.errors.length > 0 && (
-                            <IssueList title={`This blueprint has ${preview.errors.length} configuration issue(s) elsewhere`} issues={preview.errors} />
-                        )}
-                        {preview.warnings.length > 0 && <IssueList title="Warnings" issues={preview.warnings} />}
-
-                        {reelPreview === undefined && (
-                            <Alert color="orange" variant="light" icon={<IconAlertTriangle size={16} />} title="Invalid reel configuration" mb="sm">
-                                This reel&apos;s own configuration isn&apos;t well-formed yet — check the fields on Edit or generate.
-                            </Alert>
-                        )}
-                        {reelPreview !== undefined && reelPreview.type === "literal" && (
-                            <Alert className="studio-success-alert" color="green" variant="light" icon={<IconCircleCheck size={16} />} title="Literal strip" mb="sm">
-                                Sequence: {reelPreview.strip.join(", ")}
-                            </Alert>
-                        )}
-                        {reelPreview !== undefined && reelPreview.type === "generated" && reelPreview.success && (
-                            <Alert className="studio-success-alert" color="green" variant="light" icon={<IconCircleCheck size={16} />} title="Generated successfully" mb="sm">
-                                Satisfied every constraint after {reelPreview.attemptsUsed} attempt(s).
-                            </Alert>
-                        )}
-                        {reelPreview !== undefined && reelPreview.type === "generated" && !reelPreview.success &&
-                            (reelPreview.attemptsUsed === 0 ? (
-                                <Alert color="orange" variant="light" icon={<IconAlertTriangle size={16} />} title="Invalid generated configuration" mb="sm">
-                                    Fix this reel&apos;s highlighted source, length, lock, or constraint fields before previewing it.
-                                </Alert>
-                            ) : (
-                                <Alert color="red" variant="light" icon={<IconAlertTriangle size={16} />} title="Generation failed" mb="sm">
-                                    Could not satisfy every constraint after {reelPreview.attemptsUsed} attempt(s).
-                                </Alert>
-                            ))}
-                        {reelPreview !== undefined && reelPreview.type === "generated" && <DiagnosticsList diagnostics={reelPreview.diagnostics} />}
-
-                        {reelPreview !== undefined && reelPreview.type === "generated" && !reelPreview.success && (
-                            <QuickActions>
-                                <Button onClick={() => setActiveStep(1)}>Fix configuration</Button>
-                                <Button variant="default" onClick={() => setActiveStep(1)}>Back to Configure</Button>
-                                <Button color="red" variant="default" onClick={discardDraft} disabled={!isDirty}>Discard draft</Button>
-                            </QuickActions>
-                        )}
-
-                        {stopWindowReachable && (
-                            <QuickActions>
-                                <Button aria-label="Continue to Preview stop windows" onClick={() => setActiveStep(3)}>Open stop-window preview</Button>
-                                <Button variant="default" onClick={() => setActiveStep(1)}>Back to Configure</Button>
-                            </QuickActions>
-                        )}
-
-                        <AdvancedReelDetails draftEntry={draftEntry ?? {}} reelPreview={reelPreview} />
-                    </div>
-                ))}
-
-            {activeStep === 3 &&
-                (!stopWindowReachable || strip === undefined || analysis === undefined ? (
-                    <EmptyState message="No resolved strip to preview yet -- check compatibility first." />
-                ) : (
-                    <div>
-                        <PageSection legend="Frequency & statistics">
-                            <AnalysisTable analysis={analysis} />
-                        </PageSection>
-
-                        <PageSection legend="Stop window preview">
-                            <Text size="sm" c="dimmed" mb="sm">
-                                Shows the symbols this reel would display if it stopped at the given position,
-                                wrapping around to the start of the strip once it runs past the end.
-                            </Text>
-                            <QuickActions>
-                                <NumberInput
-                                    label="Stop position"
-                                    min={0}
-                                    max={strip.length - 1}
-                                    step={1}
-                                    value={stop}
-                                    onChange={setStop}
+                            <Radio.Group
+                                value={draftEntry.type === "generated" ? "generated" : "literal"}
+                                onChange={(value) => localMutate((b) => setReelStripGenerationEntryType(b, drafts.current, selectedReelIndex, value as "literal" | "generated"))}
+                            >
+                                <Group gap="lg" mb="sm">
+                                    <Radio value="literal" label="Literal" />
+                                    <Radio value="generated" label="Generated" />
+                                </Group>
+                            </Radio.Group>
+                            {draftEntry.type === "generated" ? (
+                                <GeneratedEditor
+                                    key={`${selectedReelIndex}-${draftGeneration}`}
+                                    reelIndex={selectedReelIndex}
+                                    entry={draftEntry}
+                                    symbols={symbols}
+                                    mutate={localMutate}
+                                    drafts={drafts}
+                                    issues={draftIssues}
                                 />
-                                <NumberInput label="Visible rows" min={1} step={1} value={rows} onChange={(value) => setRows(typeof value === "number" ? value : defaultRows)} />
-                            </QuickActions>
-                            <ScreenTable screen={[window]} renderCell={(symbolId) => <SymbolPresentation symbolId={symbolId} artwork={artwork} />} />
-                        </PageSection>
+                            ) : (
+                                <LiteralStripEditor key={`${selectedReelIndex}-${draftGeneration}`} reelIndex={selectedReelIndex} entry={draftEntry} symbols={symbols} mutate={localMutate} issues={draftIssues} />
+                            )}
 
-                        <QuickActions>
-                            <Button aria-label="Continue to Apply" onClick={() => setActiveStep(4)}>Continue to Done</Button>
-                            <Button variant="default" onClick={() => setActiveStep(2)}>Back to Preview</Button>
-                        </QuickActions>
+                            {draftIssues.length > 0 && (
+                                <Alert color="red" variant="light" title="Fix these fields before continuing" mt="sm" data-pokie-reel-draft-issues="true">
+                                    <List size="sm" spacing={2}>
+                                        {draftIssues.map((issue, index) => <List.Item key={index}>{issue.message}</List.Item>)}
+                                    </List>
+                                </Alert>
+                            )}
 
-                        <AdvancedReelDetails draftEntry={draftEntry ?? {}} reelPreview={reelPreview} />
-                    </div>
-                ))}
+                            <Group gap="xs" mt="md" className="studio-reel-actions">
+                                <Button aria-label="Check & preview" onClick={checkAndPreview} loading={preview.status === "loading"}>
+                                    Check &amp; preview
+                                </Button>
+                                <Button id="reel-modeler-apply" aria-label="Apply" variant="default" onClick={applyDraft} disabled={!isDirty}>
+                                    Use changes
+                                </Button>
+                                <Button variant="default" color="red" onClick={discardDraft} disabled={!isDirty}>
+                                    Discard
+                                </Button>
+                            </Group>
+                            {preview.status === "loading" && <LoadingState label="Checking reel…" />}
+                            {preview.status === "error" && <ErrorState message={preview.message} />}
+                            {preview.status === "ok" && (
+                                <div className="studio-reel-preview">
+                                    <PageSection legend="Preview result" variant="plain">
+                                        {preview.warnings.length > 0 && (
+                                            <Alert color="yellow" variant="light" mb="sm" title={`${preview.warnings.length} warning${preview.warnings.length === 1 ? "" : "s"}`}>
+                                                <List size="sm" spacing={2}>
+                                                    {preview.warnings.map((warning, index) => <List.Item key={index}>{describeReelIssue(warning.message)}</List.Item>)}
+                                                </List>
+                                            </Alert>
+                                        )}
+                                        {preview.errors.length > 0 && (
+                                            <AdvancedDisclosure detail={`${preview.errors.length} issue${preview.errors.length === 1 ? "" : "s"} elsewhere`} label="design issues">
+                                                <IssueList title="Issues in other sections" issues={preview.errors} showCode={false} />
+                                            </AdvancedDisclosure>
+                                        )}
 
-            {activeStep === 4 &&
-                (selectedReelIndex === undefined || draftEntry === undefined ? (
-                    <EmptyState message="Select a reel first." />
-                ) : (
-                    <div>
-                        <Text size="sm" mb="sm">
-                            {isDirty
-                                ? `Reel ${selectedReelIndex + 1} has unapplied changes. They are still only in the modeler draft.`
-                                : `Reel ${selectedReelIndex + 1}'s draft matches what's already in the Reels draft — nothing to apply.`}
-                        </Text>
-                        <QuickActions>
-                            <Button id="reel-modeler-apply" aria-label="Apply" onClick={applyDraft} disabled={!isDirty}>
-                                Use changes
-                            </Button>
-                            <Button variant="default" color="red" onClick={discardDraft} disabled={!isDirty}>
-                                Discard
-                            </Button>
-                            <Button variant="default" onClick={() => setActiveStep(2)}>Back to Preview</Button>
-                        </QuickActions>
-                        {!isDirty && <Alert color="blue" variant="light" title="Modified — not saved" mt="sm">This reel is in the Reels draft. Use Save game to keep these changes.</Alert>}
-                    </div>
-                ))}
-        </div>
+                                        {reelPreview === undefined && (
+                                            <Alert color="orange" variant="light" icon={<IconAlertTriangle size={16} />} title="Could not resolve this reel" mb="sm">
+                                                Check its fields above, then run Check &amp; preview again.
+                                            </Alert>
+                                        )}
+                                        {reelPreview !== undefined && reelPreview.type === "literal" && (
+                                            <Alert className="studio-success-alert" color="green" variant="light" icon={<IconCircleCheck size={16} />} title={`Literal strip · ${reelPreview.strip.length} stop${reelPreview.strip.length === 1 ? "" : "s"}`} mb="sm">
+                                                <Text size="sm" style={{overflowWrap: "anywhere"}}>{reelPreview.strip.join(" → ")}</Text>
+                                            </Alert>
+                                        )}
+                                        {reelPreview !== undefined && reelPreview.type === "generated" && reelPreview.success && (
+                                            <Alert className="studio-success-alert" color="green" variant="light" icon={<IconCircleCheck size={16} />} title="Generated successfully" mb="sm">
+                                                Satisfied every constraint after {reelPreview.attemptsUsed} attempt(s).
+                                            </Alert>
+                                        )}
+                                        {reelPreview !== undefined && reelPreview.type === "generated" && !reelPreview.success &&
+                                            (reelPreview.attemptsUsed === 0 ? (
+                                                <Alert color="orange" variant="light" icon={<IconAlertTriangle size={16} />} title="Configuration incomplete" mb="sm">
+                                                    Fix the highlighted fields above, then run Check &amp; preview again.
+                                                </Alert>
+                                            ) : (
+                                                <Alert color="red" variant="light" icon={<IconAlertTriangle size={16} />} title="Could not satisfy every constraint" mb="sm">
+                                                    Tried {reelPreview.attemptsUsed} time(s). Relax a rule or adjust the source, then check again.
+                                                </Alert>
+                                            ))}
+                                        {reelPreview !== undefined && reelPreview.type === "generated" && reelPreview.diagnostics.length > 0 && (
+                                            <AdvancedDisclosure detail={`${reelPreview.diagnostics.length} attempt${reelPreview.diagnostics.length === 1 ? "" : "s"}`} label="generation diagnostics">
+                                                <DiagnosticsList diagnostics={reelPreview.diagnostics} />
+                                            </AdvancedDisclosure>
+                                        )}
+
+                                        {strip !== undefined && analysis !== undefined && (
+                                            <>
+                                                <PageSection legend="Frequency & statistics" variant="plain">
+                                                    <AnalysisTable analysis={analysis} />
+                                                </PageSection>
+                                                <PageSection legend="Stop window preview" variant="plain">
+                                                    <Text size="sm" c="dimmed" mb="sm">
+                                                        Shows the symbols this reel displays at the chosen stop, wrapping around the
+                                                        strip.
+                                                    </Text>
+                                                    <QuickActions>
+                                                        <NumberInput
+                                                            label="Stop position"
+                                                            min={0}
+                                                            max={strip.length - 1}
+                                                            step={1}
+                                                            value={stop}
+                                                            onChange={setStop}
+                                                        />
+                                                        <NumberInput label="Visible rows" min={1} step={1} value={rows} onChange={(value) => setRows(typeof value === "number" ? value : defaultRows)} />
+                                                    </QuickActions>
+                                                    <ScreenTable screen={[window]} renderCell={(symbolId) => <SymbolPresentation symbolId={symbolId} artwork={artwork} />} />
+                                                </PageSection>
+                                            </>
+                                        )}
+
+                                        <AdvancedReelDetails draftEntry={draftEntry} reelPreview={reelPreview} />
+                                    </PageSection>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </>
+            )}
+        </PageSection>
     );
 }

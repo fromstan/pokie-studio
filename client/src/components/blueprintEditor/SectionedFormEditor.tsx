@@ -22,6 +22,7 @@ import {
 } from "../../domain/interpret/BlueprintSections";
 import type {BlueprintValidationView} from "../../domain/interpret/BlueprintEditor";
 import {hasEmptyPaytable} from "../../domain/interpret/BlueprintValidationPolicy";
+import {describeReelIssue} from "../../domain/reelIssueMessages";
 import {randomGameBasics} from "../../domain/gameRandomizer";
 import type {BlueprintMutate, ReelGenerationModeDraftsRef, ReelStripGenerationDraftsRef} from "../../hooks/useBlueprintEditor";
 import {IssueList} from "../common/IssueList";
@@ -39,6 +40,35 @@ function emptySymbols(blueprint: Record<string, unknown>): boolean {
 
 function isCompletedValidation(view: BlueprintValidationView): boolean {
     return view.status === "invalid" || view.status === "ok" || view.status === "error" || view.status === "inconclusive";
+}
+
+function ReelIssuesNotice({errors, warnings}: {errors: ValidationIssue[]; warnings: ValidationIssue[]}) {
+    const total = errors.length + warnings.length;
+    if (total === 0) return null;
+    const all = [...errors, ...warnings];
+    const primary = all[0];
+    if (primary === undefined) return null;
+    const hasErrors = errors.length > 0;
+    const title = hasErrors
+        ? `Reels has ${errors.length} error${errors.length === 1 ? "" : "s"} to fix`
+        : `Reels has ${warnings.length} warning${warnings.length === 1 ? "" : "s"}`;
+    return (
+        <Alert color={hasErrors ? "red" : "yellow"} variant="light" mb="sm" title={title} data-pokie-reels-issues="true">
+            <Text size="sm">{describeReelIssue(primary.message)}</Text>
+            {total > 1 && (
+                <details className="studio-reels-issue-details">
+                    <summary>Show all {total} issues</summary>
+                    <List size="sm" spacing={2} mt="xs">
+                        {all.map((issue, index) => (
+                            <List.Item key={`${issue.code}-${index}`} c={issue.severity === "warning" ? "dimmed" : undefined}>
+                                {describeReelIssue(issue.message)}
+                            </List.Item>
+                        ))}
+                    </List>
+                </details>
+            )}
+        </Alert>
+    );
 }
 
 const FRIENDLY_REVIEW_MESSAGES: Record<string, string> = {
@@ -441,8 +471,10 @@ export function SectionedFormEditor({
 
                 <Tabs.Panel value="reels">
                     {visitedSections.has("reels") && <>
-                        <IssueList title="Errors" issues={crossFieldOnly(classifiedErrors.bySection.reels)} />
-                        <IssueList title="Warnings" issues={crossFieldOnly(classifiedWarnings.bySection.reels)} />
+                        <ReelIssuesNotice
+                            errors={crossFieldOnly(classifiedErrors.bySection.reels)}
+                            warnings={crossFieldOnly(classifiedWarnings.bySection.reels)}
+                        />
                         <ReelGenerationModeSelector blueprint={blueprint} mutate={mutate} drafts={drafts} modeDrafts={modeDrafts} revision={revision} onDirtyChange={onSequenceDirtyChange} />
                     </>}
                 </Tabs.Panel>

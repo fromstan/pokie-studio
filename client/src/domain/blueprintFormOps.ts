@@ -1331,6 +1331,32 @@ function rememberReelGenerationMode(blueprint: Record<string, unknown>, mode: Re
 // each existing strip becomes that reel's literal entry instead of being silently replaced by an empty
 // one. When supplied by the rendered editor, `drafts` restores a previously entered inactive mode;
 // callers without UI drafts retain the canonical conversion behavior used by import and tests.
+function deriveReelSequencesFromReels(blueprint: Record<string, unknown>): Record<string, unknown>[] {
+    const count = Math.max(1, reelCount(blueprint));
+    if (Array.isArray(blueprint.reelStrips)) {
+        const strips = asReelStrips(blueprint.reelStrips);
+        return Array.from({length: count}, (_, index) => ({type: "exact", symbols: [...(strips[index] ?? [])]}));
+    }
+    if (Array.isArray(blueprint.reelStripGeneration)) {
+        const entries = asReelStripGenerationEntries(blueprint.reelStripGeneration);
+        return Array.from({length: count}, (_, index) => {
+            const entry = entries[index];
+            const strip = entry?.type === "literal" ? asStringArray(entry.strip) : [];
+            return {type: "exact", symbols: [...strip]};
+        });
+    }
+    const weights = Object.entries(asSymbolWeights(blueprint.symbolWeights)).filter(([, weight]) => Number.isFinite(weight) && weight > 0);
+    if (weights.length > 0) {
+        const total = weights.reduce((sum, [, weight]) => sum + weight, 0);
+        const targetLength = Math.max(weights.length, Math.min(100, Math.round(total)));
+        const symbols = weights.flatMap(([symbolId, weight]) =>
+            Array.from({length: Math.max(1, Math.round((weight / total) * targetLength))}, () => symbolId),
+        );
+        return Array.from({length: count}, () => ({type: "exact", symbols: [...symbols]}));
+    }
+    return Array.from({length: count}, () => ({type: "exact", symbols: []}));
+}
+
 export function setReelGenerationMode(blueprint: Record<string, unknown>, mode: ReelGenerationMode, drafts?: ReelGenerationModeDrafts): void {
     const currentMode = getReelGenerationMode(blueprint);
     if (currentMode === mode) {
@@ -1340,12 +1366,17 @@ export function setReelGenerationMode(blueprint: Record<string, unknown>, mode: 
     // every paytable symbol unreachable and turns a source switch into a validation wall. Derive the
     // starting weights from the reels the author already has before the old representation is removed.
     const derivedSymbolWeights = mode === "symbolWeights" ? deriveSymbolWeightsFromReels(blueprint) : undefined;
+    // The same applies to whole sequences: start from the existing literal strips instead of a
+    // page full of empty weighted reels that immediately fail validation.
+    const derivedSequences = mode === "reelSequences" && drafts?.reelSequences === undefined
+        ? deriveReelSequencesFromReels(blueprint)
+        : undefined;
     if (drafts !== undefined) {
         rememberReelGenerationMode(blueprint, currentMode, drafts);
     }
 
     if (mode === "reelSequences") {
-        blueprint.reelSequences = cloneReelGenerationDraft(drafts?.reelSequences ?? Array.from({length: reelCount(blueprint)}, () => ({type: "weighted", variants: []})));
+        blueprint.reelSequences = cloneReelGenerationDraft(drafts?.reelSequences ?? derivedSequences ?? Array.from({length: reelCount(blueprint)}, () => ({type: "weighted", variants: []})));
         for (const key of ["reelStrips", "reelStripGeneration", "symbolWeights"]) Reflect.deleteProperty(blueprint, key);
         return;
     }

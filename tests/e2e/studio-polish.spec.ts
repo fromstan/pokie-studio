@@ -814,6 +814,30 @@ test("reordering bet modes moves their displayed values with them", async ({page
     await expect.poll(() => values("label")).toEqual(["Beta", "Alpha"]);
 });
 
+test("Reels starts clean and whole sequences begin from the current strips without an error wall", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    await expect(page.locator("[data-pokie-reels-issues]")).toHaveCount(0);
+    await expect(page.getByRole("button", {name: /Reel 1/})).toBeVisible();
+
+    await page.getByRole("radio", {name: "Whole-sequence variants (advanced)", exact: true}).check({force: true});
+    const exact = page.getByLabel("Exact ordered symbols (one per line)");
+    await expect(exact).toHaveValue("A\nK\nQ\nJ\nJ");
+    await expect(page.locator("[data-pokie-reel-sequence-errors]")).toHaveCount(0);
+    await expect(page.getByText("Invalid whole sequences")).toHaveCount(0);
+
+    await exact.fill("A\nUNKNOWN");
+    await expect(page.locator("[data-pokie-reel-sequence-errors]")).toHaveCount(0);
+    await page.getByRole("button", {name: "Preview whole sequences"}).click();
+    await expect(page.locator("[data-pokie-reel-sequence-errors]")).toContainText("Reel 1");
+    await expect(page.locator("[data-pokie-reel-sequence-errors]")).toContainText("known symbol");
+
+    await exact.fill("A\nK\nQ");
+    await page.getByRole("button", {name: "Preview whole sequences"}).click();
+    await expect(page.getByText("Sequences ready")).toBeVisible({timeout: 30_000});
+});
+
 test("a generated reel keeps counts and weights tables independent when switching modes", async ({page}) => {
     test.setTimeout(180_000);
     const source = JSON.parse(
@@ -847,7 +871,6 @@ test("a generated reel keeps counts and weights tables independent when switchin
         await page.getByRole("button", {name: "Edit full design", exact: true}).click();
         await page.getByRole("tab", {name: /Reels/}).click();
         await page.getByRole("button", {name: "Select reel 1"}).click();
-        await page.getByRole("button", {name: "Edit or generate Literal or generated"}).click();
         await expect(page.getByRole("radio", {name: "Generated"})).toBeChecked();
         const weightA = page.getByRole("textbox", {name: "A weight"});
         await expect(weightA).toHaveValue("2");

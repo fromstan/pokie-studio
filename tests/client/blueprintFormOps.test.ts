@@ -217,4 +217,37 @@ describe("Studio blueprint form operations", () => {
 
         expect(blueprint.symbolWeights).toEqual({A: 9, K: 1});
     });
+
+    it("switching from manual reels to whole sequences starts from the current strips", () => {
+        const blueprint: Record<string, unknown> = {
+            reels: 2,
+            symbols: ["A", "K", "Q"],
+            reelStrips: [["A", "K", "Q"], ["Q", "K"]],
+        };
+
+        setReelGenerationMode(blueprint, "reelSequences");
+
+        expect(blueprint.reelStrips).toBeUndefined();
+        expect(blueprint.reelSequences).toEqual([
+            {type: "exact", symbols: ["A", "K", "Q"]},
+            {type: "exact", symbols: ["Q", "K"]},
+        ]);
+    });
+
+    it("switching from symbol weights to whole sequences starts from a valid representative sequence", () => {
+        const blueprint: Record<string, unknown> = {
+            reels: 1,
+            symbols: ["A", "K", "Q"],
+            symbolWeights: {A: 2, K: 1, Q: 1},
+        };
+
+        setReelGenerationMode(blueprint, "reelSequences");
+
+        expect(blueprint.symbolWeights).toBeUndefined();
+        const reels = blueprint.reelSequences as Array<{type: string; symbols: string[]}>;
+        expect(reels).toHaveLength(1);
+        expect(reels[0]?.type).toBe("exact");
+        expect(reels[0]?.symbols).toHaveLength(4);
+        expect(reels[0]?.symbols.filter((symbol) => symbol === "A")).toHaveLength(2);
+    });
 });
