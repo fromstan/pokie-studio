@@ -145,6 +145,7 @@ export function SectionedFormEditor({
     layoutErrorMessage,
     validationRevealed,
     localIssues = [],
+    focusRequest,
 }: {
     blueprint: Record<string, unknown>;
     mutate: BlueprintMutate;
@@ -174,6 +175,12 @@ export function SectionedFormEditor({
      * issue text, so a settled response replaces them without duplicating the message.
      */
     localIssues?: ValidationIssue[];
+    /**
+     * Incremented by an explicit Create/Save click. Only that request is allowed to move focus to the
+     * first problem; background validation after an ordinary edit must never pull the author out of
+     * the field or section they are working in.
+     */
+    focusRequest?: number;
 }) {
     const [activeSection, setActiveSection] = useState<BlueprintSectionId>(initialSection ?? "basics");
     // The wide workspace gets a vertical step rail; compact widths keep the horizontal tab strip.
@@ -288,28 +295,27 @@ export function SectionedFormEditor({
         return BLUEPRINT_SECTIONS.find((section) => statusById[section.id].tone === "error")?.id;
     }, [firstCompletedErrorSectionId, statusById]);
 
-    const previousValidationRevealedRef = useRef(validationRevealed);
-    const previousCompletedValidationRef = useRef<BlueprintValidationView | undefined>(
-        isCompletedValidation(validationView) ? validationView : undefined,
-    );
-    // Fires on the first Save click -- so the immediate local required-field prompts get focus -- and
-    // on a newly completed server result, matching the old invalid-result behavior. Intermediate
-    // loading/stale transitions and edits that merely clear a local prompt never steal focus from the
-    // field the author is typing in.
+    const previousFocusRequestRef = useRef(focusRequest);
+    const focusArmedRef = useRef(false);
+    // Arm exactly one focus transfer for each explicit Create/Save click. If the click happened before
+    // the server result is available, the arming survives until that result can name a real section.
     useEffect(() => {
-        const justRevealed = validationRevealed && !previousValidationRevealedRef.current;
-        const completed = isCompletedValidation(validationView);
-        const completedResult = completed && validationView !== previousCompletedValidationRef.current;
-        previousValidationRevealedRef.current = validationRevealed;
-        if (completed) previousCompletedValidationRef.current = validationView;
-        if (!justRevealed && !completedResult) return;
-        const target = justRevealed ? firstErrorSectionId : firstCompletedErrorSectionId;
-        if (target === undefined) return;
-        activateSection(target);
-        // Move focus without dragging the page down. On a fresh Blank design the first error is
-        // expected, and scrolling straight past the title/readiness summary reads like a crash.
-        tabRefs[target].current?.focus({preventScroll: true});
-    }, [activateSection, firstCompletedErrorSectionId, firstErrorSectionId, tabRefs, validationRevealed, validationView]);
+        if (focusRequest === undefined || focusRequest === previousFocusRequestRef.current) return;
+        previousFocusRequestRef.current = focusRequest;
+        focusArmedRef.current = true;
+    }, [focusRequest]);
+    useEffect(() => {
+        if (!focusArmedRef.current) return;
+        if (firstErrorSectionId !== undefined) {
+            focusArmedRef.current = false;
+            activateSection(firstErrorSectionId);
+            // Move focus without dragging the page down. On a fresh Blank design the first error is
+            // expected, and scrolling straight past the title/readiness summary reads like a crash.
+            tabRefs[firstErrorSectionId].current?.focus({preventScroll: true});
+            return;
+        }
+        if (isCompletedValidation(validationView)) focusArmedRef.current = false;
+    }, [activateSection, firstErrorSectionId, tabRefs, validationView]);
 
     const errors = mergeValidationIssues(
         validationRevealed && validationView.status === "invalid" ? validationView.errors : [],

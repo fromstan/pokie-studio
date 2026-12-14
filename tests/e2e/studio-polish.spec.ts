@@ -514,6 +514,41 @@ test("a non-numeric payout draft stays visible, explains itself, and blocks savi
     await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 60_000});
 });
 
+test("adding a payout suggests the next tier from the symbol's own progression", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
+    await page.getByRole("tab", {name: /^Symbols/}).click();
+    await page.getByLabel("New symbol id").fill("A");
+    await page.getByRole("button", {name: "Add symbol", exact: true}).click();
+    await page.waitForFunction(() => {
+        const state = document.getElementById("blueprint-create-game")?.getAttribute("data-pokie-validation-state");
+        return state === "invalid" || state === "ok";
+    });
+    await expect(page.getByRole("tab", {name: /^Symbols/})).toHaveAttribute("aria-selected", "true");
+
+    await page.getByRole("tab", {name: /^Paytable/}).click();
+    await page.getByRole("combobox", {name: "Symbol"}).click();
+    await page.getByRole("option", {name: "A", exact: true}).click();
+    const matchCount = page.getByRole("textbox", {name: "Match count", exact: true});
+    const payout = page.getByRole("textbox", {name: "Payout", exact: true});
+    await expect(matchCount).toHaveValue("3");
+    await expect(payout).toHaveValue("1");
+
+    await matchCount.fill("2");
+    await payout.fill("1");
+    await page.getByRole("button", {name: "Add payout", exact: true}).click();
+    await expect(page.getByRole("textbox", {name: "A, 2 symbols payout"})).toHaveValue("1");
+    await expect(matchCount).toHaveValue("3");
+    await expect(payout).toHaveValue("2");
+    await expect(page.locator("[data-pokie-paytable-suggestion=true]")).toContainText("A 3 → 2× bet");
+
+    await page.getByRole("button", {name: "Add payout", exact: true}).click();
+    await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveValue("2");
+    await expect(matchCount).toHaveValue("4");
+    await expect(payout).toHaveValue("4");
+    await expect(page.locator("[data-pokie-paytable-suggestion=true]")).toContainText("A 4 → 4× bet");
+});
+
 test("adding an impossible or duplicate paytable row explains itself without changing the table", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();

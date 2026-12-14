@@ -253,6 +253,9 @@ export function BlueprintEditorPage({
     // form. The first Save click reveals them; field-level input errors remain immediate.
     const [validationRevealed, setValidationRevealed] = useState(() =>
         initialPath !== undefined || initialParSheetPath !== undefined || recoveryRequest !== undefined);
+    // Only an explicit Create/Save click may move focus to the first problem. Ordinary edits trigger
+    // background validation too, and that must never pull the author out of the section they are using.
+    const [validationFocusRequest, setValidationFocusRequest] = useState(0);
     // Home keeps this editor mounted while switching between projects and tabs. A saved or imported
     // source can arrive after mount, and its validation must be visible immediately.
     useEffect(() => {
@@ -1587,6 +1590,7 @@ export function BlueprintEditorPage({
 
     const handleGuidedSave = (tuneRtp = false): void => {
         setValidationRevealed(true);
+        setValidationFocusRequest((request) => request + 1);
         if (isFreshBlank || hasFieldIssues || paytableEmpty || lineModelWithoutPaylines) {
             if (validationView.status !== "loading") {
                 handleValidateRef.current();
@@ -1993,6 +1997,7 @@ export function BlueprintEditorPage({
             layoutErrorMessage={validationRevealed && lineModelWithoutPaylines ? "At least one payline is required." : undefined}
             validationRevealed={validationRevealed}
             localIssues={requiredIssues}
+            focusRequest={validationFocusRequest}
         />
     ) : (
         <div key={editor.formGeneration}>
