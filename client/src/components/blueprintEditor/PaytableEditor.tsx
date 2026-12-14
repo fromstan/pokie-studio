@@ -1,4 +1,5 @@
 import {Alert, Button, Group, List, Modal, NumberInput, Select, Table, Text, Textarea, TextInput} from "@mantine/core";
+import {notifications} from "@mantine/notifications";
 import {useEffect, useState} from "react";
 import {useFieldIssueReporter} from "../../context/BlueprintFieldIssuesContext";
 import {asStringList} from "../../domain/asStringList";
@@ -6,7 +7,9 @@ import {duplicatePaytablePayout, removePaytablePayout, replacePaytableRows, setP
 import {parsePayoutInput} from "../../domain/paytableInput";
 import {parsePaytablePaste} from "../../domain/paytablePaste";
 import {parseNumericDraft} from "../../domain/numericInput";
+import {autofillPaytable} from "../../domain/paytableAutofill";
 import {suggestPaytableEntry, type PaytableSuggestion, type PaytableSuggestionRow} from "../../domain/paytableSuggestions";
+import {useConfirm} from "../../hooks/useConfirm";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
@@ -103,7 +106,9 @@ function flattenPaytable(value: unknown): PaytableRow[] {
 }
 
 export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, unknown>; mutate: BlueprintMutate}) {
+    const confirm = useConfirm();
     const symbols = asStringList(blueprint.symbols);
+    const wilds = asStringList(blueprint.wilds);
     const symbolOrder = new Map(symbols.map((symbol, index) => [symbol, index]));
     const rows = flattenPaytable(blueprint.paytable).sort((left, right) => {
         const leftOrder = symbolOrder.get(left.symbolId);
@@ -128,6 +133,54 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
     const paste = parsePaytablePaste(pasteText, symbols, maxMatchCount);
 
     const clearAddPayoutError = (): void => setAddPayoutError(undefined);
+    const resetAddRow = (): void => {
+        setNewSymbol(null);
+        setNewMatchCount("");
+        setNewPayout("");
+        setSuggested(undefined);
+        setPaytableCompleteNotice(undefined);
+        setAddPayoutError(undefined);
+    };
+    const fillPaytable = (): void => {
+        const eligible = symbols.filter((symbol) => !wilds.includes(symbol));
+        if (eligible.length === 0) {
+            notifications.show({
+                color: "yellow",
+                title: "Add a symbol first",
+                message: "The paytable has no non-wild symbols to fill.",
+            });
+            return;
+        }
+        const result = autofillPaytable(rows, symbols, wilds, maxMatchCount);
+        if (result.added === 0) {
+            notifications.show({
+                color: "gray",
+                title: "Paytable already complete",
+                message: result.skippedWilds.length > 0
+                    ? "Wild symbols are skipped; every other symbol already has all match counts."
+                    : "Every symbol already has all match counts.",
+            });
+            return;
+        }
+        mutate((draft) => replacePaytableRows(draft, result.rows));
+        resetAddRow();
+        notifications.show({
+            color: "teal",
+            title: "Paytable filled",
+            message: `Added ${result.added} payout row${result.added === 1 ? "" : "s"}${result.skippedWilds.length > 0 ? "; wild symbols were skipped." : "."}`,
+        });
+    };
+    const deleteAllPayouts = (): void => {
+        confirm("Delete every payout row from this paytable? Symbols and the rest of the design stay unchanged.", () => {
+            mutate((draft) => replacePaytableRows(draft, []));
+            resetAddRow();
+            notifications.show({
+                color: "gray",
+                title: "Paytable cleared",
+                message: "Every payout row was removed.",
+            });
+        });
+    };
     const nextSymbolSuggestion = (fromSymbol: string, sourceRows: PaytableSuggestionRow[]): {symbol: string; suggestion: PaytableSuggestion} | undefined => {
         const start = symbols.indexOf(fromSymbol);
         for (let offset = 1; offset <= symbols.length; offset += 1) {
@@ -207,6 +260,17 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
 
     return (
         <PageSection legend="Paytable">
+            <Group gap="xs" mb="xs" wrap="wrap" data-pokie-paytable-toolbar="true">
+                <Button variant="default" onClick={fillPaytable} data-pokie-paytable-autofill="true">
+                    Autofill
+                </Button>
+                <Button variant="light" color="red" onClick={deleteAllPayouts} data-pokie-paytable-delete-all="true">
+                    Delete all
+                </Button>
+            </Group>
+            <Text size="xs" c="dimmed" mb="sm">
+                Autofill keeps existing payouts and completes the missing tiers. Delete all removes every payout row.
+            </Text>
             <Table.ScrollContainer minWidth={0}>
                 <Table className="studio-paytable-editor-table">
                     <Table.Thead>

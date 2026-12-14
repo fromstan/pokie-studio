@@ -514,6 +514,32 @@ test("a non-numeric payout draft stays visible, explains itself, and blocks savi
     await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 60_000});
 });
 
+test("Autofill fills the whole paytable and Delete all clears it", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
+    await page.getByRole("tab", {name: /^Symbols/}).click();
+    for (const symbol of ["A", "B"]) {
+        await page.getByLabel("New symbol id").fill(symbol);
+        await page.getByRole("button", {name: "Add symbol", exact: true}).click();
+    }
+    await page.getByRole("tab", {name: /^Paytable/}).click();
+    const payouts = page.getByRole("textbox", {name: /symbols payout$/});
+    await expect(payouts).toHaveCount(0);
+
+    await page.getByRole("button", {name: "Autofill", exact: true}).click();
+    await expect(payouts).toHaveCount(6);
+    await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveValue("4.8");
+    await expect(page.getByRole("textbox", {name: "A, 5 symbols payout"})).toHaveValue("19.2");
+    await expect(page.getByRole("textbox", {name: "B, 3 symbols payout"})).toHaveValue("2.4");
+    await expect(page.getByRole("textbox", {name: "B, 5 symbols payout"})).toHaveValue("9.6");
+
+    await page.getByRole("button", {name: "Delete all", exact: true}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Delete every payout row");
+    await dialog.getByRole("button", {name: "Confirm", exact: true}).click();
+    await expect(payouts).toHaveCount(0);
+});
+
 test("adding a payout suggests the next tier from the symbol's own progression", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select start from scratch"}).click();
