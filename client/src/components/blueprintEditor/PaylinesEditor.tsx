@@ -211,7 +211,7 @@ export function PaylinesEditor({
             </div>
             <QuickActions>
                 <Button variant="default" onClick={() => mutate((b) => {
-                    b.paylines = randomPaylines(previewReels, previewRows);
+                    b.paylines = randomPaylines(previewReels, previewRows, paylines);
                 })} data-pokie-paylines-random="true">
                     Random lines
                 </Button>

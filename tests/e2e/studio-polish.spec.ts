@@ -537,7 +537,6 @@ test("Symbols Random picks royals with distinct wild/scatter and Paytable Random
     }
     expect(wildSymbols.length).toBeLessThanOrEqual(1);
     expect(scatterSymbols.length).toBeLessThanOrEqual(1);
-    expect(wildSymbols.length + scatterSymbols.length).toBeGreaterThanOrEqual(1);
     for (const symbol of wildSymbols) expect(scatterSymbols).not.toContain(symbol);
 
     await page.getByRole("tab", {name: /^Paytable/}).click();
@@ -599,10 +598,12 @@ test("Layout Random size leaves lines alone and Random lines rerolls them separa
     expect(generatedCount).toBeLessThanOrEqual(50);
 });
 
-test("Bets Random creates a realistic ascending ladder", async ({page}) => {
+test("Bets Random, Add bet suggestion and Delete all work together", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select start from scratch"}).click();
     await page.getByRole("tab", {name: /^Bets/}).click();
+    const newBet = page.getByRole("textbox", {name: "New bet amount"});
+    await expect(newBet).toHaveValue("2");
     await page.locator("[data-pokie-bets-random]").click();
     const bets = page.getByRole("textbox", {name: /^Bet \d+$/});
     const count = await bets.count();
@@ -616,6 +617,18 @@ test("Bets Random creates a realistic ascending ladder", async ({page}) => {
         expect(Number.isInteger(value)).toBe(true);
         expect(value).toBeGreaterThan(0);
     }
+    const suggested = Number(await newBet.inputValue());
+    expect(Number.isInteger(suggested)).toBe(true);
+    expect(suggested).toBeGreaterThan(values[values.length - 1]);
+
+    await page.locator("[data-pokie-bets-delete-all]").click();
+    await page.getByRole("dialog").getByRole("button", {name: "Confirm", exact: true}).click();
+    await expect(bets).toHaveCount(0);
+    await expect(newBet).toHaveValue("1");
+    await page.getByRole("button", {name: "Add bet", exact: true}).click();
+    await expect(bets).toHaveCount(1);
+    await expect(bets.nth(0)).toHaveValue("1");
+    await expect(newBet).toHaveValue("2");
 });
 
 test("adding a payout suggests the next tier from the symbol's own progression", async ({page}) => {

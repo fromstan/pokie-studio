@@ -151,7 +151,7 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
             });
             return;
         }
-        const nextRows = randomPaytableRows(symbols, wilds, asStringList(blueprint.scatters), maxMatchCount);
+        const nextRows = randomPaytableRows(symbols, wilds, asStringList(blueprint.scatters), maxMatchCount, rows);
         mutate((draft) => replacePaytableRows(draft, nextRows));
         resetAddRow();
         notifications.show({

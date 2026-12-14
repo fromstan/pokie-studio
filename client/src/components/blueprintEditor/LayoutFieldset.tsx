@@ -129,7 +129,7 @@ export function LayoutFieldset({
     };
 
     const randomizeSize = (): void => {
-        const size = randomBoardSize();
+        const size = randomBoardSize(reels !== undefined && rows !== undefined ? {reels, rows} : undefined);
         mutate((draft) => {
             draft.reels = size.reels;
             draft.rows = size.rows;

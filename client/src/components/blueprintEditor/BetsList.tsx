@@ -1,7 +1,9 @@
 import {Button, Group, List, Text, TextInput} from "@mantine/core";
-import {useState} from "react";
+import {notifications} from "@mantine/notifications";
+import {useEffect, useRef, useState} from "react";
 import {addBet, duplicateBetAt, moveBetAt, removeBetAt, setBetAt} from "../../domain/blueprintFormOps";
-import {randomBets} from "../../domain/gameRandomizer";
+import {randomBets, suggestNextBet} from "../../domain/gameRandomizer";
+import {useConfirm} from "../../hooks/useConfirm";
 import {getPositiveDesignNumberError, parseNumericDraft} from "../../domain/numericInput";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {BufferedNumberInput} from "../common/BufferedNumberInput";
@@ -14,19 +16,62 @@ function asNumberList(value: unknown): number[] {
 }
 
 export function BetsList({blueprint, mutate}: {blueprint: Record<string, unknown>; mutate: BlueprintMutate}) {
+    const confirm = useConfirm();
     const bets = asNumberList(blueprint.availableBets);
-    const [newBet, setNewBet] = useState("");
+    const suggestion = suggestNextBet(bets);
+    const [newBet, setNewBet] = useState(() => suggestion === undefined ? "" : String(suggestion));
     const [newBetError, setNewBetError] = useState<string>();
+    const lastSuggestionRef = useRef(suggestion);
+
+    useEffect(() => {
+        const previousSuggestion = lastSuggestionRef.current;
+        lastSuggestionRef.current = suggestion;
+        setNewBet((current) => {
+            if (current !== "" && (previousSuggestion === undefined || current !== String(previousSuggestion))) return current;
+            return suggestion === undefined ? "" : String(suggestion);
+        });
+    }, [suggestion]);
+
+    const randomizeBets = (): void => {
+        const next = randomBets(bets);
+        mutate((draft) => {
+            draft.availableBets = next;
+        });
+        const nextSuggestion = suggestNextBet(next);
+        setNewBet(nextSuggestion === undefined ? "" : String(nextSuggestion));
+        setNewBetError(undefined);
+        notifications.show({
+            color: "teal",
+            title: "Bets randomized",
+            message: `${next.join(", ")}.`,
+        });
+    };
+
+    const deleteAllBets = (): void => {
+        confirm("Delete every available bet? Bet modes that reference these levels may need review.", () => {
+            mutate((draft) => {
+                draft.availableBets = [];
+            });
+            setNewBet("1");
+            setNewBetError(undefined);
+            notifications.show({
+                color: "gray",
+                title: "Bets cleared",
+                message: "Every available bet was removed.",
+            });
+        });
+    };
 
     return (
         <PageSection legend="Available bets">
             <Group gap="xs" mb="xs" wrap="wrap" data-pokie-bets-toolbar="true">
-                <Button variant="default" onClick={() => mutate((draft) => {
-                    draft.availableBets = randomBets();
-                })} data-pokie-bets-random="true">
+                <Button variant="default" onClick={randomizeBets} data-pokie-bets-random="true">
                     Random
                 </Button>
-                <Text size="xs" c="dimmed">Creates a realistic whole-number bet ladder from low to high.</Text>
+                <Button variant="light" color="red" onClick={deleteAllBets} disabled={bets.length === 0} data-pokie-bets-delete-all="true">
+                    Delete all
+                </Button>
+                <Text size="xs" c="dimmed">Random replaces the ladder; Add bet suggests the next value.</Text>
             </Group>
             <Text size="xs" c="dimmed" mb="xs">
                 These are the ordinary bet levels a player can choose. Bet modes are an optional advanced layer
@@ -89,7 +134,8 @@ export function BetsList({blueprint, mutate}: {blueprint: Record<string, unknown
                             return;
                         }
                         mutate((b) => addBet(b, value));
-                        setNewBet("");
+                        const nextSuggestion = suggestNextBet([...bets, value]);
+                        setNewBet(nextSuggestion === undefined ? "" : String(nextSuggestion));
                         setNewBetError(undefined);
                     }}
                 >

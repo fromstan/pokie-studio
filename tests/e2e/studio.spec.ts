@@ -194,6 +194,8 @@ test("a blank design can randomize its basics or clear the title", async ({page}
     const rolledName = await gameName.inputValue();
     await expect(gameId).toHaveValue(rolledName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
     await expect(version).toHaveValue(initialVersion);
+    await page.locator("[data-pokie-basics-random]").click();
+    await expect(gameName).not.toHaveValue(rolledName);
 
     await page.getByRole("button", {name: "Clear the title"}).click();
     await expect(gameName).toHaveValue("");

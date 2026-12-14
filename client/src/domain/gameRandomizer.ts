@@ -27,8 +27,11 @@ function randomBetween(min: number, max: number): number {
     return min + Math.random() * (max - min);
 }
 
-export function randomGameBasics(): {name: string; id: string} {
-    const name = createRandomGameName();
+export function randomGameBasics(currentName?: string): {name: string; id: string} {
+    let name = createRandomGameName();
+    for (let attempt = 0; attempt < 50 && currentName !== undefined && name === currentName; attempt += 1) {
+        name = createRandomGameName();
+    }
     return {name, id: deriveGameIdFromName(name)};
 }
 
@@ -43,7 +46,8 @@ export function randomRoyalSymbols(): string[] {
 export function randomSymbolSpecials(symbols: readonly string[]): {wilds: string[]; scatters: string[]} {
     const pool = symbols.filter((symbol) => symbol.length > 0);
     if (pool.length === 0) return {wilds: [], scatters: []};
-    const mode = pick(["wild", "scatter", "both"] as const);
+    const mode = pick(["none", "wild", "scatter", "both"] as const);
+    if (mode === "none") return {wilds: [], scatters: []};
     const firstIndex = randomInt(0, pool.length - 1);
     const first = pool[firstIndex] as string;
     if (mode === "wild") return {wilds: [first], scatters: []};
@@ -53,8 +57,27 @@ export function randomSymbolSpecials(symbols: readonly string[]): {wilds: string
     return {wilds: [first], scatters: [second]};
 }
 
-export function randomBoardSize(): {reels: number; rows: number} {
-    return {...pick(BOARD_SIZES)};
+export type RandomSymbolConfiguration = {symbols: string[]; wilds: string[]; scatters: string[]};
+
+function symbolConfigurationKey(config: RandomSymbolConfiguration): string {
+    return `${config.symbols.join(",")}|${config.wilds.join(",")}|${config.scatters.join(",")}`;
+}
+
+export function randomSymbolConfiguration(previous?: RandomSymbolConfiguration): RandomSymbolConfiguration {
+    let result: RandomSymbolConfiguration;
+    const previousKey = previous === undefined ? undefined : symbolConfigurationKey(previous);
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+        const symbols = randomRoyalSymbols();
+        result = {symbols, ...randomSymbolSpecials(symbols)};
+        if (previousKey === undefined || symbolConfigurationKey(result) !== previousKey) return result;
+    }
+    return result!;
+}
+
+export function randomBoardSize(previous?: {reels: number; rows: number}): {reels: number; rows: number} {
+    if (previous === undefined) return {...pick(BOARD_SIZES)};
+    const alternatives = BOARD_SIZES.filter((size) => size.reels !== previous.reels || size.rows !== previous.rows);
+    return {...pick(alternatives.length > 0 ? alternatives : BOARD_SIZES)};
 }
 
 function randomLineCount(reels: number, rows: number): number {
@@ -64,47 +87,73 @@ function randomLineCount(reels: number, rows: number): number {
     return pick([5, 10, 15, 20, 25]);
 }
 
-export function randomPaylines(reels: number, rows: number): number[][] {
+export function randomPaylines(reels: number, rows: number, previous?: readonly number[][]): number[][] {
     const safeReels = Math.max(1, Math.min(10, Math.floor(reels)));
     const safeRows = Math.max(1, Math.min(8, Math.floor(rows)));
-    const target = randomLineCount(safeReels, safeRows);
-    const lines: number[][] = [];
-    const seen = new Set<string>();
-    const add = (line: number[]): boolean => {
-        const key = line.join(",");
-        if (seen.has(key)) return false;
-        seen.add(key);
-        lines.push(line);
-        return true;
-    };
+    const previousKey = previous === undefined ? undefined : JSON.stringify(previous);
+    let result: number[][] = [];
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+        const target = randomLineCount(safeReels, safeRows);
+        const lines: number[][] = [];
+        const seen = new Set<string>();
+        const add = (line: number[]): boolean => {
+            const key = line.join(",");
+            if (seen.has(key)) return false;
+            seen.add(key);
+            lines.push(line);
+            return true;
+        };
 
-    // Every realistic line set includes the horizontal rows first.
-    for (let row = 0; row < safeRows && lines.length < target; row += 1) {
-        add(Array.from({length: safeReels}, () => row));
-    }
-
-    // Adjacent zig-zags are what authored slot lines normally look like; never invent arbitrary
-    // row jumps that would look like noise in the paint grid.
-    for (let attempt = 0; attempt < 500 && lines.length < target; attempt += 1) {
-        const line = [randomInt(0, safeRows - 1)];
-        while (line.length < safeReels) {
-            const previous = line[line.length - 1] as number;
-            line.push(Math.max(0, Math.min(safeRows - 1, previous + pick([-1, 0, 0, 1]))));
+        // Every realistic line set includes the horizontal rows first.
+        for (let row = 0; row < safeRows && lines.length < target; row += 1) {
+            add(Array.from({length: safeReels}, () => row));
         }
-        add(line);
+
+        // Adjacent zig-zags are what authored slot lines normally look like; never invent arbitrary
+        // row jumps that would look like noise in the paint grid.
+        for (let walk = 0; walk < 500 && lines.length < target; walk += 1) {
+            const line = [randomInt(0, safeRows - 1)];
+            while (line.length < safeReels) {
+                const last = line[line.length - 1] as number;
+                line.push(Math.max(0, Math.min(safeRows - 1, last + pick([-1, 0, 0, 1]))));
+            }
+            add(line);
+        }
+        // Small boards can have fewer pleasing walks than the requested count. Fill the remainder
+        // with valid random rows rather than returning a short line table.
+        for (let fill = 0; fill < 2_000 && lines.length < target; fill += 1) {
+            add(Array.from({length: safeReels}, () => randomInt(0, safeRows - 1)));
+        }
+        result = lines;
+        if (previousKey === undefined || JSON.stringify(lines) !== previousKey) return result;
     }
-    // Small boards can have fewer pleasing walks than the requested count. Fill the remainder with
-    // valid random rows rather than returning a short line table.
-    for (let attempt = 0; attempt < 2_000 && lines.length < target; attempt += 1) {
-        add(Array.from({length: safeReels}, () => randomInt(0, safeRows - 1)));
-    }
-    return lines;
+    return result;
 }
 
-export function randomBets(): number[] {
-    const count = randomInt(6, 9);
-    const start = randomInt(0, 3);
-    return BET_LADDER.slice(start, start + count);
+export function randomBets(previous?: readonly number[]): number[] {
+    const previousKey = previous === undefined ? undefined : JSON.stringify(previous);
+    let result: number[] = [];
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+        const count = randomInt(6, 9);
+        const start = randomInt(0, 3);
+        result = BET_LADDER.slice(start, start + count);
+        if (previousKey === undefined || JSON.stringify(result) !== previousKey) return result;
+    }
+    return result;
+}
+
+export function suggestNextBet(bets: readonly number[]): number | undefined {
+    if (bets.length === 0) return BET_LADDER[0];
+    const highest = Math.max(...bets.filter((bet) => Number.isFinite(bet)));
+    if (!Number.isFinite(highest)) return BET_LADDER[0];
+    return BET_LADDER.find((bet) => bet > highest);
+}
+
+function paytableKey(rows: readonly RandomPaytableRow[]): string {
+    return [...rows]
+        .sort((left, right) => left.symbolId.localeCompare(right.symbolId) || left.matchCount - right.matchCount)
+        .map((row) => `${row.symbolId}:${row.matchCount}:${row.payout}`)
+        .join("|");
 }
 
 export function randomPaytableRows(
@@ -112,21 +161,28 @@ export function randomPaytableRows(
     wilds: readonly string[],
     scatters: readonly string[],
     maxMatchCount: number,
+    previous?: readonly RandomPaytableRow[],
 ): RandomPaytableRow[] {
     const max = Math.floor(maxMatchCount);
     if (!Number.isFinite(max) || max < 2) return [];
     const eligible = symbols.filter((symbol) => symbol.length > 0 && !wilds.includes(symbol));
     if (eligible.length === 0) return [];
-    const highBase = pick([6, 8, 10, 12]);
-    const rows: RandomPaytableRow[] = [];
-    eligible.forEach((symbol, index) => {
-        const start = Math.min(scatters.includes(symbol) ? 2 : 3, max);
-        let payout = Math.max(1, Math.round(highBase / Math.pow(2, Math.min(index, 4)) * randomBetween(0.85, 1.15)));
-        rows.push({symbolId: symbol, matchCount: start, payout});
-        for (let matchCount = start + 1; matchCount <= max; matchCount += 1) {
-            payout = Math.max(payout + 1, Math.round(payout * randomBetween(1.8, 2.6)));
-            rows.push({symbolId: symbol, matchCount, payout});
-        }
-    });
-    return rows;
+    const previousKey = previous === undefined ? undefined : paytableKey(previous);
+    let fallback: RandomPaytableRow[] = [];
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+        const highBase = pick([6, 8, 10, 12]);
+        const rows: RandomPaytableRow[] = [];
+        eligible.forEach((symbol, index) => {
+            const start = Math.min(scatters.includes(symbol) ? 2 : 3, max);
+            let payout = Math.max(1, Math.round(highBase / Math.pow(2, Math.min(index, 4)) * randomBetween(0.85, 1.15)));
+            rows.push({symbolId: symbol, matchCount: start, payout});
+            for (let matchCount = start + 1; matchCount <= max; matchCount += 1) {
+                payout = Math.max(payout + 1, Math.round(payout * randomBetween(1.8, 2.6)));
+                rows.push({symbolId: symbol, matchCount, payout});
+            }
+        });
+        fallback = rows;
+        if (previousKey === undefined || paytableKey(rows) !== previousKey) return rows;
+    }
+    return fallback;
 }

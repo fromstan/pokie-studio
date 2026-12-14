@@ -319,7 +319,11 @@ export function SectionedFormEditor({
     }, [activateSection, firstErrorSectionId, tabRefs, validationView]);
 
     const randomizeBasics = (): void => {
-        const random = randomGameBasics();
+        const currentInfo = typeof blueprint.info === "object" && blueprint.info !== null && !Array.isArray(blueprint.info)
+            ? blueprint.info as Record<string, unknown>
+            : {};
+        const currentName = typeof currentInfo.name === "string" ? currentInfo.name : undefined;
+        const random = randomGameBasics(currentName);
         mutate((draft) => {
             const info = typeof draft.info === "object" && draft.info !== null && !Array.isArray(draft.info)
                 ? {...(draft.info as Record<string, unknown>)}
