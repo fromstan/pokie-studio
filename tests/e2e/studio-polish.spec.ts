@@ -520,6 +520,8 @@ test("adding a payout suggests the next tier from the symbol's own progression",
     await page.getByRole("tab", {name: /^Symbols/}).click();
     await page.getByLabel("New symbol id").fill("A");
     await page.getByRole("button", {name: "Add symbol", exact: true}).click();
+    await page.getByLabel("New symbol id").fill("B");
+    await page.getByRole("button", {name: "Add symbol", exact: true}).click();
     await page.waitForFunction(() => {
         const state = document.getElementById("blueprint-create-game")?.getAttribute("data-pokie-validation-state");
         return state === "invalid" || state === "ok";
@@ -547,6 +549,19 @@ test("adding a payout suggests the next tier from the symbol's own progression",
     await expect(matchCount).toHaveValue("4");
     await expect(payout).toHaveValue("4");
     await expect(page.locator("[data-pokie-paytable-suggestion=true]")).toContainText("A 4 → 4× bet");
+
+    await page.getByRole("button", {name: "Add payout", exact: true}).click();
+    await expect(page.getByRole("textbox", {name: "A, 4 symbols payout"})).toHaveValue("4");
+    await expect(matchCount).toHaveValue("5");
+    await expect(payout).toHaveValue("8");
+    await page.getByRole("button", {name: "Add payout", exact: true}).click();
+    await expect(page.getByRole("textbox", {name: "A, 5 symbols payout"})).toHaveValue("8");
+
+    // A is complete; the add row advances to the next symbol that still has a free tier.
+    await expect(page.getByRole("combobox", {name: "Symbol"})).toHaveValue("B");
+    await expect(matchCount).toHaveValue("3");
+    await expect(payout).toHaveValue("2");
+    await expect(page.locator("[data-pokie-paytable-suggestion=true]")).toContainText("B 3 → 2× bet");
 });
 
 test("adding an impossible or duplicate paytable row explains itself without changing the table", async ({page}) => {

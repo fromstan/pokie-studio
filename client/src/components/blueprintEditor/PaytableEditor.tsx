@@ -6,7 +6,7 @@ import {duplicatePaytablePayout, removePaytablePayout, replacePaytableRows, setP
 import {parsePayoutInput} from "../../domain/paytableInput";
 import {parsePaytablePaste} from "../../domain/paytablePaste";
 import {parseNumericDraft} from "../../domain/numericInput";
-import {suggestPaytableEntry, type PaytableSuggestion} from "../../domain/paytableSuggestions";
+import {suggestPaytableEntry, type PaytableSuggestion, type PaytableSuggestionRow} from "../../domain/paytableSuggestions";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
@@ -121,12 +121,46 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
     const [newMatchCount, setNewMatchCount] = useState<number | string>("");
     const [newPayout, setNewPayout] = useState<number | string>("");
     const [suggested, setSuggested] = useState<PaytableSuggestion>();
+    const [paytableCompleteNotice, setPaytableCompleteNotice] = useState<string>();
     const [addPayoutError, setAddPayoutError] = useState<string>();
     const [pasteOpened, setPasteOpened] = useState(false);
     const [pasteText, setPasteText] = useState("");
     const paste = parsePaytablePaste(pasteText, symbols, maxMatchCount);
 
     const clearAddPayoutError = (): void => setAddPayoutError(undefined);
+    const nextSymbolSuggestion = (fromSymbol: string, sourceRows: PaytableSuggestionRow[]): {symbol: string; suggestion: PaytableSuggestion} | undefined => {
+        const start = symbols.indexOf(fromSymbol);
+        for (let offset = 1; offset <= symbols.length; offset += 1) {
+            const symbol = symbols[(start + offset) % symbols.length];
+            if (symbol === undefined || symbol === fromSymbol) continue;
+            const suggestion = suggestPaytableEntry(sourceRows, symbol, maxMatchCount);
+            if (suggestion !== undefined) return {symbol, suggestion};
+        }
+        return undefined;
+    };
+    const applyAfterAdd = (symbol: string, sourceRows: PaytableSuggestionRow[]): void => {
+        const sameSymbol = suggestPaytableEntry(sourceRows, symbol, maxMatchCount);
+        if (sameSymbol !== undefined) {
+            setNewMatchCount(sameSymbol.matchCount);
+            setNewPayout(sameSymbol.payout);
+            setSuggested(sameSymbol);
+            setPaytableCompleteNotice(undefined);
+            return;
+        }
+        const next = nextSymbolSuggestion(symbol, sourceRows);
+        if (next !== undefined) {
+            setNewSymbol(next.symbol);
+            setNewMatchCount(next.suggestion.matchCount);
+            setNewPayout(next.suggestion.payout);
+            setSuggested(next.suggestion);
+            setPaytableCompleteNotice(undefined);
+            return;
+        }
+        setNewMatchCount("");
+        setNewPayout("");
+        setSuggested(undefined);
+        setPaytableCompleteNotice(`Every symbol already has all ${maxMatchCount} match counts.`);
+    };
     const applySuggestion = (symbol: string | null, sourceRows = rows, quietIfExhausted = false): void => {
         if (symbol === null) {
             setNewMatchCount("");
@@ -145,6 +179,7 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
         setNewMatchCount(suggestion.matchCount);
         setNewPayout(suggestion.payout);
         setSuggested(suggestion);
+        setPaytableCompleteNotice(undefined);
     };
     const addPayout = (): void => {
         const matchCount = parseNumericDraft(String(newMatchCount));
@@ -167,7 +202,7 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
         }
         setAddPayoutError(undefined);
         mutate((b) => setPaytablePayout(b, newSymbol, matchCount, payout));
-        applySuggestion(newSymbol, [...rows, {symbolId: newSymbol, matchCount, payout}], true);
+        applyAfterAdd(newSymbol, [...rows, {symbolId: newSymbol, matchCount, payout}]);
     };
 
     return (
@@ -215,6 +250,7 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
                     value={newSymbol}
                     onChange={(value) => {
                         setNewSymbol(value);
+                        setPaytableCompleteNotice(undefined);
                         clearAddPayoutError();
                         applySuggestion(value);
                     }}
@@ -230,6 +266,7 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
                     onChange={(value) => {
                         setNewMatchCount(value);
                         setSuggested(undefined);
+                        setPaytableCompleteNotice(undefined);
                         clearAddPayoutError();
                     }}
                 />
@@ -241,6 +278,7 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
                     onChange={(value) => {
                         setNewPayout(value);
                         setSuggested(undefined);
+                        setPaytableCompleteNotice(undefined);
                         clearAddPayoutError();
                     }}
                 />
@@ -252,6 +290,11 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
                 <Text size="xs" c="dimmed" mt={4} data-pokie-paytable-suggestion="true">
                     Suggested from the current table: {newSymbol} {suggested.matchCount} → {suggested.payout}× bet.
                     Adjust before adding.
+                </Text>
+            )}
+            {paytableCompleteNotice !== undefined && (
+                <Text size="xs" c="dimmed" mt={4} data-pokie-paytable-complete="true">
+                    {paytableCompleteNotice}
                 </Text>
             )}
             {addPayoutError !== undefined && (
