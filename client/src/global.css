@@ -4646,3 +4646,161 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     padding-top: var(--mantine-spacing-xs);
     border-top: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
 }
+
+/* Stop window preview: a visual reel window plus a clickable strip position track. */
+.studio-stop-preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-md);
+}
+
+.studio-stop-preview-top {
+    display: grid;
+    grid-template-columns: minmax(170px, 220px) minmax(0, 1fr);
+    gap: var(--mantine-spacing-lg);
+    align-items: start;
+}
+
+.studio-stop-window-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--mantine-spacing-xs);
+    min-width: 0;
+}
+
+.studio-stop-window-frame {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    max-width: 200px;
+    padding: 12px;
+    border-radius: 18px;
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-6));
+    box-shadow: inset 0 0 0 1px light-dark(#e4e3da, var(--mantine-color-dark-4));
+}
+
+.studio-stop-window-cell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: light-dark(#ffffff, var(--mantine-color-dark-7));
+}
+
+.studio-stop-window-cell.is-wild {
+    background: light-dark(var(--mantine-color-grape-0), #241d2f);
+    box-shadow: inset 3px 0 0 light-dark(var(--mantine-color-grape-5), var(--mantine-color-grape-4));
+}
+
+.studio-stop-window-cell.is-scatter {
+    background: light-dark(var(--mantine-color-orange-0), #2d2218);
+    box-shadow: inset 3px 0 0 light-dark(var(--mantine-color-orange-5), var(--mantine-color-orange-4));
+}
+
+.studio-stop-window-row {
+    flex: 0 0 auto;
+    min-width: 30px;
+    color: var(--mantine-color-dimmed);
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.studio-stop-window-symbol {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.studio-stop-controls {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-xs);
+    min-width: 0;
+}
+
+.studio-stop-track-section {
+    min-width: 0;
+}
+
+.studio-stop-track {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 4px 2px 8px;
+    scrollbar-width: thin;
+}
+
+.studio-stop-track-cell {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 42px;
+    min-height: 52px;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: 8px;
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-6));
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.studio-stop-track-cell:hover {
+    background: light-dark(#ecebe3, var(--mantine-color-dark-5));
+}
+
+.studio-stop-track-cell.is-wild {
+    background: light-dark(var(--mantine-color-grape-0), #241d2f);
+}
+
+.studio-stop-track-cell.is-scatter {
+    background: light-dark(var(--mantine-color-orange-0), #2d2218);
+}
+
+.studio-stop-track-cell.is-visible {
+    box-shadow: inset 0 -3px 0 light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-stop-track-cell.is-start {
+    box-shadow: inset 0 0 0 2px light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4)), inset 0 -3px 0 light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-stop-track-cell:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
+}
+
+.studio-stop-track-index {
+    color: var(--mantine-color-dimmed);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.studio-stop-track-symbol {
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+@media (max-width: 48em) {
+    .studio-stop-preview-top {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-stop-window-frame {
+        max-width: 240px;
+    }
+}

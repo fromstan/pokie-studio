@@ -32,7 +32,6 @@ import {
 import {errorMessage} from "../../domain/errorMessage";
 import {REEL_STRIP_CONSTRAINT_PRESETS} from "../../domain/reelStripConstraintPresets";
 import {
-    computeReelStopWindow,
     describeReelStripGenerationEntrySummary,
     hasReelStripGenerationDraftChanged,
     isStaleReelStripGenerationRequest,
@@ -53,10 +52,10 @@ import {BufferedNumberInput} from "../common/BufferedNumberInput";
 import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
-import {ScreenTable} from "../common/ScreenTable";
-import {symbolArtworkFromBlueprint, SymbolPresentation} from "../common/SymbolPresentation";
+import {symbolArtworkFromBlueprint} from "../common/SymbolPresentation";
 import {ReelSymbolTokens} from "./ReelSymbolTokens";
 import {GeneratedReelTools} from "./GeneratedReelTools";
+import {StopWindowPreview} from "./StopWindowPreview";
 
 function asRecord(value: unknown): Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -1064,8 +1063,6 @@ export function ReelStripGenerationEditor({
     const [draftGeneration, setDraftGeneration] = useState(0);
     const [preview, setPreview] = useState<ReelStripGenerationPreviewView>({status: "idle"});
     const [draftIssues, setDraftIssues] = useState<DraftIssue[]>([]);
-    const [stop, setStop] = useState<number | string>(0);
-    const [rows, setRows] = useState<number>(defaultRows);
     const [copySourceReelIndex, setCopySourceReelIndex] = useState<string | null>(null);
     const {begin: beginResolve, end: endResolve} = useDoubleSubmitGuard();
 
@@ -1113,8 +1110,6 @@ export function ReelStripGenerationEditor({
             setSelectedReelIndex(reelIndex);
             setDraftEntry(cloneRecord(entries[reelIndex]));
             setDraftIssues([]);
-            setStop(0);
-            setRows(defaultRows);
             setCopySourceReelIndex(null);
             setDraftGeneration((generation) => generation + 1);
         };
@@ -1182,7 +1177,6 @@ export function ReelStripGenerationEditor({
                 }
                 endResolve();
                 setPreview(result);
-                setStop(0);
             })
             .catch((error: unknown) => {
                 if (isStale()) {
@@ -1282,8 +1276,6 @@ export function ReelStripGenerationEditor({
     const resolvedReelPreview = reelPreview !== undefined && (reelPreview.type === "literal" || reelPreview.success) ? reelPreview : undefined;
     const strip = resolvedReelPreview?.strip;
     const analysis = resolvedReelPreview?.analysis;
-    const stopValue = typeof stop === "number" ? stop : 0;
-    const window = strip !== undefined ? computeReelStopWindow(strip, stopValue, rows) : [];
 
     return (
         <PageSection legend="Per-reel modeler">
@@ -1505,22 +1497,14 @@ export function ReelStripGenerationEditor({
                                                     <AnalysisTable analysis={analysis} />
                                                 </PageSection>
                                                 <PageSection legend="Stop window preview" variant="plain">
-                                                    <Text size="sm" c="dimmed" mb="sm">
-                                                        Shows the symbols this reel displays at the chosen stop, wrapping around the
-                                                        strip.
-                                                    </Text>
-                                                    <QuickActions>
-                                                        <NumberInput
-                                                            label="Stop position"
-                                                            min={0}
-                                                            max={strip.length - 1}
-                                                            step={1}
-                                                            value={stop}
-                                                            onChange={setStop}
-                                                        />
-                                                        <NumberInput label="Visible rows" min={1} step={1} value={rows} onChange={(value) => setRows(typeof value === "number" ? value : defaultRows)} />
-                                                    </QuickActions>
-                                                    <ScreenTable screen={[window]} renderCell={(symbolId) => <SymbolPresentation symbolId={symbolId} artwork={artwork} />} />
+                                                    <StopWindowPreview
+                                                        key={selectedReelIndex}
+                                                        strip={strip}
+                                                        defaultRows={defaultRows}
+                                                        wilds={wilds}
+                                                        scatters={scatters}
+                                                        artwork={artwork}
+                                                    />
                                                 </PageSection>
                                             </>
                                         )}

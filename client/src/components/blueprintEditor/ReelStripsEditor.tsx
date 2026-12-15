@@ -18,6 +18,8 @@ import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
 import {ReelSymbolTokens} from "./ReelSymbolTokens";
+import {StopWindowPreview} from "./StopWindowPreview";
+import {symbolArtworkFromBlueprint} from "../common/SymbolPresentation";
 
 function asReelStrips(value: unknown): string[][] {
     return Array.isArray(value) ? value.map((strip) => (Array.isArray(strip) ? strip.filter((item): item is string => typeof item === "string") : [])) : [];
@@ -435,6 +437,8 @@ export function ReelStripsEditor({blueprint, mutate}: {blueprint: Record<string,
     const symbols = Array.isArray(blueprint.symbols) ? blueprint.symbols.filter((symbol): symbol is string => typeof symbol === "string") : [];
     const wilds = asStringList(blueprint.wilds);
     const scatters = asStringList(blueprint.scatters);
+    const artwork = symbolArtworkFromBlueprint(blueprint);
+    const defaultRows = typeof blueprint.rows === "number" && Number.isInteger(blueprint.rows) && blueprint.rows > 0 ? blueprint.rows : 3;
     const [selectedReel, setSelectedReel] = useState(0);
 
     useEffect(() => {
@@ -498,6 +502,16 @@ export function ReelStripsEditor({blueprint, mutate}: {blueprint: Record<string,
                         symbols={symbols}
                         mutate={mutate}
                     />
+                    <PageSection legend="Stop window preview" variant="plain">
+                        <StopWindowPreview
+                            key={selectedReel}
+                            strip={strips[selectedReel] ?? []}
+                            defaultRows={defaultRows}
+                            wilds={wilds}
+                            scatters={scatters}
+                            artwork={artwork}
+                        />
+                    </PageSection>
                 </>
             )}
         </PageSection>

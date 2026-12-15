@@ -907,6 +907,33 @@ test("every Reels source shows a visual guide or live strip preview", async ({pa
     await expect(page.getByText(/Illustrative sample only/)).toBeVisible();
 });
 
+test("Stop window preview works as a visual reel window for Manual and Generated reels", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+
+    const windowCells = page.locator(".studio-stop-preview .studio-stop-window-cell");
+    await expect(windowCells).toHaveCount(3);
+    await expect(windowCells.first()).toContainText("Row 1");
+    await expect(windowCells.first()).toContainText("A");
+    await expect(page.locator(".studio-stop-track-cell")).toHaveCount(5);
+    await page.locator(".studio-stop-preview").getByRole("button", {name: "Next stop"}).click();
+    await expect(windowCells.first()).toContainText("K");
+    await page.getByRole("button", {name: "Set stop to 4: J"}).first().click();
+    await expect(page.locator(".studio-stop-track-cell.is-start")).toContainText("J");
+
+    await page.getByRole("radio", {name: "Per-reel modeler", exact: true}).check({force: true});
+    await page.getByRole("button", {name: "Select reel 1"}).click();
+    await page.getByRole("radio", {name: "Generated", exact: true}).check({force: true});
+    await page.getByRole("button", {name: "Add missing"}).click();
+    await page.getByRole("button", {name: "Check & preview"}).click();
+    await expect(page.locator(".studio-reel-resolved-preview")).toBeVisible({timeout: 30_000});
+    await expect(windowCells).toHaveCount(3);
+    await expect(page.locator(".studio-stop-track-cell")).toHaveCount(4);
+    await page.locator(".studio-stop-preview").getByRole("button", {name: "Next stop"}).click();
+    await expect(page.locator(".studio-stop-track-cell.is-start .studio-stop-track-index")).toHaveText("1");
+});
+
 test("Manual reel strips offer bulk fill, shuffle, counts builder and copy tools", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
