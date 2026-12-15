@@ -3990,12 +3990,16 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 
 .studio-symbol-card-header {
     display: grid;
-    grid-template-columns: 64px minmax(0, 1fr) auto;
-    gap: var(--mantine-spacing-sm);
+    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-areas:
+        "tile identity"
+        "actions actions";
+    gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
     align-items: start;
 }
 
 .studio-symbol-tile {
+    grid-area: tile;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -4022,6 +4026,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 }
 
 .studio-symbol-card-identity {
+    grid-area: identity;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -4032,6 +4037,13 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
+}
+
+.studio-symbol-card-actions {
+    grid-area: actions;
+    display: flex;
+    justify-content: flex-end;
+    min-height: 30px;
 }
 
 .studio-symbol-card-actions .studio-row-actions {
@@ -4188,10 +4200,6 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     .studio-symbol-tile {
         width: 52px;
         height: 52px;
-    }
-
-    .studio-symbol-card-actions {
-        grid-column: 1 / -1;
     }
 
     .studio-symbol-card-actions .studio-row-actions {

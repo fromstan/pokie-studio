@@ -502,12 +502,22 @@ test("a non-numeric payout draft stays visible, explains itself, and blocks savi
 });
 
 test("Symbols page shows visual cards with payouts, reel placement and role choices", async ({page}) => {
+    await page.setViewportSize({width: 1920, height: 1200});
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /^Symbols/}).click();
 
     await expect(page.locator(".studio-symbol-card")).toHaveCount(4);
     const first = page.locator(".studio-symbol-card").first();
+    const symbolInput = page.getByRole("textbox", {name: "Symbol 1 id"});
+    await expect(symbolInput).toBeVisible();
+    expect(await symbolInput.evaluate((input) => input.getBoundingClientRect().width)).toBeGreaterThan(140);
+    const cardLayout = await first.evaluate((card) => {
+        const tile = card.querySelector(".studio-symbol-tile")?.getBoundingClientRect();
+        const actions = card.querySelector(".studio-symbol-card-actions")?.getBoundingClientRect();
+        return {tileBottom: tile?.bottom ?? 0, actionsTop: actions?.top ?? 0};
+    });
+    expect(cardLayout.actionsTop).toBeGreaterThanOrEqual(cardLayout.tileBottom - 1);
     await expect(first.locator(".studio-symbol-pay-chip").first()).toContainText(/3×\s*4\.8/);
     await expect(first.locator(".studio-symbol-reel-pill[data-present='true']")).toHaveCount(5);
     await expect(first).toContainText("Appears on 5 of 5 reels");
