@@ -4607,6 +4607,10 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     font-size: var(--mantine-font-size-sm);
 }
 
+.studio-reel-tools--single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
 /* Generated source bulk tools and seed chip. */
 .studio-reel-seed-chip {
     display: inline-flex;

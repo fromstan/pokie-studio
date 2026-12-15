@@ -990,6 +990,33 @@ test("Generated reel tools fill, randomize, bulk fill and reshuffle the seed", a
     await expect(page.getByRole("button", {name: "Randomize weights"})).toBeVisible();
 });
 
+test("Per-reel copy between reels matches the Manual copy flow", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    await page.getByRole("radio", {name: "Per-reel modeler", exact: true}).check({force: true});
+    await page.getByRole("button", {name: "Select reel 1"}).click();
+
+    await page.getByRole("combobox", {name: "Copy configuration from reel"}).click();
+    await page.getByRole("option", {name: /Reel 2/}).click();
+    const copyPreview = page.locator(".studio-reel-copy-preview .studio-reel-token");
+    await expect(copyPreview).toHaveCount(5);
+    const sourceTokens = await copyPreview.allInnerTexts();
+    await page.getByRole("button", {name: "Copy to this reel"}).click();
+    await expect.poll(() => page.locator(".studio-reel-inline-preview .studio-reel-token").allInnerTexts()).toEqual(sourceTokens);
+
+    await page.getByRole("radio", {name: "Generated", exact: true}).click();
+    await page.getByRole("button", {name: "Add missing"}).click();
+    await page.getByRole("button", {name: "Copy to all reels"}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("unapplied changes");
+    await dialog.getByRole("button", {name: "Confirm", exact: true}).click();
+
+    await page.getByRole("button", {name: "Select reel 3"}).click();
+    await expect(page.getByRole("radio", {name: "Generated", exact: true})).toBeChecked();
+    await expect(page.locator(".studio-reel-length-row")).toContainText("4 stops");
+});
+
 test("a generated reel keeps counts and weights tables independent when switching modes", async ({page}) => {
     test.setTimeout(180_000);
     const source = JSON.parse(

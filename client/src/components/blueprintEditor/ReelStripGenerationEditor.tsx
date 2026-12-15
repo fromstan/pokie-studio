@@ -1,6 +1,6 @@
 import {Alert, Badge, Button, Group, List, MultiSelect, NumberInput, Radio, Select, Switch, Table, Text, Textarea, UnstyledButton} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
-import {IconAlertTriangle, IconCards, IconChartBar, IconCircleCheck, IconListDetails} from "@tabler/icons-react";
+import {IconAlertTriangle, IconCards, IconChartBar, IconCircleCheck, IconCopy, IconListDetails} from "@tabler/icons-react";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {previewReelStripGeneration} from "../../api/apiClient";
 import type {ReelStripAnalysis, ReelStripGenerationDiagnostic, StudioReelStripGenerationReelView} from "../../api/types";
@@ -1245,6 +1245,38 @@ export function ReelStripGenerationEditor({
         }
     }
 
+    function copyDraftToAllReels(): void {
+        if (selectedReelIndex === undefined || draftEntry === undefined || entries.length < 2) {
+            return;
+        }
+        const count = entries.length;
+        const entryToCopy = cloneRecord(draftEntry);
+        const apply = (): void => {
+            drafts.current.clear();
+            invalidatePendingPreview();
+            setDraftIssues([]);
+            setDraftGeneration((generation) => generation + 1);
+            mutate((blueprint) => {
+                for (let index = 0; index < count; index += 1) {
+                    applyReelStripGenerationEntry(blueprint, index, cloneRecord(entryToCopy));
+                }
+            });
+            setCopySourceReelIndex(null);
+            notifications.show({
+                color: "teal",
+                title: "Configuration copied",
+                message: `Reel ${selectedReelIndex + 1}'s configuration was copied to all ${count} reels.`,
+            });
+        };
+        const message = isDirty
+            ? `Copy Reel ${selectedReelIndex + 1}'s draft configuration to all ${count} reels, including your unapplied changes? This replaces every other reel's configuration.`
+            : `Copy Reel ${selectedReelIndex + 1}'s configuration to all ${count} reels? This replaces every other reel's configuration.`;
+        confirm(message, apply);
+    }
+
+    const copySourceIndex = copySourceReelIndex === null ? undefined : Number(copySourceReelIndex);
+    const copySourceEntry = copySourceIndex === undefined ? undefined : entries[copySourceIndex];
+
     const reelPreview: StudioReelStripGenerationReelView | undefined =
         preview.status === "ok" && selectedReelIndex !== undefined ? preview.reels.find((r) => r.reelIndex === selectedReelIndex) : undefined;
     const resolvedReelPreview = reelPreview !== undefined && (reelPreview.type === "literal" || reelPreview.success) ? reelPreview : undefined;
@@ -1297,42 +1329,69 @@ export function ReelStripGenerationEditor({
 
                     {selectedReelIndex !== undefined && draftEntry !== undefined && (
                         <div className="studio-reel-editor" data-pokie-reel-editor="true">
-                            <Group justify="space-between" align="center" mb="sm" wrap="wrap" gap="xs">
-                                <Group gap="xs">
-                                    <Text fw={600} size="lg">Reel {selectedReelIndex + 1}</Text>
-                                    {isDirty && <Badge size="sm" color="yellow">Unapplied changes</Badge>}
-                                </Group>
-                                {entries.length > 1 && (
-                                    <Group gap="xs" align="flex-end" wrap="wrap">
-                                        <Select
-                                            size="xs"
-                                            aria-label={`Copy configuration into reel ${selectedReelIndex + 1} from reel`}
-                                            placeholder="Copy from reel…"
-                                            data={entries
-                                                .map((_, index) => index)
-                                                .filter((index) => index !== selectedReelIndex)
-                                                .map((index) => ({value: String(index), label: `Reel ${index + 1}`}))}
-                                            value={copySourceReelIndex}
-                                            onChange={setCopySourceReelIndex}
-                                        />
-                                        <Button
-                                            size="xs"
-                                            variant="default"
-                                            aria-label={`Copy into reel ${selectedReelIndex + 1}`}
-                                            disabled={copySourceReelIndex === null}
-                                            onClick={() => {
-                                                if (copySourceReelIndex === null) {
-                                                    return;
-                                                }
-                                                copyFromReel(Number(copySourceReelIndex));
-                                                setCopySourceReelIndex(null);
-                                            }}
-                                        >
-                                            Copy
-                                        </Button>
-                                    </Group>
-                                )}
+                            <Group gap="xs" mb="sm" wrap="wrap" align="center">
+                                <Text fw={600} size="lg">Reel {selectedReelIndex + 1}</Text>
+                                {isDirty && <Badge size="sm" color="yellow">Unapplied changes</Badge>}
                             </Group>
+                            {entries.length > 1 && (
+                                <div className="studio-reel-tools studio-reel-tools--single">
+                                    <div className="studio-reel-tool-group">
+                                        <Text size="xs" fw={700} c="dimmed" tt="uppercase" className="studio-reel-tool-label">Copy between reels</Text>
+                                        <Group gap="xs" wrap="wrap">
+                                            <Select
+                                                size="xs"
+                                                w={260}
+                                                aria-label="Copy configuration from reel"
+                                                placeholder="Copy from reel…"
+                                                data={entries
+                                                    .map((entry, index) => (index === selectedReelIndex ? null : {
+                                                        value: String(index),
+                                                        label: `Reel ${index + 1} · ${describeReelStripGenerationEntrySummary(entry)}`,
+                                                    }))
+                                                    .filter((entry): entry is {value: string; label: string} => entry !== null)}
+                                                value={copySourceReelIndex}
+                                                onChange={setCopySourceReelIndex}
+                                            />
+                                            <Button
+                                                size="xs"
+                                                variant="default"
+                                                disabled={copySourceReelIndex === null}
+                                                onClick={() => {
+                                                    if (copySourceReelIndex === null) {
+                                                        return;
+                                                    }
+                                                    copyFromReel(Number(copySourceReelIndex));
+                                                    setCopySourceReelIndex(null);
+                                                }}
+                                            >
+                                                Copy to this reel
+                                            </Button>
+                                            <Button
+                                                size="xs"
+                                                variant="default"
+                                                leftSection={<IconCopy size={14} stroke={1.8} aria-hidden="true" />}
+                                                onClick={copyDraftToAllReels}
+                                            >
+                                                Copy to all reels
+                                            </Button>
+                                        </Group>
+                                        {copySourceEntry !== undefined && (
+                                            <div className="studio-reel-copy-preview">
+                                                <Text size="xs" c="dimmed" mb={4}>
+                                                    {copySourceEntry.type === "literal" ? "Source preview" : "Source symbols"} · {describeReelStripGenerationEntrySummary(copySourceEntry)}
+                                                </Text>
+                                                <ReelSymbolTokens
+                                                    symbols={previewSymbolsForEntry(copySourceEntry)}
+                                                    wilds={wilds}
+                                                    scatters={scatters}
+                                                    max={16}
+                                                    emptyLabel="The source reel has no symbols."
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
                             <Radio.Group
                                 value={draftEntry.type === "generated" ? "generated" : "literal"}
                                 onChange={(value) => localMutate((b) => setReelStripGenerationEntryType(b, drafts.current, selectedReelIndex, value as "literal" | "generated"))}
