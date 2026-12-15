@@ -76,12 +76,35 @@ export function SymbolWeightsEditor({blueprint, mutate}: {blueprint: Record<stri
     return (
         <PageSection legend="Symbol weights">
             <Text size="sm" c="dimmed" mb="sm">
-                Weights are relative: a higher number makes the symbol appear more often in the generated strips.
+                Weights are relative: a higher number makes the symbol appear more often in the generated strips. The totals
+                do not need to reach 1 or 100.
             </Text>
+            {entries.length > 0 && (
+                <div className="studio-reel-weight-overview">
+                    <div className="studio-reel-weight-stack" aria-hidden="true">
+                        {entries.map(([symbolId, weight], index) => (
+                            <span
+                                key={symbolId}
+                                className={`studio-reel-weight-segment segment-${index % 5}`}
+                                style={{flexGrow: Math.max(0.01, weight)}}
+                                title={`${symbolId}: ${formatShare(weight, total)}`}
+                            />
+                        ))}
+                    </div>
+                    <div className="studio-reel-weight-legend">
+                        {entries.map(([symbolId, weight], index) => (
+                            <span key={symbolId}>
+                                <i className={`studio-reel-weight-swatch segment-${index % 5}`} />
+                                {symbolId} <strong>{formatShare(weight, total)}</strong>
+                            </span>
+                        ))}
+                    </div>
+                </div>
+            )}
             {entries.length === 0 ? (
                 <EmptyState message="No symbol weights yet. Add the first weight below." />
             ) : (
-                <Table.ScrollContainer minWidth={320}>
+                <Table.ScrollContainer minWidth={420}>
                     <Table>
                         <Table.Thead>
                             <Table.Tr>
@@ -99,7 +122,12 @@ export function SymbolWeightsEditor({blueprint, mutate}: {blueprint: Record<stri
                                         <ExistingWeight blueprint={blueprint} symbol={symbolId} weight={weight} mutate={mutate} />
                                     </Table.Td>
                                     <Table.Td>
-                                        <Text size="sm" c="dimmed">{formatShare(weight, total)}</Text>
+                                        <div className="studio-reel-weight-share">
+                                            <Text size="sm" c="dimmed">{formatShare(weight, total)}</Text>
+                                            <div className="studio-reel-weight-bar" aria-hidden="true">
+                                                <span style={{width: `${total > 0 && weight > 0 ? Math.max(2, (weight / total) * 100) : 0}%`}} />
+                                            </div>
+                                        </div>
                                     </Table.Td>
                                     <Table.Td>
                                         <ActionIcon variant="subtle" color="red" aria-label={`Remove ${symbolId} weight`} onClick={() => mutate((b) => removeSymbolWeight(b, symbolId))}>

@@ -882,6 +882,31 @@ test("Reels starts clean and whole sequences begin from the current strips witho
     await expect(page.getByText("Sequences ready")).toBeVisible({timeout: 30_000});
 });
 
+test("every Reels source shows a visual guide or live strip preview", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+
+    await expect(page.locator(".studio-reel-manual-preview .studio-reel-token")).toHaveCount(5);
+
+    await page.getByRole("radio", {name: "Per-reel modeler", exact: true}).check({force: true});
+    await expect(page.locator(".studio-reel-picker-item .studio-reel-token")).toHaveCount(25);
+    await page.getByRole("button", {name: "Select reel 1"}).click();
+    await expect(page.locator(".studio-reel-inline-preview .studio-reel-token")).toHaveCount(5);
+
+    await page.getByRole("radio", {name: "Symbol weights", exact: true}).check({force: true});
+    await expect(page.locator(".studio-reel-weight-stack .studio-reel-weight-segment")).toHaveCount(4);
+    await expect(page.locator(".studio-reel-weight-share .studio-reel-weight-bar")).toHaveCount(4);
+
+    await page.getByRole("radio", {name: "Whole-sequence variants (advanced)", exact: true}).check({force: true});
+    await expect(page.locator(".studio-reel-inline-preview .studio-reel-token").first()).toBeVisible();
+
+    await page.getByRole("radio", {name: "Default (recommended)", exact: true}).check({force: true});
+    await expect(page.getByRole("heading", {name: "Engine default reels"})).toBeVisible();
+    await expect(page.locator(".studio-reel-default-column")).toHaveCount(5);
+    await expect(page.getByText(/Illustrative sample only/)).toBeVisible();
+});
+
 test("a generated reel keeps counts and weights tables independent when switching modes", async ({page}) => {
     test.setTimeout(180_000);
     const source = JSON.parse(

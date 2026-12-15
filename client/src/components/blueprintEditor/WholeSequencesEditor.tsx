@@ -11,6 +11,7 @@ import type {BlueprintMutate, ReelGenerationModeDraftsRef} from "../../hooks/use
 import {useConfirm} from "../../hooks/useConfirm";
 import {EmptyState} from "../common/EmptyState";
 import {PageSection} from "../common/PageSection";
+import {ReelSymbolTokens} from "./ReelSymbolTokens";
 
 function clone<T>(value: T): T {
     return JSON.parse(JSON.stringify(value)) as T;
@@ -76,6 +77,15 @@ export function WholeSequencesEditor({
     const initialModeDrafts = useRef(modeDrafts);
     const knownSymbols = Array.isArray(blueprint.symbols)
         ? blueprint.symbols.filter((symbol): symbol is string => typeof symbol === "string")
+        : [];
+    const wilds = Array.isArray(blueprint.wilds)
+        ? blueprint.wilds.filter((symbol): symbol is string => typeof symbol === "string")
+        : [];
+    const scatters = Array.isArray(blueprint.scatters)
+        ? blueprint.scatters.filter((symbol): symbol is string => typeof symbol === "string")
+        : [];
+    const symbolsOf = (value: unknown): string[] => Array.isArray(value)
+        ? value.filter((symbol): symbol is string => typeof symbol === "string")
         : [];
     useEffect(() => {
         if (previousSource.current !== authored && modeDrafts.current.wholeSequenceDraft?.dirty === false) {
@@ -218,15 +228,27 @@ export function WholeSequencesEditor({
                         )}
                     </div>
                     {reel?.type === "exact" && (
-                        <Textarea
-                            label="Exact ordered symbols (one per line)"
-                            description={symbolHint}
-                            autosize
-                            minRows={3}
-                            value={Array.isArray(reel.symbols) ? reel.symbols.join("\n") : ""}
-                            onInput={editExactSymbols}
-                            onChange={editExactSymbols}
-                        />
+                        <>
+                            <Textarea
+                                label="Exact ordered symbols (one per line)"
+                                description={symbolHint}
+                                autosize
+                                minRows={3}
+                                value={Array.isArray(reel.symbols) ? reel.symbols.join("\n") : ""}
+                                onInput={editExactSymbols}
+                                onChange={editExactSymbols}
+                            />
+                            <div className="studio-reel-inline-preview">
+                                <Text size="xs" c="dimmed" mb={6}>Sequence preview · stop 1 is the first token</Text>
+                                <ReelSymbolTokens
+                                    symbols={symbolsOf(reel.symbols)}
+                                    wilds={wilds}
+                                    scatters={scatters}
+                                    max={48}
+                                    emptyLabel="Add at least one symbol to see the sequence."
+                                />
+                            </div>
+                        </>
                     )}
                     {reel?.type === "weighted" && (
                         <>
@@ -276,6 +298,16 @@ export function WholeSequencesEditor({
                                             onInput={(event) => editVariantText(index, "symbols", event.currentTarget.value)}
                                             onChange={(event) => editVariantText(index, "symbols", event.currentTarget.value)}
                                         />
+                                        <div className="studio-reel-inline-preview">
+                                            <Text size="xs" c="dimmed" mb={6}>Sequence preview · stop 1 is the first token</Text>
+                                            <ReelSymbolTokens
+                                                symbols={symbolsOf(variant.symbols)}
+                                                wilds={wilds}
+                                                scatters={scatters}
+                                                max={32}
+                                                emptyLabel="Add symbols to this variant to see its sequence."
+                                            />
+                                        </div>
                                     </div>
                                 ))
                             )}

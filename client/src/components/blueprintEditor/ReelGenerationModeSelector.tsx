@@ -1,10 +1,14 @@
-import {useState} from "react";
+import {useState, type ReactNode} from "react";
 import {useConfirm} from "../../hooks/useConfirm";
 import {WholeSequencesEditor} from "./WholeSequencesEditor";
 import {Alert, Radio, Text} from "@mantine/core";
+import {IconChartBar, IconLayoutGrid, IconListDetails, IconRecycle, IconSettings} from "@tabler/icons-react";
 import {getReelGenerationMode, setReelGenerationMode, type ReelGenerationMode} from "../../domain/blueprintFormOps";
 import type {BlueprintMutate, ReelGenerationModeDraftsRef, ReelStripGenerationDraftsRef} from "../../hooks/useBlueprintEditor";
+import {EmptyState} from "../common/EmptyState";
 import {PageSection} from "../common/PageSection";
+import {asStringList} from "../../domain/asStringList";
+import {ReelSymbolTokens} from "./ReelSymbolTokens";
 import {ReelStripGenerationEditor} from "./ReelStripGenerationEditor";
 import {ReelStripsEditor} from "./ReelStripsEditor";
 import {SymbolWeightsEditor} from "./SymbolWeightsEditor";
@@ -13,13 +17,76 @@ function hasWeights(value: unknown): boolean {
     return typeof value === "object" && value !== null && !Array.isArray(value) && Object.keys(value).length > 0;
 }
 
-const REEL_SOURCES: Array<{value: ReelGenerationMode; label: string; description: string}> = [
-    {value: "default", label: "Default (recommended)", description: "Let the engine build the strips from symbol weights."},
-    {value: "reelStrips", label: "Manual reel strips", description: "Type the exact stop order for each reel."},
-    {value: "reelStripGeneration", label: "Per-reel modeler", description: "Build each reel from literal stops or generated rules."},
-    {value: "symbolWeights", label: "Symbol weights", description: "Set relative weights; the engine builds the strips."},
-    {value: "reelSequences", label: "Whole-sequence variants (advanced)", description: "Use complete weighted sequences for each reel."},
+const REEL_SOURCES: Array<{value: ReelGenerationMode; label: string; description: string; icon: ReactNode}> = [
+    {value: "default", label: "Default (recommended)", description: "Let the engine build the strips from symbol weights.", icon: <IconSettings size={15} stroke={1.7} aria-hidden="true" />},
+    {value: "reelStrips", label: "Manual reel strips", description: "Type the exact stop order for each reel.", icon: <IconListDetails size={15} stroke={1.7} aria-hidden="true" />},
+    {value: "reelStripGeneration", label: "Per-reel modeler", description: "Build each reel from literal stops or generated rules.", icon: <IconLayoutGrid size={15} stroke={1.7} aria-hidden="true" />},
+    {value: "symbolWeights", label: "Symbol weights", description: "Set relative weights; the engine builds the strips.", icon: <IconChartBar size={15} stroke={1.7} aria-hidden="true" />},
+    {value: "reelSequences", label: "Whole-sequence variants (advanced)", description: "Use complete weighted sequences for each reel.", icon: <IconRecycle size={15} stroke={1.7} aria-hidden="true" />},
 ];
+
+function count(value: unknown, fallback: number): number {
+    return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : fallback;
+}
+
+function DefaultReelsGuide({blueprint}: {blueprint: Record<string, unknown>}) {
+    const symbols = asStringList(blueprint.symbols);
+    const wilds = asStringList(blueprint.wilds);
+    const scatters = asStringList(blueprint.scatters);
+    const reels = count(blueprint.reels, 5);
+    const rows = count(blueprint.rows, 3);
+    const sampleRows = Math.min(Math.max(rows, 2), 4);
+    return (
+        <PageSection legend="Engine default reels" icon={<IconSettings size={17} stroke={1.7} aria-hidden="true" />}>
+            <div className="studio-reel-default-grid">
+                <div className="studio-reel-default-visual">
+                    <div className="studio-reel-flow" aria-hidden="true">
+                        <span className="studio-reel-flow-node"><IconChartBar size={14} stroke={1.7} /> {symbols.length} symbols</span>
+                        <span className="studio-reel-flow-arrow">→</span>
+                        <span className="studio-reel-flow-node">Engine defaults</span>
+                        <span className="studio-reel-flow-arrow">→</span>
+                        <span className="studio-reel-flow-node"><IconRecycle size={14} stroke={1.7} /> {reels} × {rows} board</span>
+                    </div>
+                    {symbols.length === 0 ? (
+                        <EmptyState message="Add symbols in Symbols to see a sample reel layout." />
+                    ) : (
+                        <>
+                            <div className="studio-reel-default-columns" aria-hidden="true">
+                                {Array.from({length: Math.min(reels, 6)}, (_, reelIndex) => (
+                                    <div key={reelIndex} className="studio-reel-default-column">
+                                        <Text size="xs" c="dimmed" ta="center">Reel {reelIndex + 1}</Text>
+                                        {Array.from({length: sampleRows}, (_, rowIndex) => {
+                                            const symbolId = symbols[(reelIndex + rowIndex) % symbols.length] as string;
+                                            const role = wilds.includes(symbolId) ? " is-wild" : scatters.includes(symbolId) ? " is-scatter" : "";
+                                            return <span key={rowIndex} className={`studio-reel-token${role}`}>{symbolId}</span>;
+                                        })}
+                                    </div>
+                                ))}
+                            </div>
+                            <Text size="xs" c="dimmed">Illustrative sample only — the engine owns the exact default weights, strip order and length.</Text>
+                        </>
+                    )}
+                </div>
+                <div className="studio-reel-default-copy">
+                    <Text fw={600} size="sm">A zero-maintenance reel source</Text>
+                    <Text size="sm" c="dimmed">
+                        Studio saves no authored reel model. The engine chooses the strips at build time, so the design stays
+                        compact but gives you no direct control over the stop order.
+                    </Text>
+                    <dl className="studio-reel-default-facts">
+                        <div><dt>Reels</dt><dd>{reels}</dd></div>
+                        <div><dt>Rows</dt><dd>{rows}</dd></div>
+                        <div><dt>Symbols</dt><dd>{symbols.length}</dd></div>
+                        <div><dt>Authored reel data</dt><dd>None</dd></div>
+                    </dl>
+                    <div className="studio-reel-hint">
+                        Need exact control? Switch to <strong>Manual reel strips</strong> or <strong>Symbol weights</strong>.
+                    </div>
+                </div>
+            </div>
+        </PageSection>
+    );
+}
 
 export function ReelGenerationModeSelector({
     blueprint,
@@ -70,7 +137,15 @@ export function ReelGenerationModeSelector({
                                 className="studio-reel-source-option"
                                 data-selected={mode === source.value ? "true" : "false"}
                             >
-                                <Radio value={source.value} label={source.label} />
+                                <Radio
+                                    value={source.value}
+                                    label={(
+                                        <span className="studio-reel-source-label">
+                                            <span className="studio-reel-source-icon">{source.icon}</span>
+                                            {source.label}
+                                        </span>
+                                    )}
+                                />
                                 <Text size="xs" c="dimmed" className="studio-reel-source-description">
                                     {source.description}
                                 </Text>
@@ -85,6 +160,7 @@ export function ReelGenerationModeSelector({
                 )}
             </PageSection>
 
+            {mode === "default" && <DefaultReelsGuide blueprint={blueprint} />}
             {mode === "reelSequences" && <WholeSequencesEditor blueprint={blueprint} mutate={mutate} revision={revision} modeDrafts={modeDrafts} onDirtyChange={dirty => {
                 setSequenceDirty(dirty);
                 onDirtyChange?.(dirty);

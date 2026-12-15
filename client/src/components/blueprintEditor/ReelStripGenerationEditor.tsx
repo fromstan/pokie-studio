@@ -55,6 +55,7 @@ import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
 import {ScreenTable} from "../common/ScreenTable";
 import {symbolArtworkFromBlueprint, SymbolPresentation} from "../common/SymbolPresentation";
+import {ReelSymbolTokens} from "./ReelSymbolTokens";
 
 function asRecord(value: unknown): Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -62,6 +63,14 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 function asReelStripGenerationEntries(value: unknown): Record<string, unknown>[] {
     return Array.isArray(value) ? value.map((entry) => asRecord(entry)) : [];
+}
+
+function previewSymbolsForEntry(entry: Record<string, unknown>): string[] {
+    if (entry.type === "literal") return asStringList(entry.strip);
+    const mode = getReelStripGenerationSourceMode(entry);
+    return Object.entries(asRecord(mode === "symbolCounts" ? entry.symbolCounts : entry.symbolWeights))
+        .filter(([, value]) => typeof value === "number" && value > 0)
+        .map(([symbol]) => symbol);
 }
 
 function cloneRecord<T>(value: T): T {
@@ -121,7 +130,7 @@ function makeScratchBlueprint(reelIndex: number, entry: Record<string, unknown>)
     return {reelStripGeneration: Array.from({length: reelIndex + 1}, (_, i) => (i === reelIndex ? entry : {type: "literal", strip: []}))};
 }
 
-function LiteralStripEditor({reelIndex, entry, symbols, mutate, issues}: {reelIndex: number; entry: Record<string, unknown>; symbols: string[]; mutate: BlueprintMutate; issues: DraftIssue[]}) {
+function LiteralStripEditor({reelIndex, entry, symbols, wilds, scatters, mutate, issues}: {reelIndex: number; entry: Record<string, unknown>; symbols: string[]; wilds: string[]; scatters: string[]; mutate: BlueprintMutate; issues: DraftIssue[]}) {
     const strip = asStringList(entry.strip);
     const [newSymbolId, setNewSymbolId] = useState<string | null>(null);
     const [page, setPage] = useState(0);
@@ -141,6 +150,12 @@ function LiteralStripEditor({reelIndex, entry, symbols, mutate, issues}: {reelIn
     return (
         <div>
             {strip.length > pageSize && <BoundedListPager idPrefix={`reel-modeler-${reelIndex + 1}-symbols`} itemLabel="symbols" itemCount={strip.length} page={visiblePage} pageSize={pageSize} onPageChange={setPage} />}
+            {strip.length > 0 && (
+                <div className="studio-reel-inline-preview">
+                    <Text size="xs" c="dimmed" mb={6}>Strip preview · stop 1 is the first token</Text>
+                    <ReelSymbolTokens symbols={strip} wilds={wilds} scatters={scatters} max={48} ariaLabel={`Reel ${reelIndex + 1} literal strip preview`} />
+                </div>
+            )}
             {strip.length === 0 ? (
                 <EmptyState message="No stops on this literal reel yet. Add a symbol below." />
             ) : (
@@ -242,17 +257,19 @@ function SourceTable({
     };
 
     const entries = Object.entries(values).filter((entry): entry is [string, number] => typeof entry[1] === "number");
+    const total = entries.reduce((sum, [, value]) => sum + (Number.isFinite(value) && value > 0 ? value : 0), 0);
     return (
         <div>
             {entries.length === 0 ? (
                 <EmptyState message={`No ${label.toLowerCase()} entries yet. Add the first one below.`} />
             ) : (
-                <Table.ScrollContainer minWidth={320}>
+                <Table.ScrollContainer minWidth={480}>
                     <Table>
                         <Table.Thead>
                             <Table.Tr>
                                 <Table.Th>Symbol</Table.Th>
                                 <Table.Th>{label}</Table.Th>
+                                <Table.Th>Share</Table.Th>
                                 <Table.Th />
                             </Table.Tr>
                         </Table.Thead>
@@ -268,6 +285,14 @@ function SourceTable({
                                             error={issueFor(issues, `${mode}.${symbolId}`)}
                                             onCommit={(next) => setValue(symbolId, next)}
                                         />
+                                    </Table.Td>
+                                    <Table.Td>
+                                        <div className="studio-reel-weight-share">
+                                            <Text size="sm" c="dimmed">{total > 0 && value > 0 ? `${Math.round((value / total) * 100)}%` : "—"}</Text>
+                                            <div className="studio-reel-weight-bar" aria-hidden="true">
+                                                <span style={{width: `${total > 0 && value > 0 ? Math.max(2, (value / total) * 100) : 0}%`}} />
+                                            </div>
+                                        </div>
                                     </Table.Td>
                                     <Table.Td>
                                         <RowActions itemLabel={`${symbolId} ${label.toLowerCase()}`} onRemove={() => removeValue(symbolId)} />
@@ -923,6 +948,8 @@ export function ReelStripGenerationEditor({
     const confirm = useConfirm();
     const entries = asReelStripGenerationEntries(blueprint.reelStripGeneration);
     const symbols = asStringList(blueprint.symbols);
+    const wilds = asStringList(blueprint.wilds);
+    const scatters = asStringList(blueprint.scatters);
     const artwork = symbolArtworkFromBlueprint(blueprint);
     const defaultRows = typeof blueprint.rows === "number" && blueprint.rows > 0 ? blueprint.rows : 3;
 
@@ -1152,6 +1179,14 @@ export function ReelStripGenerationEditor({
                                         {selected && isDirty && <Badge size="xs" color="yellow" px={5} tt="none">Edited</Badge>}
                                     </Group>
                                     <Text size="xs" c="dimmed">{describeReelStripGenerationEntrySummary(entry)}</Text>
+                                    <ReelSymbolTokens
+                                        symbols={previewSymbolsForEntry(entry)}
+                                        wilds={wilds}
+                                        scatters={scatters}
+                                        max={8}
+                                        emptyLabel={entry.type === "literal" ? "Empty literal strip" : "No source symbols yet"}
+                                        ariaLabel={`Reel ${reelIndex + 1} preview`}
+                                    />
                                 </UnstyledButton>
                             );
                         })}
@@ -1215,7 +1250,7 @@ export function ReelStripGenerationEditor({
                                     issues={draftIssues}
                                 />
                             ) : (
-                                <LiteralStripEditor key={`${selectedReelIndex}-${draftGeneration}`} reelIndex={selectedReelIndex} entry={draftEntry} symbols={symbols} mutate={localMutate} issues={draftIssues} />
+                                <LiteralStripEditor key={`${selectedReelIndex}-${draftGeneration}`} reelIndex={selectedReelIndex} entry={draftEntry} symbols={symbols} wilds={wilds} scatters={scatters} mutate={localMutate} issues={draftIssues} />
                             )}
 
                             {draftIssues.length > 0 && (
@@ -1284,6 +1319,16 @@ export function ReelStripGenerationEditor({
                                             <AdvancedDisclosure detail={`${reelPreview.diagnostics.length} attempt${reelPreview.diagnostics.length === 1 ? "" : "s"}`} label="generation diagnostics">
                                                 <DiagnosticsList diagnostics={reelPreview.diagnostics} />
                                             </AdvancedDisclosure>
+                                        )}
+
+                                        {strip !== undefined && (
+                                            <div className="studio-reel-resolved-preview">
+                                                <Group justify="space-between" align="baseline" gap="xs" mb={6}>
+                                                    <Text fw={600} size="sm">Resolved strip</Text>
+                                                    <Text size="xs" c="dimmed">{strip.length} stop{strip.length === 1 ? "" : "s"} · stop 1 is the first token</Text>
+                                                </Group>
+                                                <ReelSymbolTokens symbols={strip} wilds={wilds} scatters={scatters} max={48} ariaLabel={`Resolved strip for reel ${selectedReelIndex + 1}`} />
+                                            </div>
                                         )}
 
                                         {strip !== undefined && analysis !== undefined && (

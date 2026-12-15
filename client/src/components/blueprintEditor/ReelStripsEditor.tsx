@@ -8,12 +8,14 @@ import {
     replaceReelStripSymbols,
     setReelStripSymbolAt,
 } from "../../domain/blueprintFormOps";
+import {asStringList} from "../../domain/asStringList";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {AdvancedDisclosure} from "../common/AdvancedDisclosure";
 import {EmptyState} from "../common/EmptyState";
 import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
+import {ReelSymbolTokens} from "./ReelSymbolTokens";
 
 function asReelStrips(value: unknown): string[][] {
     return Array.isArray(value) ? value.map((strip) => (Array.isArray(strip) ? strip.filter((item): item is string => typeof item === "string") : [])) : [];
@@ -137,6 +139,8 @@ function ManualReelEditor({reelIndex, strip, symbols, mutate}: {reelIndex: numbe
 export function ReelStripsEditor({blueprint, mutate}: {blueprint: Record<string, unknown>; mutate: BlueprintMutate}) {
     const strips = asReelStrips(blueprint.reelStrips);
     const symbols = Array.isArray(blueprint.symbols) ? blueprint.symbols.filter((symbol): symbol is string => typeof symbol === "string") : [];
+    const wilds = asStringList(blueprint.wilds);
+    const scatters = asStringList(blueprint.scatters);
     const [selectedReel, setSelectedReel] = useState(0);
 
     useEffect(() => {
@@ -169,6 +173,20 @@ export function ReelStripsEditor({blueprint, mutate}: {blueprint: Record<string,
                                 </Text>
                             </Button>
                         ))}
+                    </div>
+                    <div className="studio-reel-manual-preview">
+                        <Group justify="space-between" align="baseline" gap="xs" mb={6}>
+                            <Text fw={600} size="sm">Reel {selectedReel + 1} preview</Text>
+                            <Text size="xs" c="dimmed">
+                                {(strips[selectedReel]?.length ?? 0)} stop{(strips[selectedReel]?.length ?? 0) === 1 ? "" : "s"} · stop 1 is the first token
+                            </Text>
+                        </Group>
+                        <ReelSymbolTokens
+                            symbols={strips[selectedReel] ?? []}
+                            wilds={wilds}
+                            scatters={scatters}
+                            emptyLabel="This reel has no stops yet."
+                        />
                     </div>
                     <ManualReelEditor
                         key={selectedReel}
