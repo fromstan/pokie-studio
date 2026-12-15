@@ -3,6 +3,7 @@ import {useConfirm} from "../../hooks/useConfirm";
 import {WholeSequencesEditor} from "./WholeSequencesEditor";
 import {Alert, Button, Group, Radio, Text} from "@mantine/core";
 import {IconChartBar, IconLayoutGrid, IconListDetails, IconRecycle, IconSettings} from "@tabler/icons-react";
+import {ReelsSymbolsSequencesGenerator, SeededRandomNumberGenerator} from "@fromstan/pokie-core/browser";
 import {getReelGenerationMode, setReelGenerationMode, type ReelGenerationMode} from "../../domain/blueprintFormOps";
 import type {BlueprintMutate, ReelGenerationModeDraftsRef, ReelStripGenerationDraftsRef} from "../../hooks/useBlueprintEditor";
 import {EmptyState} from "../common/EmptyState";
@@ -29,6 +30,22 @@ function count(value: unknown, fallback: number): number {
     return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : fallback;
 }
 
+// Use the same browser-safe generator and default stop weights the engine applies to an implicit
+// default reel model. A fixed illustrative seed keeps the guide stable while editing; the build's
+// own strips are seeded from the blueprint hash and may land in a different order.
+function defaultSampleStrips(
+    symbols: readonly string[],
+    wilds: readonly string[],
+    scatters: readonly string[],
+    reels: number,
+): string[][] {
+    if (symbols.length === 0) return [];
+    const seed = `studio-default-preview:${reels}:${symbols.join("\u0000")}|${wilds.join("\u0000")}|${scatters.join("\u0000")}`;
+    return new ReelsSymbolsSequencesGenerator<string>(new SeededRandomNumberGenerator(seed))
+        .generate(reels, [...symbols], [...wilds], [...scatters])
+        .map((strip) => strip.toArray());
+}
+
 function DefaultReelsGuide({blueprint, onSwitchMode}: {blueprint: Record<string, unknown>; onSwitchMode: (mode: ReelGenerationMode) => void}) {
     const symbols = asStringList(blueprint.symbols);
     const wilds = asStringList(blueprint.wilds);
@@ -36,6 +53,7 @@ function DefaultReelsGuide({blueprint, onSwitchMode}: {blueprint: Record<string,
     const reels = count(blueprint.reels, 5);
     const rows = count(blueprint.rows, 3);
     const sampleRows = Math.min(Math.max(rows, 2), 4);
+    const sampleStrips = defaultSampleStrips(symbols, wilds, scatters, reels);
     return (
         <PageSection legend="Engine default reels" icon={<IconSettings size={17} stroke={1.7} aria-hidden="true" />}>
             <div className="studio-reel-default-grid">
@@ -52,18 +70,26 @@ function DefaultReelsGuide({blueprint, onSwitchMode}: {blueprint: Record<string,
                     ) : (
                         <>
                             <div className="studio-reel-default-columns" aria-hidden="true">
-                                {Array.from({length: Math.min(reels, 6)}, (_, reelIndex) => (
-                                    <div key={reelIndex} className="studio-reel-default-column">
-                                        <Text size="xs" c="dimmed" ta="center">Reel {reelIndex + 1}</Text>
-                                        {Array.from({length: sampleRows}, (_, rowIndex) => {
-                                            const symbolId = symbols[(reelIndex + rowIndex) % symbols.length] as string;
-                                            const role = wilds.includes(symbolId) ? " is-wild" : scatters.includes(symbolId) ? " is-scatter" : "";
-                                            return <span key={rowIndex} className={`studio-reel-token${role}`}>{symbolId}</span>;
-                                        })}
-                                    </div>
-                                ))}
+                                {Array.from({length: Math.min(reels, 6)}, (_, reelIndex) => {
+                                    const strip = sampleStrips[reelIndex] ?? symbols;
+                                    return (
+                                        <div key={reelIndex} className="studio-reel-default-column">
+                                            <Text size="xs" c="dimmed" ta="center">Reel {reelIndex + 1}</Text>
+                                            {Array.from({length: sampleRows}, (_, rowIndex) => {
+                                                const symbolId = strip.length === 0
+                                                    ? (symbols[rowIndex % symbols.length] as string)
+                                                    : (strip[rowIndex % strip.length] as string);
+                                                const role = wilds.includes(symbolId) ? " is-wild" : scatters.includes(symbolId) ? " is-scatter" : "";
+                                                return <span key={rowIndex} className={`studio-reel-token${role}`}>{symbolId}</span>;
+                                            })}
+                                        </div>
+                                    );
+                                })}
                             </div>
-                            <Text size="xs" c="dimmed">Illustrative sample only — the engine owns the exact default weights, strip order and length.</Text>
+                            <Text size="xs" c="dimmed">
+                                Illustrative sample only — shuffled by the engine&apos;s default generator and stop weights; the
+                                exact strip order is seeded from this design during build.
+                            </Text>
                         </>
                     )}
                 </div>

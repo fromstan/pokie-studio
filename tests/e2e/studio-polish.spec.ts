@@ -915,6 +915,14 @@ test("every Reels source shows a visual guide or live strip preview", async ({pa
     await expect(page.getByRole("heading", {name: "Engine default reels"})).toBeVisible();
     await expect(page.locator(".studio-reel-default-column")).toHaveCount(5);
     await expect(page.getByText(/Illustrative sample only/)).toBeVisible();
+    const sample = await page.locator(".studio-reel-default-column").evaluateAll((columns) =>
+        columns.map((column) => [...column.querySelectorAll(".studio-reel-token")].map((token) => token.textContent?.trim() ?? "")),
+    );
+    const cyclic = Array.from({length: 5}, (_, reelIndex) =>
+        Array.from({length: 3}, (_, rowIndex) => ["A", "K", "Q", "J"][(reelIndex + rowIndex) % 4]),
+    );
+    expect(sample).not.toEqual(cyclic);
+    expect(new Set(sample.map((column) => column.join(""))).size).toBeGreaterThan(1);
 });
 
 test("Stop window preview works as a visual reel window for Manual and Generated reels", async ({page}) => {
