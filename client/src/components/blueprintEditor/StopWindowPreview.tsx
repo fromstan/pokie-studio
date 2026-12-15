@@ -63,12 +63,17 @@ export function StopWindowPreview({
                             );
                         })}
                     </div>
-                    <Group justify="center" gap="xs" wrap="wrap" className="studio-stop-window-caption">
-                        <Badge variant="light">Stop {effectiveStop}</Badge>
-                        <Text size="xs" c="dimmed">
-                            {visibleCount} visible row{visibleCount === 1 ? "" : "s"}{wraps ? " · wraps to stop 0" : ""}
+                    <div className="studio-stop-window-caption">
+                        <Group justify="center" gap="xs" wrap="nowrap">
+                            <Badge variant="light">Stop {effectiveStop}</Badge>
+                            <Text size="xs" c="dimmed" className="studio-stop-window-meta">
+                                {visibleCount} visible row{visibleCount === 1 ? "" : "s"}
+                            </Text>
+                        </Group>
+                        <Text size="xs" c="dimmed" className="studio-stop-window-wrap">
+                            {wraps ? "Wraps to stop 0" : "\u00a0"}
                         </Text>
-                    </Group>
+                    </div>
                 </div>
 
                 <div className="studio-stop-controls">

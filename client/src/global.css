@@ -4709,6 +4709,37 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     font-weight: 600;
 }
 
+.studio-stop-window-caption {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+    text-align: center;
+}
+
+.studio-stop-window-caption .mantine-Badge-root {
+    min-width: 56px;
+    justify-content: center;
+}
+
+.studio-stop-window-caption .mantine-Badge-label,
+.studio-stop-window-meta,
+.studio-stop-window-wrap {
+    font-variant-numeric: tabular-nums;
+}
+
+.studio-stop-window-meta {
+    white-space: nowrap;
+}
+
+/* Reserve one line for the wrap hint so prev/next never move the controls below it. */
+.studio-stop-window-wrap {
+    min-height: 1.45em;
+    line-height: 1.45;
+    white-space: nowrap;
+}
+
 .studio-stop-window-symbol {
     flex: 1 1 auto;
     min-width: 0;

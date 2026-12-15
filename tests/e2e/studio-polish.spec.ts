@@ -922,6 +922,24 @@ test("Stop window preview works as a visual reel window for Manual and Generated
     await page.getByRole("button", {name: "Set stop to 4: J"}).first().click();
     await expect(page.locator(".studio-stop-track-cell.is-start")).toContainText("J");
 
+    // Changing between a normal window and one that wraps must not move the Prev/Next controls,
+    // especially in the single-column mobile layout where the caption sits above the controls.
+    await page.setViewportSize({width: 390, height: 844});
+    const stopPreview = page.locator(".studio-stop-preview");
+    await stopPreview.getByRole("button", {name: "Back to stop 0"}).click();
+    const nextStop = stopPreview.getByRole("button", {name: "Next stop"});
+    const documentPosition = () => nextStop.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return {x: rect.left + window.scrollX, y: rect.top + window.scrollY};
+    });
+    const beforeCycle = await documentPosition();
+    for (let step = 0; step < 3; step += 1) await nextStop.click();
+    await expect(page.locator(".studio-stop-window-wrap")).toHaveText("Wraps to stop 0");
+    const afterCycle = await documentPosition();
+    expect(Math.abs(afterCycle.x - beforeCycle.x)).toBeLessThan(1);
+    expect(Math.abs(afterCycle.y - beforeCycle.y)).toBeLessThan(1);
+    await page.setViewportSize({width: 1440, height: 1000});
+
     await page.getByRole("radio", {name: "Per-reel modeler", exact: true}).check({force: true});
     await page.getByRole("button", {name: "Select reel 1"}).click();
     await page.getByRole("radio", {name: "Generated", exact: true}).check({force: true});
