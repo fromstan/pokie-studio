@@ -57,28 +57,18 @@ export function WildModifiersFieldset({
     };
     return (
         <PageSection legend="Wild modifiers">
-            <Text>
-                Wild rules can replace symbols or add wilds after the reels stop. Rules run in order in the selected area,
-                and each winning wild multiplier is applied to that win. A sticky wild stays for the configured number of
-                spins and counts down once per spin.
+            <Text size="sm" c="dimmed">
+                {wilds.length === 0
+                    ? "Replace or add wilds after the stop. Add a wild in Symbols to enable rules."
+                    : "Replace or add wilds after the stop; sticky wilds count down each spin."}
             </Text>
             {raw === undefined && <Stack gap="xs">
-                <MechanicPresetSelect
-                    mechanic="wild-modifiers"
-                    value={preset}
-                    onChange={setPreset}
-                    description={wilds.length === 0
-                        ? "No wild symbol is configured yet. The preset keeps the modifier table empty until you add one in Symbols."
-                        : "Demo starter keeps the wild at 1× (no multiplier). Conservative and Generous set a 2× or 3× wild factor. Rules are still added explicitly below."}
-                />
-                <Button variant="default" style={{alignSelf: "flex-start"}} onClick={() => set(wildModifiersPreset(wilds, preset))}>Add wild modifiers</Button>
+                <MechanicPresetSelect mechanic="wild-modifiers" value={preset} onChange={setPreset} />
+                <Button size="xs" variant="default" style={{alignSelf: "flex-start"}} onClick={() => set(wildModifiersPreset(wilds, preset))}>Add wild modifiers</Button>
             </Stack>}
-            {raw !== undefined && <Button onClick={() => set(undefined)}>Remove wild modifiers</Button>}
+            {raw !== undefined && <Button size="xs" variant="default" style={{alignSelf: "flex-start"}} onClick={() => set(undefined)}>Remove wild modifiers</Button>}
             {raw !== undefined && !editable && (
-                <Text>
-                    The modifier draft is incomplete or malformed. Correct mechanics.modifiers in JSON and Apply JSON,
-                    or remove it. Your draft is kept.
-                </Text>
+                <Text size="sm" c="dimmed">Fix mechanics.modifiers in JSON or remove it.</Text>
             )}
             {editable && (
                 <Stack>

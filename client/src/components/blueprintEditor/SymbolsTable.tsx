@@ -59,14 +59,14 @@ function symbolReelPlacement(blueprint: Record<string, unknown>, symbolId: strin
     const reelCount = asReelCount(blueprint);
     const reels = new Set<number>();
     if (reelCount === 0) {
-        return {reelCount, reels, summary: "No reels configured yet. Set the reels in Layout."};
+        return {reelCount, reels, summary: "No reels configured."};
     }
     const summarize = (source: string): ReelPlacement => ({
         reelCount,
         reels,
         summary: reels.size === 0
-            ? `Not placed on any authored reel yet (${source}).`
-            : `Appears on ${reels.size} of ${reelCount} ${reelCount === 1 ? "reel" : "reels"} (${source}).`,
+            ? `Not on authored reels (${source}).`
+            : `${reels.size} of ${reelCount} ${reelCount === 1 ? "reel" : "reels"} (${source}).`,
     });
 
     if (Array.isArray(blueprint.reelStrips)) {
@@ -110,11 +110,11 @@ function symbolReelPlacement(blueprint: Record<string, unknown>, symbolId: strin
         const weight = weights[symbolId];
         if (typeof weight === "number" && weight > 0) {
             for (let index = 0; index < reelCount; index += 1) reels.add(index);
-            return {reelCount, reels, summary: `Shared weight ${formatPayout(weight)} — the engine builds every reel from it.`};
+            return {reelCount, reels, summary: `Shared weight ${formatPayout(weight)} on every reel.`};
         }
-        return {reelCount, reels, summary: "Not in symbol weights yet."};
+        return {reelCount, reels, summary: "No weight yet."};
     }
-    return {reelCount, reels, summary: "Default engine reels — no per-reel placement is authored."};
+    return {reelCount, reels, summary: "Engine default reels."};
 }
 
 function SymbolArtworkTile({symbolId, artwork}: {symbolId: string; artwork: Record<string, string>}) {
@@ -280,7 +280,7 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                         Random
                     </Button>
                     <Text size="xs" c="dimmed">
-                        Picks 4–6 royal symbols from A, K, Q, J, 10, 9, 8 with a random wild/scatter, both, or neither.
+                        4–6 royals; random wild/scatter.
                     </Text>
                 </Group>
                 <div className="studio-symbols-counts">
@@ -290,9 +290,8 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                     <Badge variant="light" color="gray">{artworkCount} artwork</Badge>
                 </div>
             </div>
-            <Text size="sm" c="dimmed" mb="md">
-                Each symbol has one id, optional Wild/Scatter roles, its paytable payout and an optional PNG used in the
-                reel and game views. A symbol cannot be both wild and scatter.
+            <Text size="xs" c="dimmed" mb="md">
+                Wild substitutes in wins; scatter counts anywhere. A symbol cannot be both.
             </Text>
             {diagnostic && <Text role="alert" size="sm" c="red" mb="sm" className="studio-symbols-diagnostic">{diagnostic}</Text>}
 
@@ -369,7 +368,7 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                                 </header>
 
                                 <div className="studio-symbol-roles">
-                                    <label className="studio-symbol-role-option" data-kind="wild" data-active={isWild ? "true" : "false"}>
+                                    <label className="studio-symbol-role-option" data-kind="wild" data-active={isWild ? "true" : "false"} title="Substitutes for regular symbols in wins.">
                                         <Checkbox
                                             size="md"
                                             aria-label={`Symbol ${index + 1} is wild`}
@@ -381,10 +380,9 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                                         />
                                         <span>
                                             <Text size="sm" fw={600}>Wild</Text>
-                                            <Text size="xs" c="dimmed">Substitutes for regular symbols in wins.</Text>
                                         </span>
                                     </label>
-                                    <label className="studio-symbol-role-option" data-kind="scatter" data-active={isScatter ? "true" : "false"}>
+                                    <label className="studio-symbol-role-option" data-kind="scatter" data-active={isScatter ? "true" : "false"} title="Counts anywhere on screen; pays anywhere if it has payouts.">
                                         <Checkbox
                                             size="md"
                                             aria-label={`Symbol ${index + 1} is scatter`}
@@ -396,7 +394,6 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                                         />
                                         <span>
                                             <Text size="sm" fw={600}>Scatter</Text>
-                                            <Text size="xs" c="dimmed">Counts anywhere on screen; pays anywhere if it has payouts.</Text>
                                         </span>
                                     </label>
                                 </div>
@@ -414,10 +411,7 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                                                 ))}
                                             </div>
                                         ) : (
-                                            <Text size="xs" c="dimmed">No payouts assigned yet.</Text>
-                                        )}
-                                        {isScatter && payouts.length > 0 && (
-                                            <Text size="xs" c="orange.8" mt={4}>Scatter pays anywhere on the screen.</Text>
+                                            <Text size="xs" c="dimmed">No payouts.</Text>
                                         )}
                                     </div>
                                     <div className="studio-symbol-fact-block">
@@ -451,7 +445,7 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                                     <div className="studio-symbol-artwork-info">
                                         <Text size="xs" fw={600} c="dimmed" tt="uppercase" className="studio-symbol-block-label">Artwork</Text>
                                         <Text size="xs" c="dimmed">
-                                            {hasArtwork ? "PNG attached — shown in reels and game views." : "Optional PNG for reels and game views."}
+                                            {hasArtwork ? "PNG attached." : "Optional PNG."}
                                         </Text>
                                     </div>
                                     <Group gap="xs" wrap="nowrap">
@@ -478,16 +472,14 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
             {payingScatters.length > 0 && (
                 <Alert color="yellow" variant="light" title="Scatter pays anywhere" mt="md">
                     <Text size="sm">
-                        {payingScatters.join(", ")} {payingScatters.length === 1 ? "is" : "are"} also in the paytable. A scatter pays anywhere on the screen, so this can raise RTP sharply. Check Exact math before saving this design.
+                        {payingScatters.join(", ")} {payingScatters.length === 1 ? "is" : "are"} also in the paytable.
+                        Scatter wins pay anywhere, which can raise RTP sharply — check Summary.
                     </Text>
                 </Alert>
             )}
 
             <div className="studio-symbol-add-panel">
-                <div>
-                    <Text fw={600} size="sm">Add a symbol</Text>
-                    <Text size="xs" c="dimmed">Add the id here, then assign roles, payouts and artwork on its card.</Text>
-                </div>
+                <Text fw={600} size="sm">Add symbol</Text>
                 <Group align="flex-end" gap="xs" wrap="wrap">
                     <TextInput
                         label="New symbol id"

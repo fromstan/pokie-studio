@@ -78,8 +78,7 @@ function CountsBuilderModal({
     return (
         <Modal opened={opened} onClose={onClose} title={`Build Reel ${reelIndex + 1} from counts`} size="lg" centered>
             <Text size="sm" c="dimmed" mb="sm">
-                Set how many stops each symbol contributes. The strip is built in symbol order; choose whether to
-                shuffle it after building.
+                Set stops per symbol. The strip builds in symbol order.
             </Text>
             <Group gap="xs" mb="sm" wrap="wrap">
                 <Button size="compact-xs" variant="default" onClick={() => setAll(1)}>Set 1 each</Button>
@@ -125,7 +124,7 @@ function CountsBuilderModal({
                 onChange={(event) => setShuffleAfter(event.currentTarget.checked)}
             />
             {shuffleAfter && (
-                <Text size="xs" c="dimmed" mt={4}>The preview shows the ordered counts; the shuffle is applied when you build.</Text>
+                <Text size="xs" c="dimmed" mt={4}>Preview shows ordered counts.</Text>
             )}
             <div className="studio-reel-counts-preview">
                 <Group justify="space-between" align="baseline" gap="xs" mb={6}>
@@ -273,7 +272,7 @@ function ManualReelTools({
                         </Button>
                     </Group>
                     <Text size="xs" c="dimmed">
-                        Add every configured symbol once, shuffle the current order, randomize a fresh mix, or build exact stop counts.
+                        Fill, shuffle, randomize, or build by counts.
                     </Text>
                 </div>
                 <div className="studio-reel-tool-group">
@@ -413,7 +412,7 @@ function ManualReelEditor({reelIndex, strip, symbols, mutate}: {reelIndex: numbe
             </QuickActions>
             <AdvancedDisclosure detail="paste a whole strip">
                 <Text size="xs" c="dimmed" mb="xs">
-                    Replace the entire reel at once. Separate symbols with spaces, commas or new lines.
+                    Separate with spaces, commas, or new lines.
                 </Text>
                 <Group align="flex-end" gap="xs" wrap="wrap">
                     <Textarea
@@ -459,8 +458,8 @@ export function ReelStripsEditor({blueprint, mutate}: {blueprint: Record<string,
         <PageSection legend="Manual reel strips">
             <Text size="sm" c="dimmed" mb="sm">
                 {symbols.length === 0
-                    ? "Add symbols in Symbols before building the strips."
-                    : "Set the exact stop order for each reel. Changes apply to the draft immediately."}
+                    ? "Add symbols in Symbols first."
+                    : "Exact stop order per reel; edits apply immediately."}
             </Text>
             {strips.length === 0 ? (
                 <EmptyState message="No reels yet. Set the number of reels in Layout first." />
@@ -486,7 +485,7 @@ export function ReelStripsEditor({blueprint, mutate}: {blueprint: Record<string,
                         <Group justify="space-between" align="baseline" gap="xs" mb={6}>
                             <Text fw={600} size="sm">Reel {selectedReel + 1} preview</Text>
                             <Text size="xs" c="dimmed">
-                                {(strips[selectedReel]?.length ?? 0)} stop{(strips[selectedReel]?.length ?? 0) === 1 ? "" : "s"} · stop 1 is the first token
+                                {(strips[selectedReel]?.length ?? 0)} stop{(strips[selectedReel]?.length ?? 0) === 1 ? "" : "s"}
                             </Text>
                         </Group>
                         <ReelSymbolTokens

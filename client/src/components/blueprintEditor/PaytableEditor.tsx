@@ -39,7 +39,7 @@ function PayoutInput({label, value, onCommit, fieldIssueKey}: {label: string; va
         setDraft(String(value));
         // A parent value change (for example a paytable scale) replaces the draft, so any error that
         // belonged to the old text must go with it.
-        showResult(undefined, value === 0 ? "A zero payout disables this win. Remove the row if you meant to delete it." : undefined);
+        showResult(undefined, value === 0 ? "Zero disables this win." : undefined);
         // showResult is recreated each render; only the committed value should trigger this sync.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [value]);
@@ -250,17 +250,15 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
 
     return (
         <PageSection legend="Paytable">
-            <Group gap="xs" mb="xs" wrap="wrap" data-pokie-paytable-toolbar="true">
+            <Group gap="xs" mb="sm" wrap="wrap" data-pokie-paytable-toolbar="true">
                 <Button variant="default" onClick={randomizePaytable} data-pokie-paytable-random="true">
                     Random
                 </Button>
                 <Button variant="light" color="red" onClick={deleteAllPayouts} data-pokie-paytable-delete-all="true">
                     Delete all
                 </Button>
+                <Text size="xs" c="dimmed">Whole-number rows from current symbols.</Text>
             </Group>
-            <Text size="xs" c="dimmed" mb="sm">
-                Random replaces the table with whole-number values based on the current symbols. Delete all removes every payout row.
-            </Text>
             <Table.ScrollContainer minWidth={0}>
                 <Table className="studio-paytable-editor-table">
                     <Table.Thead>
@@ -342,8 +340,7 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
             </QuickActions>
             {suggested !== undefined && newSymbol !== null && (
                 <Text size="xs" c="dimmed" mt={4} data-pokie-paytable-suggestion="true">
-                    Suggested from the current table: {newSymbol} {suggested.matchCount} → {suggested.payout}× bet.
-                    Adjust before adding.
+                    Suggested: {newSymbol} {suggested.matchCount} → {suggested.payout}× bet.
                 </Text>
             )}
             {paytableCompleteNotice !== undefined && (

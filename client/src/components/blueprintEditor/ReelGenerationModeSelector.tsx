@@ -95,17 +95,15 @@ function DefaultReelsGuide({blueprint, onSwitchMode}: {blueprint: Record<string,
                                 })}
                             </div>
                             <Text size="xs" c="dimmed">
-                                Illustrative sample only — shuffled by the engine&apos;s default generator and stop weights; the
-                                exact strip order is seeded from this design during build.
+                                Illustrative sample only — shuffled with engine default weights; build order uses this design&apos;s seed.
                             </Text>
                         </>
                     )}
                 </div>
                 <div className="studio-reel-default-copy">
-                    <Text fw={600} size="sm">A zero-maintenance reel source</Text>
+                    <Text fw={600} size="sm">Zero-maintenance reels</Text>
                     <Text size="sm" c="dimmed">
-                        Studio saves no authored reel model. The engine chooses the strips at build time, so the design stays
-                        compact but gives you no direct control over the stop order.
+                        No reel data is saved. The engine builds strips with default weights at build time.
                     </Text>
                     <dl className="studio-reel-default-facts">
                         <div><dt>Reels</dt><dd>{reels}</dd></div>
@@ -114,7 +112,7 @@ function DefaultReelsGuide({blueprint, onSwitchMode}: {blueprint: Record<string,
                         <div><dt>Authored reel data</dt><dd>None</dd></div>
                     </dl>
                     <div className="studio-reel-hint">
-                        <Text size="sm">Need exact control? Switch to <strong>Manual reel strips</strong> or <strong>Symbol weights</strong>.</Text>
+                        <Text size="sm">Need exact control?</Text>
                         <Group gap="xs" mt="xs" wrap="wrap">
                             <Button
                                 size="xs"
@@ -139,8 +137,7 @@ function DefaultReelsGuide({blueprint, onSwitchMode}: {blueprint: Record<string,
             {sampleStrips.length > 0 && (
                 <PageSection legend="Stop window preview" variant="plain" className="studio-reel-default-viewer">
                     <Text size="sm" c="dimmed" mb="sm">
-                        Inspect the shuffled sample for one reel with the same stop window and track controls as the
-                        authored reel models. The exact build order is seeded from the full design.
+                        Shuffled sample for one reel; build order is seeded from the design.
                     </Text>
                     <div className="studio-reel-selector" role="group" aria-label="Choose a default sample reel">
                         {sampleStrips.map((strip, reelIndex) => (
@@ -200,8 +197,8 @@ export function ReelGenerationModeSelector({
             onDirtyChange?.(false);
             if (targetMode === "symbolWeights" && !hadWeights) {
                 setWeightNotice(mode === "reelStrips" || mode === "reelStripGeneration" || mode === "reelSequences"
-                    ? "Symbol weights were filled from the reels already in this design. Review the new table before saving."
-                    : "Symbol weights start with equal weight 1 for each configured symbol. Review the new table before saving.");
+                    ? "Symbol weights were filled from the reels. Review the table before saving."
+                    : "Equal weight 1 per symbol; review the table before saving.");
             } else {
                 setWeightNotice(undefined);
             }
@@ -215,8 +212,7 @@ export function ReelGenerationModeSelector({
         <div>
             <PageSection legend="Reel source">
                 <Text size="sm" c="dimmed" mb="sm">
-                    Choose how strips are built. Switching keeps the other source in this session; only the selected
-                    source is saved.
+                    Pick how strips are built. Only the selected source is saved.
                 </Text>
                 <Radio.Group value={mode} onChange={(value) => switchMode(value as ReelGenerationMode)}>
                     <div className="studio-reel-source-grid">

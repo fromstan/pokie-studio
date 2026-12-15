@@ -36,9 +36,9 @@ export function isLineWinModel(blueprint: Record<string, unknown>): boolean {
 }
 
 const WIN_MODEL_DESCRIPTIONS: Record<WinModelType, string> = {
-    lines: "Wins follow the authored paylines.",
-    ways: "Wins match symbols on adjacent reels, left to right.",
-    clusters: "Wins form in connected groups anywhere on the board.",
+    lines: "Wins follow authored lines.",
+    ways: "Adjacent reels match left to right.",
+    clusters: "Connected matching groups win.",
 };
 
 /**
@@ -104,9 +104,8 @@ export function WinModelControls({blueprint, mutate}: {blueprint: Record<string,
                     data-pokie-win-model-paylines-warning="true"
                 >
                     <Text size="sm">
-                        The existing lines are kept so you can switch back to Lines, but {winModel.type} wins ignore
-                        them.
-                        {hasPaytable(blueprint) ? " The line-game paytable can pay more combinations, so exact RTP will change. Check Summary after changing the model." : ""}
+                        {winModel.type} wins ignore lines. They stay here until you remove them.
+                        {hasPaytable(blueprint) ? " RTP may change; check Summary." : ""}
                     </Text>
                     <Button
                         variant="default"
@@ -124,14 +123,11 @@ export function WinModelControls({blueprint, mutate}: {blueprint: Record<string,
                 <Alert
                     color="yellow"
                     variant="light"
-                    title="Check RTP after changing the win model"
+                    title="RTP may change"
                     mt="sm"
                     data-pokie-win-model-rtp-warning="true"
                 >
-                    <Text size="sm">
-                        The line-game paytable can pay more combinations in this model, so exact RTP will change.
-                        Check Summary before saving.
-                    </Text>
+                    <Text size="sm">This model can pay more combinations. Check Summary before saving.</Text>
                 </Alert>
             )}
         </div>

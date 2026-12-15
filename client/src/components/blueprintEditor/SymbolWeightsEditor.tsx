@@ -157,17 +157,14 @@ export function SymbolWeightsEditor({blueprint, mutate}: {blueprint: Record<stri
                     </span>
                 </div>
                 <Text size="xs" c="dimmed">
-                    Every reel shares this table. A weight is how many stops that symbol contributes to each reel, so the
-                    total becomes the strip length; higher weight means the symbol lands more often. The engine shuffles the
-                    stops deterministically for each reel.
+                    Shared across every reel. Weight = stops per reel, so the total is the strip length; each reel shuffles them deterministically.
                 </Text>
             </div>
             {missingSymbols.length > 0 && (
                 <Alert color="yellow" variant="light" mb="sm" title="Some symbols still have no weight" data-pokie-symbol-weights-missing="true">
                     <Text size="sm">
-                        {missingSymbols.join(", ")} {missingSymbols.length === 1 ? "has" : "have"} no positive weight yet, so{" "}
-                        {missingSymbols.length === 1 ? "it" : "they"} can never land. Use <strong>Add missing</strong> to give{" "}
-                        {missingSymbols.length === 1 ? "it" : "them"} weight 1, or edit the table below.
+                        {missingSymbols.join(", ")} {missingSymbols.length === 1 ? "has" : "have"} no positive weight and can never land.
+                        Use <strong>Add missing</strong> or edit the table.
                     </Text>
                 </Alert>
             )}
@@ -229,12 +226,12 @@ export function SymbolWeightsEditor({blueprint, mutate}: {blueprint: Record<stri
                         </Button>
                     </Group>
                     <Text size="xs" c="dimmed">
-                        Fill missing symbols, balance shares, randomize the whole mix, or open the bulk builder for a target strip length.
+                        Fill missing, equalize, randomize, or target a strip length.
                     </Text>
                 </div>
             </div>
             {entries.length === 0 ? (
-                <EmptyState message="No symbol weights yet. Add the first weight below, or use Add missing or Randomize weights." />
+                <EmptyState message="No symbol weights yet. Use Add missing or add one below." />
             ) : (
                 <>
                     <div className="studio-reel-weight-overview">
@@ -363,7 +360,7 @@ export function SymbolWeightsEditor({blueprint, mutate}: {blueprint: Record<stri
                     </Button>
                 </Group>
                 <Text size="xs" c="dimmed" mt={6}>
-                    Pick any configured symbol. An existing weight opens with its current value so you can edit it in place.
+                    Existing weights open with their current value.
                 </Text>
             </div>
             {outcome !== undefined && <Text role="status" size="sm" mt="xs">{outcome}</Text>}

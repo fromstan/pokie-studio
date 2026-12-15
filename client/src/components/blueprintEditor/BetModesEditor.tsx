@@ -23,26 +23,23 @@ export function BetModesEditor({blueprint, mutate}: {blueprint: Record<string, u
     return (
         <PageSection legend="Bet modes (optional)">
             <Text size="sm" c="dimmed">
-                Bet modes are optional variants of the same game. Leave this empty for a normal base game. An
-                <strong> ante</strong> mode charges more for a better feature chance; a <strong>buy feature</strong> mode
-                lets the player pay a multiplier to start free games.
+                Optional variants: <strong>Ante</strong>, <strong>Buy feature</strong>, or metadata only.
             </Text>
             <details>
                 <summary>What each column means</summary>
                 <Stack gap={4} mt="xs">
-                    <Text size="sm"><strong>Id</strong> — short unique name used by the game code and reports, for example <code>base</code>, <code>ante</code> or <code>buy-bonus</code>.</Text>
-                    <Text size="sm"><strong>Label</strong> — the player-facing name.</Text>
-                    <Text size="sm"><strong>Cost multiplier</strong> — how many times the base bet this mode costs. <code>1</code> is the same stake.</Text>
-                    <Text size="sm"><strong>Target RTP</strong> — optional math target for this mode. It is used for review and does not change the gameplay by itself.</Text>
-                    <Text size="sm"><strong>Runtime</strong> — <em>Metadata only</em> keeps the row as documentation; <em>Base</em>, <em>Ante</em> and <em>Buy feature</em> wire the mode into the game. Set this on every row or leave every row as metadata only.</Text>
-                    <Text size="sm"><strong>Default</strong> — exactly one mode should be the default when runtime modes are enabled; that is the mode a player starts in.</Text>
-                    <Text size="sm"><strong>Forced free games</strong> — how many free games the purchase starts. Required for a <em>Buy feature</em> mode.</Text>
+                    <Text size="sm"><strong>Id</strong> — short unique name used by the game code, e.g. <code>base</code> or <code>ante</code>.</Text>
+                    <Text size="sm"><strong>Label</strong> — player-facing name.</Text>
+                    <Text size="sm"><strong>Cost multiplier</strong> — how many times the base bet this mode costs (<code>1</code> = same).</Text>
+                    <Text size="sm"><strong>Target RTP</strong> — optional review target; no gameplay effect.</Text>
+                    <Text size="sm"><strong>Runtime</strong> — Metadata documents the row; Base, Ante or Buy feature activates it. Use one style across rows.</Text>
+                    <Text size="sm"><strong>Default</strong> — starting mode when runtime modes are enabled.</Text>
+                    <Text size="sm"><strong>Forced free games</strong> — free spins granted. Required for a Buy feature mode.</Text>
                 </Stack>
             </details>
             {modes.length === 0 ? (
                 <Text size="sm" c="dimmed" mt="sm">
-                    No separate bet modes are configured. The available bets above are the ordinary bet levels;
-                    add a bet mode only for an ante, buy-feature or metadata-only variant.
+                    No separate bet modes are configured. Base bets are used as-is.
                 </Text>
             ) : (
                 <Table.ScrollContainer minWidth={760}>

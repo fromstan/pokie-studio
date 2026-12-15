@@ -1978,7 +1978,7 @@ export function BlueprintEditorPage({
                     <Title order={2} className="studio-summary-title">Summary</Title>
                 </Group>
                 <Text size="sm" c="dimmed">
-                    Review the design section by section and check the exact math before saving.
+                    Design overview and exact math.
                 </Text>
             </header>
             <div data-pokie-check-model-math="true" className="studio-summary-content">

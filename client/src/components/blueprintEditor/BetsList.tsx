@@ -8,7 +8,6 @@ import {getPositiveDesignNumberError, parseNumericDraft} from "../../domain/nume
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {BufferedNumberInput} from "../common/BufferedNumberInput";
 import {PageSection} from "../common/PageSection";
-import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
 
 function asNumberList(value: unknown): number[] {
@@ -71,16 +70,15 @@ export function BetsList({blueprint, mutate}: {blueprint: Record<string, unknown
                 <Button variant="light" color="red" onClick={deleteAllBets} disabled={bets.length === 0} data-pokie-bets-delete-all="true">
                     Delete all
                 </Button>
-                <Text size="xs" c="dimmed">Random replaces the ladder; Add bet suggests the next value.</Text>
+                <Text size="xs" c="dimmed">Random replaces the ladder; Add suggests the next level.</Text>
             </Group>
             <Text size="xs" c="dimmed" mb="xs">
-                These are the ordinary bet levels a player can choose. Bet modes are an optional advanced layer
-                for ante, buy-feature or metadata-only variants, not a second list of bet levels.
+                These are the ordinary bet levels.
             </Text>
-            <List listStyleType="none" spacing={4}>
+            <List listStyleType="none" spacing={4} className="studio-bets-grid">
                 {bets.map((bet, index) => (
                     <List.Item key={index}>
-                        <Group gap="xs">
+                        <Group gap="xs" className="studio-bet-row">
                             <BufferedNumberInput
                                 aria-label={`Bet ${index + 1}`}
                                 value={bet}
@@ -104,44 +102,49 @@ export function BetsList({blueprint, mutate}: {blueprint: Record<string, unknown
                     </List.Item>
                 ))}
             </List>
-            <QuickActions>
-                <TextInput
-                    placeholder="New bet amount"
-                    aria-label="New bet amount"
-                    inputMode="decimal"
-                    value={newBet}
-                    error={newBetError}
-                    onChange={(event) => {
-                        setNewBet(event.currentTarget.value);
-                        setNewBetError(undefined);
-                    }}
-                />
-                <Button
-                    variant="default"
-                    onClick={() => {
-                        const value = parseNumericDraft(newBet);
-                        if (value === undefined) {
-                            setNewBetError("Enter a bet amount greater than 0.");
-                            return;
-                        }
-                        const invalid = getPositiveDesignNumberError(value, "bet amount");
-                        if (invalid !== undefined) {
-                            setNewBetError(invalid);
-                            return;
-                        }
-                        if (bets.includes(value)) {
-                            setNewBetError(`${value} is already an available bet. Edit that level instead.`);
-                            return;
-                        }
-                        mutate((b) => addBet(b, value));
-                        const nextSuggestion = suggestNextBet([...bets, value]);
-                        setNewBet(nextSuggestion === undefined ? "" : String(nextSuggestion));
-                        setNewBetError(undefined);
-                    }}
-                >
+            <div className="studio-bet-add-row">
+                <Text size="xs" fw={700} c="dimmed" tt="uppercase" mb={6} className="studio-reel-tool-label">
                     Add bet
-                </Button>
-            </QuickActions>
+                </Text>
+                <Group align="flex-end" gap="xs" wrap="wrap">
+                    <TextInput
+                        placeholder="Bet amount"
+                        aria-label="New bet amount"
+                        inputMode="decimal"
+                        value={newBet}
+                        error={newBetError}
+                        onChange={(event) => {
+                            setNewBet(event.currentTarget.value);
+                            setNewBetError(undefined);
+                        }}
+                    />
+                    <Button
+                        variant="default"
+                        onClick={() => {
+                            const value = parseNumericDraft(newBet);
+                            if (value === undefined) {
+                                setNewBetError("Enter a bet amount greater than 0.");
+                                return;
+                            }
+                            const invalid = getPositiveDesignNumberError(value, "bet amount");
+                            if (invalid !== undefined) {
+                                setNewBetError(invalid);
+                                return;
+                            }
+                            if (bets.includes(value)) {
+                                setNewBetError(`${value} is already an available bet. Edit that level instead.`);
+                                return;
+                            }
+                            mutate((b) => addBet(b, value));
+                            const nextSuggestion = suggestNextBet([...bets, value]);
+                            setNewBet(nextSuggestion === undefined ? "" : String(nextSuggestion));
+                            setNewBetError(undefined);
+                        }}
+                    >
+                        Add bet
+                    </Button>
+                </Group>
+            </div>
         </PageSection>
     );
 }

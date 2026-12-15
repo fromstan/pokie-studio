@@ -58,20 +58,17 @@ export function WeightedBonusFieldset({
     return (
         <PageSection legend="Bonus outcomes (weighted)">
             <Text size="sm" c="dimmed">
-                When the trigger occurs, one outcome is drawn in proportion to its weight. An outcome can pay
-                immediately and start a bonus of a set length.
+                Trigger draws one weighted outcome: instant pay, bonus length, or both.
             </Text>
             {raw === undefined ? (
                 <Stack gap="xs">
                     <MechanicPresetSelect mechanic="weighted-bonus" value={preset} onChange={setPreset} />
-                    <Button variant="default" style={{alignSelf: "flex-start"}} onClick={() => set(weightedBonusPreset(symbols, preset))}>Add weighted bonus</Button>
+                    <Button size="xs" variant="default" style={{alignSelf: "flex-start"}} onClick={() => set(weightedBonusPreset(symbols, preset))}>Add weighted bonus</Button>
                 </Stack>
             ) : (
                 <Stack>
                     {!validShape ? (
-                        <Text>
-                            Correct mechanics.weightedBonus in JSON and Apply JSON. The current draft is kept.
-                        </Text>
+                        <Text size="sm" c="dimmed">Fix mechanics.weightedBonus in JSON or remove it.</Text>
                     ) : (
                         <>
                             <TextInput
@@ -163,10 +160,8 @@ export function WeightedBonusFieldset({
                             >
                                 Add bonus outcome
                             </Button>
-                            <Text>
-                                Select once on a triggered paid entry. Bonus respins cost zero, retain entry bet, pay
-                                the normal evaluator and never retrigger. Duration excludes the entry. Weight zero
-                                remains visible; total integer weight must be at most 2³².
+                            <Text size="xs" c="dimmed">
+                                One draw per triggered entry; bonus respins cost 0 and never retrigger.
                             </Text>
                         </>
                     )}

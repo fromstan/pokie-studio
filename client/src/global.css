@@ -3258,7 +3258,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 .studio-summary-sections {
     display: flex;
     flex-direction: column;
-    gap: var(--mantine-spacing-xl);
+    gap: var(--mantine-spacing-lg);
 }
 
 /* Summary sections are editorial: a heading, one quiet rule and its content. */
@@ -3272,7 +3272,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 }
 
 .studio-page .studio-summary .studio-summary-card > .mantine-Fieldset-legend {
-    margin-bottom: var(--mantine-spacing-md);
+    margin-bottom: var(--mantine-spacing-sm);
     padding-bottom: var(--mantine-spacing-xs);
     border-bottom: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
 }
@@ -3402,8 +3402,8 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 
 .studio-summary-paylines,
 .studio-summary-strips {
-    margin-top: var(--mantine-spacing-lg);
-    padding-top: var(--mantine-spacing-md);
+    margin-top: var(--mantine-spacing-md);
+    padding-top: var(--mantine-spacing-sm);
     border-top: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
 }
 
@@ -3955,6 +3955,53 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 }
 
 /* Symbols workspace: compact cards with roles, payout cues, reel placement and artwork. */
+.studio-mechanics-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mantine-spacing-md);
+    align-items: start;
+}
+
+.studio-mechanics-grid > .studio-section {
+    margin-bottom: 0;
+}
+
+@media (max-width: 61.99375em) {
+    .studio-mechanics-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.studio-bets-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
+    margin: 0;
+    padding: 0;
+}
+
+.studio-bet-row {
+    flex-wrap: nowrap;
+    align-items: center;
+}
+
+.studio-bet-row .mantine-TextInput-root {
+    width: 150px;
+    max-width: 100%;
+}
+
+.studio-bet-add-row {
+    margin-top: var(--mantine-spacing-sm);
+    padding-top: var(--mantine-spacing-sm);
+    border-top: 1px solid light-dark(#ecebe3, var(--mantine-color-dark-4));
+}
+
+@media (max-width: 48em) {
+    .studio-bets-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 .studio-symbols-toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -4077,10 +4124,10 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 
 .studio-symbol-role-option {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 8px;
     min-width: 0;
-    padding: 8px 10px;
+    padding: 6px 10px;
     border: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
     border-radius: var(--mantine-radius-md);
     background: light-dark(#fbfaf5, var(--mantine-color-dark-7));

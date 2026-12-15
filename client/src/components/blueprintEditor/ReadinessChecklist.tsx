@@ -47,7 +47,7 @@ function sectionItems(
         const baseStatus = withFieldErrors(describeSectionStatus(section.id, view), fieldErrorCounts[section.id] ?? 0);
         const status = withSectionIssues(baseStatus, localBySection[section.id]);
         if (status.tone === "success") {
-            return {id: section.id, label: section.label, tone: "done", detail: "Valid in the current design."};
+            return {id: section.id, label: section.label, tone: "done", detail: "Valid."};
         }
         if (status.tone === "warning") {
             return {
@@ -77,7 +77,7 @@ function sectionItems(
             id: section.id,
             label: section.label,
             tone: "pending",
-            detail: "Waiting for validation.",
+            detail: "Waiting for check.",
         };
     });
 }
@@ -86,8 +86,8 @@ function mathItems(status: BlueprintMathPreviewStatus, savedDesign: boolean): Ch
     let exactMath: ChecklistItem;
     if (status === "ok") {
         exactMath = {id: "exact-math", label: "Exact math", tone: "done", detail: savedDesign
-            ? "Calculated for this draft only — save the design, then recompute the project's own exact table."
-            : "Calculated for this draft only — the saved project needs its own exact result."};
+            ? "Draft only — recompute after saving."
+            : "Draft only — the saved project needs its own result."};
     } else if (status === "loading") {
         exactMath = {id: "exact-math", label: "Exact math", tone: "checking", detail: "Calculating the current draft…"};
     } else if (status === "unavailable") {
@@ -95,16 +95,16 @@ function mathItems(status: BlueprintMathPreviewStatus, savedDesign: boolean): Ch
     } else if (status === "error") {
         exactMath = {id: "exact-math", label: "Exact math", tone: "error", detail: "The preview failed; review Math preview and retry."};
     } else {
-        exactMath = {id: "exact-math", label: "Exact math", tone: "optional", detail: "Not calculated yet. Open Summary to check this draft; a saved design can keep the preview as its project table on Overview."};
+        exactMath = {id: "exact-math", label: "Exact math", tone: "optional", detail: "Not calculated yet. Optional — open Summary to calculate."};
     }
     return [
         exactMath,
         {id: "simulation", label: "Simulation", tone: "later", detail: savedDesign
-            ? "After saving: open Simulation and run paid rounds."
-            : "After creating the game design: open Simulation and run paid rounds."},
+            ? "After saving: run paid rounds."
+            : "After creating the game design: run paid rounds."},
         {id: "par", label: "PAR sheet", tone: "later", detail: savedDesign
-            ? "After saving: open Build/Export and build PAR sheet (.xlsx)."
-            : "After creating the game design: open Build/Export and build PAR sheet (.xlsx)."},
+            ? "After saving: build a PAR sheet."
+            : "After creating the game design: build a PAR sheet."},
     ];
 }
 

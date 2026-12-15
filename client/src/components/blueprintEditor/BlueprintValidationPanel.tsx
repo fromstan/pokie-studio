@@ -59,8 +59,7 @@ export function BlueprintValidationPanel({
         >
             {automatic ? (
                 view.status !== "error" && <Text c="dimmed" size="sm" mb="sm">
-                    Checked automatically when the game model changes. Editing stays available while the check runs;
-                    saving waits for it to finish.
+                    Runs automatically as you edit; saving waits for it to finish.
                 </Text>
             ) : (
                 <QuickActions>
@@ -90,7 +89,7 @@ export function BlueprintValidationPanel({
             {(view.status === "invalid" || view.status === "inconclusive") && <IssueList title="Errors" issues={view.errors ?? []} />}
             {(view.status === "ok" || view.status === "invalid" || view.status === "inconclusive") && <IssueList title="Warnings" issues={view.warnings} />}
             {(view.status === "ok" || view.status === "inconclusive") && <>
-                <Text size="sm" c="dimmed">Design check. The optional feature check is reported separately below.</Text>
+                <Text size="sm" c="dimmed">The optional feature check is reported below.</Text>
                 <AdvancedValidationPanel report={view.advanced} />
             </>}
         </CollapsiblePageSection>

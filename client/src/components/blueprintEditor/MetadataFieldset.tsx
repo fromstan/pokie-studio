@@ -204,7 +204,7 @@ export function MetadataFieldset({
                 <BufferedNumberInput
                     aria-label="Max win cap"
                     label="Max win cap (× bet, optional)"
-                    description="Caps one paid round incl. free games. Leave blank for no cap."
+                    description="Optional per-round cap, incl. free games."
                     value={maxWin ?? ""}
                     fieldIssueKey="max-win"
                     rejectBehavior="keep"

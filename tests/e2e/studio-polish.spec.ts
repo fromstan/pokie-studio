@@ -520,7 +520,7 @@ test("Symbols page shows visual cards with payouts, reel placement and role choi
     expect(cardLayout.actionsTop).toBeGreaterThanOrEqual(cardLayout.tileBottom - 1);
     await expect(first.locator(".studio-symbol-pay-chip").first()).toContainText(/3×\s*4\.8/);
     await expect(first.locator(".studio-symbol-reel-pill[data-present='true']")).toHaveCount(5);
-    await expect(first).toContainText("Appears on 5 of 5 reels");
+    await expect(first).toContainText("5 of 5 reels");
 
     await page.getByRole("checkbox", {name: "Symbol 1 is wild"}).check();
     await expect(first).toHaveAttribute("data-role", "wild");

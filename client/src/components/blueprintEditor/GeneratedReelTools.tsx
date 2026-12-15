@@ -175,7 +175,7 @@ export function GeneratedReelTools({
                         </Button>
                     </Group>
                     <Text size="xs" c="dimmed">
-                        Fill missing symbols, double or equalize, randomize the whole mix, or open the bulk builder for target totals.
+                        Fill missing, equalize, randomize, or set target totals.
                     </Text>
                 </div>
                 <div className="studio-reel-tool-group">
@@ -192,8 +192,7 @@ export function GeneratedReelTools({
                         </Button>
                     </Group>
                     <Text size="xs" c="dimmed">
-                        The seed decides the generated order without changing these {label}. New seed reshuffles the strip
-                        deterministically.
+                        Seed fixes generated order without changing {label}.
                     </Text>
                 </div>
             </div>

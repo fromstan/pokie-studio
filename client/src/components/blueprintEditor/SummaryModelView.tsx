@@ -32,7 +32,7 @@ import {AnalysisTable} from "./ReelStripGenerationEditor";
 function unavailable(reason: string) {
     return (
         <div>
-            <Text size="sm" c="dimmed">This part of the model is not available yet.</Text>
+            <Text size="sm" c="dimmed">Not available yet.</Text>
             <details className="studio-summary-details">
                 <summary>Technical details</summary>
                 <pre>{reason}</pre>
@@ -123,7 +123,7 @@ function SummaryLayoutSection({section}: {section: GameModelProjection["layout"]
                                 highlightedCells={clusterCells}
                             />
                             <Text size="xs" c="dimmed">
-                                {reels} {reels === 1 ? "reel" : "reels"} × {rows} {rows === 1 ? "row" : "rows"} · rows numbered from the top
+                                {reels} × {rows} · rows top-down
                             </Text>
                         </div>
                         <div className="studio-summary-layout-summary">
@@ -136,19 +136,19 @@ function SummaryLayoutSection({section}: {section: GameModelProjection["layout"]
                             </dl>
                             {isLines && paylines.length > 0 && (
                                 <Text size="xs" c="dimmed">
-                                    Hover, focus or select a payline to isolate it on the board. All rows are 1-based from the top.
+                                    Select a payline to isolate it. Rows are 1-based.
                                 </Text>
                             )}
                             {data?.winModel.type === "ways" && (
                                 <div className="studio-summary-callout">
                                     <Badge variant="light">{formatNumber(windowCount ?? 0)} ways</Badge>
-                                    <Text size="xs" c="dimmed">Adjacent symbols from the leftmost reel pay across any visible rows.</Text>
+                                    <Text size="xs" c="dimmed">Adjacent matches from the leftmost reel.</Text>
                                 </div>
                             )}
                             {data?.winModel.type === "clusters" && (
                                 <div className="studio-summary-callout">
                                     <Badge variant="light">{clusterSize}+ connected</Badge>
-                                    <Text size="xs" c="dimmed">Adjacent matching symbols form a cluster. The highlighted cells show an example shape.</Text>
+                                    <Text size="xs" c="dimmed">Connected matching cells; highlighted is an example.</Text>
                                 </div>
                             )}
                         </div>
@@ -159,7 +159,7 @@ function SummaryLayoutSection({section}: {section: GameModelProjection["layout"]
                             <div className="studio-summary-paylines">
                                 <div className="studio-summary-subheading">
                                     <Text fw={600} size="sm">Paylines</Text>
-                                    <Text size="xs" c="dimmed">Each card draws one authored line on a miniature board.</Text>
+                                    <Text size="xs" c="dimmed">Select to isolate.</Text>
                                 </div>
                                 <div className="studio-summary-payline-grid">
                                     {paylines.map((line, lineIndex) => {
@@ -281,18 +281,18 @@ function reelSourceLabel(reel: GameModelReel): string {
 
 function describeReelMode(mode: GameModelReels["generationMode"]): {label: string; description: string} {
     if (mode === "reelSequences") {
-        return {label: "Whole-sequence variants", description: "Each reel picks from complete sequences using relative weights."};
+        return {label: "Whole-sequence variants", description: "Complete sequences with relative weights."};
     }
     if (mode === "reelStrips") {
-        return {label: "Manual reel strips", description: "Every reel uses its authored stop order."};
+        return {label: "Manual reel strips", description: "Authored stop order per reel."};
     }
     if (mode === "reelStripGeneration") {
-        return {label: "Per-reel modeler", description: "Each reel is authored independently as a literal or generated strip."};
+        return {label: "Per-reel modeler", description: "Per-reel literal or generated strips."};
     }
     if (mode === "symbolWeights") {
-        return {label: "Symbol weights", description: "Shared relative weights generate fresh strips each session."};
+        return {label: "Symbol weights", description: "Shared weights; sample strips shown."};
     }
-    return {label: "Default", description: "The engine default weights generate fresh strips each session."};
+    return {label: "Default", description: "Engine default weights; sample strips shown."};
 }
 
 function SummaryReelsSection({
@@ -328,7 +328,7 @@ function SummaryReelsSection({
                         <div className="studio-summary-window-panel">
                             <div className="studio-summary-subheading">
                                 <Text fw={600} size="sm">Game window</Text>
-                                <Text size="xs" c="dimmed">One visible spin at stop {stop}; each reel wraps around its own strip.</Text>
+                                <Text size="xs" c="dimmed">Stop {stop} window.</Text>
                             </div>
                             {windowColumns.length === 0 || rows === 0 ? (
                                 <EmptyState message="No reels configured yet." />
@@ -382,12 +382,12 @@ function SummaryReelsSection({
                             {hasNoFixedStrip && (
                                 <div className="studio-summary-sample-note">
                                     <Text size="xs" c="dimmed">
-                                        This mode has no fixed strip — the preview shows one reproducible sample
-                                        {data.sharedWeightsSample === undefined ? "" : ` (seed ${data.sharedWeightsSample.seed}, ${data.sharedWeightsSample.sampleLength} stops)`}.
+                                        No fixed strip — reproducible sample
+                                        {data.sharedWeightsSample === undefined ? "" : ` · seed ${data.sharedWeightsSample.seed} · ${data.sharedWeightsSample.sampleLength} stops`}.
                                     </Text>
                                     {sampleControls !== undefined && (
                                         <Button size="xs" variant="default" loading={sampleControls.loading} onClick={sampleControls.onNewSample}>
-                                            Another deterministic sample
+                                            New sample
                                         </Button>
                                     )}
                                 </div>
@@ -399,7 +399,7 @@ function SummaryReelsSection({
                         <div className="studio-summary-strips">
                             <div className="studio-summary-subheading">
                                 <Text fw={600} size="sm">Reel strips</Text>
-                                <Text size="xs" c="dimmed">Ordered stops per reel; wild and scatter symbols are tinted.</Text>
+                                <Text size="xs" c="dimmed">Stop order.</Text>
                             </div>
                             <div className="studio-summary-strip-grid">
                                 {reels.map((reel) => {
@@ -446,7 +446,7 @@ function SummaryReelsSection({
                                                         ))}
                                                         {cells.length > 12 && <span className="studio-summary-token-more">+{cells.length - 12}</span>}
                                                     </div>
-                                                    <Text size="xs" c="dimmed" mt={6}>{cells.length} stops · wraps around</Text>
+                                                    <Text size="xs" c="dimmed" mt={6}>{cells.length} stops</Text>
                                                 </>
                                             ) : isResolvedReel(reel) ? (
                                                 <Text size="xs" c="dimmed">No stops on this reel.</Text>
@@ -519,8 +519,8 @@ function SummaryPaytableSection({
 
     return (
         <SummaryCard legend="Paytable" icon={<IconCoins size={17} stroke={1.7} aria-hidden="true" />}>
-            <Text size="sm" c="dimmed" mb="sm">
-                Payouts are written in × bet. Bar length compares each tier against the largest payout in the table.
+            <Text size="xs" c="dimmed" mb="sm">
+                Payouts in × bet; bars relative to the table maximum.
             </Text>
             <div className="studio-summary-paytable">
                 {[...grouped.entries()].map(([symbolId, tiers]) => {
@@ -575,11 +575,10 @@ function SummaryBetsSection({section}: {section: GameModelProjection["betsAndMod
                             ))}
                         </div>
                     )}
-                    <Text size="xs" c="dimmed" mt={6}>Ordinary bet levels a player can choose.</Text>
                     <div className="studio-summary-divider" />
                     <Text fw={600} size="sm" mb={6}>Bet modes</Text>
                     {section.data.betModes.length === 0 ? (
-                        <Text size="sm" c="dimmed">No bet modes configured — only the base bet levels are used.</Text>
+                        <Text size="sm" c="dimmed">Base bets only.</Text>
                     ) : (
                         <div className="studio-summary-mode-grid">
                             {section.data.betModes.map((mode) => (
@@ -622,7 +621,7 @@ function SummaryLimitsSection({section}: {section: GameModelProjection["limits"]
                             <Text fw={700} size="lg">{section.data.maxBet ?? "—"}</Text>
                         </div>
                     </div>
-                    <Text size="xs" c="dimmed" mt="xs">Derived from the available bets above.</Text>
+
                 </>
             )}
         </SummaryCard>
@@ -643,7 +642,7 @@ function SummaryMechanicsSection({section}: {section: GameModelProjection["mecha
         return (
             <SummaryCard legend="Mechanics" icon={<IconSettings size={17} stroke={1.7} aria-hidden="true" />}>
                 <ErrorState
-                    message="These mechanics can't be previewed yet. Correct the rule fields, then preview again."
+                    message="Fix these rules, then preview again."
                     detail={section.reason}
                 />
             </SummaryCard>
@@ -662,7 +661,7 @@ function SummaryMechanicsSection({section}: {section: GameModelProjection["mecha
     if (!hasAny) {
         return (
             <SummaryCard legend="Mechanics" icon={<IconSettings size={17} stroke={1.7} aria-hidden="true" />}>
-                <EmptyState message="No extra features — the game runs on the base reels and paytable." />
+                <Text size="sm" c="dimmed">Base game only.</Text>
             </SummaryCard>
         );
     }
@@ -696,7 +695,7 @@ function SummaryMechanicsSection({section}: {section: GameModelProjection["mecha
                         <dl className="studio-summary-facts studio-summary-facts--compact">
                             <div><dt>Maximum winning removals</dt><dd>{cascade.maxCascades}</dd></div>
                         </dl>
-                        <Text size="xs" c="dimmed" mt={6}>A terminal losing evaluation completes the cascade; a further win rolls back the spin.</Text>
+
                     </MechanicCard>
                 )}
                 {respins && (
@@ -707,7 +706,7 @@ function SummaryMechanicsSection({section}: {section: GameModelProjection["mecha
                             <div><dt>Retrigger</dt><dd>{respins.retrigger}</dd></div>
                             <div><dt>Maximum respins</dt><dd>{respins.maxRespins}</dd></div>
                         </dl>
-                        <Text size="xs" c="dimmed" mt={6}>Continuation stake is zero; each accepted spin pays its own win.</Text>
+
                     </MechanicCard>
                 )}
                 {weightedBonus && (
@@ -743,7 +742,7 @@ function SummaryMechanicsSection({section}: {section: GameModelProjection["mecha
                 )}
                 {modifiers && (
                     <MechanicCard title="Screen modifiers">
-                        <Text size="xs" c="dimmed" mb={6}>Ordered after generation, confined to evaluation; winning wild factors multiply before aggregation.</Text>
+
                         {modifiers.wilds.length > 0 && (
                             <div className="studio-summary-chip-list">
                                 {modifiers.wilds.map((wild) => (

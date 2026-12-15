@@ -308,8 +308,8 @@ export function BlueprintMathPreviewPanel({
             )}
             <Text size="sm" c="dimmed" mb="sm">
                 {mode === "saved"
-                    ? "Exact RTP, hit frequency and volatility for the saved design. Exact, not sampled; nothing is written."
-                    : "Exact RTP, hit frequency and volatility for this draft. Exact, not sampled; nothing is saved."}
+                    ? "Exact enumeration for the saved design; nothing is written."
+                    : "Exact enumeration for this draft; nothing is saved."}
             </Text>
             {!autoRun && (
                 <Button variant="default" onClick={calculate} loading={state.status === "loading"} disabled={disabledReason !== undefined}>
@@ -320,8 +320,7 @@ export function BlueprintMathPreviewPanel({
                 <div className="studio-summary-tune-panel">
                     <Text fw={600} size="sm">Balance paytable</Text>
                     <Text size="xs" c="dimmed" mb="xs">
-                        Uniformly scales every paytable payout and reruns exact math. Fixed feature awards do not scale, so
-                        review the exact result before saving. Nothing is saved until you review and save the design.
+                        Scales paytable payouts and reruns exact math. Fixed feature awards do not scale.
                     </Text>
                     <Group align="end" gap="sm" wrap="wrap">
                         <NumberInput
@@ -560,15 +559,14 @@ export function BlueprintMathPreviewPanel({
                                 Save and tune RTP
                             </Button>
                             <Text size="xs" c="dimmed">
-                                Saves this design and opens Optimize math on Overview, where you can search for a target
-                                RTP.{saveAndTuneDisabledReason === undefined ? "" : ` ${saveAndTuneDisabledReason}`}
+                                Saves and opens Optimize math.{saveAndTuneDisabledReason === undefined ? "" : ` ${saveAndTuneDisabledReason}`}
                             </Text>
                         </div>
                     )}
                     <Text size="xs" c="dimmed" mt="sm">
                         {mode === "saved"
-                            ? "Preview only — this does not write the project's saved exact table. Use “Save exact outcome table” on Overview to keep these figures for Simulation, Replay and PAR."
-                            : "Draft only — nothing was saved. Exact for the values currently applied to this draft."}
+                            ? "Preview only — not written to the project's exact table."
+                            : "Draft only — nothing was saved."}
                     </Text>
                     {mode === "saved" && onOpenOverview !== undefined && (
                         <Group mt="sm">
@@ -578,10 +576,7 @@ export function BlueprintMathPreviewPanel({
                         </Group>
                     )}
                     <Text size="xs" c="dimmed" mt="sm">
-                        Volatility is the standard deviation of payout per round, in bet units. Max win can exceed the
-                        largest paytable entry when several lines win in the same round. With a cap, the whole-round
-                        maximum is an upper bound: the paid-spin maximum plus the cap in free spins, each at the
-                        paid-spin maximum. Without a cap, the theoretical whole-round maximum is unbounded.
+                        Volatility = payout std. dev. per round, in bet units. Max win can exceed the largest paytable entry when several lines win in the same round. With a cap, the whole-round max is an upper bound; otherwise unbounded.
                     </Text>
                 </>
             )}

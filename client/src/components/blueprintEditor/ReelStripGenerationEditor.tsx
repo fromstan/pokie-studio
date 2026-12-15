@@ -366,7 +366,7 @@ function SourceTable({
     return (
         <div>
             {entries.length === 0 ? (
-                <EmptyState message={`No ${label.toLowerCase()} entries yet. Add the first one below.`} />
+                <EmptyState message={`No ${label.toLowerCase()} entries yet.`} />
             ) : (
                 <Table.ScrollContainer minWidth={480}>
                     <Table>
@@ -453,7 +453,7 @@ function LockedPositions({
     return (
         <PageSection legend="Locked positions">
             <Text size="xs" c="dimmed" mb="xs">
-                Pin symbols to exact 0-based stop positions. Locked positions stay fixed while the rest of the strip is generated around them.
+                Pin symbols to 0-based stops; the rest fills around them.
             </Text>
             {mapLength > 0 && (
                 <div className="studio-reel-lock-map" role="img" aria-label={`Locked positions for reel ${reelIndex + 1}`}>
@@ -551,7 +551,7 @@ function ConstraintsJsonEditor({reelIndex, entry, mutate, issues}: {reelIndex: n
 
     return (
         <div>
-            <Text size="sm" c="dimmed" mb="xs">Use this only for constraint types not covered by the visual controls.</Text>
+            <Text size="sm" c="dimmed" mb="xs">For constraint types not covered above.</Text>
             <Textarea
                 rows={4}
                 value={text}
@@ -671,7 +671,7 @@ function CommonConstraintsEditor({reelIndex, entry, symbols, mutate}: {reelIndex
 
     return (
         <PageSection legend="Spacing and occurrence constraints">
-            <Text size="sm" c="dimmed" mb="xs">Set common repeat spacing and run limits without JSON. Leave symbols empty to apply the rule to every symbol.</Text>
+            <Text size="sm" c="dimmed" mb="xs">Spacing and run limits without JSON. Empty symbols = all.</Text>
             {commonConstraints.length === 0 ? <Text size="sm" c="dimmed" mb="xs">No spacing or occurrence constraints yet.</Text> : (
                 <List size="sm" mb="sm">
                     {commonConstraints.map(({index, constraint}, commonIndex) => (
@@ -807,7 +807,7 @@ function StackConstraintsEditor({reelIndex, entry, symbols, mutate}: {reelIndex:
     return (
         <PageSection legend="Stack constraints">
             <Text size="sm" c="dimmed" mb="xs">
-                Stacks are same-symbol runs. Add a fixed or range-length rule, choose eligible symbols, and optionally constrain spacing or what can appear together in a visible window.
+                Same-symbol runs with optional length, count, spacing, and window limits.
             </Text>
             {stacks.length === 0 ? <Text size="sm" c="dimmed" mb="xs">No stack constraints yet.</Text> : (
                 <List size="sm" mb="sm">
@@ -900,8 +900,7 @@ function GeneratedEditor({
                     <span className="studio-reel-flow-node"><IconCards size={14} stroke={1.7} /> Generated strip</span>
                 </div>
                 <Text size="xs" c="dimmed">
-                    Counts give the exact number of stops per symbol; weights describe relative frequency and are rounded to the chosen length.
-                    A fixed seed and the rules below make the generated order reproducible.
+                    Counts fix stops per symbol; weights set relative frequency. Seed and rules make order reproducible.
                 </Text>
             </div>
             <div className="studio-reel-config-block">
@@ -913,11 +912,11 @@ function GeneratedEditor({
                     <div className="studio-reel-generated-source-grid">
                         <div className="studio-reel-generated-source-option" data-selected={sourceMode === "symbolCounts" ? "true" : "false"}>
                             <Radio value="symbolCounts" label="Counts" />
-                            <Text size="xs" c="dimmed">Exact stops per symbol. Length is derived from the total.</Text>
+                            <Text size="xs" c="dimmed">Exact stops; length = total.</Text>
                         </div>
                         <div className="studio-reel-generated-source-option" data-selected={sourceMode === "symbolWeights" ? "true" : "false"}>
                             <Radio value="symbolWeights" label="Weights" />
-                            <Text size="xs" c="dimmed">Relative frequency. Set length separately; the generator rounds shares into stops.</Text>
+                            <Text size="xs" c="dimmed">Relative share; rounds to chosen length.</Text>
                         </div>
                     </div>
                 </Radio.Group>
@@ -927,7 +926,7 @@ function GeneratedEditor({
                         <div>
                             <Text size="xs" c="dimmed">Length (derived from counts)</Text>
                             <Text fw={700} size="lg">{countLength} stop{countLength === 1 ? "" : "s"}</Text>
-                            <Text size="xs" c="dimmed">Equal to the sum of the counts below.</Text>
+                            <Text size="xs" c="dimmed">Sum of counts below.</Text>
                         </div>
                         {issueFor(issues, "symbolCounts") && <Text role="alert" size="xs" c="red">{issueFor(issues, "symbolCounts")}</Text>}
                     </div>
@@ -1004,8 +1003,7 @@ function GeneratedEditor({
 
             <AdvancedDisclosure detail={advancedSummary} label="advanced settings">
                 <Text size="xs" c="dimmed" mb="xs">
-                    Seed fixes the deterministic order. Max attempts bounds retries; locks pin exact stops; rules constrain spacing,
-                    stacks and runs. Changes remain in the draft until Preview and Use changes.
+                    Seed fixes order; max attempts bounds retries; locks pin stops; rules constrain spacing.
                 </Text>
                 <QuickActions>
                     <NumberInput
@@ -1385,8 +1383,7 @@ export function ReelStripGenerationEditor({
     return (
         <PageSection legend="Per-reel modeler">
             <Text size="sm" c="dimmed" mb="sm">
-                Edit one reel at a time. Changes stay in this reel&apos;s draft until you use them; Check &amp;
-                preview runs the same generator the build uses, in memory.
+                Edit one reel at a time. Changes stay unapplied until Use changes.
             </Text>
             {entries.length === 0 ? (
                 <EmptyState message="No reels configured yet. Set the number of reels in Layout first." />

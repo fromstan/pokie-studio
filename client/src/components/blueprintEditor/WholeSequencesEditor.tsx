@@ -291,8 +291,7 @@ export function WholeSequencesEditor({
             action={dirty ? <Badge color="yellow" tt="none">Unapplied changes</Badge> : undefined}
         >
             <Text size="sm" c="dimmed" mb="sm">
-                Choose a reel, then author one exact stop sequence or a weighted set of complete alternatives. Preview
-                checks the whole design; Apply writes the sequences to the draft, and Save keeps them.
+                One exact sequence or weighted alternatives per reel. Preview, then Apply.
             </Text>
             {draft.length === 0 ? (
                 <EmptyState message="No sequence definitions yet." />
@@ -377,7 +376,6 @@ export function WholeSequencesEditor({
                                         </Button>
                                     </Group>
                                     <Text size="xs" c="dimmed">
-                                        Fill configured symbols you have not used yet, shuffle the stops, or clear this reel.
                                         Changes stay local until Apply.
                                     </Text>
                                 </div>
@@ -437,8 +435,7 @@ export function WholeSequencesEditor({
                                                 </Button>
                                             </Group>
                                             <Text size="xs" c="dimmed">
-                                                Relative weights decide how often each complete sequence is chosen for this reel.
-                                                Only a positive total is required; higher weight is picked more often.
+                                                Higher weight is picked more often; total must be positive.
                                             </Text>
                                         </div>
                                     </div>

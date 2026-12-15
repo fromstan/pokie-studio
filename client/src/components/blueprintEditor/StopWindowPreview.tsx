@@ -121,8 +121,7 @@ export function StopWindowPreview({
                         </Button>
                     </Group>
                     <Text size="xs" c="dimmed">
-                        Move the stop to see what this reel window shows. Rows wrap around the strip; clicks on the
-                        track jump straight to that stop.
+                        Rows wrap around the strip. Click the track to jump to a stop.
                     </Text>
                 </div>
             </div>
@@ -131,7 +130,7 @@ export function StopWindowPreview({
                 <Group justify="space-between" align="baseline" gap="xs" wrap="wrap" mb="xs">
                     <Text fw={600} size="sm">Strip positions</Text>
                     <Text size="xs" c="dimmed">
-                        {strip.length} stop{strip.length === 1 ? "" : "s"} · highlighted cells are visible at stop {effectiveStop}
+                        {strip.length} stop{strip.length === 1 ? "" : "s"} · highlighted = visible at {effectiveStop}
                     </Text>
                 </Group>
                 <div className="studio-stop-track" role="group" aria-label="Strip stop positions">

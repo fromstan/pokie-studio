@@ -283,30 +283,23 @@ export function ScatterFreeGamesWizard({
             <div style={{flex: 1, overflowY: "auto", minHeight: 0, paddingRight: "var(--mantine-spacing-xs)"}} data-pokie-free-games-scroll="true">
                 <Stack gap="sm">
                     <Text size="sm" c="dimmed">
-                    Add a new scatter symbol, place it on the reels, enable free games, and optionally put a Wild on
-                    every reel in one step. These are <strong>demo starting values, not a balance guarantee</strong>: 7 free games for three
-                    scatters, a 50-free-game cap and the longer-demo-reels option enabled. The exact preview below
-                    shows the actual total for the current reels; tune the awards, paytable or reel weights after
-                    adding the feature. One existing stop on each selected reel is replaced, so the base-game RTP
-                    changes too.
+                        Adds a scatter, places it, enables free games, and optionally adds a Wild.{" "}
+                        <strong>Demo values, not balanced:</strong> 7/10/13 games, 50 cap, longer demo reels on.
+                        One stop per selected reel is replaced.
                     </Text>
                     <Text size="xs" c="dimmed">
-                    This starter has only {reelLengthDescription}. That is useful for a quick demo, but a scatter
-                    placed on one stop is visible very often; a production game needs a much rarer scatter. Use the
-                    longer-demo-reels option below for a closer demo, or import a PAR sheet for a production-like
-                    scatter frequency. The cap keeps retriggers finite; you can clear it explicitly for an unbounded
-                    experiment.
+                        {reelLengthDescription} works for a quick demo; production needs a rarer scatter.
                     </Text>
                     <Alert color="gray" variant="light" title="What this means for you">
                         <Text size="sm">
-                        About {(preview.triggerProbability * 100).toFixed(2)} in every 100 paid spins trigger the feature
-                        in this demo, awarding {preview.expectedAward.toFixed(2)} free games per trigger on average.
+                        ~{(preview.triggerProbability * 100).toFixed(2)} triggers per 100 spins;
+                        {preview.expectedAward.toFixed(2)} free games per trigger.
                             {parsedMaxFreeGames === undefined
-                                ? " No cap is set, so retriggers can run indefinitely."
-                                : ` One feature is capped at ${parsedMaxFreeGames} free games.`}
+                                ? " No cap: retriggers can run indefinitely."
+                                : ` Cap: ${parsedMaxFreeGames} free games.`}
                             {exactFreeGames === undefined
-                                ? " Use Calculate exact RTP below to see the whole-round return before adding it."
-                                : ` The exact whole-round return is ${formatAnalysisNumber(exactFreeGames.totalRtp * 100, 4)}%.`}
+                                ? " Run exact RTP below before adding."
+                                : ` Exact whole-round RTP: ${formatAnalysisNumber(exactFreeGames.totalRtp * 100, 4)}%.`}
                         </Text>
                     </Alert>
                     <div>
@@ -323,10 +316,7 @@ export function ScatterFreeGamesWizard({
                             ]}
                         />
                         <Text size="xs" c="dimmed" mt={4}>
-                        Demo starter: 7/10/13 free games, 50 cap. These are not pre-balanced against your current
-                        base game. Conservative: 3/5/8, 25 cap. Generous: 10/15/25, 100 cap. Custom keeps the values
-                        you enter below. The exact preview remains the authority; after adding, use the whole-round
-                        scale offer in the editor if the total RTP is outside your target.
+                            Demo 7/10/13 · cap 50. Conservative 3/5/8 · cap 25. Generous 10/15/25 · cap 100. Custom keeps your entries.
                         </Text>
                     </div>
                     <TextInput
@@ -348,28 +338,25 @@ export function ScatterFreeGamesWizard({
                     </Checkbox.Group>
                     <Checkbox
                         label={`Use longer demo reels (${demoStopTarget}-stop target on the scatter reels)`}
-                        description={`Repeats each selected reel toward ${demoStopTarget} stops, including the extra wild stop, so the starter stays within the 25,000-outcome exact-preview cap and lowers the demo trigger frequency without changing unselected reels.`}
+                        description={`Repeats selected reels toward ${demoStopTarget} stops to lower trigger frequency and stay within the 25,000-outcome preview cap.`}
                         checked={useLongerDemoReels}
                         disabled={!canUseLongerDemoReels}
                         onChange={(event) => setLongerDemoReels(event.currentTarget.checked)}
                     />
                     {selectedReels.length > 3 && (
                         <Text size="xs" c="dimmed">
-                        The longer-demo-reels option is limited to three scatter reels. With more selected reels, the
-                        exact preview may exceed its 25,000-outcome cap; turn it off or import a PAR sheet for a
-                        production-like scatter frequency.
+                            Longer reels support up to 3 scatter reels; more may exceed the 25,000-outcome preview cap.
                         </Text>
                     )}
                     {useLongerDemoReels && effectiveOutcomeSpace > 25_000 && (
                         <Alert color="yellow" variant="light" title="Exact preview may be unavailable">
-                        The longer demo reels create {effectiveOutcomeSpace.toLocaleString("en-US")} reel-stop
-                        combinations, above the 25,000-outcome exact-preview cap. Turn the option off, or use
-                        Simulation / a sampled outcome table for a larger design.
+                        {effectiveOutcomeSpace.toLocaleString("en-US")} combinations exceeds the 25,000-outcome preview cap.
+                        Turn this off or use Simulation.
                         </Alert>
                     )}
                     <Checkbox
                         label={`Also add "${wildSymbolId}" as a Wild on every reel`}
-                        description="One extra wild stop is appended to each literal reel (reels that already contain it are skipped). The exact preview includes this wild; check the RTP it produces."
+                        description="Appends one wild stop to each literal reel that lacks it."
                         checked={addWild}
                         disabled={!literalReels}
                         onChange={(event) => setAddWild(event.currentTarget.checked)}
@@ -410,7 +397,7 @@ export function ScatterFreeGamesWizard({
                     <NumberInput
                         label="Maximum free games per feature (optional)"
                         aria-label="Maximum free games per feature"
-                        description="Caps the trigger award and every retrigger. New setups start with a 50-free-game demo cap; clear it only for an unbounded experiment. Required when the retrigger factor is 1 or higher."
+                        description="Caps awards and retriggers; blank = uncapped. Recommended when retrigger factor ≥ 1."
                         min={1}
                         value={maxFreeGames}
                         onChange={(value) => {
@@ -430,18 +417,13 @@ export function ScatterFreeGamesWizard({
                     )}
                     {selectedReels.length < 5 && (
                         <Text size="xs" c="dimmed">
-                        With {selectedReels.length} scatter reels, {selectedReels.length < 4 ? "4- and 5-scatter awards are" : "the 5-scatter award is"} unreachable.
-                        The engine treats an unreachable count as zero; add the scatter to more reels later if you want that tier.
+                            With {selectedReels.length} scatter reels, {selectedReels.length < 4 ? "4- and 5-scatter awards are" : "the 5-scatter award is"} unreachable and treated as zero.
                         </Text>
                     )}
                     {highScatterFrequency && (
                         <Alert color="yellow" variant="light" title="Scatter frequency is high for a real slot">
                             <Text size="sm">
-                            A trigger probability of {(preview.triggerProbability * 100).toFixed(4)}% is still high
-                            for a production slot. The safe demo award ladder brings total RTP into a normal range,
-                            but a real game still needs a rarer scatter and reels tuned for its market. Import a PAR
-                            sheet or lengthen the reels for a production-like frequency; the cap guarantees the
-                            feature ends, not that the demo is market-ready.
+                            {(preview.triggerProbability * 100).toFixed(4)}% trigger is high for production. Lengthen the reels or import a PAR sheet; a cap only bounds retriggers.
                             </Text>
                             <Anchor
                                 href="#/docs/reel-strip-generation"
@@ -451,7 +433,7 @@ export function ScatterFreeGamesWizard({
                                 mt={4}
                                 display="block"
                             >
-                            Read about reel-strip generation (opens a new tab)
+                            Reel-strip generation
                             </Anchor>
                         </Alert>
                     )}
@@ -462,8 +444,7 @@ export function ScatterFreeGamesWizard({
                         retrigger factor: {preview.retriggerFactor.toFixed(4)}.
                         </Text>
                         <Text size="xs" c="dimmed">
-                        Retrigger factor = trigger probability × average award: the expected number of retrigger
-                        awards per free spin.
+                            Retrigger factor = trigger probability × average award.
                         </Text>
                         <Text size="sm">{starterMathNote}</Text>
                     </Alert>
@@ -502,9 +483,7 @@ export function ScatterFreeGamesWizard({
                                 <Text size="xs" c="dimmed">Preparing the exact enumeration…</Text>
                             )}
                             <Text size="xs" c="dimmed" role="status" aria-live="polite">
-                            Add is disabled until this exact check finishes, so you can review the RTP first. It can take
-                            a while for a 25,000-outcome setup; cancel the check if you want to add the demo values
-                            without it.
+                                Add unlocks when the exact check finishes. Cancel to add without waiting.
                             </Text>
                             <Group>
                                 <Button
@@ -563,13 +542,13 @@ export function ScatterFreeGamesWizard({
                             )}
                             {exactWarning !== undefined && <Text size="sm" mt={4}>{exactWarning}</Text>}
                             <Text size="xs" c="dimmed" mt={4}>
-                            Draft only — nothing was saved. This is the exact result for the scatter placement and awards above.
+                                Draft only — nothing was saved.
                             </Text>
                         </Alert>
                     )}
                     {error !== undefined && <Text size="sm" c="red" role="alert">{error}</Text>}
                     <Checkbox
-                        label="I understand this is a demo starting point, not a balanced production game. I will retune the paytable or reels before production."
+                        label="I understand this is a demo starting point; I will rebalance before production."
                         checked={demoAcknowledged}
                         onChange={(event) => setDemoAcknowledged(event.currentTarget.checked)}
                         data-pokie-demo-acknowledgement="scatter-free-games"

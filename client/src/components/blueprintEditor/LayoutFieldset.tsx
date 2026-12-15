@@ -140,15 +140,16 @@ export function LayoutFieldset({
 
     const content = (
         <>
-            <Text size="sm" c="dimmed" mb="sm" style={{maxWidth: "62ch"}}>
-                Reels are the columns, rows are the board height. Reducing reels can remove custom paylines or reel
-                data; Studio asks first.
-            </Text>
             <Group gap="xs" mb="sm" wrap="wrap" data-pokie-layout-random-toolbar="true">
-                <Button variant="default" onClick={randomizeSize} data-pokie-layout-random-size="true">
+                <Button
+                    variant="default"
+                    onClick={randomizeSize}
+                    title="Pick a common board size; authored paylines stay as they are."
+                    data-pokie-layout-random-size="true"
+                >
                     Random size
                 </Button>
-                <Text size="xs" c="dimmed">Picks a common board size. Use Random lines to reroll the lines separately.</Text>
+                <Text size="xs" c="dimmed">Common board size; lines stay.</Text>
             </Group>
             <div className="studio-layout-workspace">
                 <div className="studio-layout-controls">

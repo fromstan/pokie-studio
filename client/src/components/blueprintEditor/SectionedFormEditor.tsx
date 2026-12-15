@@ -469,7 +469,7 @@ export function SectionedFormEditor({
                             <Button variant="default" onClick={randomizeBasics} data-pokie-basics-random="true">
                                 Random
                             </Button>
-                            <Text size="xs" c="dimmed">Randomizes the game name and id. Version and optional fields stay as they are.</Text>
+                            <Text size="xs" c="dimmed">New name and id only; version stays.</Text>
                         </Group>
                         <IssueList title="Errors" issues={crossFieldOnly(classifiedErrors.bySection.basics)} />
                         <IssueList title="Warnings" issues={crossFieldOnly(classifiedWarnings.bySection.basics)} />
@@ -571,14 +571,17 @@ export function SectionedFormEditor({
                     {visitedSections.has("mechanics") && <>
                         <IssueList title="Errors" issues={crossFieldOnly(classifiedErrors.bySection.mechanics)} />
                         <IssueList title="Warnings" issues={crossFieldOnly(classifiedWarnings.bySection.mechanics)} />
-                        <FreeGamesFieldset
-                            blueprint={blueprint}
-                            mutate={mutate}
-                            issues={errors.filter(issue => issue.code.startsWith("blueprint-mechanics-"))}
-                            onRequestSymbols={() => activateSection("symbols")}
-                            onFreeGamesAdded={onFreeGamesAdded}
-                        />
-                        <ExistingMechanicsFieldset blueprint={blueprint} mutate={mutate} />
+                        <Text size="xs" c="dimmed" mb="xs">Presets only fill starting values; exact math decides balance.</Text>
+                        <div className="studio-mechanics-grid">
+                            <FreeGamesFieldset
+                                blueprint={blueprint}
+                                mutate={mutate}
+                                issues={errors.filter(issue => issue.code.startsWith("blueprint-mechanics-"))}
+                                onRequestSymbols={() => activateSection("symbols")}
+                                onFreeGamesAdded={onFreeGamesAdded}
+                            />
+                            <ExistingMechanicsFieldset blueprint={blueprint} mutate={mutate} />
+                        </div>
                     </>}
                 </Tabs.Panel>
 

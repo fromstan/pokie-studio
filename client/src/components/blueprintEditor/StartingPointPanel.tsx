@@ -42,14 +42,14 @@ export function StartingPointPanel({
                 {
                     title: "Start from scratch",
                     selectLabel: "Select start from scratch",
-                    summary: "An empty 5×3 game. You choose the symbols, reels and rules.",
+                    summary: "Empty 5×3 game; you choose the rules.",
                     illustration: "blank",
                     onSelect: onStartBlank,
                 },
                 {
                     title: "Random game",
                     selectLabel: "Select random game",
-                    summary: "A complete 5×3 game with a generated name and paytable.",
+                    summary: "Generated 5×3 game with name and paytable.",
                     illustration: "generated",
                     onSelect: onGenerateTemplate,
                 },
@@ -70,14 +70,14 @@ export function StartingPointPanel({
                 {
                     title: "Ways Slot",
                     selectLabel: "Select Ways Slot",
-                    summary: "5×3 with 243 ways. Wins form on adjacent reels.",
+                    summary: "5×3, 243 ways; adjacent reels match.",
                     illustration: "ways243",
                     onSelect: onStartWays,
                 },
                 {
                     title: "Clusters Slot",
                     selectLabel: "Select Clusters Slot",
-                    summary: "5×3 with cluster wins of five or more symbols.",
+                    summary: "5×3, connected groups of 5+.",
                     illustration: "clusters",
                     onSelect: onStartClusters,
                 },

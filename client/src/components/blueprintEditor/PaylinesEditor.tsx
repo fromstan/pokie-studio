@@ -71,8 +71,7 @@ export function PaylinesEditor({
         <>
             {blueprint.screenGeometry !== undefined && (
                 <Text size="sm" mb="sm">
-                    Payline rows are evaluation-local. Edit screenGeometry in the JSON view; the form preserves it.
-                    Layout changes must also update that geometry.
+                    Rows are evaluation-local. Keep screenGeometry in sync when changing the layout.
                 </Text>
             )}
             <div className="studio-payline-overview" data-pokie-payline-overview="true">
@@ -88,14 +87,14 @@ export function PaylinesEditor({
                     <Text size="sm" fw={600} c={paylines.length === 0 && showRequired ? "red" : undefined}>
                         {paylines.length === 0
                             ? "No paylines yet"
-                            : `${paylines.length} authored ${paylines.length === 1 ? "line" : "lines"} · row numbers start at 1 (top row = 1).`}
+                            : `${paylines.length} authored ${paylines.length === 1 ? "line" : "lines"} · 1-based from top.`}
                     </Text>
                     <Text size="xs" c={paylines.length === 0 && showRequired ? "red" : "dimmed"}>
                         {paylines.length === 0
                             ? (showRequired
                                 ? "At least one payline is required before this line-model game can be saved."
-                                : "Add a payline to start authoring this line-model game.")
-                            : "All lines are drawn together. Drag a card's handle to reorder; hover or focus it to isolate."}
+                                : "Add a payline to start.")
+                            : "All lines shown. Drag to reorder; hover or focus to isolate."}
                     </Text>
                     {paylines.length === 0 && showRequired && (
                         <Button

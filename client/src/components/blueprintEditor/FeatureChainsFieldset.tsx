@@ -26,7 +26,7 @@ export function FeatureChainsFieldset({blueprint, mutate}: {blueprint: Record<st
     const cascade = mechanics.cascade,
         respins = mechanics.respins,
         collection = mechanics.collection;
-    return <Stack>
+    return <>
         {(["cascade", "respins", "collection"] as const).map(key => {
             const rule = mechanics[key];
             const raw = rule as unknown;
@@ -37,9 +37,9 @@ export function FeatureChainsFieldset({blueprint, mutate}: {blueprint: Record<st
                 (key === "collection" && (typeof raw.symbolId !== "string" || (raw.reset !== "zero" && raw.reset !== "subtract-threshold")));
             const label = {cascade: "Cascades", respins: "Respins", collection: "Collection feature"}[key];
             const description = {
-                cascade: "A win removes its symbols and refills the grid. The round continues until no new win appears or the maximum number of cascades is reached.",
-                respins: "A trigger symbol awards extra spins. A retrigger can either add more spins or reset the remaining count, up to the configured maximum.",
-                collection: "The chosen symbol adds to a counter on each accepted spin. When the counter reaches the threshold, the award is paid and the counter resets or subtracts the threshold.",
+                cascade: "Wins clear and refill until no win remains or the cascade cap is reached.",
+                respins: "Trigger symbols grant extra spins, capped at the maximum.",
+                collection: "Symbols fill a counter; reaching the threshold pays and resets it.",
             }[key];
             return <PageSection key={key} legend={label}>
                 <Text size="sm" c="dimmed">{description}</Text>
@@ -49,9 +49,9 @@ export function FeatureChainsFieldset({blueprint, mutate}: {blueprint: Record<st
                         value={presets[key]}
                         onChange={(preset) => setPresets((current) => ({...current, [key]: preset}))}
                     />
-                    <Button variant="default" style={{alignSelf: "flex-start"}} onClick={() => set(key, featureChainPreset(key, symbols, presets[key]) as FeatureChains[typeof key])}>Add {key}</Button>
+                    <Button size="xs" variant="default" style={{alignSelf: "flex-start"}} onClick={() => set(key, featureChainPreset(key, symbols, presets[key]) as FeatureChains[typeof key])}>Add {key}</Button>
                 </Stack> : <Stack>
-                    {invalid ? <Text>Correct mechanics.{key} in JSON and Apply JSON. The current draft is saved.</Text> : <>
+                    {invalid ? <Text size="sm" c="dimmed">Fix mechanics.{key} in JSON or remove it.</Text> : <>
                         {key === "cascade" && cascade && numeric("Maximum winning cascades", cascade.maxCascades, maxCascades => set("cascade", {...cascade, maxCascades}))}
                         {key === "respins" && respins && <>
                             <Select label="Respin trigger symbol" data={symbols} value={respins.trigger.symbolId} onChange={v => set("respins", {...respins, trigger: {...respins.trigger, symbolId: v ?? ""}})} />
@@ -64,12 +64,12 @@ export function FeatureChainsFieldset({blueprint, mutate}: {blueprint: Record<st
                             <Select label="Collection symbol" data={symbols} value={collection.symbolId} onChange={v => set("collection", {...collection, symbolId: v ?? ""})} />
                             {(["contribution", "threshold", "cap", "payout"] as const).map(field => numeric(`Collection ${field}`, collection[field], value => set("collection", {...collection, [field]: value})))}
                             <Select label="Collection reset" data={["zero", "subtract-threshold"]} value={collection.reset} onChange={v => set("collection", {...collection, reset: v === "subtract-threshold" ? v : "zero"})} />
-                            <Text>Currency units; collect once per accepted spin from its final screen. Cap before threshold; at most one award per spin.</Text>
+                            <Text size="xs" c="dimmed">Currency units; cap applies before threshold; max one award per spin.</Text>
                         </>}
                     </>}
                     <Button onClick={() => set(key, undefined)}>Remove {key}</Button>
                 </Stack>}
             </PageSection>;
         })}
-    </Stack>;
+    </>;
 }
