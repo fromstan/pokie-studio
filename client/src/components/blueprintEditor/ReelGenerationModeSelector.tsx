@@ -1,4 +1,4 @@
-import {useState, type ReactNode} from "react";
+import {useEffect, useState, type ReactNode} from "react";
 import {useConfirm} from "../../hooks/useConfirm";
 import {WholeSequencesEditor} from "./WholeSequencesEditor";
 import {Alert, Button, Group, Radio, Text} from "@mantine/core";
@@ -8,10 +8,12 @@ import {getReelGenerationMode, setReelGenerationMode, type ReelGenerationMode} f
 import type {BlueprintMutate, ReelGenerationModeDraftsRef, ReelStripGenerationDraftsRef} from "../../hooks/useBlueprintEditor";
 import {EmptyState} from "../common/EmptyState";
 import {PageSection} from "../common/PageSection";
+import {symbolArtworkFromBlueprint} from "../common/SymbolPresentation";
 import {asStringList} from "../../domain/asStringList";
 import {ReelSymbolTokens} from "./ReelSymbolTokens";
 import {ReelStripGenerationEditor} from "./ReelStripGenerationEditor";
 import {ReelStripsEditor} from "./ReelStripsEditor";
+import {StopWindowPreview} from "./StopWindowPreview";
 import {SymbolWeightsEditor} from "./SymbolWeightsEditor";
 
 function hasWeights(value: unknown): boolean {
@@ -54,6 +56,12 @@ function DefaultReelsGuide({blueprint, onSwitchMode}: {blueprint: Record<string,
     const rows = count(blueprint.rows, 3);
     const sampleRows = Math.min(Math.max(rows, 2), 4);
     const sampleStrips = defaultSampleStrips(symbols, wilds, scatters, reels);
+    const artwork = symbolArtworkFromBlueprint(blueprint);
+    const [selectedReel, setSelectedReel] = useState(0);
+    useEffect(() => {
+        if (selectedReel >= sampleStrips.length) setSelectedReel(Math.max(0, sampleStrips.length - 1));
+    }, [sampleStrips.length, selectedReel]);
+    const selectedStrip = sampleStrips[selectedReel] ?? sampleStrips[0] ?? [];
     return (
         <PageSection legend="Engine default reels" icon={<IconSettings size={17} stroke={1.7} aria-hidden="true" />}>
             <div className="studio-reel-default-grid">
@@ -128,6 +136,38 @@ function DefaultReelsGuide({blueprint, onSwitchMode}: {blueprint: Record<string,
                     </div>
                 </div>
             </div>
+            {sampleStrips.length > 0 && (
+                <PageSection legend="Stop window preview" variant="plain" className="studio-reel-default-viewer">
+                    <Text size="sm" c="dimmed" mb="sm">
+                        Inspect the shuffled sample for one reel with the same stop window and track controls as the
+                        authored reel models. The exact build order is seeded from the full design.
+                    </Text>
+                    <div className="studio-reel-selector" role="group" aria-label="Choose a default sample reel">
+                        {sampleStrips.map((strip, reelIndex) => (
+                            <Button
+                                key={reelIndex}
+                                size="xs"
+                                variant={reelIndex === selectedReel ? "filled" : "default"}
+                                aria-pressed={reelIndex === selectedReel}
+                                onClick={() => setSelectedReel(reelIndex)}
+                            >
+                                Reel {reelIndex + 1}
+                                <Text component="span" size="xs" c="dimmed" ml={6}>
+                                    {strip.length} stop{strip.length === 1 ? "" : "s"}
+                                </Text>
+                            </Button>
+                        ))}
+                    </div>
+                    <StopWindowPreview
+                        key={`${selectedReel}-${selectedStrip.length}`}
+                        strip={selectedStrip}
+                        defaultRows={rows}
+                        wilds={wilds}
+                        scatters={scatters}
+                        artwork={artwork}
+                    />
+                </PageSection>
+            )}
         </PageSection>
     );
 }

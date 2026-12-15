@@ -923,6 +923,17 @@ test("every Reels source shows a visual guide or live strip preview", async ({pa
     );
     expect(sample).not.toEqual(cyclic);
     expect(new Set(sample.map((column) => column.join(""))).size).toBeGreaterThan(1);
+
+    const viewer = page.locator(".studio-reel-default-viewer");
+    await expect(viewer.locator(".studio-stop-preview .studio-stop-window-cell")).toHaveCount(3);
+    await expect(viewer.locator(".studio-stop-track-cell")).toHaveCount(60);
+    await expect(viewer.getByRole("button", {name: /Reel 1/})).toHaveAttribute("aria-pressed", "true");
+    await viewer.getByRole("button", {name: "Next stop"}).click();
+    await expect(viewer.locator(".studio-stop-window-caption")).toContainText("Stop 1");
+    await viewer.getByRole("button", {name: /Reel 2/}).click();
+    await expect(viewer.getByRole("button", {name: /Reel 2/})).toHaveAttribute("aria-pressed", "true");
+    await expect(viewer.locator(".studio-stop-window-caption")).toContainText("Stop 0");
+    await expect(viewer.locator(".studio-stop-track-cell").first()).toContainText("Q");
 });
 
 test("Stop window preview works as a visual reel window for Manual and Generated reels", async ({page}) => {
