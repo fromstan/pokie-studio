@@ -2,6 +2,7 @@ import {ExistingMechanicsFieldset} from "./ExistingMechanicsFieldset";
 import {FreeGamesFieldset} from "./FreeGamesFieldset";
 import {BetModesEditor} from "./BetModesEditor";
 import {Alert, Anchor, Button, Group, List, Stack, Tabs, Text} from "@mantine/core";
+import {notifications} from "@mantine/notifications";
 import {useMediaQuery} from "@mantine/hooks";
 import {IconCards, IconChecklist, IconCoins, IconCurrencyDollar, IconInfoCircle, IconLayoutGrid, IconRecycle, IconSettings} from "@tabler/icons-react";
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from "react";
@@ -24,6 +25,15 @@ import type {BlueprintValidationView} from "../../domain/interpret/BlueprintEdit
 import {hasEmptyPaytable} from "../../domain/interpret/BlueprintValidationPolicy";
 import {describeReelIssue} from "../../domain/reelIssueMessages";
 import {randomGameBasics} from "../../domain/gameRandomizer";
+import {
+    FIXABLE_BLUEPRINT_SECTIONS,
+    FIXABLE_SECTION_LABELS,
+    fixAllMissingBlueprintValues,
+    fixBlueprintMissingSection,
+    isAutoFixableIssueCode,
+    needsMissingFixForSection,
+    type FixableBlueprintSection,
+} from "../../domain/fixMissingBlueprint";
 import type {BlueprintMutate, ReelGenerationModeDraftsRef, ReelStripGenerationDraftsRef} from "../../hooks/useBlueprintEditor";
 import {IssueList} from "../common/IssueList";
 import {StatusBadge} from "../common/StatusBadge";
@@ -87,7 +97,7 @@ function friendlyReviewMessage(code: string, message: string): string {
     return FRIENDLY_REVIEW_MESSAGES[code] ?? message;
 }
 
-type ReviewProblem = {key: string; message: string};
+type ReviewProblem = {key: string; code: string; message: string};
 type ReviewGroup = {id: BlueprintSectionId | "other"; label: string; errors: ReviewProblem[]; warnings: ReviewProblem[]};
 
 function reviewProblemGroups(
@@ -108,24 +118,24 @@ function reviewProblemGroups(
         if (section.id === "review") continue;
         const sectionGroup = group(section.id, section.label);
         for (const issue of errors.bySection[section.id]) {
-            sectionGroup.errors.push({key: `${issue.code}-${issue.path ?? ""}-${issue.message}`, message: friendlyReviewMessage(issue.code, issue.message)});
+            sectionGroup.errors.push({key: `${issue.code}-${issue.path ?? ""}-${issue.message}`, code: issue.code, message: friendlyReviewMessage(issue.code, issue.message)});
         }
         for (const issue of warnings.bySection[section.id]) {
-            sectionGroup.warnings.push({key: `${issue.code}-${issue.path ?? ""}-${issue.message}`, message: friendlyReviewMessage(issue.code, issue.message)});
+            sectionGroup.warnings.push({key: `${issue.code}-${issue.path ?? ""}-${issue.message}`, code: issue.code, message: friendlyReviewMessage(issue.code, issue.message)});
         }
     }
     const other = group("other", "Other");
     for (const issue of [...errors.unclassified, ...warnings.unclassified]) {
         const target = issue.severity === "error" ? other.errors : other.warnings;
-        target.push({key: `${issue.code}-${issue.path ?? ""}-${issue.message}`, message: friendlyReviewMessage(issue.code, issue.message)});
+        target.push({key: `${issue.code}-${issue.path ?? ""}-${issue.message}`, code: issue.code, message: friendlyReviewMessage(issue.code, issue.message)});
     }
     for (const [key, message] of Object.entries(fieldIssues)) {
         const section = BLUEPRINT_SECTIONS.find((candidate) => candidate.id === sectionForFieldIssueKey(key));
         const target = section === undefined ? other : group(section.id, section.label);
-        target.errors.push({key: `field-${key}`, message});
+        target.errors.push({key: `field-${key}`, code: `field-${key}`, message});
     }
     if (requiredPaylineMessage !== undefined) {
-        group("layout", "Layout").errors.push({key: "layout-required-payline", message: requiredPaylineMessage});
+        group("layout", "Layout").errors.push({key: "layout-required-payline", code: "blueprint-paylines-required", message: requiredPaylineMessage});
     }
     return [...groups.values()].filter((candidate) => candidate.errors.length > 0 || candidate.warnings.length > 0);
 }
@@ -348,6 +358,31 @@ export function SectionedFormEditor({
         if (isCompletedValidation(validationView)) focusArmedRef.current = false;
     }, [activateSection, firstErrorSectionId, tabRefs, validationView]);
 
+    const applyMissingFix = (target: FixableBlueprintSection | "all"): void => {
+        let fixed: FixableBlueprintSection[] = [];
+        mutate((draft) => {
+            if (target === "all") {
+                fixed = fixAllMissingBlueprintValues(draft);
+            } else if (fixBlueprintMissingSection(draft, target)) {
+                fixed = [target];
+            }
+        });
+        if (fixed.length > 0) {
+            if (fixed.includes("basics")) onGameIdChanged?.();
+            notifications.show({
+                color: "teal",
+                title: "Missing values filled",
+                message: `Auto-filled ${fixed.map((section) => FIXABLE_SECTION_LABELS[section]).join(", ")}.`,
+            });
+        } else {
+            notifications.show({
+                color: "gray",
+                title: "Nothing to fill",
+                message: target === "all" ? "No missing required values were found." : `No missing values were found in ${FIXABLE_SECTION_LABELS[target]}.`,
+            });
+        }
+    };
+
     const randomizeBasics = (): void => {
         const currentInfo = typeof blueprint.info === "object" && blueprint.info !== null && !Array.isArray(blueprint.info)
             ? blueprint.info as Record<string, unknown>
@@ -379,6 +414,17 @@ export function SectionedFormEditor({
     const reviewGroups = reviewProblemGroups(classifiedErrors, classifiedWarnings, fieldIssues ?? {}, requiredPaylineIssue?.message);
     const reviewErrorCount = reviewGroups.reduce((count, group) => count + group.errors.length, 0);
     const reviewWarningCount = reviewGroups.reduce((count, group) => count + group.warnings.length, 0);
+    const fixableReviewGroups = new Set(
+        reviewGroups
+            .filter((group) => {
+                if (group.id === "other") return false;
+                if (!FIXABLE_BLUEPRINT_SECTIONS.includes(group.id as FixableBlueprintSection)) return false;
+                const section = group.id as FixableBlueprintSection;
+                if (![...group.errors, ...group.warnings].some((problem) => isAutoFixableIssueCode(problem.code))) return false;
+                return needsMissingFixForSection(blueprint, section);
+            })
+            .map((group) => group.id),
+    );
 
     return (
         <div>
@@ -455,8 +501,10 @@ export function SectionedFormEditor({
                     {visitedSections.has("symbols") && <>
                         {validationRevealed && emptySymbols(blueprint) && (
                             <Alert id="blueprint-symbols-empty" color="red" variant="light" mb="sm" title="Add at least one symbol" data-pokie-symbols-empty="true">
-                                A game needs at least one symbol on its reels before it can be saved. Add the first
-                                symbol id below.
+                                <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+                                    <Text size="sm">A game needs at least one symbol on its reels before it can be saved. Add the first symbol id below.</Text>
+                                    <Button size="sm" variant="default" aria-label="Fix symbols" onClick={() => applyMissingFix("symbols")} data-pokie-fix-symbols="true">Fix</Button>
+                                </Group>
                             </Alert>
                         )}
                         <IssueList
@@ -490,7 +538,10 @@ export function SectionedFormEditor({
                                 data-pokie-paytable-empty="true"
                                 data-pokie-paytable-required="true"
                             >
-                                A paytable with no rows pays zero for every symbol. Add a payout row before saving.
+                                <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+                                    <Text size="sm">A paytable with no rows pays zero for every symbol. Add a payout row before saving.</Text>
+                                    <Button size="sm" variant="default" aria-label="Fix paytable" onClick={() => applyMissingFix("paytable")} data-pokie-fix-paytable="true">Fix</Button>
+                                </Group>
                             </Alert>
                         )}
                         <IssueList
@@ -544,31 +595,55 @@ export function SectionedFormEditor({
                                 data-pokie-review-issues="true"
                             >
                                 <Stack gap="sm">
-                                    {reviewGroups.map((group) => (
-                                        <div key={group.id}>
-                                            {group.id === "other" ? (
-                                                <Text fw={600} size="sm">{group.label}</Text>
-                                            ) : (
-                                                <Anchor
-                                                    component="button"
-                                                    type="button"
-                                                    fw={600}
-                                                    size="sm"
-                                                    onClick={() => activateSection(group.id as BlueprintSectionId)}
-                                                >
-                                                    {group.label}
-                                                </Anchor>
-                                            )}
-                                            <List size="sm" spacing={2}>
-                                                {group.errors.map((problem) => (
-                                                    <List.Item key={problem.key}>{problem.message}</List.Item>
-                                                ))}
-                                                {group.warnings.map((problem) => (
-                                                    <List.Item key={problem.key} c="dimmed">{problem.message}</List.Item>
-                                                ))}
-                                            </List>
-                                        </div>
-                                    ))}
+                                    {fixableReviewGroups.size > 0 && (
+                                        <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                                            <Text size="sm" c="dimmed">Auto-fill missing required values, or use Fix on one section.</Text>
+                                            <Button size="sm" variant="default" onClick={() => applyMissingFix("all")} data-pokie-review-fix-all="true">
+                                                Fix all missing
+                                            </Button>
+                                        </Group>
+                                    )}
+                                    {reviewGroups.map((group) => {
+                                        const fixable = fixableReviewGroups.has(group.id);
+                                        return (
+                                            <div key={group.id}>
+                                                <Group gap="xs" align="center" mb={2}>
+                                                    {group.id === "other" ? (
+                                                        <Text fw={600} size="sm">{group.label}</Text>
+                                                    ) : (
+                                                        <Anchor
+                                                            component="button"
+                                                            type="button"
+                                                            fw={600}
+                                                            size="sm"
+                                                            onClick={() => activateSection(group.id as BlueprintSectionId)}
+                                                        >
+                                                            {group.label}
+                                                        </Anchor>
+                                                    )}
+                                                    {fixable && (
+                                                        <Button
+                                                            size="xs"
+                                                            variant="light"
+                                                            aria-label={`Fix ${group.label}`}
+                                                            onClick={() => applyMissingFix(group.id as FixableBlueprintSection)}
+                                                            data-pokie-review-fix-group={group.id}
+                                                        >
+                                                            Fix
+                                                        </Button>
+                                                    )}
+                                                </Group>
+                                                <List size="sm" spacing={2}>
+                                                    {group.errors.map((problem) => (
+                                                        <List.Item key={problem.key}>{problem.message}</List.Item>
+                                                    ))}
+                                                    {group.warnings.map((problem) => (
+                                                        <List.Item key={problem.key} c="dimmed">{problem.message}</List.Item>
+                                                    ))}
+                                                </List>
+                                            </div>
+                                        );
+                                    })}
                                 </Stack>
                             </Alert>
                         )}

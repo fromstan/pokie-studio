@@ -1545,6 +1545,25 @@ body,
         row-gap: var(--mantine-spacing-xs);
     }
 
+    .studio-create-action-bar .studio-save-actions.studio-save-actions--fixable {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+
+    .studio-create-action-bar .studio-save-actions--fixable #blueprint-create-game {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .studio-create-action-bar .studio-save-actions--fixable [data-pokie-fix-missing] {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .studio-create-action-bar .studio-save-actions--fixable .studio-save-more {
+        grid-column: 3;
+        grid-row: 1;
+    }
+
     .studio-save-more {
         width: 44px;
         min-width: 44px;

@@ -479,6 +479,126 @@ test("Save names an empty Symbols section even when the paylines are present", a
     }
 });
 
+test("Fix missing fills every empty section from the save action bar", async ({page}) => {
+    test.setTimeout(180_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-fix-missing-"));
+    const file = path.join(dir, "fix-missing.blueprint.json");
+    fs.writeFileSync(file, JSON.stringify({
+        info: {id: `fix-missing-${Date.now()}`, name: "Fix Missing E2E", version: "0.1.0"},
+        reels: 5,
+        rows: 3,
+        symbols: [],
+        paytable: {},
+        availableBets: [],
+        paylines: [],
+    }, null, 2));
+    try {
+        await page.goto("/#/home/design");
+        await openDeveloperTools(page);
+        await page.getByLabel("Load from path").fill(file);
+        await page.getByRole("button", {name: "Load", exact: true}).click();
+        await expect(page.getByLabel("Game name")).toHaveValue("Fix Missing E2E", {timeout: 30_000});
+        await page.locator("#blueprint-create-game").click();
+
+        await expect(page.locator("[data-pokie-symbols-required]")).toBeVisible();
+        await expect(page.locator("[data-pokie-paytable-required]")).toBeVisible();
+        await expect(page.locator("[data-pokie-paylines-required]")).toBeVisible();
+        const fixMissing = page.locator("[data-pokie-fix-missing]");
+        await expect(fixMissing).toBeVisible();
+        await fixMissing.click();
+
+        await expect(page.locator("[data-pokie-symbols-required]")).toHaveCount(0);
+        await expect(page.locator("[data-pokie-paytable-required]")).toHaveCount(0);
+        await expect(page.locator("[data-pokie-paylines-required]")).toHaveCount(0);
+        await expect(fixMissing).toHaveCount(0);
+        await expect(page.getByRole("tab", {name: /Symbols 1 error/})).toHaveCount(0);
+        await expect(page.getByRole("tab", {name: /Layout 1 error/})).toHaveCount(0);
+        await expect(page.getByRole("tab", {name: /Paytable 1 error/})).toHaveCount(0);
+        await expect(page.getByRole("tab", {name: /Bets 1 error/})).toHaveCount(0);
+        await expect(page.locator("[data-pokie-readiness-checklist]")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 45_000});
+    } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test("Summary Fix actions fill an empty paytable and missing paylines", async ({page}) => {
+    test.setTimeout(180_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-review-autofix-"));
+    const file = path.join(dir, "review-autofix.blueprint.json");
+    fs.writeFileSync(file, JSON.stringify({
+        info: {id: `review-autofix-${Date.now()}`, name: "Review Autofix E2E", version: "0.1.0"},
+        reels: 5,
+        rows: 3,
+        symbols: ["A", "K"],
+        paytable: {},
+        availableBets: [1],
+        paylines: [],
+    }, null, 2));
+    try {
+        await page.goto("/#/home/design");
+        await openDeveloperTools(page);
+        await page.getByLabel("Load from path").fill(file);
+        await page.getByRole("button", {name: "Load", exact: true}).click();
+        await expect(page.getByLabel("Game name")).toHaveValue("Review Autofix E2E", {timeout: 30_000});
+        await page.locator("#blueprint-create-game").click();
+
+        await expect(page.locator("#blueprint-paytable-required")).toBeVisible();
+        await expect(page.locator("#blueprint-paylines-required")).toBeVisible();
+        await page.getByRole("tab", {name: /^Summary/}).click();
+        const review = page.locator("[data-pokie-review-issues]");
+        await expect(review).toBeVisible();
+        await expect(review.locator('[data-pokie-review-fix-group="paytable"]')).toBeVisible();
+        await expect(review.locator('[data-pokie-review-fix-group="layout"]')).toBeVisible();
+        await expect(review.locator("[data-pokie-review-fix-all]")).toBeVisible();
+
+        await review.locator('[data-pokie-review-fix-group="paytable"]').click();
+        await expect(page.locator("#blueprint-paytable-required")).toHaveCount(0);
+        await expect(page.getByRole("tab", {name: /Paytable 1 error/})).toHaveCount(0);
+        await review.locator("[data-pokie-review-fix-all]").click();
+        await expect(page.locator("#blueprint-paylines-required")).toHaveCount(0);
+        await expect(page.getByRole("tab", {name: /Layout 1 error/})).toHaveCount(0);
+        await expect(page.locator("[data-pokie-readiness-checklist]")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 45_000});
+    } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test("Section Fix buttons fill empty Symbols, Paytable and paylines, then Create saves", async ({page}) => {
+    test.setTimeout(240_000);
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
+    const create = page.getByRole("button", {name: "Create"});
+    await create.click();
+    await expect(page.locator("[data-pokie-fix-missing]")).toBeVisible();
+
+    await page.getByRole("tab", {name: /^Symbols/}).click();
+    const symbolsAlert = page.locator("[data-pokie-symbols-empty]");
+    await expect(symbolsAlert).toBeVisible();
+    await symbolsAlert.locator("[data-pokie-fix-symbols]").click();
+    await expect(symbolsAlert).toHaveCount(0);
+    await expect(page.getByRole("tab", {name: /Symbols 1 error/})).toHaveCount(0);
+
+    await page.getByRole("tab", {name: /^Paytable/}).click();
+    const paytableAlert = page.locator("[data-pokie-paytable-empty]");
+    await expect(paytableAlert).toBeVisible();
+    await paytableAlert.locator("[data-pokie-fix-paytable]").click();
+    await expect(paytableAlert).toHaveCount(0);
+    await expect(page.getByRole("tab", {name: /Paytable 1 error/})).toHaveCount(0);
+
+    await page.getByRole("tab", {name: /^Layout/}).click();
+    await expect(page.getByText("No paylines yet", {exact: true})).toBeVisible();
+    const paylinesFix = page.locator(".studio-payline-overview [data-pokie-fix-paylines]");
+    await expect(paylinesFix).toBeVisible();
+    await paylinesFix.click();
+    await expect(page.getByText("No paylines yet", {exact: true})).toHaveCount(0);
+    await expect(page.getByRole("tab", {name: /Layout 1 error/})).toHaveCount(0);
+    await expect(page.locator("[data-pokie-fix-missing]")).toHaveCount(0);
+    await expect(page.locator("[data-pokie-readiness-checklist]")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 45_000});
+
+    await create.click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+});
+
 test("Studio refuses an empty paytable even though the shared validator only warns", async ({page}) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-empty-paytable-"));
     const file = path.join(dir, "empty-paytable.blueprint.json");

@@ -97,6 +97,20 @@ export function PaylinesEditor({
                                 : "Add a payline to start authoring this line-model game.")
                             : "All lines are drawn together. Drag a card's handle to reorder; hover or focus it to isolate."}
                     </Text>
+                    {paylines.length === 0 && showRequired && (
+                        <Button
+                            size="sm"
+                            variant="default"
+                            mt="xs"
+                            aria-label="Fix paylines"
+                            onClick={() => mutate((b) => {
+                                b.paylines = randomPaylines(previewReels, previewRows, paylines);
+                            })}
+                            data-pokie-fix-paylines="true"
+                        >
+                            Fix
+                        </Button>
+                    )}
                 </div>
             </div>
             <div className="studio-payline-grid">

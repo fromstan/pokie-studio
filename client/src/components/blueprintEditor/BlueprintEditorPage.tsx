@@ -1,6 +1,7 @@
 import {Alert, Anchor, Badge, Button, Collapse, Drawer, Group, Menu, SegmentedControl, Tabs, Text, Title} from "@mantine/core";
+import {notifications} from "@mantine/notifications";
 import {useDisclosure} from "@mantine/hooks";
-import {IconArrowLeft, IconChecklist, IconCopy, IconCopyPlus, IconDeviceFloppy, IconSettings} from "@tabler/icons-react";
+import {IconArrowLeft, IconChecklist, IconCopy, IconCopyPlus, IconDeviceFloppy, IconSettings, IconSparkles} from "@tabler/icons-react";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {useLocation, useNavigate} from "react-router-dom";
 import {checkBlueprintSource, loadBlueprint, previewBlueprintMath, saveBlueprint, saveManagedBlueprint, validateBlueprint} from "../../api/apiClient";
@@ -34,6 +35,13 @@ import {useConfirm} from "../../hooks/useConfirm";
 import {useDoubleSubmitGuard} from "../../hooks/useDoubleSubmitGuard";
 import {useDesignFocusVisibility} from "../../hooks/useDesignFocusVisibility";
 import {readFreeGames} from "../../domain/blueprintFormOps";
+import {
+    FIXABLE_SECTION_LABELS,
+    fixAllMissingBlueprintValues,
+    fixBlueprintMissingSection,
+    hasFixableMissingValues,
+    type FixableBlueprintSection,
+} from "../../domain/fixMissingBlueprint";
 import {createRandomGameName} from "../../domain/gameIdentity";
 import {ProjectSwitchCancelledError, useConfirmedProjectOpen, useOpenProject} from "../../hooks/useOpenProject";
 import {ErrorState} from "../common/ErrorState";
@@ -1710,6 +1718,7 @@ export function BlueprintEditorPage({
         && blueprintPath === undefined
         && importedFromParSheetPath === undefined;
     const symbolsEmpty = !Array.isArray(blueprint.symbols) || blueprint.symbols.length === 0;
+    const showFixMissingAction = validationRevealed && hasFixableMissingValues(blueprint);
     const paytableEmpty = hasEmptyPaytable(blueprint);
     // The shared validator calls an empty paytable a warning because a zero-pay model still executes.
     // Studio does not consider such a game ready to save, so its display view promotes that warning
@@ -1934,6 +1943,31 @@ export function BlueprintEditorPage({
             ...(shapeBalanceNotice.total === undefined ? {} : {total: shapeBalanceNotice.total}),
         }
         : undefined;
+    const fixMissingValues = (target: FixableBlueprintSection | "all"): void => {
+        let fixed: FixableBlueprintSection[] = [];
+        mutateBlueprint((draft) => {
+            if (target === "all") {
+                fixed = fixAllMissingBlueprintValues(draft);
+            } else if (fixBlueprintMissingSection(draft, target)) {
+                fixed = [target];
+            }
+        });
+        if (fixed.length > 0) {
+            if (fixed.includes("basics")) dismissSaveFailureOnGameIdEdit();
+            notifications.show({
+                color: "teal",
+                title: "Missing values filled",
+                message: `Auto-filled ${fixed.map((section) => FIXABLE_SECTION_LABELS[section]).join(", ")}.`,
+            });
+        } else {
+            notifications.show({
+                color: "gray",
+                title: "Nothing to fill",
+                message: target === "all" ? "No missing required values were found." : `No missing values were found in ${FIXABLE_SECTION_LABELS[target]}.`,
+            });
+        }
+    };
+
     const reviewContent = (
         <div className="studio-summary" data-pokie-summary="true">
             <header className="studio-summary-header">
@@ -2203,7 +2237,18 @@ export function BlueprintEditorPage({
                     {!showStartingPoint && (
                     <div className="studio-create-action-bar studio-editor-toolbar" data-pokie-primary-action-bar>
                         <div className="studio-editor-toolbar-row studio-editor-toolbar-row--save-only">
-                            <QuickActions className="studio-save-actions">
+                            <QuickActions className={`studio-save-actions${showFixMissingAction ? " studio-save-actions--fixable" : ""}`}>
+                            {showFixMissingAction && (
+                                <Button
+                                    variant="default"
+                                    size="sm"
+                                    leftSection={<IconSparkles size={15} stroke={1.7} aria-hidden="true" />}
+                                    onClick={() => fixMissingValues("all")}
+                                    data-pokie-fix-missing="true"
+                                >
+                                    Fix missing
+                                </Button>
+                            )}
                             <Button
                                 id="blueprint-create-game"
                                 data-pokie-validation-state={displayValidationView.status}
@@ -2274,19 +2319,26 @@ export function BlueprintEditorPage({
                         )}
                         {validationRevealed && !isFreshBlank && symbolsEmpty && (
                             <Alert id="blueprint-symbols-required" color="red" variant="light" mb="sm" title="Add at least one symbol" data-pokie-symbols-required="true">
-                                The Symbols section is still empty. A game needs at least one symbol on its reels
-                                before it can be saved.
+                                <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+                                    <Text size="sm">The Symbols section is still empty. A game needs at least one symbol on its reels before it can be saved.</Text>
+                                    <Button size="sm" variant="default" aria-label="Fix symbols" onClick={() => fixMissingValues("symbols")} data-pokie-fix-symbols="true">Fix</Button>
+                                </Group>
                             </Alert>
                         )}
                         {validationRevealed && !isFreshBlank && paytableEmpty && (
                             <Alert id="blueprint-paytable-required" color="red" variant="light" mb="sm" title="Add at least one payout" data-pokie-paytable-required="true">
-                                The paytable is still empty, so this game would pay zero. Add at least one payout row
-                                before saving.
+                                <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+                                    <Text size="sm">The paytable is still empty, so this game would pay zero. Add at least one payout row before saving.</Text>
+                                    <Button size="sm" variant="default" aria-label="Fix paytable" onClick={() => fixMissingValues("paytable")} data-pokie-fix-paytable="true">Fix</Button>
+                                </Group>
                             </Alert>
                         )}
                         {validationRevealed && lineModelWithoutPaylines && !isFreshBlank && (
                             <Alert id="blueprint-paylines-required" color="red" variant="light" mb="sm" title="Add at least one payline" data-pokie-paylines-required="true">
-                                A line-model game needs at least one authored payline before it can be saved.
+                                <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+                                    <Text size="sm">A line-model game needs at least one authored payline before it can be saved.</Text>
+                                    <Button size="sm" variant="default" aria-label="Fix paylines" onClick={() => fixMissingValues("layout")} data-pokie-fix-paylines="true">Fix</Button>
+                                </Group>
                             </Alert>
                         )}
                         {hasFieldIssues && (
