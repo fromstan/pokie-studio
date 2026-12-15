@@ -981,8 +981,13 @@ test("a generated reel keeps counts and weights tables independent when switchin
         await expect(page.getByRole("radio", {name: "Generated"})).toBeChecked();
         const weightA = page.getByRole("textbox", {name: "A weight"});
         await expect(weightA).toHaveValue("2");
+        await expect(page.locator(".studio-reel-generated-guide")).toBeVisible();
+        await expect(page.locator(".studio-reel-generated-guide .studio-reel-flow-node").first()).toContainText("Weights");
+        await expect(page.locator(".studio-reel-weight-stack .studio-reel-weight-segment")).toHaveCount(source.symbols.length);
 
         await page.getByRole("radio", {name: "Counts", exact: true}).click();
+        await expect(page.locator(".studio-reel-generated-guide .studio-reel-flow-node").first()).toContainText("Counts");
+        await expect(page.locator(".studio-reel-length-row")).toContainText("Length (derived from counts)");
         await page.getByRole("combobox", {name: "Symbol", exact: true}).click();
         await page.getByRole("option", {name: "A", exact: true}).click();
         await page.getByRole("textbox", {name: "Count", exact: true}).fill("3");

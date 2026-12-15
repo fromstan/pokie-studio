@@ -1,6 +1,6 @@
 import {Alert, Badge, Button, Group, List, MultiSelect, NumberInput, Radio, Select, Switch, Table, Text, Textarea, UnstyledButton} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
-import {IconAlertTriangle, IconCircleCheck} from "@tabler/icons-react";
+import {IconAlertTriangle, IconCards, IconChartBar, IconCircleCheck, IconListDetails} from "@tabler/icons-react";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {previewReelStripGeneration} from "../../api/apiClient";
 import type {ReelStripAnalysis, ReelStripGenerationDiagnostic, StudioReelStripGenerationReelView} from "../../api/types";
@@ -339,23 +339,53 @@ function LockedPositions({
     issues: DraftIssue[];
 }) {
     const locked = asRecord(entry.lockedPositions);
+    const lockedEntries = Object.entries(locked).filter((entry): entry is [string, string] => typeof entry[1] === "string");
+    const length = typeof entry.length === "number" && Number.isInteger(entry.length) && entry.length > 0 ? entry.length : undefined;
+    const mapLength = length === undefined ? 0 : Math.min(length, 64);
     const [position, setPosition] = useState<number | string>("");
     const [symbol, setSymbol] = useState<string | null>(null);
 
     return (
         <PageSection legend="Locked positions">
-            <Table.ScrollContainer minWidth={320}>
-                <Table>
-                    <Table.Thead>
-                        <Table.Tr>
-                            <Table.Th>Position</Table.Th>
-                            <Table.Th>Symbol</Table.Th>
-                            <Table.Th />
-                        </Table.Tr>
-                    </Table.Thead>
-                    <Table.Tbody>
-                        {Object.entries(locked).map(([pos, symbolId]) =>
-                            typeof symbolId === "string" ? (
+            <Text size="xs" c="dimmed" mb="xs">
+                Pin symbols to exact 0-based stop positions. Locked positions stay fixed while the rest of the strip is generated around them.
+            </Text>
+            {mapLength > 0 && (
+                <div className="studio-reel-lock-map" role="img" aria-label={`Locked positions for reel ${reelIndex + 1}`}>
+                    {Array.from({length: mapLength}, (_, index) => {
+                        const symbolId = locked[String(index)];
+                        const lockedSymbol = typeof symbolId === "string" ? symbolId : undefined;
+                        return (
+                            <span
+                                key={index}
+                                className="studio-reel-lock-cell"
+                                data-locked={lockedSymbol === undefined ? "false" : "true"}
+                                title={`Stop ${index}: ${lockedSymbol ?? "open"}`}
+                            >
+                                <span className="studio-reel-lock-index">{index}</span>
+                                <strong>{lockedSymbol ?? "·"}</strong>
+                            </span>
+                        );
+                    })}
+                </div>
+            )}
+            {length !== undefined && length > mapLength && (
+                <Text size="xs" c="dimmed" mb="xs">Showing positions 0–{mapLength - 1} of {length}.</Text>
+            )}
+            {lockedEntries.length === 0 ? (
+                <Text size="sm" c="dimmed">No locked positions yet.</Text>
+            ) : (
+                <Table.ScrollContainer minWidth={320}>
+                    <Table>
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>Position</Table.Th>
+                                <Table.Th>Symbol</Table.Th>
+                                <Table.Th />
+                            </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                            {lockedEntries.map(([pos, symbolId]) => (
                                 <Table.Tr key={pos}>
                                     <Table.Td>{pos}{issueFor(issues, `lockedPositions.${pos}`) && <Text c="red" size="xs">{issueFor(issues, `lockedPositions.${pos}`)}</Text>}</Table.Td>
                                     <Table.Td>{symbolId}</Table.Td>
@@ -366,21 +396,21 @@ function LockedPositions({
                                         />
                                     </Table.Td>
                                 </Table.Tr>
-                            ) : null,
-                        )}
-                    </Table.Tbody>
-                </Table>
-            </Table.ScrollContainer>
-            <QuickActions>
+                            ))}
+                        </Table.Tbody>
+                    </Table>
+                </Table.ScrollContainer>
+            )}
+            <QuickActions className="studio-reel-add-row">
                 <NumberInput
-                    placeholder="Position"
+                    placeholder="Position (0-based)"
                     aria-label={`Position to lock for reel ${reelIndex + 1}`}
                     min={0}
                     step={1}
                     value={position}
                     onChange={setPosition}
                 />
-                <Select aria-label={`Symbol to lock for reel ${reelIndex + 1}`} data={symbols} value={symbol} onChange={setSymbol} />
+                <Select aria-label={`Symbol to lock for reel ${reelIndex + 1}`} placeholder="Symbol" data={symbols} value={symbol} onChange={setSymbol} searchable />
                 <Button
                     variant="default"
                     onClick={() => {
@@ -740,61 +770,125 @@ function GeneratedEditor({
     }, 0);
     const lockedCount = Object.keys(asRecord(entry.lockedPositions)).length;
     const constraintCount = Array.isArray(entry.constraints) ? entry.constraints.length : 0;
-    const advancedSummary = `seed ${typeof entry.seed === "number" ? entry.seed : "—"}, ${lockedCount} lock${lockedCount === 1 ? "" : "s"}, ${constraintCount} rule${constraintCount === 1 ? "" : "s"}, ${typeof entry.maxAttempts === "number" ? `max ${entry.maxAttempts} attempts` : "default attempts"}`;
+    const activeSource = asRecord(sourceMode === "symbolCounts" ? entry.symbolCounts : entry.symbolWeights);
+    const distributionEntries = Object.entries(activeSource).filter((entry): entry is [string, number] => typeof entry[1] === "number");
+    const distributionTotal = distributionEntries.reduce((sum, [, value]) => sum + (Number.isFinite(value) && value > 0 ? value : 0), 0);
+    const currentLength = sourceMode === "symbolCounts"
+        ? countLength
+        : (typeof entry.length === "number" ? entry.length : undefined);
+    const seedLabel = typeof entry.seed === "number" ? String(entry.seed) : "—";
+    const advancedSummary = `seed ${seedLabel}, ${lockedCount} lock${lockedCount === 1 ? "" : "s"}, ${constraintCount} rule${constraintCount === 1 ? "" : "s"}, ${typeof entry.maxAttempts === "number" ? `max ${entry.maxAttempts} attempts` : "default attempts"}`;
 
     return (
         <div>
+            <div className="studio-reel-generated-guide">
+                <div className="studio-reel-flow" aria-hidden="true">
+                    <span className="studio-reel-flow-node">
+                        {sourceMode === "symbolCounts" ? <IconListDetails size={14} stroke={1.7} /> : <IconChartBar size={14} stroke={1.7} />}
+                        {sourceMode === "symbolCounts" ? "Counts" : "Weights"}
+                    </span>
+                    <span className="studio-reel-flow-arrow">→</span>
+                    <span className="studio-reel-flow-node">{currentLength === undefined ? "Length ?" : `${currentLength} stops`}</span>
+                    <span className="studio-reel-flow-arrow">→</span>
+                    <span className="studio-reel-flow-node">Seed {seedLabel}</span>
+                    <span className="studio-reel-flow-arrow">→</span>
+                    <span className="studio-reel-flow-node"><IconCards size={14} stroke={1.7} /> Generated strip</span>
+                </div>
+                <Text size="xs" c="dimmed">
+                    Counts give the exact number of stops per symbol; weights describe relative frequency and are rounded to the chosen length.
+                    A fixed seed and the rules below make the generated order reproducible.
+                </Text>
+            </div>
             <div className="studio-reel-config-block">
-                <Text fw={600} size="sm" mb="xs">Source</Text>
+                <Text fw={600} size="sm" mb="xs">Symbol source</Text>
                 <Radio.Group
                     value={sourceMode}
                     onChange={(value) => mutate((b) => setReelStripGenerationSourceMode(b, drafts.current, reelIndex, value as "symbolCounts" | "symbolWeights"))}
                 >
-                    <Group gap="lg" mb="sm">
-                        <Radio value="symbolCounts" label="Counts" />
-                        <Radio value="symbolWeights" label="Weights" />
-                    </Group>
+                    <div className="studio-reel-generated-source-grid">
+                        <div className="studio-reel-generated-source-option" data-selected={sourceMode === "symbolCounts" ? "true" : "false"}>
+                            <Radio value="symbolCounts" label="Counts" />
+                            <Text size="xs" c="dimmed">Exact stops per symbol. Length is derived from the total.</Text>
+                        </div>
+                        <div className="studio-reel-generated-source-option" data-selected={sourceMode === "symbolWeights" ? "true" : "false"}>
+                            <Radio value="symbolWeights" label="Weights" />
+                            <Text size="xs" c="dimmed">Relative frequency. Set length separately; the generator rounds shares into stops.</Text>
+                        </div>
+                    </div>
                 </Radio.Group>
-                <QuickActions>
-                    {sourceMode === "symbolCounts" ? (
+
+                {sourceMode === "symbolCounts" ? (
+                    <div className="studio-reel-length-row">
+                        <div>
+                            <Text size="xs" c="dimmed">Length (derived from counts)</Text>
+                            <Text fw={700} size="lg">{countLength} stop{countLength === 1 ? "" : "s"}</Text>
+                            <Text size="xs" c="dimmed">Equal to the sum of the counts below.</Text>
+                        </div>
+                        {issueFor(issues, "symbolCounts") && <Text role="alert" size="xs" c="red">{issueFor(issues, "symbolCounts")}</Text>}
+                    </div>
+                ) : (
+                    <QuickActions>
                         <NumberInput
-                            label="Length (derived from counts)"
-                            value={countLength}
-                            readOnly
-                            description="Sum of the counts below."
-                            error={issueFor(issues, "symbolCounts")}
+                            key={lengthKey}
+                            label="Length"
+                            description="Number of stops on this reel."
+                            min={1}
+                            step={1}
+                            defaultValue={typeof entry.length === "number" ? entry.length : undefined}
+                            error={issueFor(issues, "length")}
+                            onBlur={(event) => {
+                                const value = Number(event.currentTarget.value);
+                                if (Number.isFinite(value)) mutate((b) => setReelStripGenerationLength(b, reelIndex, value));
+                            }}
                         />
-                    ) : (
-                        <>
-                            <NumberInput
-                                key={lengthKey}
-                                label="Length"
-                                min={1}
-                                step={1}
-                                defaultValue={typeof entry.length === "number" ? entry.length : undefined}
-                                error={issueFor(issues, "length")}
-                                onBlur={(event) => {
-                                    const value = Number(event.currentTarget.value);
-                                    if (Number.isFinite(value)) mutate((b) => setReelStripGenerationLength(b, reelIndex, value));
-                                }}
-                            />
-                            <Button
-                                variant="default"
-                                size="sm"
-                                aria-label={`Set reel ${reelIndex + 1} length automatically from its own counts/weights`}
-                                disabled={autoLength === undefined}
-                                onClick={() => {
-                                    if (autoLength !== undefined) {
-                                        mutate((b) => setReelStripGenerationLength(b, reelIndex, autoLength));
-                                        setLengthKey((key) => key + 1);
-                                    }
-                                }}
-                            >
-                                Auto length
-                            </Button>
-                        </>
-                    )}
-                </QuickActions>
+                        <Button
+                            variant="default"
+                            size="sm"
+                            aria-label={`Set reel ${reelIndex + 1} length automatically from its own counts/weights`}
+                            disabled={autoLength === undefined}
+                            onClick={() => {
+                                if (autoLength !== undefined) {
+                                    mutate((b) => setReelStripGenerationLength(b, reelIndex, autoLength));
+                                    setLengthKey((key) => key + 1);
+                                }
+                            }}
+                        >
+                            Auto length
+                        </Button>
+                    </QuickActions>
+                )}
+
+                {distributionEntries.length > 0 && distributionTotal > 0 && (
+                    <div className="studio-reel-weight-overview">
+                        <Group justify="space-between" align="baseline" gap="xs" mb={6} wrap="wrap">
+                            <Text fw={600} size="sm">{sourceMode === "symbolCounts" ? "Stop distribution" : "Weight share"}</Text>
+                            <Text size="xs" c="dimmed">
+                                {sourceMode === "symbolCounts"
+                                    ? `${distributionTotal} total stop${distributionTotal === 1 ? "" : "s"}`
+                                    : `${distributionTotal} total weight`}
+                            </Text>
+                        </Group>
+                        <div className="studio-reel-weight-stack" aria-hidden="true">
+                            {distributionEntries.map(([symbolId, value], index) => (
+                                <span
+                                    key={symbolId}
+                                    className={`studio-reel-weight-segment segment-${index % 5}`}
+                                    style={{flexGrow: Math.max(0.01, value)}}
+                                    title={`${symbolId}: ${Math.round((value / distributionTotal) * 100)}%`}
+                                />
+                            ))}
+                        </div>
+                        <div className="studio-reel-weight-legend">
+                            {distributionEntries.map(([symbolId, value], index) => (
+                                <span key={symbolId}>
+                                    <i className={`studio-reel-weight-swatch segment-${index % 5}`} />
+                                    {symbolId} <strong>{Math.round((value / distributionTotal) * 100)}%</strong>
+                                </span>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
                 <SourceTable reelIndex={reelIndex} entry={entry} symbols={symbols} mutate={mutate} issues={issues} />
                 {sourceMode === "symbolCounts" && consumedOccurrences > 0 && (
                     <Text size="sm" c="dimmed" mt="xs">Stack rules consume at least {consumedOccurrences} counted occurrence(s).</Text>
@@ -802,9 +896,14 @@ function GeneratedEditor({
             </div>
 
             <AdvancedDisclosure detail={advancedSummary} label="advanced settings">
+                <Text size="xs" c="dimmed" mb="xs">
+                    Seed fixes the deterministic order. Max attempts bounds retries; locks pin exact stops; rules constrain spacing,
+                    stacks and runs. Changes remain in the draft until Preview and Use changes.
+                </Text>
                 <QuickActions>
                     <NumberInput
                         label="Seed"
+                        description="Same seed and source produce the same strip."
                         step={1}
                         defaultValue={typeof entry.seed === "number" ? entry.seed : undefined}
                         error={issueFor(issues, "seed")}
@@ -817,6 +916,7 @@ function GeneratedEditor({
                     />
                     <NumberInput
                         label="Max attempts"
+                        description="Optional safety limit for generation."
                         placeholder="default"
                         min={1}
                         step={1}
@@ -1278,10 +1378,16 @@ export function ReelStripGenerationEditor({
                                 <div className="studio-reel-preview">
                                     <PageSection legend="Preview result" variant="plain">
                                         {preview.warnings.length > 0 && (
-                                            <Alert color="yellow" variant="light" mb="sm" title={`${preview.warnings.length} warning${preview.warnings.length === 1 ? "" : "s"}`}>
-                                                <List size="sm" spacing={2}>
-                                                    {preview.warnings.map((warning, index) => <List.Item key={index}>{describeReelIssue(warning.message)}</List.Item>)}
-                                                </List>
+                                            <Alert color="yellow" variant="light" mb="sm" title={`${preview.warnings.length} design warning${preview.warnings.length === 1 ? "" : "s"}`}>
+                                                <Text size="sm">{describeReelIssue(preview.warnings[0]!.message)}</Text>
+                                                {preview.warnings.length > 1 && (
+                                                    <details className="studio-reel-warning-details">
+                                                        <summary>Show all {preview.warnings.length} warnings</summary>
+                                                        <List size="sm" spacing={2} mt="xs">
+                                                            {preview.warnings.map((warning, index) => <List.Item key={index}>{describeReelIssue(warning.message)}</List.Item>)}
+                                                        </List>
+                                                    </details>
+                                                )}
                                             </Alert>
                                         )}
                                         {preview.errors.length > 0 && (
@@ -1297,7 +1403,7 @@ export function ReelStripGenerationEditor({
                                         )}
                                         {reelPreview !== undefined && reelPreview.type === "literal" && (
                                             <Alert className="studio-success-alert" color="green" variant="light" icon={<IconCircleCheck size={16} />} title={`Literal strip · ${reelPreview.strip.length} stop${reelPreview.strip.length === 1 ? "" : "s"}`} mb="sm">
-                                                <Text size="sm" style={{overflowWrap: "anywhere"}}>{reelPreview.strip.join(" → ")}</Text>
+                                                The authored stop order is shown below.
                                             </Alert>
                                         )}
                                         {reelPreview !== undefined && reelPreview.type === "generated" && reelPreview.success && (
