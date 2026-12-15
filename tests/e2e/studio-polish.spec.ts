@@ -907,6 +907,44 @@ test("every Reels source shows a visual guide or live strip preview", async ({pa
     await expect(page.getByText(/Illustrative sample only/)).toBeVisible();
 });
 
+test("Manual reel strips offer bulk fill, shuffle, counts builder and copy tools", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    const preview = page.locator(".studio-reel-manual-preview .studio-reel-token");
+
+    await expect(preview).toHaveCount(5);
+    await page.getByRole("button", {name: "Add all symbols"}).click();
+    await expect(preview).toHaveCount(9);
+
+    const beforeShuffle = await preview.allInnerTexts();
+    await page.getByRole("button", {name: "Shuffle order"}).click();
+    await expect.poll(() => preview.allInnerTexts()).not.toEqual(beforeShuffle);
+
+    await page.getByRole("button", {name: /Counts builder/}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", {name: "Build Reel 1 from counts"})).toBeVisible();
+    await dialog.getByRole("button", {name: "Set 1 each"}).click();
+    await dialog.getByRole("button", {name: "Build strip"}).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(preview).toHaveCount(4);
+    expect((await preview.allInnerTexts()).sort()).toEqual(["A", "J", "K", "Q"]);
+
+    await page.getByRole("button", {name: /^Reel 2/}).click();
+    await expect(preview).toHaveCount(5);
+    await page.getByRole("combobox", {name: "Copy strip from reel"}).click();
+    await page.getByRole("option", {name: "Reel 1 · 4 stops"}).click();
+    await expect(page.locator(".studio-reel-copy-preview .studio-reel-token")).toHaveCount(4);
+    await page.getByRole("button", {name: "Copy to this reel"}).click();
+    await expect(preview).toHaveCount(4);
+
+    await page.getByRole("button", {name: "Copy to all reels"}).click();
+    await page.getByRole("dialog").getByRole("button", {name: "Confirm", exact: true}).click();
+    const reelButtons = page.locator(".studio-reel-selector button");
+    await expect(reelButtons).toHaveCount(5);
+    for (const text of await reelButtons.allInnerTexts()) expect(text).toContain("4 stops");
+});
+
 test("a generated reel keeps counts and weights tables independent when switching modes", async ({page}) => {
     test.setTimeout(180_000);
     const source = JSON.parse(

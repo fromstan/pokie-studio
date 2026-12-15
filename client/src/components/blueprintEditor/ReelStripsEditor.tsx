@@ -1,4 +1,5 @@
-import {Button, Group, List, Select, Text, Textarea} from "@mantine/core";
+import {Button, Checkbox, Group, List, Modal, NumberInput, Select, Text, Textarea} from "@mantine/core";
+import {IconCopy, IconListDetails, IconPlus, IconRefresh} from "@tabler/icons-react";
 import {useEffect, useState} from "react";
 import {
     addReelStripSymbol,
@@ -10,6 +11,7 @@ import {
 } from "../../domain/blueprintFormOps";
 import {asStringList} from "../../domain/asStringList";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
+import {useConfirm} from "../../hooks/useConfirm";
 import {AdvancedDisclosure} from "../common/AdvancedDisclosure";
 import {EmptyState} from "../common/EmptyState";
 import {PageSection} from "../common/PageSection";
@@ -23,6 +25,298 @@ function asReelStrips(value: unknown): string[][] {
 
 function symbolOptions(symbols: string[], strip: string[]): string[] {
     return Array.from(new Set([...symbols, ...strip]));
+}
+
+function shuffledSymbols(symbols: readonly string[]): string[] {
+    const next = [...symbols];
+    for (let index = next.length - 1; index > 0; index -= 1) {
+        const swapWith = Math.floor(Math.random() * (index + 1));
+        [next[index], next[swapWith]] = [next[swapWith] as string, next[index] as string];
+    }
+    // A no-op shuffle looks broken. Rotate once if the random draw happened to reproduce the
+    // authored order and the strip has more than one distinct symbol.
+    if (next.length > 1 && new Set(next).size > 1 && next.every((symbol, index) => symbol === symbols[index])) {
+        next.push(next.shift() as string);
+    }
+    return next;
+}
+
+function countValue(value: number | string | undefined): number {
+    const number = typeof value === "number" ? value : Number(value);
+    return Number.isInteger(number) && number > 0 ? number : 0;
+}
+
+function buildCountTokens(symbols: readonly string[], counts: Record<string, number | string>): string[] {
+    return symbols.flatMap((symbol) =>
+        Array.from({length: countValue(counts[symbol])}, () => symbol),
+    );
+}
+
+function CountsBuilderModal({
+    opened,
+    onClose,
+    reelIndex,
+    strip,
+    symbols,
+    wilds,
+    scatters,
+    mutate,
+}: {
+    opened: boolean;
+    onClose: () => void;
+    reelIndex: number;
+    strip: string[];
+    symbols: string[];
+    wilds: string[];
+    scatters: string[];
+    mutate: BlueprintMutate;
+}) {
+    const modalSymbols = symbolOptions(symbols, strip);
+    const modalSymbolKey = modalSymbols.join("\u0000");
+    const [counts, setCounts] = useState<Record<string, number | string>>({});
+    const [shuffleAfter, setShuffleAfter] = useState(true);
+
+    useEffect(() => {
+        if (!opened) return;
+        setCounts(Object.fromEntries(modalSymbols.map((symbol) => [symbol, strip.filter((item) => item === symbol).length])));
+        setShuffleAfter(true);
+        // The modal opens with the current strip's counts; later edits to the draft remain local to
+        // this builder until Build strip is clicked.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [opened, reelIndex, modalSymbolKey]);
+
+    const setAll = (value: number): void => {
+        setCounts(Object.fromEntries(modalSymbols.map((symbol) => [symbol, value])));
+    };
+    const planned = buildCountTokens(modalSymbols, counts);
+    const total = planned.length;
+
+    return (
+        <Modal opened={opened} onClose={onClose} title={`Build Reel ${reelIndex + 1} from counts`} size="lg" centered>
+            <Text size="sm" c="dimmed" mb="sm">
+                Set how many stops each symbol contributes. The strip is built in symbol order; choose whether to
+                shuffle it after building.
+            </Text>
+            <Group gap="xs" mb="sm" wrap="wrap">
+                <Button size="compact-xs" variant="default" onClick={() => setAll(1)}>Set 1 each</Button>
+                <Button size="compact-xs" variant="default" onClick={() => setAll(2)}>Set 2 each</Button>
+                <Button
+                    size="compact-xs"
+                    variant="default"
+                    onClick={() => setCounts((current) => Object.fromEntries(modalSymbols.map((symbol) => [symbol, countValue(current[symbol]) * 2])))}
+                >
+                    Double counts
+                </Button>
+                <Button size="compact-xs" variant="subtle" color="red" onClick={() => setAll(0)}>Clear counts</Button>
+            </Group>
+            <div className="studio-reel-counts-grid">
+                {modalSymbols.map((symbol) => {
+                    const role = wilds.includes(symbol) ? " is-wild" : scatters.includes(symbol) ? " is-scatter" : "";
+                    return (
+                        <div key={symbol} className="studio-reel-count-row">
+                            <span className={`studio-reel-count-symbol studio-reel-token${role}`}>{symbol}</span>
+                            <NumberInput
+                                aria-label={`${symbol} stops`}
+                                min={0}
+                                step={1}
+                                clampBehavior="none"
+                                value={counts[symbol] ?? 0}
+                                onChange={(value) => setCounts((current) => ({...current, [symbol]: value}))}
+                            />
+                        </div>
+                    );
+                })}
+            </div>
+            <Checkbox
+                mt="sm"
+                label="Shuffle symbols after building"
+                checked={shuffleAfter}
+                onChange={(event) => setShuffleAfter(event.currentTarget.checked)}
+            />
+            {shuffleAfter && (
+                <Text size="xs" c="dimmed" mt={4}>The preview shows the ordered counts; the shuffle is applied when you build.</Text>
+            )}
+            <div className="studio-reel-counts-preview">
+                <Group justify="space-between" align="baseline" gap="xs" mb={6}>
+                    <Text fw={600} size="sm">Preview</Text>
+                    <Text size="xs" c="dimmed">{total} stop{total === 1 ? "" : "s"}</Text>
+                </Group>
+                <ReelSymbolTokens
+                    symbols={planned}
+                    wilds={wilds}
+                    scatters={scatters}
+                    max={48}
+                    emptyLabel="Set at least one symbol count to see the strip."
+                />
+            </div>
+            <Group justify="flex-end" gap="xs" mt="md">
+                <Button variant="default" onClick={onClose}>Cancel</Button>
+                <Button
+                    disabled={total === 0}
+                    onClick={() => {
+                        if (total === 0) return;
+                        const next = shuffleAfter ? shuffledSymbols(planned) : planned;
+                        mutate((b) => replaceReelStripSymbols(b, reelIndex, next));
+                        onClose();
+                    }}
+                >
+                    Build strip
+                </Button>
+            </Group>
+        </Modal>
+    );
+}
+
+function ManualReelTools({
+    reelIndex,
+    strip,
+    strips,
+    symbols,
+    wilds,
+    scatters,
+    mutate,
+}: {
+    reelIndex: number;
+    strip: string[];
+    strips: string[][];
+    symbols: string[];
+    wilds: string[];
+    scatters: string[];
+    mutate: BlueprintMutate;
+}) {
+    const confirm = useConfirm();
+    const [copySource, setCopySource] = useState<string | null>(null);
+    const [countsOpened, setCountsOpened] = useState(false);
+    const copySourceIndex = copySource === null ? undefined : Number(copySource);
+    const canShuffle = strip.length > 1 && new Set(strip).size > 1;
+
+    useEffect(() => {
+        setCopySource(null);
+    }, [reelIndex]);
+
+    useEffect(() => {
+        if (copySourceIndex !== undefined && strips[copySourceIndex] === undefined) setCopySource(null);
+    }, [copySourceIndex, strips]);
+
+    const addAll = (): void => {
+        mutate((b) => replaceReelStripSymbols(b, reelIndex, [...strip, ...symbols]));
+    };
+    const clear = (): void => {
+        confirm(`Clear all ${strip.length} stops from Reel ${reelIndex + 1}?`, () => {
+            mutate((b) => replaceReelStripSymbols(b, reelIndex, []));
+        });
+    };
+    const copyIn = (): void => {
+        if (copySourceIndex === undefined) return;
+        const source = strips[copySourceIndex];
+        if (source === undefined) return;
+        mutate((b) => replaceReelStripSymbols(b, reelIndex, source));
+        setCopySource(null);
+    };
+    const copyAll = (): void => {
+        confirm(`Copy Reel ${reelIndex + 1}'s ${strip.length} stops to all ${strips.length} reels? This replaces every other reel's strip.`, () => {
+            mutate((b) => {
+                for (let index = 0; index < strips.length; index += 1) {
+                    replaceReelStripSymbols(b, index, strip);
+                }
+            });
+        });
+    };
+
+    return (
+        <>
+            <div className="studio-reel-tools">
+                <div className="studio-reel-tool-group">
+                    <Text size="xs" fw={700} c="dimmed" tt="uppercase" className="studio-reel-tool-label">Fill & arrange</Text>
+                    <Group gap="xs" wrap="wrap">
+                        <Button
+                            size="xs"
+                            variant="default"
+                            leftSection={<IconPlus size={14} stroke={1.8} aria-hidden="true" />}
+                            disabled={symbols.length === 0}
+                            onClick={addAll}
+                        >
+                            Add all symbols
+                        </Button>
+                        <Button
+                            size="xs"
+                            variant="default"
+                            leftSection={<IconRefresh size={14} stroke={1.8} aria-hidden="true" />}
+                            disabled={!canShuffle}
+                            onClick={() => mutate((b) => replaceReelStripSymbols(b, reelIndex, shuffledSymbols(strip)))}
+                        >
+                            Shuffle order
+                        </Button>
+                        <Button
+                            size="xs"
+                            variant="default"
+                            leftSection={<IconListDetails size={14} stroke={1.8} aria-hidden="true" />}
+                            disabled={symbols.length === 0}
+                            onClick={() => setCountsOpened(true)}
+                        >
+                            Counts builder…
+                        </Button>
+                        <Button size="xs" variant="subtle" color="red" disabled={strip.length === 0} onClick={clear}>
+                            Clear
+                        </Button>
+                    </Group>
+                    <Text size="xs" c="dimmed">
+                        Add every configured symbol once, shuffle the current order, or build exact stop counts.
+                    </Text>
+                </div>
+                <div className="studio-reel-tool-group">
+                    <Text size="xs" fw={700} c="dimmed" tt="uppercase" className="studio-reel-tool-label">Copy between reels</Text>
+                    <Group gap="xs" wrap="wrap">
+                        <Select
+                            size="xs"
+                            w={190}
+                            aria-label="Copy strip from reel"
+                            placeholder="Copy from reel…"
+                            data={strips
+                                .map((source, index) => (index === reelIndex ? null : {value: String(index), label: `Reel ${index + 1} · ${source.length} stops`}))
+                                .filter((entry): entry is {value: string; label: string} => entry !== null)}
+                            value={copySource}
+                            onChange={setCopySource}
+                        />
+                        <Button size="xs" variant="default" disabled={copySource === null} onClick={copyIn}>
+                            Copy to this reel
+                        </Button>
+                        <Button
+                            size="xs"
+                            variant="default"
+                            leftSection={<IconCopy size={14} stroke={1.8} aria-hidden="true" />}
+                            disabled={strip.length === 0 || strips.length < 2}
+                            onClick={copyAll}
+                        >
+                            Copy to all reels
+                        </Button>
+                    </Group>
+                    {copySourceIndex !== undefined && strips[copySourceIndex] !== undefined && (
+                        <div className="studio-reel-copy-preview">
+                            <Text size="xs" c="dimmed" mb={4}>Source preview</Text>
+                            <ReelSymbolTokens
+                                symbols={strips[copySourceIndex]}
+                                wilds={wilds}
+                                scatters={scatters}
+                                max={16}
+                                emptyLabel="The source reel is empty."
+                            />
+                        </div>
+                    )}
+                </div>
+            </div>
+            <CountsBuilderModal
+                opened={countsOpened}
+                onClose={() => setCountsOpened(false)}
+                reelIndex={reelIndex}
+                strip={strip}
+                symbols={symbols}
+                wilds={wilds}
+                scatters={scatters}
+                mutate={mutate}
+            />
+        </>
+    );
 }
 
 function ManualReelEditor({reelIndex, strip, symbols, mutate}: {reelIndex: number; strip: string[]; symbols: string[]; mutate: BlueprintMutate}) {
@@ -188,6 +482,15 @@ export function ReelStripsEditor({blueprint, mutate}: {blueprint: Record<string,
                             emptyLabel="This reel has no stops yet."
                         />
                     </div>
+                    <ManualReelTools
+                        reelIndex={selectedReel}
+                        strip={strips[selectedReel] ?? []}
+                        strips={strips}
+                        symbols={symbols}
+                        wilds={wilds}
+                        scatters={scatters}
+                        mutate={mutate}
+                    />
                     <ManualReelEditor
                         key={selectedReel}
                         reelIndex={selectedReel}

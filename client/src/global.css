@@ -4451,3 +4451,67 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+
+/* Manual reel tools: compact bulk actions that stay secondary to the authored strip editor. */
+.studio-reel-tools {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+    gap: var(--mantine-spacing-md);
+    margin-bottom: var(--mantine-spacing-sm);
+    padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-6));
+}
+
+.studio-reel-tool-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-xs);
+    min-width: 0;
+}
+
+.studio-reel-tool-label {
+    letter-spacing: 0.04em;
+}
+
+.studio-reel-tool-group .mantine-Button-root {
+    min-height: 30px;
+}
+
+.studio-reel-copy-preview {
+    margin-top: 2px;
+    padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+    border-radius: var(--mantine-radius-sm);
+    background: light-dark(#ffffff, var(--mantine-color-dark-7));
+}
+
+.studio-reel-counts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+    gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+}
+
+.studio-reel-count-row {
+    display: flex;
+    align-items: center;
+    gap: var(--mantine-spacing-xs);
+    min-width: 0;
+}
+
+.studio-reel-count-symbol {
+    flex: 0 0 auto;
+    min-width: 36px;
+    justify-content: center;
+}
+
+.studio-reel-count-row .mantine-NumberInput-root {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.studio-reel-counts-preview {
+    margin-top: var(--mantine-spacing-sm);
+    padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-6));
+}
