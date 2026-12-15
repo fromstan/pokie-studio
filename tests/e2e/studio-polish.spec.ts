@@ -1136,6 +1136,171 @@ test("a generated reel keeps counts and weights tables independent when switchin
     }
 });
 
+test("Default reels guide switches directly to manual strips or symbol weights", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    await page.getByRole("radio", {name: "Default (recommended)", exact: true}).check({force: true});
+    await expect(page.getByRole("heading", {name: "Engine default reels"})).toBeVisible();
+
+    await page.locator('[data-pokie-switch-reel-source="symbolWeights"]').click();
+    await expect(page.getByRole("radio", {name: "Symbol weights", exact: true})).toBeChecked();
+    await expect(page.getByRole("heading", {name: "Symbol weights", exact: true})).toBeVisible();
+
+    await page.getByRole("radio", {name: "Default (recommended)", exact: true}).check({force: true});
+    await page.locator('[data-pokie-switch-reel-source="reelStrips"]').click();
+    await expect(page.getByRole("radio", {name: "Manual reel strips", exact: true})).toBeChecked();
+    await expect(page.locator(".studio-reel-manual-preview .studio-reel-token")).not.toHaveCount(0);
+});
+
+test("Symbol weights tools add missing values, randomize, equalize, bulk fill and clear", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    await page.getByRole("radio", {name: "Symbol weights", exact: true}).check({force: true});
+
+    await expect(page.getByRole("textbox", {name: "A weight", exact: true})).toHaveValue("5");
+    await page.getByRole("button", {name: "Remove K weight"}).click();
+    const missing = page.locator("[data-pokie-symbol-weights-missing]");
+    await expect(missing).toContainText("K");
+    const addMissing = page.locator("[data-pokie-symbol-weights-add-missing]");
+    await expect(addMissing).toBeEnabled();
+    await addMissing.click();
+    await expect(page.getByRole("textbox", {name: "K weight", exact: true})).toHaveValue("1");
+    await expect(missing).toHaveCount(0);
+    await expect(addMissing).toBeDisabled();
+
+    const readWeights = () => page.getByRole("textbox", {name: / weight$/}).evaluateAll((inputs) =>
+        inputs.map((input) => (input as HTMLInputElement).value),
+    );
+    const beforeRandom = await readWeights();
+    await page.locator("[data-pokie-symbol-weights-randomize]").click();
+    await expect.poll(readWeights).not.toEqual(beforeRandom);
+    for (const raw of await readWeights()) {
+        const value = Number(raw);
+        expect(Number.isInteger(value)).toBe(true);
+        expect(value).toBeGreaterThanOrEqual(1);
+        expect(value).toBeLessThanOrEqual(5);
+    }
+
+    await page.locator("[data-pokie-symbol-weights-equalize]").click();
+    await expect.poll(async () => new Set(await readWeights()).size).toBe(1);
+
+    await page.locator("[data-pokie-symbol-weights-bulk]").click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", {name: "Bulk fill symbol weights"})).toBeVisible();
+    await dialog.getByRole("button", {name: "Set 2 each"}).click();
+    await dialog.getByRole("button", {name: "Apply weights"}).click();
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(readWeights).toEqual(["2", "2", "2", "2"]);
+    await expect(page.locator(".studio-reel-flow-node").filter({hasText: "8 stops / reel"})).toBeVisible();
+
+    await page.locator("[data-pokie-symbol-weights-clear]").click();
+    await page.getByRole("dialog").getByRole("button", {name: "Confirm", exact: true}).click();
+    await expect.poll(async () => (await readWeights()).length).toBe(0);
+    await expect(page.getByText(/No symbol weights yet/)).toBeVisible();
+    await expect(missing).toContainText("A, K, Q, J");
+});
+
+test("Manual and per-reel literal tools randomize, fill and shuffle strips", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+
+    const manualPreview = page.locator(".studio-reel-manual-preview .studio-reel-token");
+    const beforeManual = await manualPreview.allInnerTexts();
+    await page.locator("[data-pokie-manual-randomize]").click();
+    await expect.poll(() => manualPreview.allInnerTexts()).not.toEqual(beforeManual);
+
+    await page.getByRole("button", {name: /Counts builder/}).click();
+    const builder = page.getByRole("dialog");
+    const beforeBuilder = await builder.locator(".studio-reel-counts-preview .studio-reel-token").allInnerTexts();
+    await builder.getByRole("button", {name: "Randomize counts"}).click();
+    await expect.poll(() => builder.locator(".studio-reel-counts-preview .studio-reel-token").allInnerTexts()).not.toEqual(beforeBuilder);
+    await builder.getByRole("button", {name: "Cancel"}).click();
+
+    await page.getByRole("radio", {name: "Per-reel modeler", exact: true}).check({force: true});
+    await page.getByRole("button", {name: "Select reel 1"}).click();
+    await page.getByRole("button", {name: "Clear", exact: true}).click();
+    await page.getByRole("dialog").getByRole("button", {name: "Confirm", exact: true}).click();
+    await expect(page.getByText("No stops on this literal reel yet. Add a symbol below.")).toBeVisible();
+
+    const literalPreview = page.locator(".studio-reel-inline-preview .studio-reel-token");
+    await page.getByRole("button", {name: "Add missing"}).click();
+    await expect(literalPreview).toHaveCount(4);
+    const beforeShuffle = await literalPreview.allInnerTexts();
+    await page.getByRole("button", {name: "Shuffle order"}).click();
+    await expect.poll(() => literalPreview.allInnerTexts()).not.toEqual(beforeShuffle);
+
+    await page.getByRole("button", {name: /paste a whole strip/}).click();
+    const paste = page.getByRole("textbox", {name: "Paste reel 1 symbols"});
+    await paste.fill("A, K, Q");
+    await page.getByRole("button", {name: "Replace strip"}).click();
+    await expect(literalPreview).toHaveCount(3);
+    expect(await literalPreview.allInnerTexts()).toEqual(["A", "K", "Q"]);
+});
+
+test("Whole sequences offer exact and weighted variant tools", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    await page.getByRole("radio", {name: "Whole-sequence variants (advanced)", exact: true}).check({force: true});
+
+    const exactPreview = page.locator(".studio-reel-inline-preview .studio-reel-token");
+    const beforeExact = await exactPreview.allInnerTexts();
+    expect(beforeExact.length).toBeGreaterThan(1);
+    await page.getByRole("button", {name: "Shuffle order"}).click();
+    await expect.poll(() => exactPreview.allInnerTexts()).not.toEqual(beforeExact);
+
+    await page.getByRole("button", {name: "Clear", exact: true}).click();
+    await page.getByRole("dialog").getByRole("button", {name: "Confirm", exact: true}).click();
+    await expect(exactPreview).toHaveCount(0);
+    await page.getByRole("button", {name: "Add missing"}).click();
+    await expect(exactPreview).toHaveCount(4);
+    await page.getByRole("button", {name: "Cancel sequence changes"}).click();
+    await expect(exactPreview).toHaveCount(5);
+
+    await page.getByRole("combobox", {name: "Sequence type"}).click();
+    await page.getByRole("option", {name: "Weighted whole sequences"}).click();
+    await page.getByRole("dialog").getByRole("button", {name: "Confirm", exact: true}).click();
+    await expect(page.getByText(/No variants on this reel yet/)).toBeVisible();
+    await page.getByRole("button", {name: "Add first variant"}).click();
+    await page.getByLabel(/Variant 1 ordered symbols/).fill("A\nK\nQ\nJ");
+    await page.getByRole("button", {name: "Add variant"}).click();
+    await page.getByLabel(/Variant 2 ID/).fill("alt");
+    await page.getByLabel(/Variant 2 relative weight/).fill("3");
+    await page.getByLabel(/Variant 2 ordered symbols/).fill("K\nQ\nJ\nA");
+    await expect(page.getByText("25% chance")).toBeVisible();
+    await expect(page.getByText("75% chance")).toBeVisible();
+
+    await page.getByRole("button", {name: "Duplicate variant 1"}).click();
+    await expect(page.getByLabel(/Variant 2 ID/)).toHaveValue("variant-1-copy");
+    await page.getByRole("button", {name: "Equal weights"}).click();
+    const weights = () => Promise.all([1, 2, 3].map((index) => page.getByLabel(`Variant ${index} relative weight`).inputValue()));
+    await expect.poll(weights).toEqual(["1", "1", "1"]);
+    const beforeRandom = await weights();
+    await page.getByRole("button", {name: "Randomize weights"}).click();
+    await expect.poll(weights).not.toEqual(beforeRandom);
+});
+
+test("every Reels source fits a phone viewport", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    for (const name of [
+        "Manual reel strips",
+        "Per-reel modeler",
+        "Symbol weights",
+        "Whole-sequence variants (advanced)",
+        "Default (recommended)",
+    ]) {
+        await page.getByRole("radio", {name, exact: true}).check({force: true});
+        await expect(page.getByRole("heading", {name: "Reel source", exact: true})).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    }
+});
+
 test("an external source edit is surfaced before the guided Save can silently do nothing", async ({page}) => {
     test.setTimeout(180_000);
     const fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-source-drift-e2e-"));

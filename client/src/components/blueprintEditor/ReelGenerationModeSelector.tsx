@@ -1,7 +1,7 @@
 import {useState, type ReactNode} from "react";
 import {useConfirm} from "../../hooks/useConfirm";
 import {WholeSequencesEditor} from "./WholeSequencesEditor";
-import {Alert, Radio, Text} from "@mantine/core";
+import {Alert, Button, Group, Radio, Text} from "@mantine/core";
 import {IconChartBar, IconLayoutGrid, IconListDetails, IconRecycle, IconSettings} from "@tabler/icons-react";
 import {getReelGenerationMode, setReelGenerationMode, type ReelGenerationMode} from "../../domain/blueprintFormOps";
 import type {BlueprintMutate, ReelGenerationModeDraftsRef, ReelStripGenerationDraftsRef} from "../../hooks/useBlueprintEditor";
@@ -18,18 +18,18 @@ function hasWeights(value: unknown): boolean {
 }
 
 const REEL_SOURCES: Array<{value: ReelGenerationMode; label: string; description: string; icon: ReactNode}> = [
-    {value: "default", label: "Default (recommended)", description: "Let the engine build the strips from symbol weights.", icon: <IconSettings size={15} stroke={1.7} aria-hidden="true" />},
-    {value: "reelStrips", label: "Manual reel strips", description: "Type the exact stop order for each reel.", icon: <IconListDetails size={15} stroke={1.7} aria-hidden="true" />},
-    {value: "reelStripGeneration", label: "Per-reel modeler", description: "Build each reel from literal stops or generated rules.", icon: <IconLayoutGrid size={15} stroke={1.7} aria-hidden="true" />},
-    {value: "symbolWeights", label: "Symbol weights", description: "Set relative weights; the engine builds the strips.", icon: <IconChartBar size={15} stroke={1.7} aria-hidden="true" />},
-    {value: "reelSequences", label: "Whole-sequence variants (advanced)", description: "Use complete weighted sequences for each reel.", icon: <IconRecycle size={15} stroke={1.7} aria-hidden="true" />},
+    {value: "default", label: "Default (recommended)", description: "Zero setup: let the engine choose the reel mix and strip length.", icon: <IconSettings size={15} stroke={1.7} aria-hidden="true" />},
+    {value: "reelStrips", label: "Manual reel strips", description: "Author the exact stop order for every reel.", icon: <IconListDetails size={15} stroke={1.7} aria-hidden="true" />},
+    {value: "reelStripGeneration", label: "Per-reel modeler", description: "Mix literal strips and per-reel generated rules.", icon: <IconLayoutGrid size={15} stroke={1.7} aria-hidden="true" />},
+    {value: "symbolWeights", label: "Symbol weights", description: "Share one stop-weight table across every reel.", icon: <IconChartBar size={15} stroke={1.7} aria-hidden="true" />},
+    {value: "reelSequences", label: "Whole-sequence variants (advanced)", description: "Use complete exact or weighted sequences per reel.", icon: <IconRecycle size={15} stroke={1.7} aria-hidden="true" />},
 ];
 
 function count(value: unknown, fallback: number): number {
     return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : fallback;
 }
 
-function DefaultReelsGuide({blueprint}: {blueprint: Record<string, unknown>}) {
+function DefaultReelsGuide({blueprint, onSwitchMode}: {blueprint: Record<string, unknown>; onSwitchMode: (mode: ReelGenerationMode) => void}) {
     const symbols = asStringList(blueprint.symbols);
     const wilds = asStringList(blueprint.wilds);
     const scatters = asStringList(blueprint.scatters);
@@ -80,7 +80,25 @@ function DefaultReelsGuide({blueprint}: {blueprint: Record<string, unknown>}) {
                         <div><dt>Authored reel data</dt><dd>None</dd></div>
                     </dl>
                     <div className="studio-reel-hint">
-                        Need exact control? Switch to <strong>Manual reel strips</strong> or <strong>Symbol weights</strong>.
+                        <Text size="sm">Need exact control? Switch to <strong>Manual reel strips</strong> or <strong>Symbol weights</strong>.</Text>
+                        <Group gap="xs" mt="xs" wrap="wrap">
+                            <Button
+                                size="xs"
+                                variant="default"
+                                onClick={() => onSwitchMode("reelStrips")}
+                                data-pokie-switch-reel-source="reelStrips"
+                            >
+                                Use Manual strips
+                            </Button>
+                            <Button
+                                size="xs"
+                                variant="default"
+                                onClick={() => onSwitchMode("symbolWeights")}
+                                data-pokie-switch-reel-source="symbolWeights"
+                            >
+                                Use Symbol weights
+                            </Button>
+                        </Group>
                     </div>
                 </div>
             </div>
@@ -107,6 +125,25 @@ export function ReelGenerationModeSelector({
     const [sequenceDirty, setSequenceDirty] = useState(false);
     const [weightNotice, setWeightNotice] = useState<string>();
     const mode = getReelGenerationMode(blueprint);
+    const switchMode = (targetMode: ReelGenerationMode): void => {
+        if (targetMode === mode) return;
+        const hadWeights = hasWeights(blueprint.symbolWeights) || hasWeights(modeDrafts.current.symbolWeights);
+        const change = (): void => {
+            setSequenceDirty(false);
+            Reflect.deleteProperty(modeDrafts.current, "wholeSequenceDraft");
+            onDirtyChange?.(false);
+            if (targetMode === "symbolWeights" && !hadWeights) {
+                setWeightNotice(mode === "reelStrips" || mode === "reelStripGeneration" || mode === "reelSequences"
+                    ? "Symbol weights were filled from the reels already in this design. Review the new table before saving."
+                    : "Symbol weights start with equal weight 1 for each configured symbol. Review the new table before saving.");
+            } else {
+                setWeightNotice(undefined);
+            }
+            mutate((b) => setReelGenerationMode(b, targetMode, modeDrafts.current));
+        };
+        if (sequenceDirty || modeDrafts.current.wholeSequenceDraft?.dirty) confirm("Switch reel source and discard unapplied whole-sequence edits?", change);
+        else change();
+    };
 
     return (
         <div>
@@ -115,21 +152,7 @@ export function ReelGenerationModeSelector({
                     Choose how strips are built. Switching keeps the other source in this session; only the selected
                     source is saved.
                 </Text>
-                <Radio.Group value={mode} onChange={(value) => {
-                    const targetMode = value as ReelGenerationMode;
-                    const hadWeights = hasWeights(blueprint.symbolWeights) || hasWeights(modeDrafts.current.symbolWeights);
-                    const change = (): void => {
-                        setSequenceDirty(false);
-                        Reflect.deleteProperty(modeDrafts.current, "wholeSequenceDraft");
-                        onDirtyChange?.(false);
-                        setWeightNotice(targetMode === "symbolWeights" && mode !== "symbolWeights" && !hadWeights
-                            ? "Symbol weights were filled from the reels already in this design. Review the new table before saving."
-                            : undefined);
-                        mutate((b) => setReelGenerationMode(b, targetMode, modeDrafts.current));
-                    };
-                    if (sequenceDirty || modeDrafts.current.wholeSequenceDraft?.dirty) confirm("Switch reel source and discard unapplied whole-sequence edits?", change);
-                    else change();
-                }}>
+                <Radio.Group value={mode} onChange={(value) => switchMode(value as ReelGenerationMode)}>
                     <div className="studio-reel-source-grid">
                         {REEL_SOURCES.map((source) => (
                             <div
@@ -160,7 +183,7 @@ export function ReelGenerationModeSelector({
                 )}
             </PageSection>
 
-            {mode === "default" && <DefaultReelsGuide blueprint={blueprint} />}
+            {mode === "default" && <DefaultReelsGuide blueprint={blueprint} onSwitchMode={switchMode} />}
             {mode === "reelSequences" && <WholeSequencesEditor blueprint={blueprint} mutate={mutate} revision={revision} modeDrafts={modeDrafts} onDirtyChange={dirty => {
                 setSequenceDirty(dirty);
                 onDirtyChange?.(dirty);

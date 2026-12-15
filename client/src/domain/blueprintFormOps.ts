@@ -918,6 +918,64 @@ function countSymbolsInReelStripGeneration(blueprint: Record<string, unknown>, c
     }
 }
 
+function representativeStripFromMix(mix: Record<string, number>, fallbackSymbols: readonly string[]): string[] {
+    const entries = Object.entries(mix).filter(([, value]) => Number.isFinite(value) && value > 0);
+    if (entries.length === 0) return [...fallbackSymbols];
+    const total = entries.reduce((sum, [, value]) => sum + value, 0);
+    const targetLength = Math.max(entries.length, Math.min(100, Math.round(total)));
+    return entries.flatMap(([symbolId, value]) =>
+        Array.from({length: Math.max(1, Math.round((value / total) * targetLength))}, () => symbolId),
+    );
+}
+
+function rotateSymbols(symbols: readonly string[], offset: number): string[] {
+    if (symbols.length === 0) return [];
+    const shift = ((offset % symbols.length) + symbols.length) % symbols.length;
+    return [...symbols.slice(shift), ...symbols.slice(0, shift)];
+}
+
+// Switching to a literal representation should preserve a useful starting point instead of handing
+// the author a board of empty reels. Shared weights become their exact proportional stop mix, while
+// a generated or default source contributes a representative strip that can be edited immediately.
+function deriveReelStripsFromBlueprint(blueprint: Record<string, unknown>): string[][] {
+    const reels = Math.max(1, reelCount(blueprint));
+    const symbols = asStringArray(blueprint.symbols);
+    if (Array.isArray(blueprint.reelStrips)) {
+        return asReelStrips(blueprint.reelStrips);
+    }
+    if (Array.isArray(blueprint.reelStripGeneration)) {
+        const entries = asReelStripGenerationEntries(blueprint.reelStripGeneration);
+        return Array.from({length: reels}, (_, index) => {
+            const entry = entries[index];
+            if (entry?.type === "literal") return asStringArray(entry.strip);
+            if (entry?.type === "generated") {
+                const mix = entry.symbolWeights !== undefined ? asNumberRecord(entry.symbolWeights) : asNumberRecord(entry.symbolCounts);
+                return representativeStripFromMix(mix, symbols);
+            }
+            return [];
+        });
+    }
+    if (isRecord(blueprint.symbolWeights)) {
+        const base = representativeStripFromMix(asSymbolWeights(blueprint.symbolWeights), symbols);
+        return Array.from({length: reels}, (_, index) => rotateSymbols(base, index));
+    }
+    if (Array.isArray(blueprint.reelSequences)) {
+        const definitions = blueprint.reelSequences;
+        return Array.from({length: reels}, (_, index) => {
+            const definition = definitions[index];
+            if (!isRecord(definition)) return [...symbols];
+            if (definition.type === "exact") return asStringArray(definition.symbols);
+            if (definition.type === "weighted" && Array.isArray(definition.variants)) {
+                const variants = definition.variants.filter(isRecord);
+                const chosen = variants.find((variant) => typeof variant.weight === "number" && variant.weight > 0) ?? variants[0];
+                if (chosen !== undefined) return asStringArray(chosen.symbols);
+            }
+            return [...symbols];
+        });
+    }
+    return Array.from({length: reels}, () => [...symbols]);
+}
+
 /**
  * A switch from literal/per-reel reels to the shared "Symbol weights" source must not start by
  * deleting the reels that are already on screen. This derives a usable starting table from whichever
@@ -957,6 +1015,14 @@ export function removeSymbolWeight(blueprint: Record<string, unknown>, symbolId:
     const weights = {...asSymbolWeights(blueprint.symbolWeights)};
     Reflect.deleteProperty(weights, symbolId);
     blueprint.symbolWeights = weights;
+}
+
+export function replaceSymbolWeights(blueprint: Record<string, unknown>, weights: Record<string, number>): void {
+    blueprint.symbolWeights = {...weights};
+}
+
+export function clearSymbolWeights(blueprint: Record<string, unknown>): void {
+    blueprint.symbolWeights = {};
 }
 
 // ---- Reel strip generation (per-reel: each reel independently "literal" or "generated") ----
@@ -1055,6 +1121,10 @@ export function setReelStripGenerationEntryType(
 
 export function addReelStripGenerationLiteralSymbol(blueprint: Record<string, unknown>, reelIndex: number, symbolId: string): void {
     withReelStripGenerationEntry(blueprint, reelIndex, (entry) => ({...entry, strip: [...asStringArray(entry.strip), symbolId]}));
+}
+
+export function replaceReelStripGenerationLiteralSymbols(blueprint: Record<string, unknown>, reelIndex: number, symbols: readonly string[]): void {
+    withReelStripGenerationEntry(blueprint, reelIndex, (entry) => ({...entry, type: "literal", strip: [...symbols]}));
 }
 
 export function setReelStripGenerationLiteralSymbolAt(blueprint: Record<string, unknown>, reelIndex: number, position: number, symbolId: string): void {
@@ -1338,23 +1408,24 @@ function deriveReelSequencesFromReels(blueprint: Record<string, unknown>): Recor
         return Array.from({length: count}, (_, index) => ({type: "exact", symbols: [...(strips[index] ?? [])]}));
     }
     if (Array.isArray(blueprint.reelStripGeneration)) {
-        const entries = asReelStripGenerationEntries(blueprint.reelStripGeneration);
+        const strips = deriveReelStripsFromBlueprint(blueprint);
+        return Array.from({length: count}, (_, index) => ({type: "exact", symbols: [...(strips[index] ?? [])]}));
+    }
+    if (isRecord(blueprint.symbolWeights)) {
+        const mix = asSymbolWeights(blueprint.symbolWeights);
+        const base = representativeStripFromMix(mix, asStringArray(blueprint.symbols));
+        return Array.from({length: count}, (_, index) => ({type: "exact", symbols: rotateSymbols(base, index)}));
+    }
+    if (Array.isArray(blueprint.reelSequences)) {
+        const definitions = blueprint.reelSequences;
         return Array.from({length: count}, (_, index) => {
-            const entry = entries[index];
-            const strip = entry?.type === "literal" ? asStringArray(entry.strip) : [];
-            return {type: "exact", symbols: [...strip]};
+            const definition = definitions[index];
+            if (isRecord(definition) && definition.type === "exact") return {type: "exact", symbols: asStringArray(definition.symbols)};
+            return {type: "exact", symbols: [...asStringArray(blueprint.symbols)]};
         });
     }
-    const weights = Object.entries(asSymbolWeights(blueprint.symbolWeights)).filter(([, weight]) => Number.isFinite(weight) && weight > 0);
-    if (weights.length > 0) {
-        const total = weights.reduce((sum, [, weight]) => sum + weight, 0);
-        const targetLength = Math.max(weights.length, Math.min(100, Math.round(total)));
-        const symbols = weights.flatMap(([symbolId, weight]) =>
-            Array.from({length: Math.max(1, Math.round((weight / total) * targetLength))}, () => symbolId),
-        );
-        return Array.from({length: count}, () => ({type: "exact", symbols: [...symbols]}));
-    }
-    return Array.from({length: count}, () => ({type: "exact", symbols: []}));
+    const symbols = asStringArray(blueprint.symbols);
+    return Array.from({length: count}, () => ({type: "exact", symbols: [...symbols]}));
 }
 
 export function setReelGenerationMode(blueprint: Record<string, unknown>, mode: ReelGenerationMode, drafts?: ReelGenerationModeDrafts): void {
@@ -1388,7 +1459,7 @@ export function setReelGenerationMode(blueprint: Record<string, unknown>, mode: 
         } else if (drafts?.reelStrips !== undefined) {
             strips = cloneReelGenerationDraft(drafts.reelStrips);
         } else {
-            strips = new Array(reelCount(blueprint)).fill([]).map(() => []);
+            strips = deriveReelStripsFromBlueprint(blueprint);
         }
         blueprint.reelStrips = strips;
         Reflect.deleteProperty(blueprint, "reelStripGeneration");
@@ -1410,7 +1481,8 @@ export function setReelGenerationMode(blueprint: Record<string, unknown>, mode: 
         } else if (literalStrips !== undefined) {
             entries = Array.from({length: reelCount(blueprint)}, (_, reelIndex) => ({type: "literal", strip: literalStrips[reelIndex] ?? []}));
         } else {
-            entries = new Array(reelCount(blueprint)).fill(null).map(() => ({type: "literal", strip: []}));
+            const derivedStrips = deriveReelStripsFromBlueprint(blueprint);
+            entries = Array.from({length: reelCount(blueprint)}, (_, reelIndex) => ({type: "literal", strip: derivedStrips[reelIndex] ?? []}));
         }
         blueprint.reelStripGeneration = entries;
         Reflect.deleteProperty(blueprint, "reelStrips");

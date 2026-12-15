@@ -1,6 +1,6 @@
 import {Alert, Badge, Button, Group, List, MultiSelect, NumberInput, Radio, Select, Switch, Table, Text, Textarea, UnstyledButton} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
-import {IconAlertTriangle, IconCards, IconChartBar, IconCircleCheck, IconCopy, IconListDetails} from "@tabler/icons-react";
+import {IconAlertTriangle, IconCards, IconChartBar, IconCircleCheck, IconCopy, IconListDetails, IconPlus, IconRefresh, IconTrash} from "@tabler/icons-react";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {previewReelStripGeneration} from "../../api/apiClient";
 import type {ReelStripAnalysis, ReelStripGenerationDiagnostic, StudioReelStripGenerationReelView} from "../../api/types";
@@ -18,6 +18,7 @@ import {
     removeReelStripGenerationLockedPosition,
     removeReelStripGenerationSymbolCount,
     removeReelStripGenerationSymbolWeight,
+    replaceReelStripGenerationLiteralSymbols,
     setReelStripGenerationConstraints,
     setReelStripGenerationEntryType,
     setReelStripGenerationLength,
@@ -30,6 +31,7 @@ import {
     setReelStripGenerationSymbolWeight,
 } from "../../domain/blueprintFormOps";
 import {errorMessage} from "../../domain/errorMessage";
+import {shuffleSymbols} from "../../domain/reelValueTools";
 import {REEL_STRIP_CONSTRAINT_PRESETS} from "../../domain/reelStripConstraintPresets";
 import {
     describeReelStripGenerationEntrySummary,
@@ -130,9 +132,69 @@ function makeScratchBlueprint(reelIndex: number, entry: Record<string, unknown>)
     return {reelStripGeneration: Array.from({length: reelIndex + 1}, (_, i) => (i === reelIndex ? entry : {type: "literal", strip: []}))};
 }
 
+function LiteralStripTools({reelIndex, strip, symbols, mutate}: {reelIndex: number; strip: string[]; symbols: string[]; mutate: BlueprintMutate}) {
+    const confirm = useConfirm();
+    const missing = symbols.filter((symbol) => !strip.includes(symbol));
+    const canShuffle = strip.length > 1 && new Set(strip).size > 1;
+    const addMissing = (): void => {
+        if (missing.length === 0) return;
+        mutate((b) => replaceReelStripGenerationLiteralSymbols(b, reelIndex, [...strip, ...missing]));
+    };
+    const clear = (): void => {
+        if (strip.length === 0) return;
+        confirm(`Clear all ${strip.length} stops from Reel ${reelIndex + 1}?`, () => {
+            mutate((b) => replaceReelStripGenerationLiteralSymbols(b, reelIndex, []));
+        });
+    };
+    return (
+        <div className="studio-reel-tools studio-reel-tools--single">
+            <div className="studio-reel-tool-group">
+                <Text size="xs" fw={700} c="dimmed" tt="uppercase" className="studio-reel-tool-label">Fill & arrange</Text>
+                <Group gap="xs" wrap="wrap">
+                    <Button
+                        size="xs"
+                        variant="default"
+                        leftSection={<IconPlus size={14} stroke={1.8} aria-hidden="true" />}
+                        disabled={symbols.length === 0 || missing.length === 0}
+                        title={missing.length === 0 ? "Every configured symbol is already on this reel." : `Add missing symbol${missing.length === 1 ? "" : "s"}: ${missing.join(", ")}.`}
+                        onClick={addMissing}
+                    >
+                        Add missing
+                    </Button>
+                    <Button
+                        size="xs"
+                        variant="default"
+                        leftSection={<IconRefresh size={14} stroke={1.8} aria-hidden="true" />}
+                        disabled={!canShuffle}
+                        onClick={() => mutate((b) => replaceReelStripGenerationLiteralSymbols(b, reelIndex, shuffleSymbols(strip)))}
+                    >
+                        Shuffle order
+                    </Button>
+                    <Button
+                        size="xs"
+                        variant="subtle"
+                        color="red"
+                        leftSection={<IconTrash size={14} stroke={1.8} aria-hidden="true" />}
+                        disabled={strip.length === 0}
+                        onClick={clear}
+                    >
+                        Clear
+                    </Button>
+                </Group>
+                <Text size="xs" c="dimmed">
+                    Add every configured symbol that is missing, shuffle the stop order, or clear this literal reel.
+                    Changes stay in the draft until Use changes.
+                </Text>
+            </div>
+        </div>
+    );
+}
+
 function LiteralStripEditor({reelIndex, entry, symbols, wilds, scatters, mutate, issues}: {reelIndex: number; entry: Record<string, unknown>; symbols: string[]; wilds: string[]; scatters: string[]; mutate: BlueprintMutate; issues: DraftIssue[]}) {
     const strip = asStringList(entry.strip);
     const [newSymbolId, setNewSymbolId] = useState<string | null>(null);
+    const [pasteValue, setPasteValue] = useState("");
+    const [pasteError, setPasteError] = useState<string>();
     const [page, setPage] = useState(0);
     const pageSize = 100;
     const lastPage = Math.max(0, Math.ceil(strip.length / pageSize) - 1);
@@ -156,6 +218,7 @@ function LiteralStripEditor({reelIndex, entry, symbols, wilds, scatters, mutate,
                     <ReelSymbolTokens symbols={strip} wilds={wilds} scatters={scatters} max={48} ariaLabel={`Reel ${reelIndex + 1} literal strip preview`} />
                 </div>
             )}
+            <LiteralStripTools reelIndex={reelIndex} strip={strip} symbols={symbols} mutate={mutate} />
             {strip.length === 0 ? (
                 <EmptyState message="No stops on this literal reel yet. Add a symbol below." />
             ) : (
@@ -225,6 +288,48 @@ function LiteralStripEditor({reelIndex, entry, symbols, wilds, scatters, mutate,
                     Add symbol
                 </Button>
             </QuickActions>
+            <AdvancedDisclosure detail="paste a whole strip">
+                <Text size="xs" c="dimmed" mb="xs">
+                    Replace this literal reel at once. Separate symbols with spaces, commas or new lines.
+                </Text>
+                <Group align="flex-end" gap="xs" wrap="wrap">
+                    <Textarea
+                        aria-label={`Paste reel ${reelIndex + 1} symbols`}
+                        placeholder={symbols.slice(0, 6).join(", ") || "Symbol ids"}
+                        autosize
+                        minRows={1}
+                        value={pasteValue}
+                        onChange={(event) => {
+                            setPasteValue(event.currentTarget.value);
+                            setPasteError(undefined);
+                        }}
+                        style={{flex: "1 1 280px"}}
+                    />
+                    <Button
+                        variant="default"
+                        onClick={() => {
+                            const tokens = pasteValue.split(/[\s,]+/).filter(Boolean);
+                            if (tokens.length === 0) {
+                                setPasteError("Paste at least one symbol id.");
+                                return;
+                            }
+                            const unknown = tokens.filter((symbolId) => !symbols.includes(symbolId));
+                            if (unknown.length > 0) {
+                                setPasteError(`Unknown symbol id${unknown.length === 1 ? "" : "s"}: ${unknown.join(", ")}. Use one of: ${symbols.join(", ")}.`);
+                                return;
+                            }
+                            mutate((b) => replaceReelStripGenerationLiteralSymbols(b, reelIndex, tokens));
+                            setPasteError(undefined);
+                            setPasteValue("");
+                        }}
+                    >
+                        Replace strip
+                    </Button>
+                </Group>
+                {pasteError !== undefined && (
+                    <Text role="alert" size="xs" c="red" mt="xs">{pasteError}</Text>
+                )}
+            </AdvancedDisclosure>
             {issueFor(issues, "strip") && <ErrorState message={issueFor(issues, "strip") as string} />}
         </div>
     );

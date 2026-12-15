@@ -1,5 +1,5 @@
 import {Button, Checkbox, Group, List, Modal, NumberInput, Select, Text, Textarea} from "@mantine/core";
-import {IconCopy, IconListDetails, IconPlus, IconRefresh} from "@tabler/icons-react";
+import {IconCopy, IconListDetails, IconPlus, IconRefresh, IconSparkles} from "@tabler/icons-react";
 import {useEffect, useState} from "react";
 import {
     addReelStripSymbol,
@@ -10,6 +10,7 @@ import {
     setReelStripSymbolAt,
 } from "../../domain/blueprintFormOps";
 import {asStringList} from "../../domain/asStringList";
+import {randomWholeValues, shuffleSymbols, wholeNumber} from "../../domain/reelValueTools";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {useConfirm} from "../../hooks/useConfirm";
 import {AdvancedDisclosure} from "../common/AdvancedDisclosure";
@@ -29,28 +30,9 @@ function symbolOptions(symbols: string[], strip: string[]): string[] {
     return Array.from(new Set([...symbols, ...strip]));
 }
 
-function shuffledSymbols(symbols: readonly string[]): string[] {
-    const next = [...symbols];
-    for (let index = next.length - 1; index > 0; index -= 1) {
-        const swapWith = Math.floor(Math.random() * (index + 1));
-        [next[index], next[swapWith]] = [next[swapWith] as string, next[index] as string];
-    }
-    // A no-op shuffle looks broken. Rotate once if the random draw happened to reproduce the
-    // authored order and the strip has more than one distinct symbol.
-    if (next.length > 1 && new Set(next).size > 1 && next.every((symbol, index) => symbol === symbols[index])) {
-        next.push(next.shift() as string);
-    }
-    return next;
-}
-
-function countValue(value: number | string | undefined): number {
-    const number = typeof value === "number" ? value : Number(value);
-    return Number.isInteger(number) && number > 0 ? number : 0;
-}
-
 function buildCountTokens(symbols: readonly string[], counts: Record<string, number | string>): string[] {
     return symbols.flatMap((symbol) =>
-        Array.from({length: countValue(counts[symbol])}, () => symbol),
+        Array.from({length: wholeNumber(counts[symbol])}, () => symbol),
     );
 }
 
@@ -105,9 +87,16 @@ function CountsBuilderModal({
                 <Button
                     size="compact-xs"
                     variant="default"
-                    onClick={() => setCounts((current) => Object.fromEntries(modalSymbols.map((symbol) => [symbol, countValue(current[symbol]) * 2])))}
+                    onClick={() => setCounts((current) => Object.fromEntries(modalSymbols.map((symbol) => [symbol, wholeNumber(current[symbol]) * 2])))}
                 >
                     Double counts
+                </Button>
+                <Button
+                    size="compact-xs"
+                    variant="default"
+                    onClick={() => setCounts(randomWholeValues(modalSymbols, 3, Object.fromEntries(modalSymbols.map((symbol) => [symbol, wholeNumber(counts[symbol])]))))}
+                >
+                    Randomize counts
                 </Button>
                 <Button size="compact-xs" variant="subtle" color="red" onClick={() => setAll(0)}>Clear counts</Button>
             </Group>
@@ -157,7 +146,7 @@ function CountsBuilderModal({
                     disabled={total === 0}
                     onClick={() => {
                         if (total === 0) return;
-                        const next = shuffleAfter ? shuffledSymbols(planned) : planned;
+                        const next = shuffleAfter ? shuffleSymbols(planned) : planned;
                         mutate((b) => replaceReelStripSymbols(b, reelIndex, next));
                         onClose();
                     }}
@@ -224,6 +213,16 @@ function ManualReelTools({
             });
         });
     };
+    const randomizeStrip = (): void => {
+        if (symbols.length === 0) return;
+        let next: string[] = [];
+        for (let attempt = 0; attempt < 10; attempt += 1) {
+            const planned = symbols.flatMap((symbol) => Array.from({length: 1 + Math.floor(Math.random() * 3)}, () => symbol));
+            next = shuffleSymbols(planned);
+            if (JSON.stringify(next) !== JSON.stringify(strip)) break;
+        }
+        mutate((b) => replaceReelStripSymbols(b, reelIndex, next));
+    };
 
     return (
         <>
@@ -245,9 +244,20 @@ function ManualReelTools({
                             variant="default"
                             leftSection={<IconRefresh size={14} stroke={1.8} aria-hidden="true" />}
                             disabled={!canShuffle}
-                            onClick={() => mutate((b) => replaceReelStripSymbols(b, reelIndex, shuffledSymbols(strip)))}
+                            onClick={() => mutate((b) => replaceReelStripSymbols(b, reelIndex, shuffleSymbols(strip)))}
                         >
                             Shuffle order
+                        </Button>
+                        <Button
+                            size="xs"
+                            variant="default"
+                            leftSection={<IconSparkles size={14} stroke={1.8} aria-hidden="true" />}
+                            disabled={symbols.length === 0}
+                            title="Replace this reel with a fresh random mix of every configured symbol."
+                            onClick={randomizeStrip}
+                            data-pokie-manual-randomize="true"
+                        >
+                            Randomize strip
                         </Button>
                         <Button
                             size="xs"
@@ -263,7 +273,7 @@ function ManualReelTools({
                         </Button>
                     </Group>
                     <Text size="xs" c="dimmed">
-                        Add every configured symbol once, shuffle the current order, or build exact stop counts.
+                        Add every configured symbol once, shuffle the current order, randomize a fresh mix, or build exact stop counts.
                     </Text>
                 </div>
                 <div className="studio-reel-tool-group">
