@@ -851,6 +851,11 @@ test("Summary groups the design into visual cards with a board, paylines and ree
     await expect(page.locator(".studio-summary-paytable-symbol")).toHaveCount(4);
     await expect(page.locator(".studio-summary-metric").first()).toBeVisible({timeout: 60_000});
     await expect(page.locator(".studio-summary-card")).toHaveCount(9);
+    const sectionBorders = await page.locator(".studio-summary-card").evaluateAll((cards) => cards.map((card) => {
+        const style = getComputedStyle(card);
+        return [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth];
+    }));
+    expect(sectionBorders.flat().every((width) => width === "0px")).toBe(true);
 });
 
 test("Reels starts clean and whole sequences begin from the current strips without an error wall", async ({page}) => {
