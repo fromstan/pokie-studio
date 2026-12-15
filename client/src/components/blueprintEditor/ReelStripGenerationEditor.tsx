@@ -56,6 +56,7 @@ import {RowActions} from "../common/RowActions";
 import {ScreenTable} from "../common/ScreenTable";
 import {symbolArtworkFromBlueprint, SymbolPresentation} from "../common/SymbolPresentation";
 import {ReelSymbolTokens} from "./ReelSymbolTokens";
+import {GeneratedReelTools} from "./GeneratedReelTools";
 
 function asRecord(value: unknown): Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -894,6 +895,8 @@ function GeneratedEditor({
                     <Text size="sm" c="dimmed" mt="xs">Stack rules consume at least {consumedOccurrences} counted occurrence(s).</Text>
                 )}
             </div>
+
+            <GeneratedReelTools reelIndex={reelIndex} entry={entry} symbols={symbols} mutate={mutate} />
 
             <AdvancedDisclosure detail={advancedSummary} label="advanced settings">
                 <Text size="xs" c="dimmed" mb="xs">

@@ -945,6 +945,51 @@ test("Manual reel strips offer bulk fill, shuffle, counts builder and copy tools
     for (const text of await reelButtons.allInnerTexts()) expect(text).toContain("4 stops");
 });
 
+test("Generated reel tools fill, randomize, bulk fill and reshuffle the seed", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    await page.getByRole("radio", {name: "Per-reel modeler", exact: true}).check({force: true});
+    await page.getByRole("button", {name: "Select reel 1"}).click();
+    await page.getByRole("radio", {name: "Generated", exact: true}).check({force: true});
+
+    await expect(page.locator(".studio-reel-generated-tools")).toBeVisible();
+    await page.getByRole("button", {name: "Add missing"}).click();
+    await expect(page.getByRole("textbox", {name: "A count"})).toHaveValue("1");
+    await expect(page.locator(".studio-reel-length-row")).toContainText("4 stops");
+
+    await page.getByRole("button", {name: "Double counts"}).click();
+    await expect(page.getByRole("textbox", {name: "A count"})).toHaveValue("2");
+    await expect(page.locator(".studio-reel-length-row")).toContainText("8 stops");
+
+    const beforeRandom = await page.getByRole("textbox", {name: / count$/}).evaluateAll((inputs) =>
+        inputs.map((input) => (input as HTMLInputElement).value),
+    );
+    await page.getByRole("button", {name: "Randomize counts"}).click();
+    await expect.poll(() => page.getByRole("textbox", {name: / count$/}).evaluateAll((inputs) =>
+        inputs.map((input) => (input as HTMLInputElement).value),
+    )).not.toEqual(beforeRandom);
+
+    const seedChip = page.locator(".studio-reel-seed-chip");
+    const beforeSeed = await seedChip.innerText();
+    await page.getByRole("button", {name: "New seed"}).click();
+    await expect(seedChip).not.toHaveText(beforeSeed);
+
+    await page.getByRole("button", {name: /Bulk fill/}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", {name: "Bulk fill counts for Reel 1"})).toBeVisible();
+    await dialog.getByRole("button", {name: "Set 2 each"}).click();
+    await expect(dialog.locator(".studio-reel-counts-preview .studio-reel-token")).toHaveCount(8);
+    await dialog.getByRole("button", {name: "Apply counts"}).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("textbox", {name: "A count"})).toHaveValue("2");
+    await expect(page.locator(".studio-reel-length-row")).toContainText("8 stops");
+
+    await page.getByRole("radio", {name: "Weights", exact: true}).click();
+    await expect(page.getByRole("button", {name: "Equal weights"})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Randomize weights"})).toBeVisible();
+});
+
 test("a generated reel keeps counts and weights tables independent when switching modes", async ({page}) => {
     test.setTimeout(180_000);
     const source = JSON.parse(

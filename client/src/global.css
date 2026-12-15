@@ -4606,3 +4606,39 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     cursor: pointer;
     font-size: var(--mantine-font-size-sm);
 }
+
+/* Generated source bulk tools and seed chip. */
+.studio-reel-seed-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: light-dark(#ffffff, var(--mantine-color-dark-7));
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.studio-reel-bulk-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+    gap: var(--mantine-spacing-sm);
+}
+
+.studio-reel-bulk-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-xs);
+    min-width: 0;
+    padding: var(--mantine-spacing-sm);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-6));
+}
+
+.studio-reel-bulk-preview-tokens {
+    margin-top: var(--mantine-spacing-sm);
+    padding-top: var(--mantine-spacing-xs);
+    border-top: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
+}
