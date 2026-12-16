@@ -18,6 +18,7 @@ export function StopWindowPreview({
 }) {
     const [stop, setStop] = useState<number | string>(0);
     const [rows, setRows] = useState<number>(defaultRows);
+    const [spin, setSpin] = useState<{key: number; direction: "up" | "down"}>({key: 0, direction: "up"});
 
     useEffect(() => {
         setRows(Math.max(1, Math.floor(defaultRows)));
@@ -34,6 +35,13 @@ export function StopWindowPreview({
     const visibleSet = new Set(visibleIndices);
     const visibleSymbols = visibleIndices.map((index) => strip[index] as string);
     const wraps = effectiveStop + visibleCount > strip.length;
+    const moveTo = (rawTarget: number): void => {
+        const target = ((Math.trunc(rawTarget) % strip.length) + strip.length) % strip.length;
+        if (target === effectiveStop) return;
+        const forward = target > effectiveStop || (effectiveStop === strip.length - 1 && target === 0);
+        setSpin((current) => ({key: current.key + 1, direction: forward ? "up" : "down"}));
+        setStop(target);
+    };
 
     const roleFor = (symbolId: string): "wild" | "scatter" | undefined =>
         wilds.includes(symbolId) ? "wild" : scatters.includes(symbolId) ? "scatter" : undefined;
@@ -43,6 +51,11 @@ export function StopWindowPreview({
             <div className="studio-stop-preview-top">
                 <div className="studio-stop-window-panel">
                     <div className="studio-stop-window-frame" aria-label={`Visible window at stop ${effectiveStop}`}>
+                        <div
+                            className="studio-reel-roll"
+                            key={spin.key}
+                            data-spin={spin.key === 0 ? "none" : spin.direction}
+                        >
                         {visibleSymbols.map((symbolId, index) => {
                             const role = roleFor(symbolId);
                             return (
@@ -62,6 +75,7 @@ export function StopWindowPreview({
                                 </div>
                             );
                         })}
+                        </div>
                     </div>
                     <div className="studio-stop-window-caption">
                         <Group justify="center" gap="xs" wrap="nowrap">
@@ -83,7 +97,7 @@ export function StopWindowPreview({
                             size="xs"
                             variant="default"
                             aria-label="Previous stop"
-                            onClick={() => setStop((effectiveStop - 1 + strip.length) % strip.length)}
+                            onClick={() => moveTo(effectiveStop - 1)}
                         >
                             ‹ Previous stop
                         </Button>
@@ -94,14 +108,16 @@ export function StopWindowPreview({
                             max={strip.length - 1}
                             step={1}
                             value={effectiveStop}
-                            onChange={(value) => setStop(typeof value === "number" && Number.isFinite(value) ? value : 0)}
+                            onChange={(value) => {
+                                if (typeof value === "number" && Number.isFinite(value)) moveTo(value);
+                            }}
                             w={124}
                         />
                         <Button
                             size="xs"
                             variant="default"
                             aria-label="Next stop"
-                            onClick={() => setStop((effectiveStop + 1) % strip.length)}
+                            onClick={() => moveTo(effectiveStop + 1)}
                         >
                             Next stop ›
                         </Button>
@@ -116,7 +132,7 @@ export function StopWindowPreview({
                             onChange={(value) => setRows(typeof value === "number" && Number.isFinite(value) && value >= 1 ? Math.floor(value) : defaultRows)}
                             w={124}
                         />
-                        <Button size="xs" variant="subtle" onClick={() => setStop(0)}>
+                        <Button size="xs" variant="subtle" onClick={() => moveTo(0)}>
                             Back to stop 0
                         </Button>
                     </Group>
@@ -144,7 +160,7 @@ export function StopWindowPreview({
                                 className={`studio-stop-track-cell${inWindow ? " is-visible" : ""}${index === effectiveStop ? " is-start" : ""}${role === undefined ? "" : ` is-${role}`}`}
                                 aria-label={`Set stop to ${index}: ${symbolId}`}
                                 aria-pressed={index === effectiveStop}
-                                onClick={() => setStop(index)}
+                                onClick={() => moveTo(index)}
                             >
                                 <span className="studio-stop-track-index">{index}</span>
                                 <span className="studio-stop-track-symbol">{symbolId}</span>

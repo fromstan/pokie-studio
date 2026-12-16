@@ -978,6 +978,7 @@ test("Stop window preview works as a visual reel window for Manual and Generated
     await expect(windowCells.first()).toContainText("A");
     await expect(page.locator(".studio-stop-track-cell")).toHaveCount(5);
     await page.locator(".studio-stop-preview").getByRole("button", {name: "Next stop"}).click();
+    await expect(page.locator(".studio-stop-preview .studio-reel-roll")).toHaveCSS("animation-name", "studio-reel-step-up");
     await expect(windowCells.first()).toContainText("K");
     await page.getByRole("button", {name: "Set stop to 4: J"}).first().click();
     await expect(page.locator(".studio-stop-track-cell.is-start")).toContainText("J");

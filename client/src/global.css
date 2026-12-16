@@ -5277,3 +5277,41 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 .studio-pick-for-me-button {
     border: 1px solid light-dark(var(--mantine-color-copper-3), var(--mantine-color-copper-7));
 }
+
+/* Reel previews step like a physical reel: the new window enters from the direction it was spun. */
+.studio-reel-roll {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    will-change: transform, filter, opacity;
+}
+
+.studio-stop-window-frame {
+    overflow: hidden;
+}
+
+.studio-reel-roll[data-spin="up"], .studio-reel-step[data-spin="up"] {
+    animation: studio-reel-step-up 320ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.studio-reel-roll[data-spin="down"], .studio-reel-step[data-spin="down"] {
+    animation: studio-reel-step-down 320ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+@keyframes studio-reel-step-up {
+    0% { transform: translateY(56px); opacity: 0.2; filter: blur(6px); }
+    65% { transform: translateY(-4px); opacity: 1; filter: blur(0.5px); }
+    100% { transform: translateY(0); opacity: 1; filter: blur(0); }
+}
+
+@keyframes studio-reel-step-down {
+    0% { transform: translateY(-56px); opacity: 0.2; filter: blur(6px); }
+    65% { transform: translateY(4px); opacity: 1; filter: blur(0.5px); }
+    100% { transform: translateY(0); opacity: 1; filter: blur(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .studio-reel-roll[data-spin], .studio-reel-step[data-spin] {
+        animation: none;
+    }
+}

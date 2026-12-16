@@ -418,6 +418,15 @@ function GameWindowView({
     symbols: GameModelSymbol[];
 }) {
     const [stop, setStop] = useState(0);
+    const [spin, setSpin] = useState<{key: number; direction: "up" | "down"}>({key: 0, direction: "up"});
+    const moveStop = (delta: number): void => {
+        setSpin((current) => ({key: current.key + 1, direction: delta >= 0 ? "up" : "down"}));
+        setStop((current) => current + delta);
+    };
+    const setStopTo = (value: number): void => {
+        setSpin((current) => ({key: current.key + 1, direction: value >= stop ? "up" : "down"}));
+        setStop(value);
+    };
     const [inspectionVariants, setInspectionVariants] = useState<Record<number, string>>({});
     if (gameWindow.reels === 0 || reels.length === 0) {
         return <EmptyState message="No reels configured yet." />;
@@ -500,7 +509,7 @@ function GameWindowView({
                     size="xs"
                     variant="default"
                     aria-label="Previous stop"
-                    onClick={() => setStop((current) => current - 1)}
+                    onClick={() => moveStop(-1)}
                 >
                     ‹ Prev stop
                 </Button>
@@ -509,19 +518,26 @@ function GameWindowView({
                     size="xs"
                     step={1}
                     value={stop}
-                    onChange={(value) => setStop(typeof value === "number" ? value : 0)}
+                    onChange={(value) => {
+                        if (typeof value === "number") setStopTo(value);
+                    }}
                     w={120}
                 />
                 <Button
                     size="xs"
                     variant="default"
                     aria-label="Next stop"
-                    onClick={() => setStop((current) => current + 1)}
+                    onClick={() => moveStop(1)}
                 >
                     Next stop ›
                 </Button>
             </Group>
-            <Table.ScrollContainer minWidth={200}>
+            <div
+                key={spin.key}
+                data-spin={spin.key === 0 ? "none" : spin.direction}
+                className="studio-reel-step"
+            >
+                <Table.ScrollContainer minWidth={200}>
                 <Table withColumnBorders aria-label="Inspected game window">
                     <Table.Tbody>
                         {Array.from({length: gameWindow.rows}, (_, rowIndex) => (
@@ -557,7 +573,8 @@ function GameWindowView({
                         ))}
                     </Table.Tbody>
                 </Table>
-            </Table.ScrollContainer>
+                </Table.ScrollContainer>
+            </div>
         </div>
     );
 }

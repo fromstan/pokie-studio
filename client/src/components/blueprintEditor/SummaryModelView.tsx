@@ -307,6 +307,11 @@ function SummaryReelsSection({
     sampleControls?: {onNewSample: () => void; loading: boolean};
 }) {
     const [stop, setStop] = useState(0);
+    const [spin, setSpin] = useState<{key: number; direction: "up" | "down"}>({key: 0, direction: "up"});
+    const moveStop = (delta: number): void => {
+        setSpin((current) => ({key: current.key + 1, direction: delta >= 0 ? "up" : "down"}));
+        setStop((value) => value + delta);
+    };
     const data = section.status === "available" ? section.data : undefined;
     const symbolMap = new Map(symbols.map((symbol) => [symbol.id, symbol]));
     const reels = data?.reels ?? [];
@@ -335,7 +340,9 @@ function SummaryReelsSection({
                             ) : (
                                 <>
                                     <div
-                                        className="studio-summary-window-grid"
+                                        key={spin.key}
+                                        data-spin={spin.key === 0 ? "none" : spin.direction}
+                                        className="studio-summary-window-grid studio-reel-step"
                                         style={{gridTemplateColumns: `repeat(${windowColumns.length}, minmax(38px, 1fr))`}}
                                         role="img"
                                         aria-label={`Game window at stop ${stop}: ${windowColumns.length} reels by ${rows} rows`}
@@ -360,9 +367,9 @@ function SummaryReelsSection({
                                         }))}
                                     </div>
                                     <div className="studio-summary-window-controls">
-                                        <Button size="compact-xs" variant="default" aria-label="Previous reel stop" onClick={() => setStop((value) => value - 1)}>‹ Prev stop</Button>
+                                        <Button size="compact-xs" variant="default" aria-label="Previous reel stop" onClick={() => moveStop(-1)}>‹ Prev stop</Button>
                                         <Text size="xs" c="dimmed" data-pokie-summary-stop={stop}>Stop {stop}</Text>
-                                        <Button size="compact-xs" variant="default" aria-label="Next reel stop" onClick={() => setStop((value) => value + 1)}>Next stop ›</Button>
+                                        <Button size="compact-xs" variant="default" aria-label="Next reel stop" onClick={() => moveStop(1)}>Next stop ›</Button>
                                     </div>
                                     {symbols.some((symbol) => symbol.isWild || symbol.isScatter) && (
                                         <div className="studio-summary-window-legend">
