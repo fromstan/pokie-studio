@@ -1977,19 +1977,20 @@ test("free games guides scatter placement and the mechanic setup in one step", a
     await page.getByRole("tab", {name: /Mechanics/}).click();
     await page.getByRole("button", {name: "Set up scatter + free games"}).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText("Set up scatter + free games")).toBeVisible();
-    await expect(dialog.getByLabel("New scatter symbol id")).toHaveValue("S");
+    await expect(dialog.getByText("Scatter + free games")).toBeVisible();
+    await expect(dialog.getByLabel("Scatter symbol id")).toHaveValue("S");
     await expect(
-        dialog.getByRole("checkbox", {name: /Use longer demo reels \(\d+-stop target on the scatter reels\)/}),
+        dialog.getByRole("switch", {name: "Longer demo reels"}),
     ).toBeChecked();
     await expect(dialog.getByText("Starting values", {exact: true})).toBeVisible();
     await dialog.getByText("Conservative", {exact: true}).click();
     await expect(dialog.getByLabel("3 scatters free games awarded")).toHaveValue("3");
     await expect(dialog.getByLabel("Maximum free games per feature")).toHaveValue("25");
-    await dialog.getByText("Demo starter", {exact: true}).click();
+    await dialog.getByText("Demo", {exact: true}).click();
     await expect(dialog.getByLabel("3 scatters free games awarded")).toHaveValue("7");
+    await dialog.getByRole("button", {name: "Math details"}).click();
     await expect(dialog.getByText(/Trigger probability: \d+\.\d+%/)).toBeVisible();
-    await dialog.getByRole("button", {name: "Calculate exact RTP for this setup"}).click();
+    await dialog.getByRole("button", {name: "Calculate exact RTP"}).click();
     await expect(dialog.getByText(/Total RTP/)).toBeVisible({timeout: 120_000});
     await expect(dialog.getByText(/paid-spin \+/).first()).toBeVisible();
     await expect(dialog.getByText(/Max whole-round win: .*upper bound with cap/)).toBeVisible();
@@ -2024,14 +2025,14 @@ test("free games wizard offers a cap for a supercritical setup and blocks Add wh
     await page.getByRole("tab", {name: /Mechanics/}).click();
     await page.getByRole("button", {name: "Set up scatter + free games"}).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("checkbox", {name: /Use longer demo reels \(\d+-stop target on the scatter reels\)/}).uncheck();
+    await dialog.getByRole("switch", {name: "Longer demo reels"}).uncheck();
     await dialog.getByLabel("3 scatters free games awarded").fill("10");
     await dialog.getByLabel("4 scatters free games awarded").fill("15");
     await dialog.getByLabel("5 scatters free games awarded").fill("25");
     // New setups start with a safe 50-free-game cap. Clearing it is the explicit unbounded path this
     // test is about, so clear it before checking the cap offer and the blocking error.
     await dialog.getByLabel("Maximum free games per feature").fill("");
-    await expect(dialog.getByText(/set a maximum free-games cap below/)).toBeVisible();
+    await expect(dialog.getByText(/set a maximum free-games cap/)).toBeVisible();
     const add = dialog.getByRole("button", {name: "Add scatter and free games"});
     await expect(add).toBeDisabled();
 
@@ -2039,7 +2040,7 @@ test("free games wizard offers a cap for a supercritical setup and blocks Add wh
     await expect(dialog.getByLabel("Maximum free games per feature")).toHaveValue("50");
     await dialog.getByRole("checkbox", {name: /I understand this is a demo starting point/}).check();
     await expect(add).toBeEnabled();
-    await dialog.getByRole("button", {name: "Calculate exact RTP for this setup"}).click();
+    await dialog.getByRole("button", {name: "Calculate exact RTP"}).click();
     await expect(add).toBeDisabled();
     await expect(dialog.getByRole("progressbar", {name: "Exact RTP progress"})).toBeVisible({timeout: 10_000});
     await expect(dialog.getByText(/1,000 \/ 25,000 raw combinations/)).toBeVisible();

@@ -4924,3 +4924,112 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
         max-width: 240px;
     }
 }
+
+/* Scatter + free games guided setup: two short steps, one compact preview strip
+   and collapsed math details so the dialog reads as a tool, not a document. */
+.studio-fg-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: var(--mantine-spacing-xs);
+}
+
+.studio-fg-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+    gap: var(--mantine-spacing-md);
+}
+
+.studio-fg-grid > section {
+    min-width: 0;
+}
+
+.studio-fg-step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: light-dark(var(--mantine-color-copper-1), #32251a);
+    color: light-dark(var(--mantine-color-copper-8), var(--mantine-color-copper-3));
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.studio-fg-label {
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.studio-fg-metrics {
+    display: grid;
+    flex: 1 1 320px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--mantine-spacing-md);
+}
+
+.studio-fg-metric {
+    min-width: 0;
+}
+
+.studio-fg-metric-value {
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+
+.studio-fg-details-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 600;
+}
+
+.studio-fg-details-toggle:hover {
+    color: var(--mantine-color-text);
+}
+
+.studio-fg-details-chevron {
+    transition: transform 150ms ease;
+}
+
+.studio-fg-details-chevron.is-open {
+    transform: rotate(180deg);
+}
+
+@media (max-width: 60em) {
+    .studio-fg-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 48em) {
+    .studio-fg-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.studio-fg-actions {
+    flex-wrap: nowrap;
+}
+
+@media (max-width: 40em) {
+    .studio-fg-actions {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .studio-fg-actions > button {
+        width: 100%;
+    }
+
+    .studio-fg-segmented .mantine-SegmentedControl-label {
+        padding-inline: 4px;
+        font-size: 11px;
+    }
+}

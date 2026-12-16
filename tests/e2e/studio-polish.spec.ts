@@ -369,7 +369,7 @@ test("a free-games design can be scaled to a whole-round target and saved as a s
     await page.getByRole("tab", {name: /Mechanics/}).click();
     await page.getByRole("button", {name: "Set up scatter + free games"}).click();
     const wizard = page.getByRole("dialog");
-    await expect(wizard.getByRole("checkbox", {name: /Also add .* as a Wild/})).toBeChecked();
+    await expect(wizard.getByRole("switch", {name: /Also add .* as a Wild/})).toBeChecked();
     await wizard.getByRole("checkbox", {name: /I understand this is a demo starting point/}).check();
     await wizard.getByRole("button", {name: "Add scatter and free games"}).click();
     await page.getByRole("button", {name: "Save"}).click();

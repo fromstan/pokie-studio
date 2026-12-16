@@ -7,7 +7,7 @@ export type MechanicStartingPreset = "safe" | "conservative" | "generous";
 export type FeatureChainPresetKey = "cascade" | "respins" | "collection";
 
 export const MECHANIC_PRESET_LABELS: Readonly<Record<MechanicStartingPreset, string>> = {
-    safe: "Demo starter",
+    safe: "Demo",
     conservative: "Conservative",
     generous: "Generous",
 };
