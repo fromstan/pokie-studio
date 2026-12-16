@@ -1,5 +1,5 @@
 import {ActionIcon, Alert, Badge, Button, Group, NumberInput, Select, Table, Text} from "@mantine/core";
-import {IconChartBar, IconListDetails, IconPlus, IconRecycle, IconRefresh, IconTrash} from "@tabler/icons-react";
+import {IconChartBar, IconListDetails, IconPlus, IconRecycle, IconTrash} from "@tabler/icons-react";
 import {useEffect, useState} from "react";
 import {GameBlueprintValidator} from "@fromstan/pokie-core/browser";
 import {asStringList} from "../../domain/asStringList";
@@ -17,6 +17,7 @@ import {
 } from "../../domain/reelValueTools";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {useConfirm} from "../../hooks/useConfirm";
+import {AutofillButton} from "../common/AutofillButton";
 import {EmptyState} from "../common/EmptyState";
 import {PageSection} from "../common/PageSection";
 import {ReelMixBulkModal} from "./ReelMixBulkModal";
@@ -122,7 +123,7 @@ export function SymbolWeightsEditor({blueprint, mutate}: {blueprint: Record<stri
     const randomize = (): void => {
         if (allSymbols.length === 0) return;
         const next = randomWholeValues(allSymbols, 5, weights);
-        replaceWeights(next, "Symbol weights were randomized in the draft.");
+        replaceWeights(next, "Symbol weights were autofilled in the draft.");
     };
 
     const clearAll = (): void => {
@@ -193,17 +194,14 @@ export function SymbolWeightsEditor({blueprint, mutate}: {blueprint: Record<stri
                         >
                             Equal weights
                         </Button>
-                        <Button
+                        <AutofillButton
                             size="xs"
-                            variant="default"
-                            leftSection={<IconRefresh size={14} stroke={1.8} aria-hidden="true" />}
+                            label="Autofill weights"
                             disabled={allSymbols.length === 0}
-                            title="Replace every weight with a random whole number from 1 to 5."
+                            title="Replace every weight with a demo whole number from 1 to 5."
                             onClick={randomize}
                             data-pokie-symbol-weights-randomize="true"
-                        >
-                            Randomize weights
-                        </Button>
+                        />
                         <Button
                             size="xs"
                             variant="default"
@@ -226,7 +224,7 @@ export function SymbolWeightsEditor({blueprint, mutate}: {blueprint: Record<stri
                         </Button>
                     </Group>
                     <Text size="xs" c="dimmed">
-                        Fill missing, equalize, randomize, or target a strip length.
+                        Fill missing, equalize, autofill, or target a strip length.
                     </Text>
                 </div>
             </div>

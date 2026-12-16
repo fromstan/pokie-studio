@@ -13,6 +13,7 @@ import {
 import {randomWholeValues, wholeNumber} from "../../domain/reelValueTools";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {useConfirm} from "../../hooks/useConfirm";
+import {AutofillButton} from "../common/AutofillButton";
 import {ReelMixBulkModal} from "./ReelMixBulkModal";
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -145,15 +146,13 @@ export function GeneratedReelTools({
                                 Equal weights
                             </Button>
                         )}
-                        <Button
+                        <AutofillButton
                             size="xs"
-                            variant="default"
-                            leftSection={<IconRefresh size={14} stroke={1.8} aria-hidden="true" />}
+                            label={`Autofill ${label}`}
                             disabled={toolSymbols.length === 0}
+                            title="Fill every symbol with a demo value."
                             onClick={randomize}
-                        >
-                            Randomize {label}
-                        </Button>
+                        />
                         <Button
                             size="xs"
                             variant="default"
@@ -175,7 +174,7 @@ export function GeneratedReelTools({
                         </Button>
                     </Group>
                     <Text size="xs" c="dimmed">
-                        Fill missing, equalize, randomize, or set target totals.
+                        Fill missing, equalize, autofill, or set target totals.
                     </Text>
                 </div>
                 <div className="studio-reel-tool-group">

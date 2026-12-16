@@ -10,6 +10,7 @@ import {
 } from "../../domain/blueprintFormOps";
 import {randomPaylines} from "../../domain/gameRandomizer";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
+import {AutofillButton} from "../common/AutofillButton";
 import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
@@ -112,6 +113,25 @@ export function PaylinesEditor({
                     )}
                 </div>
             </div>
+            <QuickActions>
+                <AutofillButton onClick={() => mutate((b) => {
+                    b.paylines = randomPaylines(previewReels, previewRows, paylines);
+                })} data-pokie-paylines-random="true" label="Autofill lines" title="Replace the authored lines with a demo set." />
+                <Button variant={paylines.length === 0 && showRequired ? "filled" : "default"} onClick={() => mutate((b) => addPayline(b))}>
+                    Add payline
+                </Button>
+                <Button
+                    variant="default"
+                    onClick={() => setSavePresetOpened(true)}
+                    disabled={paylines.length === 0}
+                    title={paylines.length === 0 ? "Author at least one payline before saving a preset." : "Save these lines as a reusable custom preset."}
+                >
+                    Save as preset
+                </Button>
+                <Button variant="default" onClick={() => setPresetsOpened(true)}>
+                    Apply preset…
+                </Button>
+            </QuickActions>
             <div className="studio-payline-grid">
                 {paylines.map((line, lineIndex) => (
                     <fieldset
@@ -222,27 +242,6 @@ export function PaylinesEditor({
                     </fieldset>
                 ))}
             </div>
-            <QuickActions>
-                <Button variant="default" onClick={() => mutate((b) => {
-                    b.paylines = randomPaylines(previewReels, previewRows, paylines);
-                })} data-pokie-paylines-random="true">
-                    Random lines
-                </Button>
-                <Button variant={paylines.length === 0 && showRequired ? "filled" : "default"} onClick={() => mutate((b) => addPayline(b))}>
-                    Add payline
-                </Button>
-                <Button
-                    variant="default"
-                    onClick={() => setSavePresetOpened(true)}
-                    disabled={paylines.length === 0}
-                    title={paylines.length === 0 ? "Author at least one payline before saving a preset." : "Save these lines as a reusable custom preset."}
-                >
-                    Save as preset
-                </Button>
-                <Button variant="default" onClick={() => setPresetsOpened(true)}>
-                    Apply preset…
-                </Button>
-            </QuickActions>
             <SavePaylinePresetModal
                 opened={savePresetOpened}
                 onClose={() => setSavePresetOpened(false)}

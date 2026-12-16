@@ -213,15 +213,14 @@ export async function listRecentProjects(fetchImpl: FetchLike): Promise<StudioHo
     return (await response.json()) as StudioHomeRecentProjectView[];
 }
 
-// Backs the "Browse" action and PathInput's own live resolved-path hint on every filesystem-path input
-// across Home *and* Project surfaces -- never throws for a domain-level failure (a nonexistent/
-// unreadable/wrong-type path); the DTO's own `status` field carries that. `base`, when given (e.g. the
+// Backs PathInput's own live resolved-path hint on every filesystem-path input across Home *and*
+// Project surfaces -- never throws for a domain-level failure (a nonexistent/unreadable/wrong-type
+// path); the DTO's own `status` field carries that. `base`, when given (e.g. the
 // currently open project's root), resolves
 // `path` relative to it instead of Studio's own server root -- see StudioFsBrowseService.browse's own
 // doc comment for why a project-scoped field (Certification's bundle directory, an Outcome Libraries
 // selector, ...) needs this to show a truthful hint at all. `kind`, when "file", validates/resolves
-// `path` as a file instead of a directory; "any" accepts either -- omitted (every navigation call, e.g.
-// PathBrowseModal's own directory listing), it stays "directory", the same contract this always had.
+// `path` as a file instead of a directory; "any" accepts either; omitted it stays "directory".
 export async function browseFilesystem(fetchImpl: FetchLike, path?: string, base?: string, kind?: "directory" | "file" | "any"): Promise<StudioFsBrowseView> {
     const params = new URLSearchParams();
     if (path && path.trim().length > 0) {
@@ -253,8 +252,8 @@ export async function resolveDefaultBrowseLocation(fetchImpl: FetchLike, name?: 
 }
 
 // Whether this same machine (the one running Studio's server) can show a real native OS folder/file
-// dialog at all -- PathInput checks this once before every Browse click to decide whether to try the
-// native picker first or go straight to the honestly-labelled PathBrowseModal fallback.
+// dialog at all. Other host actions (Open output folder, Reveal) use it to disable themselves with a
+// reason; PathInput's own Browse attempts the native dialog and reports the same reason inline.
 export async function checkNativePickerAvailability(fetchImpl: FetchLike): Promise<StudioNativePickerAvailabilityView> {
     const response = await fetchImpl("/api/home/fs/native-browse/availability");
     return (await response.json()) as StudioNativePickerAvailabilityView;

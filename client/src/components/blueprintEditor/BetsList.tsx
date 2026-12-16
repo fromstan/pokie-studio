@@ -7,6 +7,7 @@ import {useConfirm} from "../../hooks/useConfirm";
 import {getPositiveDesignNumberError, parseNumericDraft} from "../../domain/numericInput";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {BufferedNumberInput} from "../common/BufferedNumberInput";
+import {AutofillButton} from "../common/AutofillButton";
 import {PageSection} from "../common/PageSection";
 import {RowActions} from "../common/RowActions";
 
@@ -41,7 +42,7 @@ export function BetsList({blueprint, mutate}: {blueprint: Record<string, unknown
         setNewBetError(undefined);
         notifications.show({
             color: "teal",
-            title: "Bets randomized",
+            title: "Bets autofilled",
             message: `${next.join(", ")}.`,
         });
     };
@@ -64,13 +65,15 @@ export function BetsList({blueprint, mutate}: {blueprint: Record<string, unknown
     return (
         <PageSection legend="Available bets">
             <Group gap="xs" mb="xs" wrap="wrap" data-pokie-bets-toolbar="true">
-                <Button variant="default" onClick={randomizeBets} data-pokie-bets-random="true">
-                    Random
-                </Button>
+                <AutofillButton
+                    onClick={randomizeBets}
+                    data-pokie-bets-random="true"
+                    title="Replace the bet ladder with a demo set."
+                />
                 <Button variant="light" color="red" onClick={deleteAllBets} disabled={bets.length === 0} data-pokie-bets-delete-all="true">
                     Delete all
                 </Button>
-                <Text size="xs" c="dimmed">Random replaces the ladder; Add suggests the next level.</Text>
+                <Text size="xs" c="dimmed">Autofill replaces the ladder; Add suggests the next level.</Text>
             </Group>
             <Text size="xs" c="dimmed" mb="xs">
                 These are the ordinary bet levels.

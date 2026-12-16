@@ -9,7 +9,6 @@ import {parseNumericDraft} from "../../domain/numericInput";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {BufferedNumberInput} from "../common/BufferedNumberInput";
 import {IssueList} from "../common/IssueList";
-import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
 import {ScatterFreeGamesWizard} from "./ScatterFreeGamesWizard";
@@ -66,7 +65,7 @@ export function FreeGamesFieldset({
 
     if (freeGames === undefined) {
         return (
-            <PageSection legend="Free games">
+            <>
                 {wizardOpen && (
                     <ScatterFreeGamesWizard
                         blueprint={blueprint}
@@ -83,16 +82,17 @@ export function FreeGamesFieldset({
                 ) : (
                     scatterHint
                 )}
-                <Button
-                    variant="default"
-                    size="xs"
-                    disabled={!hasScatter}
-                    title={addFreeGamesTitle}
-                    onClick={() => mutate((b) => addFreeGames(b))}
-                >
-                    Add free games
-                </Button>
-            </PageSection>
+                <Group align="center">
+                    <Button
+                        disabled={!hasScatter}
+                        title={addFreeGamesTitle}
+                        onClick={() => mutate((b) => addFreeGames(b))}
+                    >
+                        Add free games
+                    </Button>
+                    <Text size="xs" c="dimmed">Starts at 7 / 10 / 13 games with a 50-game cap.</Text>
+                </Group>
+            </>
         );
     }
 
@@ -107,7 +107,7 @@ export function FreeGamesFieldset({
     const unreachableLabel = describeCountList(unreachableCounts);
 
     return (
-        <PageSection legend="Free games">
+        <>
             {wizardOpen && (
                 <ScatterFreeGamesWizard
                     blueprint={blueprint}
@@ -278,7 +278,7 @@ export function FreeGamesFieldset({
                     {addAwardError}
                 </Alert>
             )}
-        </PageSection>
+        </>
     );
 }
 

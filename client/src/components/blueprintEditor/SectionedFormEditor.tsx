@@ -1,5 +1,4 @@
-import {ExistingMechanicsFieldset} from "./ExistingMechanicsFieldset";
-import {FreeGamesFieldset} from "./FreeGamesFieldset";
+import {MechanicsWorkspace} from "./mechanics/MechanicsWorkspace";
 import {BetModesEditor} from "./BetModesEditor";
 import {Alert, Anchor, Button, Group, List, Stack, Tabs, Text} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
@@ -35,6 +34,7 @@ import {
     type FixableBlueprintSection,
 } from "../../domain/fixMissingBlueprint";
 import type {BlueprintMutate, ReelGenerationModeDraftsRef, ReelStripGenerationDraftsRef} from "../../hooks/useBlueprintEditor";
+import {AutofillButton} from "../common/AutofillButton";
 import {IssueList} from "../common/IssueList";
 import {StatusBadge} from "../common/StatusBadge";
 import {BetsList} from "./BetsList";
@@ -466,10 +466,12 @@ export function SectionedFormEditor({
                 <Tabs.Panel value="basics">
                     {visitedSections.has("basics") && <>
                         <Group mb="xs" gap="xs" wrap="wrap" data-pokie-basics-toolbar="true">
-                            <Button variant="default" onClick={randomizeBasics} data-pokie-basics-random="true">
-                                Random
-                            </Button>
-                            <Text size="xs" c="dimmed">New name and id only; version stays.</Text>
+                            <AutofillButton
+                                onClick={randomizeBasics}
+                                data-pokie-basics-random="true"
+                                title="Fill the game name and id with a new demo pair."
+                            />
+                            <Text size="xs" c="dimmed">New name and id; version stays.</Text>
                         </Group>
                         <IssueList title="Errors" issues={crossFieldOnly(classifiedErrors.bySection.basics)} />
                         <IssueList title="Warnings" issues={crossFieldOnly(classifiedWarnings.bySection.basics)} />
@@ -571,17 +573,13 @@ export function SectionedFormEditor({
                     {visitedSections.has("mechanics") && <>
                         <IssueList title="Errors" issues={crossFieldOnly(classifiedErrors.bySection.mechanics)} />
                         <IssueList title="Warnings" issues={crossFieldOnly(classifiedWarnings.bySection.mechanics)} />
-                        <Text size="xs" c="dimmed" mb="xs">Presets only fill starting values; exact math decides balance.</Text>
-                        <div className="studio-mechanics-grid">
-                            <FreeGamesFieldset
-                                blueprint={blueprint}
-                                mutate={mutate}
-                                issues={errors.filter(issue => issue.code.startsWith("blueprint-mechanics-"))}
-                                onRequestSymbols={() => activateSection("symbols")}
-                                onFreeGamesAdded={onFreeGamesAdded}
-                            />
-                            <ExistingMechanicsFieldset blueprint={blueprint} mutate={mutate} />
-                        </div>
+                        <MechanicsWorkspace
+                            blueprint={blueprint}
+                            mutate={mutate}
+                            issues={errors.filter((issue) => issue.code.startsWith("blueprint-mechanics-"))}
+                            onRequestSymbols={() => activateSection("symbols")}
+                            onFreeGamesAdded={onFreeGamesAdded}
+                        />
                     </>}
                 </Tabs.Panel>
 

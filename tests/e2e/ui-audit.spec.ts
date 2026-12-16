@@ -859,19 +859,24 @@ test("the mobile editor, projects and docs keep one compact hierarchy", async ({
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
     await page.getByRole("tab", {name: /Mechanics/}).click();
-    await page.waitForTimeout(300);
-    const mechanics = await page.evaluate(() =>
-        [...document.querySelectorAll(".studio-page button")]
-            .filter((element) => element.getBoundingClientRect().height > 0 && /^Add /.test(element.textContent?.trim() ?? ""))
-            .map((element) => ({
-                text: element.textContent?.trim(),
-                variant: element.getAttribute("data-variant"),
-                background: getComputedStyle(element).backgroundColor,
-            })),
-    );
-    expect(mechanics.length).toBeGreaterThanOrEqual(7);
-    expect(mechanics.every((button) => button.variant === "default")).toBe(true);
-    expect(mechanics.every((button) => button.background !== "rgb(139, 50, 20)")).toBe(true);
+    await expect(page.locator(".studio-mechanics-rail .studio-mechanic-nav")).toHaveCount(8);
+    const addButtons: Array<{text?: string; variant: string | null; background: string}> = [];
+    for (const mechanic of ["Cascades", "Respins", "Collection", "Lock & Spin", "Jackpot", "Bonus outcomes", "Wild modifiers"]) {
+        await page.getByRole("tab", {name: new RegExp(`^${mechanic}`)}).click();
+        await page.waitForTimeout(120);
+        addButtons.push(...await page.evaluate(() =>
+            [...document.querySelectorAll(".studio-mechanic-editor button")]
+                .filter((element) => element.getBoundingClientRect().height > 0 && /^Add /.test(element.textContent?.trim() ?? ""))
+                .map((element) => ({
+                    text: element.textContent?.trim(),
+                    variant: element.getAttribute("data-variant"),
+                    background: getComputedStyle(element).backgroundColor,
+                })),
+        ));
+    }
+    expect(addButtons.length).toBeGreaterThanOrEqual(7);
+    expect(addButtons.every((button) => button.variant === "default")).toBe(true);
+    expect(addButtons.every((button) => button.background !== "rgb(139, 50, 20)")).toBe(true);
 
     await page.goto("/#/home/projects");
     await expect(page.getByRole("heading", {name: "Projects", exact: true})).toBeVisible({timeout: 60_000});

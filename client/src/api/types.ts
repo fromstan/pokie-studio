@@ -374,7 +374,8 @@ export type StudioProjectDuplicateResult = {
 };
 
 // GET /api/home/fs/browse's own DTO — see cli/studio/home/StudioFsBrowseService.ts's own doc comment.
-// Backs the "Browse" action on every filesystem-path input in Home's project-creation forms.
+// Backs PathInput's live resolved-path hint and the project/import detection checks. It never renders a
+// file tree: Browse itself is only the system-native dialog.
 export type StudioFsEntry = {name: string; isDirectory: boolean};
 
 // Mirrors StudioFsBrowseService.ts's own StudioFsBrowseErrorReason -- "unresolved" (a dangling symlink) and
@@ -387,16 +388,15 @@ export type StudioFsBrowseView =
     | {status: "error"; error: string; resolvedPath: string; reason: StudioFsBrowseErrorReason};
 
 // GET /api/home/fs/native-browse/availability's own DTO — see
-// cli/studio/home/StudioNativePickerService.ts's own doc comment. PathInput only ever shows
-// PathBrowseModal's "Studio file browser" when this comes back "unavailable" (or a pick request
-// itself later reports "unavailable"/"error").
+// cli/studio/home/StudioNativePickerService.ts's own doc comment. Studio has no in-app file browser, so
+// an unavailable picker surfaces its reason in the field and the author can type the path.
 export type StudioNativePickerAvailabilityView = {status: "available"} | {status: "unavailable"; reason: string};
 
 export type StudioNativePickerFileFilter = {name: string; extensions: string[]};
 
 // POST /api/home/fs/native-browse's own DTO. "cancelled" is a deliberate no-op outcome (the user closed
-// the OS dialog without picking anything) — distinct from "unavailable"/"error", which are what send
-// PathInput to the PathBrowseModal fallback instead.
+// the OS dialog without picking anything); "unavailable"/"error" are shown in the field with their own
+// reason instead of opening any in-app browser.
 export type StudioNativePickerResultView =
     | {status: "selected"; path: string}
     | {status: "cancelled"}

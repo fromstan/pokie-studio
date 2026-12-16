@@ -21,8 +21,8 @@ import {resolveBrowseStartLocation} from "../../domain/resolveBrowseStartLocatio
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {BufferedTextInput} from "../common/BufferedTextInput";
 import {EmptyState} from "../common/EmptyState";
+import {AutofillButton} from "../common/AutofillButton";
 import {PageSection} from "../common/PageSection";
-import {PathBrowseModal} from "../common/PathBrowseModal";
 import {RowActions} from "../common/RowActions";
 import {symbolArtworkFromBlueprint} from "../common/SymbolPresentation";
 
@@ -144,8 +144,6 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
     const [newSymbolId, setNewSymbolId] = useState("");
     const [diagnostic, setDiagnostic] = useState<string>();
     const [renameRevision, setRenameRevision] = useState(0);
-    const [artworkBrowserSymbolId, setArtworkBrowserSymbolId] = useState<string>();
-    const [artworkBrowserStartPath, setArtworkBrowserStartPath] = useState("");
     const artwork = symbolArtworkFromBlueprint(blueprint);
     const artworkCount = symbols.filter((symbolId) => typeof artwork[symbolId] === "string").length;
 
@@ -182,7 +180,7 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
         ].join(", ");
         notifications.show({
             color: "teal",
-            title: "Symbols randomized",
+            title: "Symbols autofilled",
             message: `Using ${config.symbols.join(", ")}${specialText.length > 0 ? ` · ${specialText}` : " · no wild or scatter"}.`,
         });
     };
@@ -228,17 +226,15 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
     const selectArtwork = async (symbolId: string): Promise<void> => {
         setDiagnostic(undefined);
         try {
-            // Start where your images actually live (the remembered artwork folder, then
-            // Documents/Home) instead of Studio's own dist directory. This is a plain OS picker when
-            // Studio can show one; the fallback browser below gets the same start location and its own
-            // typed-path field.
+            // Start where your images actually live (the remembered artwork folder, then Documents/Home)
+            // instead of Studio's own dist directory. The server opens the real OS dialog; Studio has no
+            // HTML file browser of its own to fall back to.
             const startLocation = await resolveBrowseStartLocation({
                 fetchImpl,
                 currentValue: "",
                 browseId: "symbol-artwork",
                 kind: "file",
             });
-            setArtworkBrowserStartPath(startLocation ?? "");
             const picked = await pickNativePath(fetchImpl, {
                 kind: "file",
                 ...(startLocation === undefined ? {} : {startPath: startLocation}),
@@ -248,16 +244,13 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                 await importArtwork(symbolId, picked.path);
                 return;
             }
-            if (picked.status !== "cancelled") {
-                // A remote/headless Studio server cannot show an OS picker. Its rendered filesystem
-                // browser is the same truthful fallback PathInput uses, so artwork selection remains
-                // actionable instead of stopping at an environment-specific picker message.
-                setArtworkBrowserSymbolId(symbolId);
+            if (picked.status === "unavailable") {
+                setDiagnostic(`System file dialog unavailable: ${picked.reason}`);
+            } else if (picked.status === "error") {
+                setDiagnostic(`Couldn't open the system file dialog: ${picked.message}`);
             }
         } catch (error) {
             setDiagnostic(error instanceof Error ? error.message : String(error));
-            setArtworkBrowserStartPath("");
-            setArtworkBrowserSymbolId(symbolId);
         }
     };
 
@@ -276,11 +269,13 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
         <PageSection legend="Symbols">
             <div className="studio-symbols-toolbar" data-pokie-symbols-toolbar="true">
                 <Group gap="xs" wrap="wrap" align="center">
-                    <Button variant="default" onClick={randomizeSymbols} data-pokie-symbols-random="true">
-                        Random
-                    </Button>
+                    <AutofillButton
+                        onClick={randomizeSymbols}
+                        data-pokie-symbols-random="true"
+                        title="Fill symbols, wild and scatter with a demo set."
+                    />
                     <Text size="xs" c="dimmed">
-                        4–6 royals; random wild/scatter.
+                        Demo set: 4–6 royals, one wild and one scatter.
                     </Text>
                 </Group>
                 <div className="studio-symbols-counts">
@@ -499,18 +494,6 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                 </Group>
             </div>
 
-            <PathBrowseModal
-                opened={artworkBrowserSymbolId !== undefined}
-                onClose={() => setArtworkBrowserSymbolId(undefined)}
-                onSelect={(path) => {
-                    if (artworkBrowserSymbolId !== undefined) {
-                        void importArtwork(artworkBrowserSymbolId, path);
-                    }
-                }}
-                kind="file"
-                initialPath={artworkBrowserStartPath}
-                title="Select PNG artwork"
-            />
         </PageSection>
     );
 }

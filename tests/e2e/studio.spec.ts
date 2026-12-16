@@ -676,33 +676,70 @@ test("mechanic presets start the other mechanics with explicit values", async ({
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Mechanics/}).click();
 
+    await page.getByRole("tab", {name: /^Cascades/}).click();
     const cascadePreset = page.locator('[data-pokie-mechanic-preset="cascade"]');
     await cascadePreset.getByText("Conservative", {exact: true}).click();
     await page.getByRole("button", {name: "Add cascade", exact: true}).click();
     await expect(page.getByLabel("Maximum winning cascades")).toHaveValue("10");
 
+    await page.getByRole("tab", {name: /^Respins/}).click();
     const respinsPreset = page.locator('[data-pokie-mechanic-preset="respins"]');
     await respinsPreset.getByText("Generous", {exact: true}).click();
     await page.getByRole("button", {name: "Add respins", exact: true}).click();
     await expect(page.getByLabel("Respin grant")).toHaveValue("5");
     await expect(page.getByLabel("Maximum executed respins")).toHaveValue("50");
 
+    await page.getByRole("tab", {name: /^Lock & Spin/}).click();
     const holdPreset = page.locator('[data-pokie-mechanic-preset="lock-and-spin"]');
     await holdPreset.getByText("Generous", {exact: true}).click();
     await page.getByRole("button", {name: "Add Lock & Spin", exact: true}).click();
     await expect(page.getByLabel("Initial and reset respins")).toHaveValue("5");
     await expect(page.getByText(/Lock & Spin minimum count/)).toBeVisible();
 
+    await page.getByRole("tab", {name: /^Bonus outcomes/}).click();
     const bonusPreset = page.locator('[data-pokie-mechanic-preset="weighted-bonus"]');
     await bonusPreset.getByText("Conservative", {exact: true}).click();
     await page.getByRole("button", {name: "Add weighted bonus", exact: true}).click();
     await expect(page.getByRole("textbox", {name: "Outcome 1 weight"})).toHaveValue("5");
     await expect(page.getByRole("textbox", {name: "Outcome 2 payout"})).toHaveValue("3");
 
+    await page.getByRole("tab", {name: /^Jackpot/}).click();
     const jackpotPreset = page.locator('[data-pokie-mechanic-preset="jackpot"]');
     await jackpotPreset.getByText("Generous", {exact: true}).click();
     await page.getByRole("button", {name: "Add jackpot", exact: true}).click();
     await expect(page.getByLabel("Jackpot amount or seed")).toHaveValue("100");
+});
+
+test("Mechanics shows one focused editor and each preset says what it writes", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /Mechanics/}).click();
+
+    await expect(page.getByRole("tab", {name: /^Free games/})).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByText("Scatters award free spins", {exact: false})).toBeVisible();
+
+    await page.getByRole("tab", {name: /^Respins/}).click();
+    const respinsPresets = page.locator('[data-pokie-mechanic-preset="respins"]');
+    await expect(respinsPresets.getByText("3 respins · cap 30")).toBeVisible();
+    await expect(respinsPresets.getByText("2 respins · cap 15")).toBeVisible();
+    await expect(respinsPresets.getByText("5 respins · cap 50")).toBeVisible();
+    await respinsPresets.getByText("Generous", {exact: true}).click();
+    await page.getByRole("button", {name: "Add respins", exact: true}).click();
+    await expect(page.getByLabel("Respin grant")).toHaveValue("5");
+
+    await page.getByRole("tab", {name: /^Bonus outcomes/}).click();
+    await page.getByRole("button", {name: "Add weighted bonus", exact: true}).click();
+    await expect(page.getByRole("textbox", {name: "Outcome 1 weight"})).toHaveValue("1");
+    await expect(page.getByText("Outcome 2", {exact: false}).first()).toBeVisible();
+    const overflow = await page.locator(".studio-mechanic-editor:visible").evaluate((editor) => editor.scrollWidth - editor.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+
+    await page.setViewportSize({width: 390, height: 844});
+    await expect(page.getByText("Outcome 1", {exact: false}).first()).toBeVisible();
+    await expect(page.getByRole("tab", {name: /^Bonus outcomes/})).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    const mobileOverflow = await page.locator(".studio-mechanic-editor:visible").evaluate((editor) => editor.scrollWidth - editor.clientWidth);
+    expect(mobileOverflow).toBeLessThanOrEqual(1);
 });
 
 test("the starter can open directly in ways or clusters mode", async ({page}) => {

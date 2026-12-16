@@ -3967,20 +3967,280 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 }
 
 /* Symbols workspace: compact cards with roles, payout cues, reel placement and artwork. */
-.studio-mechanics-grid {
+/* Mechanics: a compact feature rail and one focused editor. Adding a second mechanic never moves
+   the fields the author is already using, and each preset shows the concrete values it writes. */
+.studio-mechanics-tabs {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 15.5rem minmax(0, 1fr);
     gap: var(--mantine-spacing-md);
     align-items: start;
 }
 
-.studio-mechanics-grid > .studio-section {
-    margin-bottom: 0;
+.studio-mechanics-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+}
+
+.studio-mechanic-nav {
+    justify-content: flex-start;
+    height: auto;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: var(--mantine-radius-md);
+    color: var(--mantine-color-text);
+}
+
+.studio-mechanic-nav[data-active] {
+    border-color: light-dark(var(--mantine-color-copper-3), var(--mantine-color-copper-7));
+    background: light-dark(var(--mantine-color-copper-0), #2c2119);
+}
+
+.studio-mechanic-nav-icon {
+    display: inline-flex;
+    flex: none;
+    color: light-dark(var(--mantine-color-copper-7), var(--mantine-color-copper-3));
+}
+
+.studio-mechanic-nav-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    line-height: 1.2;
+    min-width: 0;
+}
+
+.studio-mechanic-nav-title {
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 600;
+}
+
+.studio-mechanic-nav-status {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--mantine-color-dimmed);
+}
+
+.studio-mechanic-nav-status[data-added="true"] {
+    color: var(--mantine-color-teal-7);
+}
+
+.studio-mechanics-panel {
+    min-width: 0;
+    padding: 0;
+}
+
+.studio-mechanic-editor {
+    min-width: 0;
+    padding: var(--mantine-spacing-lg);
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-lg);
+    background: light-dark(#fff, var(--mantine-color-dark-7));
+}
+
+.studio-mechanic-editor-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: light-dark(var(--mantine-color-copper-1), #33251a);
+    color: light-dark(var(--mantine-color-copper-8), var(--mantine-color-copper-3));
+}
+
+.studio-mechanic-flow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: var(--mantine-spacing-md);
+    padding: 9px 12px;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+}
+
+.studio-mechanic-flow-part {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.studio-mechanic-flow-node {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 600;
+    color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-gray-3));
+}
+
+.studio-mechanic-flow-node::before {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-mechanic-flow-arrow {
+    font-size: 12px;
+    color: var(--mantine-color-dimmed);
+}
+
+.studio-mechanic-body {
+    margin-top: var(--mantine-spacing-md);
+}
+
+.studio-mechanic-label {
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.studio-mechanic-presets {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.studio-mechanic-preset {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#fff, var(--mantine-color-dark-7));
+    color: var(--mantine-color-text);
+    text-align: left;
+    cursor: pointer;
+}
+
+.studio-mechanic-preset[data-active="true"] {
+    border-color: light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+    background: light-dark(var(--mantine-color-copper-0), #2c2119);
+    box-shadow: inset 0 0 0 1px light-dark(var(--mantine-color-copper-4), var(--mantine-color-copper-6));
+}
+
+.studio-mechanic-preset-name {
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 700;
+}
+
+.studio-mechanic-preset-summary {
+    font-size: var(--mantine-font-size-xs);
+    line-height: 1.3;
+    color: var(--mantine-color-dimmed);
+}
+
+.studio-mechanic-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mantine-spacing-sm);
+    align-items: start;
+}
+
+.studio-mechanic-fields > * {
+    min-width: 0;
+}
+
+.studio-mechanic-field-full {
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+
+.studio-mechanic-subcard {
+    min-width: 0;
+    background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+}
+
+.studio-mechanic-weight-bar {
+    display: flex;
+    gap: 1px;
+    height: 10px;
+    margin-top: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--mantine-color-gray-2);
+}
+
+.studio-mechanic-weight-bar > span {
+    display: block;
+    min-width: 2px;
+}
+
+.studio-mechanic-weight-bar > span[data-tone="0"] { background: var(--mantine-color-copper-5); }
+.studio-mechanic-weight-bar > span[data-tone="1"] { background: var(--mantine-color-teal-5); }
+.studio-mechanic-weight-bar > span[data-tone="2"] { background: var(--mantine-color-indigo-4); }
+.studio-mechanic-weight-bar > span[data-tone="3"] { background: var(--mantine-color-orange-4); }
+
+.studio-mechanic-effect-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.studio-mechanic-effect-row {
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    align-items: center;
+}
+
+.studio-mechanic-counter {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
 }
 
 @media (max-width: 61.99375em) {
-    .studio-mechanics-grid {
+    .studio-mechanics-tabs {
         grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-mechanics-rail {
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        width: 100%;
+        min-width: 0;
+        overflow: visible !important;
+        gap: 4px;
+    }
+
+    .studio-mechanic-nav {
+        flex: 1 1 45% !important;
+        max-width: calc(50% - 2px);
+        min-width: 0;
+    }
+
+    .studio-mechanic-editor {
+        padding: var(--mantine-spacing-md);
+    }
+}
+
+@media (max-width: 48em) {
+    .studio-mechanic-presets {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-mechanic-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-mechanic-effect-row {
+        grid-template-columns: 44px minmax(0, 1fr);
     }
 }
 
@@ -5011,4 +5271,9 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
         padding-inline: 4px;
         font-size: 11px;
     }
+}
+
+/* One face for every demo autofill action: secondary copper, sparkle mark, visible border. */
+.studio-autofill-button {
+    border: 1px solid light-dark(var(--mantine-color-copper-3), var(--mantine-color-copper-7));
 }

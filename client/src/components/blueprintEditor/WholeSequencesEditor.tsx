@@ -11,6 +11,7 @@ import {describeReelIssue} from "../../domain/reelIssueMessages";
 import {randomWholeValues, shuffleSymbols} from "../../domain/reelValueTools";
 import type {BlueprintMutate, ReelGenerationModeDraftsRef} from "../../hooks/useBlueprintEditor";
 import {useConfirm} from "../../hooks/useConfirm";
+import {AutofillButton} from "../common/AutofillButton";
 import {EmptyState} from "../common/EmptyState";
 import {PageSection} from "../common/PageSection";
 import {ReelSymbolTokens} from "./ReelSymbolTokens";
@@ -423,16 +424,13 @@ export function WholeSequencesEditor({
                                                 >
                                                     Equal weights
                                                 </Button>
-                                                <Button
+                                                <AutofillButton
                                                     size="xs"
-                                                    variant="default"
-                                                    leftSection={<IconRefresh size={14} stroke={1.8} aria-hidden="true" />}
+                                                    label="Autofill weights"
                                                     disabled={variants.length === 0}
-                                                    title="Replace every variant weight with a random whole number from 1 to 5."
+                                                    title="Replace every variant weight with a demo whole number from 1 to 5."
                                                     onClick={randomizeVariantWeights}
-                                                >
-                                                    Randomize weights
-                                                </Button>
+                                                />
                                             </Group>
                                             <Text size="xs" c="dimmed">
                                                 Higher weight is picked more often; total must be positive.

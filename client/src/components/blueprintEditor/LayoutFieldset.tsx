@@ -7,6 +7,7 @@ import {fieldErrorMessage, fieldWarningMessage} from "../../domain/interpret/Blu
 import {randomBoardSize} from "../../domain/gameRandomizer";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {FieldWarningText} from "../common/FieldWarningText";
+import {AutofillButton} from "../common/AutofillButton";
 import {PageSection} from "../common/PageSection";
 import {BoardPreview} from "./BoardPreview";
 import {WinModelControls} from "./WinModelControls";
@@ -141,14 +142,12 @@ export function LayoutFieldset({
     const content = (
         <>
             <Group gap="xs" mb="sm" wrap="wrap" data-pokie-layout-random-toolbar="true">
-                <Button
-                    variant="default"
+                <AutofillButton
                     onClick={randomizeSize}
                     title="Pick a common board size; authored paylines stay as they are."
                     data-pokie-layout-random-size="true"
-                >
-                    Random size
-                </Button>
+                    label="Autofill size"
+                />
                 <Text size="xs" c="dimmed">Common board size; lines stay.</Text>
             </Group>
             <div className="studio-layout-workspace">

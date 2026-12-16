@@ -1,5 +1,5 @@
 import {Button, Checkbox, Group, List, Modal, NumberInput, Select, Text, Textarea} from "@mantine/core";
-import {IconCopy, IconListDetails, IconPlus, IconRefresh, IconSparkles} from "@tabler/icons-react";
+import {IconCopy, IconListDetails, IconPlus, IconRefresh} from "@tabler/icons-react";
 import {useEffect, useState} from "react";
 import {
     addReelStripSymbol,
@@ -15,6 +15,7 @@ import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {useConfirm} from "../../hooks/useConfirm";
 import {AdvancedDisclosure} from "../common/AdvancedDisclosure";
 import {EmptyState} from "../common/EmptyState";
+import {AutofillButton} from "../common/AutofillButton";
 import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
@@ -90,13 +91,12 @@ function CountsBuilderModal({
                 >
                     Double counts
                 </Button>
-                <Button
+                <AutofillButton
                     size="compact-xs"
-                    variant="default"
+                    label="Autofill counts"
+                    title="Fill each symbol with a demo stop count."
                     onClick={() => setCounts(randomWholeValues(modalSymbols, 3, Object.fromEntries(modalSymbols.map((symbol) => [symbol, wholeNumber(counts[symbol])]))))}
-                >
-                    Randomize counts
-                </Button>
+                />
                 <Button size="compact-xs" variant="subtle" color="red" onClick={() => setAll(0)}>Clear counts</Button>
             </Group>
             <div className="studio-reel-counts-grid">
@@ -247,17 +247,14 @@ function ManualReelTools({
                         >
                             Shuffle order
                         </Button>
-                        <Button
+                        <AutofillButton
                             size="xs"
-                            variant="default"
-                            leftSection={<IconSparkles size={14} stroke={1.8} aria-hidden="true" />}
+                            label="Autofill strip"
                             disabled={symbols.length === 0}
-                            title="Replace this reel with a fresh random mix of every configured symbol."
+                            title="Replace this reel with a demo mix of every configured symbol."
                             onClick={randomizeStrip}
                             data-pokie-manual-randomize="true"
-                        >
-                            Randomize strip
-                        </Button>
+                        />
                         <Button
                             size="xs"
                             variant="default"
@@ -272,7 +269,7 @@ function ManualReelTools({
                         </Button>
                     </Group>
                     <Text size="xs" c="dimmed">
-                        Fill, shuffle, randomize, or build by counts.
+                        Fill, shuffle, autofill, or build by counts.
                     </Text>
                 </div>
                 <div className="studio-reel-tool-group">

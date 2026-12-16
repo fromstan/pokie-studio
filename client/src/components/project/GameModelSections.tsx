@@ -1,5 +1,4 @@
 import {validateAuthoredMechanics} from "@fromstan/pokie-core/browser";
-import {ExistingMechanicsFieldset} from "../blueprintEditor/ExistingMechanicsFieldset";
 import {PackageExtractionDiagnostics} from "./PackageExtractionDiagnostics";
 import {Badge, Button, Group, NativeSelect, NumberInput, Table, Tabs, Text} from "@mantine/core";
 import {getReelGenerationMode} from "../../domain/blueprintFormOps";
@@ -35,7 +34,7 @@ import type {
 import {BlueprintMathPreviewPanel} from "../blueprintEditor/BlueprintMathPreviewPanel";
 import {BetsList} from "../blueprintEditor/BetsList";
 import {BetModesEditor} from "../blueprintEditor/BetModesEditor";
-import {FreeGamesFieldset} from "../blueprintEditor/FreeGamesFieldset";
+import {MechanicsWorkspace} from "../blueprintEditor/mechanics/MechanicsWorkspace";
 import {LayoutFieldset} from "../blueprintEditor/LayoutFieldset";
 import {isLineWinModel} from "../blueprintEditor/WinModelControls";
 import {MetadataFieldset} from "../blueprintEditor/MetadataFieldset";
@@ -1289,7 +1288,7 @@ export function GameModelSections({
                 {editingMechanics && edit ? (
                     <fieldset disabled={edit.saving} style={{border: 0, padding: 0, margin: 0, minWidth: 0}}>
                         <SectionValidationIssues id="mechanics" edit={edit} />
-                        <FreeGamesFieldset
+                        <MechanicsWorkspace
                             blueprint={edit.blueprint}
                             mutate={edit.mutate}
                             issues={sectionFieldIssues("mechanics", edit)}
@@ -1299,7 +1298,6 @@ export function GameModelSections({
                                     ?.scrollIntoView({behavior: "smooth", block: "center"})
                             }
                         />
-                        <ExistingMechanicsFieldset blueprint={edit.blueprint} mutate={edit.mutate} />
                     </fieldset>
                 ) : (
                     <MechanicsSection section={projection.mechanics} />
