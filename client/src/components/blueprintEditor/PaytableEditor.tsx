@@ -11,7 +11,7 @@ import {randomPaytableRows} from "../../domain/gameRandomizer";
 import {suggestPaytableEntry, type PaytableSuggestion, type PaytableSuggestionRow} from "../../domain/paytableSuggestions";
 import {useConfirm} from "../../hooks/useConfirm";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
-import {AutofillButton} from "../common/AutofillButton";
+import {PickForMeButton} from "../common/PickForMeButton";
 import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
@@ -157,7 +157,7 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
         resetAddRow();
         notifications.show({
             color: "teal",
-            title: "Paytable autofilled",
+            title: "Paytable picked for you",
             message: `Created ${nextRows.length} whole-number payout row${nextRows.length === 1 ? "" : "s"}.`,
         });
     };
@@ -252,7 +252,7 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
     return (
         <PageSection legend="Paytable">
             <Group gap="xs" mb="sm" wrap="wrap" data-pokie-paytable-toolbar="true">
-                <AutofillButton
+                <PickForMeButton
                     onClick={randomizePaytable}
                     data-pokie-paytable-random="true"
                     title="Fill every symbol with demo whole-number payouts."
@@ -260,7 +260,7 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
                 <Button variant="light" color="red" onClick={deleteAllPayouts} data-pokie-paytable-delete-all="true">
                     Delete all
                 </Button>
-                <Text size="xs" c="dimmed">Autofill fills demo whole-number rows from the current symbols.</Text>
+                <Text size="xs" c="dimmed">Picks demo whole-number rows from the current symbols.</Text>
             </Group>
             <Table.ScrollContainer minWidth={0}>
                 <Table className="studio-paytable-editor-table">

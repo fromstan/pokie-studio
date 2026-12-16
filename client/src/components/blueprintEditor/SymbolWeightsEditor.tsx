@@ -17,7 +17,7 @@ import {
 } from "../../domain/reelValueTools";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {useConfirm} from "../../hooks/useConfirm";
-import {AutofillButton} from "../common/AutofillButton";
+import {PickForMeButton} from "../common/PickForMeButton";
 import {EmptyState} from "../common/EmptyState";
 import {PageSection} from "../common/PageSection";
 import {ReelMixBulkModal} from "./ReelMixBulkModal";
@@ -123,7 +123,7 @@ export function SymbolWeightsEditor({blueprint, mutate}: {blueprint: Record<stri
     const randomize = (): void => {
         if (allSymbols.length === 0) return;
         const next = randomWholeValues(allSymbols, 5, weights);
-        replaceWeights(next, "Symbol weights were autofilled in the draft.");
+        replaceWeights(next, "Symbol weights were picked for you in the draft.");
     };
 
     const clearAll = (): void => {
@@ -194,9 +194,9 @@ export function SymbolWeightsEditor({blueprint, mutate}: {blueprint: Record<stri
                         >
                             Equal weights
                         </Button>
-                        <AutofillButton
+                        <PickForMeButton
                             size="xs"
-                            label="Autofill weights"
+                            label="Pick weights for me"
                             disabled={allSymbols.length === 0}
                             title="Replace every weight with a demo whole number from 1 to 5."
                             onClick={randomize}
@@ -224,7 +224,7 @@ export function SymbolWeightsEditor({blueprint, mutate}: {blueprint: Record<stri
                         </Button>
                     </Group>
                     <Text size="xs" c="dimmed">
-                        Fill missing, equalize, autofill, or target a strip length.
+                        Fill missing, equalize, pick for me, or target a strip length.
                     </Text>
                 </div>
             </div>

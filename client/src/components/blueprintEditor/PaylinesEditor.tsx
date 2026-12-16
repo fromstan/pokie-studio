@@ -10,7 +10,7 @@ import {
 } from "../../domain/blueprintFormOps";
 import {randomPaylines} from "../../domain/gameRandomizer";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
-import {AutofillButton} from "../common/AutofillButton";
+import {PickForMeButton} from "../common/PickForMeButton";
 import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
@@ -114,9 +114,9 @@ export function PaylinesEditor({
                 </div>
             </div>
             <QuickActions>
-                <AutofillButton onClick={() => mutate((b) => {
+                <PickForMeButton onClick={() => mutate((b) => {
                     b.paylines = randomPaylines(previewReels, previewRows, paylines);
-                })} data-pokie-paylines-random="true" label="Autofill lines" title="Replace the authored lines with a demo set." />
+                })} data-pokie-paylines-random="true" label="Pick lines for me" title="Replace the authored lines with a demo set." />
                 <Button variant={paylines.length === 0 && showRequired ? "filled" : "default"} onClick={() => mutate((b) => addPayline(b))}>
                     Add payline
                 </Button>

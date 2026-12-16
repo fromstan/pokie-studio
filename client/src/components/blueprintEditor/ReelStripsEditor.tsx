@@ -15,7 +15,7 @@ import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {useConfirm} from "../../hooks/useConfirm";
 import {AdvancedDisclosure} from "../common/AdvancedDisclosure";
 import {EmptyState} from "../common/EmptyState";
-import {AutofillButton} from "../common/AutofillButton";
+import {PickForMeButton} from "../common/PickForMeButton";
 import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
@@ -91,9 +91,9 @@ function CountsBuilderModal({
                 >
                     Double counts
                 </Button>
-                <AutofillButton
+                <PickForMeButton
                     size="compact-xs"
-                    label="Autofill counts"
+                    label="Pick counts for me"
                     title="Fill each symbol with a demo stop count."
                     onClick={() => setCounts(randomWholeValues(modalSymbols, 3, Object.fromEntries(modalSymbols.map((symbol) => [symbol, wholeNumber(counts[symbol])]))))}
                 />
@@ -247,9 +247,9 @@ function ManualReelTools({
                         >
                             Shuffle order
                         </Button>
-                        <AutofillButton
+                        <PickForMeButton
                             size="xs"
-                            label="Autofill strip"
+                            label="Pick a strip for me"
                             disabled={symbols.length === 0}
                             title="Replace this reel with a demo mix of every configured symbol."
                             onClick={randomizeStrip}
@@ -269,7 +269,7 @@ function ManualReelTools({
                         </Button>
                     </Group>
                     <Text size="xs" c="dimmed">
-                        Fill, shuffle, autofill, or build by counts.
+                        Fill, shuffle, pick for me, or build by counts.
                     </Text>
                 </div>
                 <div className="studio-reel-tool-group">

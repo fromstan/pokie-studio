@@ -11,7 +11,7 @@ import {describeReelIssue} from "../../domain/reelIssueMessages";
 import {randomWholeValues, shuffleSymbols} from "../../domain/reelValueTools";
 import type {BlueprintMutate, ReelGenerationModeDraftsRef} from "../../hooks/useBlueprintEditor";
 import {useConfirm} from "../../hooks/useConfirm";
-import {AutofillButton} from "../common/AutofillButton";
+import {PickForMeButton} from "../common/PickForMeButton";
 import {EmptyState} from "../common/EmptyState";
 import {PageSection} from "../common/PageSection";
 import {ReelSymbolTokens} from "./ReelSymbolTokens";
@@ -424,9 +424,9 @@ export function WholeSequencesEditor({
                                                 >
                                                     Equal weights
                                                 </Button>
-                                                <AutofillButton
+                                                <PickForMeButton
                                                     size="xs"
-                                                    label="Autofill weights"
+                                                    label="Pick weights for me"
                                                     disabled={variants.length === 0}
                                                     title="Replace every variant weight with a demo whole number from 1 to 5."
                                                     onClick={randomizeVariantWeights}

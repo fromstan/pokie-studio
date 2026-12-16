@@ -5273,7 +5273,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     }
 }
 
-/* One face for every demo autofill action: secondary copper, sparkle mark, visible border. */
-.studio-autofill-button {
+/* One face for every demo pick-for-me action: secondary copper, sparkle mark, visible border. */
+.studio-pick-for-me-button {
     border: 1px solid light-dark(var(--mantine-color-copper-3), var(--mantine-color-copper-7));
 }

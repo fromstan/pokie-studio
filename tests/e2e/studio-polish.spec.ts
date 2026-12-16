@@ -528,7 +528,7 @@ test("Symbols page shows visual cards with payouts, reel placement and role choi
     await expect(page.locator(".studio-symbol-add-panel")).toBeVisible();
 });
 
-test("Symbols Autofill picks royals with distinct wild/scatter and Paytable Autofill fills it", async ({page}) => {
+test("Symbols pick-for-me picks royals with distinct wild/scatter and Paytable pick-for-me fills it", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select start from scratch"}).click();
     await page.getByRole("tab", {name: /^Symbols/}).click();
@@ -566,7 +566,7 @@ test("Symbols Autofill picks royals with distinct wild/scatter and Paytable Auto
     }
 });
 
-test("Paytable Autofill fills whole-number rows and Delete all clears it", async ({page}) => {
+test("Paytable pick-for-me fills whole-number rows and Delete all clears it", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select start from scratch"}).click();
     await page.getByRole("tab", {name: /^Symbols/}).click();
@@ -593,7 +593,7 @@ test("Paytable Autofill fills whole-number rows and Delete all clears it", async
     await expect(payouts).toHaveCount(0);
 });
 
-test("Layout Autofill size leaves lines alone and Autofill lines rerolls them separately", async ({page}) => {
+test("Layout Pick size for me leaves lines alone and Pick lines for me rerolls them separately", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select start from scratch"}).click();
     await page.getByRole("tab", {name: /^Layout/}).click();
@@ -612,7 +612,7 @@ test("Layout Autofill size leaves lines alone and Autofill lines rerolls them se
     expect(generatedCount).toBeLessThanOrEqual(50);
 });
 
-test("Bets Autofill, Add bet suggestion and Delete all work together", async ({page}) => {
+test("Bets pick-for-me, Add bet suggestion and Delete all work together", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select start from scratch"}).click();
     await page.getByRole("tab", {name: /^Bets/}).click();
@@ -645,15 +645,15 @@ test("Bets Autofill, Add bet suggestion and Delete all work together", async ({p
     await expect(newBet).toHaveValue("2");
 });
 
-test("every autofill action shares the sparkle face and secondary style", async ({page}) => {
+test("every pick-for-me action shares the sparkle face and secondary style", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     for (const tab of [/^Symbols/, /^Paytable/, /^Bets/, /^Layout/, /^Reels/]) {
         await page.getByRole("tab", {name: tab}).click();
-        const button = page.locator("[data-pokie-autofill]:visible").first();
+        const button = page.locator("[data-pokie-pick-for-me]:visible").first();
         await expect(button).toBeVisible();
         await expect(button).toHaveAttribute("data-variant", "light");
-        await expect(button).toContainText(/Autofill/);
+        await expect(button).toContainText(/Pick.* for me/);
         await expect(button.locator("svg")).toHaveCount(1);
     }
     await expect(page.getByRole("button", {name: /^Random/})).toHaveCount(0);
@@ -1050,7 +1050,7 @@ test("Manual reel strips offer bulk fill, shuffle, counts builder and copy tools
     for (const text of await reelButtons.allInnerTexts()) expect(text).toContain("4 stops");
 });
 
-test("Generated reel tools fill, autofill, bulk fill and reshuffle the seed", async ({page}) => {
+test("Generated reel tools fill, pick for me, bulk fill and reshuffle the seed", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /^Reels/}).click();
@@ -1070,7 +1070,7 @@ test("Generated reel tools fill, autofill, bulk fill and reshuffle the seed", as
     const beforeRandom = await page.getByRole("textbox", {name: / count$/}).evaluateAll((inputs) =>
         inputs.map((input) => (input as HTMLInputElement).value),
     );
-    await page.getByRole("button", {name: "Autofill counts"}).click();
+    await page.getByRole("button", {name: "Pick counts for me"}).click();
     await expect.poll(() => page.getByRole("textbox", {name: / count$/}).evaluateAll((inputs) =>
         inputs.map((input) => (input as HTMLInputElement).value),
     )).not.toEqual(beforeRandom);
@@ -1092,7 +1092,7 @@ test("Generated reel tools fill, autofill, bulk fill and reshuffle the seed", as
 
     await page.getByRole("radio", {name: "Weights", exact: true}).click();
     await expect(page.getByRole("button", {name: "Equal weights"})).toBeVisible();
-    await expect(page.getByRole("button", {name: "Autofill weights"})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Pick weights for me"})).toBeVisible();
 });
 
 test("Per-reel copy between reels matches the Manual copy flow", async ({page}) => {
@@ -1217,7 +1217,7 @@ test("Default reels guide switches directly to manual strips or symbol weights",
     await expect(page.locator(".studio-reel-manual-preview .studio-reel-token")).not.toHaveCount(0);
 });
 
-test("Symbol weights tools add missing values, autofill, equalize, bulk fill and clear", async ({page}) => {
+test("Symbol weights tools add missing values, pick for me, equalize, bulk fill and clear", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /^Reels/}).click();
@@ -1266,7 +1266,7 @@ test("Symbol weights tools add missing values, autofill, equalize, bulk fill and
     await expect(missing).toContainText("A, K, Q, J");
 });
 
-test("Manual and per-reel literal tools autofill, fill and shuffle strips", async ({page}) => {
+test("Manual and per-reel literal tools pick for me, fill and shuffle strips", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /^Reels/}).click();
@@ -1279,7 +1279,7 @@ test("Manual and per-reel literal tools autofill, fill and shuffle strips", asyn
     await page.getByRole("button", {name: /Counts builder/}).click();
     const builder = page.getByRole("dialog");
     const beforeBuilder = await builder.locator(".studio-reel-counts-preview .studio-reel-token").allInnerTexts();
-    await builder.getByRole("button", {name: "Autofill counts"}).click();
+    await builder.getByRole("button", {name: "Pick counts for me"}).click();
     await expect.poll(() => builder.locator(".studio-reel-counts-preview .studio-reel-token").allInnerTexts()).not.toEqual(beforeBuilder);
     await builder.getByRole("button", {name: "Cancel"}).click();
 
@@ -1343,7 +1343,7 @@ test("Whole sequences offer exact and weighted variant tools", async ({page}) =>
     const weights = () => Promise.all([1, 2, 3].map((index) => page.getByLabel(`Variant ${index} relative weight`).inputValue()));
     await expect.poll(weights).toEqual(["1", "1", "1"]);
     const beforeRandom = await weights();
-    await page.getByRole("button", {name: "Autofill weights"}).click();
+    await page.getByRole("button", {name: "Pick weights for me"}).click();
     await expect.poll(weights).not.toEqual(beforeRandom);
 });
 

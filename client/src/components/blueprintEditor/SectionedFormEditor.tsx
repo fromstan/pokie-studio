@@ -34,7 +34,7 @@ import {
     type FixableBlueprintSection,
 } from "../../domain/fixMissingBlueprint";
 import type {BlueprintMutate, ReelGenerationModeDraftsRef, ReelStripGenerationDraftsRef} from "../../hooks/useBlueprintEditor";
-import {AutofillButton} from "../common/AutofillButton";
+import {PickForMeButton} from "../common/PickForMeButton";
 import {IssueList} from "../common/IssueList";
 import {StatusBadge} from "../common/StatusBadge";
 import {BetsList} from "./BetsList";
@@ -466,7 +466,7 @@ export function SectionedFormEditor({
                 <Tabs.Panel value="basics">
                     {visitedSections.has("basics") && <>
                         <Group mb="xs" gap="xs" wrap="wrap" data-pokie-basics-toolbar="true">
-                            <AutofillButton
+                            <PickForMeButton
                                 onClick={randomizeBasics}
                                 data-pokie-basics-random="true"
                                 title="Fill the game name and id with a new demo pair."

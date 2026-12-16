@@ -21,7 +21,7 @@ import {resolveBrowseStartLocation} from "../../domain/resolveBrowseStartLocatio
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {BufferedTextInput} from "../common/BufferedTextInput";
 import {EmptyState} from "../common/EmptyState";
-import {AutofillButton} from "../common/AutofillButton";
+import {PickForMeButton} from "../common/PickForMeButton";
 import {PageSection} from "../common/PageSection";
 import {RowActions} from "../common/RowActions";
 import {symbolArtworkFromBlueprint} from "../common/SymbolPresentation";
@@ -180,7 +180,7 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
         ].join(", ");
         notifications.show({
             color: "teal",
-            title: "Symbols autofilled",
+            title: "Symbols picked for you",
             message: `Using ${config.symbols.join(", ")}${specialText.length > 0 ? ` · ${specialText}` : " · no wild or scatter"}.`,
         });
     };
@@ -269,7 +269,7 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
         <PageSection legend="Symbols">
             <div className="studio-symbols-toolbar" data-pokie-symbols-toolbar="true">
                 <Group gap="xs" wrap="wrap" align="center">
-                    <AutofillButton
+                    <PickForMeButton
                         onClick={randomizeSymbols}
                         data-pokie-symbols-random="true"
                         title="Fill symbols, wild and scatter with a demo set."
