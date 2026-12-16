@@ -1155,6 +1155,20 @@ test("a generated reel keeps counts and weights tables independent when switchin
     }
 });
 
+test("the whole Reel source card is a click target", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+
+    const weightsCard = page.locator(".studio-reel-source-option").filter({hasText: "Symbol weights"});
+    await weightsCard.locator(".studio-reel-source-description").click();
+    await expect(page.getByRole("radio", {name: "Symbol weights", exact: true})).toBeChecked();
+
+    const manualCard = page.locator(".studio-reel-source-option").filter({hasText: "Manual reel strips"});
+    await manualCard.click({position: {x: 8, y: 8}});
+    await expect(page.getByRole("radio", {name: "Manual reel strips", exact: true})).toBeChecked();
+});
+
 test("Default reels guide switches directly to manual strips or symbol weights", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();

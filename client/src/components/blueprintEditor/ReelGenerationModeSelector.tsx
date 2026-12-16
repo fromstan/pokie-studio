@@ -221,6 +221,11 @@ export function ReelGenerationModeSelector({
                                 key={source.value}
                                 className="studio-reel-source-option"
                                 data-selected={mode === source.value ? "true" : "false"}
+                                onClick={(event) => {
+                                    // The radio input/label already handles itself; this makes the empty
+                                    // padding, icon row, and description paragraph part of the same target.
+                                    if ((event.target as HTMLElement).closest("input, label") === null) switchMode(source.value);
+                                }}
                             >
                                 <Radio
                                     value={source.value}
