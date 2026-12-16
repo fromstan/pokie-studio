@@ -1,4 +1,4 @@
-import {Alert, Anchor, Button, Checkbox, Chip, Collapse, Group, Modal, NumberInput, Paper, Progress, SegmentedControl, SimpleGrid, Stack, Switch, Text, TextInput, UnstyledButton} from "@mantine/core";
+import {Alert, Anchor, Button, Chip, Collapse, Group, Modal, NumberInput, Paper, Progress, SegmentedControl, SimpleGrid, Stack, Switch, Text, TextInput, UnstyledButton} from "@mantine/core";
 import {IconChevronDown} from "@tabler/icons-react";
 import {useEffect, useRef, useState} from "react";
 import {formatAnalysisNumber} from "../../domain/formatAnalysisNumber.js";
@@ -10,9 +10,11 @@ import {errorMessage} from "../../domain/errorMessage";
 import {asStringList} from "../../domain/asStringList";
 import {
     applyScatterFreeGamesSetup,
+    describeReelModel,
     placeWildOnEveryReel,
     readFreeGames,
     repeatSelectedReelStrips,
+    type ReelGenerationMode,
 } from "../../domain/blueprintFormOps";
 import {MECHANIC_PRESET_LABELS} from "../../domain/mechanicPresets";
 import {
@@ -49,9 +51,10 @@ type ExactPreviewState =
     | {status: "error"; message: string};
 
 // One guided path for the two coupled edits that a first free-games feature always needs: a scatter
-// symbol that exists on the reels, and the free-games mechanic that uses it. It deliberately previews
-// the exact trigger/retrigger math from the same literal-strip model the game will use, and refuses a
-// supercritical starter instead of letting the author discover an unbounded RTP later.
+// symbol that exists in the reel model, and the free-games mechanic that uses it. Placement follows
+// the current reel source instead of demanding literal strips; literal strips get a local trigger
+// estimate, while other sources rely on the exact server check. A supercritical literal starter is
+// still refused instead of letting the author discover an unbounded RTP later.
 export function ScatterFreeGamesWizard({
     blueprint,
     mutate,
@@ -71,24 +74,26 @@ export function ScatterFreeGamesWizard({
     const existingWilds = asStringList(blueprint.wilds);
     const wildSymbolId = existingWilds[0] ?? suggestWildSymbolId(blueprint);
     const [addWild, setAddWild] = useState(() => existingWilds.length === 0);
-    const reelStripLengths = Array.isArray(blueprint.reelStrips)
-        ? blueprint.reelStrips.map((strip) => Array.isArray(strip) ? strip.length : 0)
-        : [];
-    const literalReels = reelStripLengths.length > 0
-        && !Array.isArray(blueprint.reelSequences)
-        && blueprint.reelStripGeneration === undefined
-        && blueprint.symbolWeights === undefined;
-    const [selectedReels, setSelectedReels] = useState<number[]>(() => defaultScatterReels(reelStripLengths.length));
+    // A scatter belongs to the reel model, not to one representation of it. Read the current source
+    // once so the dialog can offer the right placement, the right per-reel control (or none when the
+    // source is shared across reels) and an honest trigger estimate.
+    const reelModel = describeReelModel(blueprint);
+    const perReelSelection = reelModel.perReelSelection;
+    const literalStrips = reelModel.mode === "reelStrips";
+    const reelStripLengths = literalStrips ? reelModel.reelLengths : [];
+    const [selectedReels, setSelectedReels] = useState<number[]>(() =>
+        perReelSelection ? defaultScatterReels(reelModel.reelCount) : []);
     // The optional wild starter appends one stop to each literal reel (unless that reel already has
     // the wild). Include that stop in the local trigger preview and in the demo-reel target so the
     // one-click starter still fits the 25,000-outcome exact-preview cap.
-    const wildAlreadyOnEveryReel = Array.isArray(blueprint.reelStrips)
+    const wildAlreadyOnEveryReel = literalStrips
+        && Array.isArray(blueprint.reelStrips)
         && blueprint.reelStrips.length > 0
         && blueprint.reelStrips.every((strip) => Array.isArray(strip) && strip.includes(wildSymbolId));
-    const wildAddsStop = addWild && !wildAlreadyOnEveryReel;
+    const wildAddsStop = literalStrips && addWild && !wildAlreadyOnEveryReel;
     const [longerDemoReels, setLongerDemoReels] = useState(true);
-    const canUseLongerDemoReels = selectedReels.length > 0 && selectedReels.length <= 3;
-    const useLongerDemoReels = longerDemoReels && canUseLongerDemoReels;
+    const canUseLongerDemoReels = literalStrips && selectedReels.length > 0 && selectedReels.length <= 3;
+    const useLongerDemoReels = literalStrips && longerDemoReels && canUseLongerDemoReels;
     // Repeating each selected strip preserves its symbol proportions, so the base-game mix is not
     // silently changed. With a wild appended to every reel, the selected strips need one fewer stop
     // than the old 10-stop target to stay under the 25,000-outcome exact-preview cap.
@@ -100,11 +105,12 @@ export function ScatterFreeGamesWizard({
                 : length,
         )
         : reelStripLengths;
-    const previewReelStripLengths = effectiveReelStripLengths.map((length) => wildAddsStop && length > 0 ? length + 1 : length);
-    const effectiveOutcomeSpace = previewReelStripLengths.reduce(
-        (product, length) => product * Math.max(1, length),
-        1,
-    );
+    const previewReelStripLengths = literalStrips
+        ? effectiveReelStripLengths.map((length) => wildAddsStop && length > 0 ? length + 1 : length)
+        : [];
+    const effectiveOutcomeSpace = literalStrips
+        ? previewReelStripLengths.reduce((product, length) => product * Math.max(1, length), 1)
+        : 0;
     // A new demo must not start above 100% RTP with an unbounded retrigger tail. On the 5-stop starter
     // with the longer demo reels these awards land in the normal range; the exact preview below
     // remains the authority and shows the actual total for the current reels.
@@ -138,9 +144,6 @@ export function ScatterFreeGamesWizard({
             setMaxFreeGames(100);
         }
     };
-    // The compact layout keeps the numbers up front, so the demo acknowledgement stays explicit:
-    // adding is still a deliberate statement that these values are not a production balance.
-    const [demoAcknowledged, setDemoAcknowledged] = useState(false);
     const [detailsOpen, setDetailsOpen] = useState(false);
     const rows = typeof blueprint.rows === "number" && blueprint.rows > 0 ? blueprint.rows : 3;
     const parsedAwards = {
@@ -152,12 +155,16 @@ export function ScatterFreeGamesWizard({
     const parsedMaxFreeGames = maxFreeGames === "" || maxFreeGames === undefined ? undefined : Number(maxFreeGames);
     const invalidMaxFreeGames =
         parsedMaxFreeGames !== undefined && (!Number.isSafeInteger(parsedMaxFreeGames) || parsedMaxFreeGames < 1);
-    const preview = previewScatterFreeGamesSetup({
-        rows,
-        reelStripLengths: previewReelStripLengths,
-        selectedReels,
-        awards: invalidAward ? {3: 0, 4: 0, 5: 0} : parsedAwards,
-    });
+    // The local estimate mirrors literal strips only. Generated, weighted and sequence models are
+    // enumerated by the exact server check, which is already the authority for the final numbers.
+    const localPreview = literalStrips
+        ? previewScatterFreeGamesSetup({
+            rows,
+            reelStripLengths: previewReelStripLengths,
+            selectedReels,
+            awards: invalidAward ? {3: 0, 4: 0, 5: 0} : parsedAwards,
+        })
+        : undefined;
     const fetchImpl = useStudioApi();
     const [exactPreview, setExactPreview] = useState<ExactPreviewState>({status: "idle"});
     const [exactProgress, setExactProgress] = useState<{processed: bigint; total: bigint}>();
@@ -191,29 +198,30 @@ export function ScatterFreeGamesWizard({
     }, [exactPreview.status]);
     const symbols = asStringList(blueprint.symbols);
     const trimmedId = symbolId.trim();
+    const scatterReelCount = perReelSelection ? selectedReels.length : reelModel.reelCount;
     let error: string | undefined;
-    if (!literalReels) {
-        error = "This guided setup works with manual reel strips. Add the scatter in Reels first, or use Symbols.";
-    } else if (trimmedId.length === 0) {
+    if (trimmedId.length === 0) {
         error = "Enter a symbol id for the new scatter.";
     } else if (symbols.includes(trimmedId)) {
         error = `Symbol "${trimmedId}" already exists. Choose a new id, or mark the existing symbol as a scatter in Symbols.`;
-    } else if (selectedReels.length < 3) {
-        error = "Select at least three reels: the 3/4/5-scatter award table needs three visible scatters to trigger.";
+    } else if (scatterReelCount < 3) {
+        error = perReelSelection
+            ? "Select at least three reels: the 3/4/5-scatter award table needs three visible scatters to trigger."
+            : `This design has ${reelModel.reelCount} reels; the 3/4/5-scatter award table needs at least three.`;
     } else if (invalidAward) {
         error = "Enter a non-negative number of free games for each award.";
     } else if (invalidMaxFreeGames) {
         error = "Enter a whole-number free-games cap of at least 1, or leave the cap blank.";
-    } else if (preview.retriggerFactor >= 1 && parsedMaxFreeGames === undefined) {
+    } else if (localPreview !== undefined && localPreview.retriggerFactor >= 1 && parsedMaxFreeGames === undefined) {
         error = "This setup can retrigger without a hard cap: trigger probability × average award ≥ 1 would leave total RTP unbounded. Reduce the awards, use fewer scatter reels, or set a maximum free-games cap.";
     }
     const applyToDraft = (draft: Record<string, unknown>): void => {
         if (useLongerDemoReels) repeatSelectedReelStrips(draft, selectedReels, demoStopTarget, {exactLength: true});
-        applyScatterFreeGamesSetup(draft, trimmedId, selectedReels, parsedAwards, {
+        applyScatterFreeGamesSetup(draft, trimmedId, perReelSelection ? selectedReels : [], parsedAwards, {
             maxFreeGames: parsedMaxFreeGames,
         });
-        // Apply the wild after the scatter: chooseScatterReplacementIndex prefers an unpaid symbol,
-        // so adding the wild first would make it the likely stop replaced by the scatter.
+        // Apply the wild after the scatter: the replacement helper prefers an unpaid symbol, so adding
+        // the wild first would make it the likely stop replaced by the scatter.
         if (addWild) placeWildOnEveryReel(draft, wildSymbolId);
     };
     const calculateExactRtp = (): void => {
@@ -268,22 +276,48 @@ export function ScatterFreeGamesWizard({
     const exactWarning = exactPreview.status === "ok"
         ? describeRtpSanityWarning(exactFreeGames?.totalRtp ?? exactPreview.view.analysis.rtp)
         : undefined;
-    let starterMathNote: string;
-    if (parsedMaxFreeGames !== undefined && Number.isSafeInteger(parsedMaxFreeGames) && parsedMaxFreeGames >= 1) {
+    let starterMathNote: string | undefined;
+    if (localPreview === undefined) {
+        starterMathNote = undefined;
+    } else if (parsedMaxFreeGames !== undefined && Number.isSafeInteger(parsedMaxFreeGames) && parsedMaxFreeGames >= 1) {
         starterMathNote = `The ${parsedMaxFreeGames}-free-game cap keeps total RTP finite even when the retrigger factor is 1 or higher.`;
-    } else if (preview.expectedFreeSpins === undefined) {
+    } else if (localPreview.expectedFreeSpins === undefined) {
         starterMathNote = "The retrigger series does not converge; this starter would have unbounded total RTP.";
     } else {
-        starterMathNote = `Expected free spins per trigger including retriggers: ${preview.expectedFreeSpins.toFixed(4)}.`;
+        starterMathNote = `Expected free spins per trigger including retriggers: ${localPreview.expectedFreeSpins.toFixed(4)}.`;
     }
-    const highScatterFrequency = preview.triggerProbability > 0.02;
-    let addDemoTitle: string | undefined;
-    if (exactPreview.status === "loading") addDemoTitle = "Wait for the exact RTP calculation to finish, or cancel it before adding.";
-    else if (!demoAcknowledged) addDemoTitle = "Confirm that you understand this is a demo setup before adding.";
-    const reelLengthDescription =
-        reelStripLengths.length > 0 && new Set(reelStripLengths).size === 1
-            ? `${reelStripLengths[0]} stops on each of ${reelStripLengths.length} reels`
-            : `${reelStripLengths.join(" / ")} stops across the reels`;
+    const highScatterFrequency = localPreview !== undefined && localPreview.triggerProbability > 0.02;
+    const addDemoTitle = exactPreview.status === "loading"
+        ? "Wait for the exact RTP calculation to finish, or cancel it before adding."
+        : undefined;
+    const reelLengthDescription = reelModel.reelLengths.length === 0
+        ? ""
+        : new Set(reelModel.reelLengths).size === 1
+            ? `${reelModel.reelLengths[0]} stops on each of ${reelModel.reelLengths.length} reels`
+            : `${reelModel.reelLengths.join(" / ")} stops across the reels`;
+    const reelModelLabels: Record<ReelGenerationMode, string> = {
+        default: "engine default reels",
+        reelStrips: "manual reel strips",
+        symbolWeights: "shared symbol weights",
+        reelStripGeneration: "per-reel generated reels",
+        reelSequences: "whole-sequence reels",
+    };
+    const placementDescription = perReelSelection
+        ? literalStrips
+            ? `${reelLengthDescription}. One stop per selected reel is replaced.`
+            : reelModel.mode === "reelSequences"
+                ? "The scatter is appended to every variant of the selected reels."
+                : "Selected reels gain one scatter stop."
+        : reelModel.mode === "default"
+            ? `The engine builds every strip and puts 3 scatter stops on each of ${reelModel.reelCount} reels.`
+            : `The scatter gets weight 1 in the shared weights, so all ${reelModel.reelCount} reels can show it.`;
+    const wildPlacementDescription = literalStrips
+        ? "One wild stop on every reel."
+        : reelModel.mode === "symbolWeights"
+            ? "Weight 1 in the shared symbol weights."
+            : reelModel.mode === "default"
+                ? "The engine places wilds on every reel."
+                : "Added to every reel.";
     const metricExactRtp = exactFreeGames !== undefined
         ? `${formatAnalysisNumber(exactFreeGames.totalRtp * 100, 2)}%`
         : exactPreview.status === "ok"
@@ -339,41 +373,49 @@ export function ScatterFreeGamesWizard({
                                 />
                                 <div>
                                     <Text className="studio-fg-label" size="xs" c="dimmed" fw={600}>
-                                        Reels carrying the scatter
+                                        {perReelSelection ? "Reels carrying the scatter" : "Scatter placement"}
                                     </Text>
-                                    <Chip.Group
-                                        multiple
-                                        value={selectedReels.map(String)}
-                                        onChange={(values) => setSelectedReels(values.map(Number))}
-                                    >
-                                        <Group gap={6} mt={6}>
-                                            {reelStripLengths.map((_, index) => (
-                                                <Chip key={index} value={String(index)} size="sm" radius="sm" variant="light">
-                                                    Reel {index + 1}
-                                                </Chip>
-                                            ))}
-                                        </Group>
-                                    </Chip.Group>
-                                    <Text size="xs" c="dimmed" mt={6}>
-                                        {reelLengthDescription}. One stop per selected reel is replaced.
-                                    </Text>
+                                    {perReelSelection ? (
+                                        <>
+                                            <Chip.Group
+                                                multiple
+                                                value={selectedReels.map(String)}
+                                                onChange={(values) => setSelectedReels(values.map(Number))}
+                                            >
+                                                <Group gap={6} mt={6}>
+                                                    {Array.from({length: reelModel.reelCount}, (_, index) => (
+                                                        <Chip key={index} value={String(index)} size="sm" radius="sm" variant="light">
+                                                            Reel {index + 1}
+                                                        </Chip>
+                                                    ))}
+                                                </Group>
+                                            </Chip.Group>
+                                            <Text size="xs" c="dimmed" mt={6}>{placementDescription}</Text>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Text size="sm" fw={600} mt={6}>All {reelModel.reelCount} reels</Text>
+                                            <Text size="xs" c="dimmed" mt={2}>{placementDescription}</Text>
+                                        </>
+                                    )}
                                 </div>
                                 <Switch
                                     label={`Also add "${wildSymbolId}" as a Wild`}
-                                    description="One wild stop on every literal reel."
+                                    description={wildPlacementDescription}
                                     checked={addWild}
-                                    disabled={!literalReels}
                                     onChange={(event) => setAddWild(event.currentTarget.checked)}
                                     data-pokie-wild-starter="true"
                                 />
-                                <Switch
-                                    label="Longer demo reels"
-                                    description={`${demoStopTarget} stops on each scatter reel.`}
-                                    checked={useLongerDemoReels}
-                                    disabled={!canUseLongerDemoReels}
-                                    onChange={(event) => setLongerDemoReels(event.currentTarget.checked)}
-                                />
-                                {selectedReels.length > 3 && (
+                                {literalStrips && (
+                                    <Switch
+                                        label="Longer demo reels"
+                                        description={`${demoStopTarget} stops on each scatter reel.`}
+                                        checked={useLongerDemoReels}
+                                        disabled={!canUseLongerDemoReels}
+                                        onChange={(event) => setLongerDemoReels(event.currentTarget.checked)}
+                                    />
+                                )}
+                                {literalStrips && selectedReels.length > 3 && (
                                     <Text size="xs" c="dimmed">Longer reels support up to 3 scatter reels.</Text>
                                 )}
                             </Stack>
@@ -426,7 +468,7 @@ export function ScatterFreeGamesWizard({
                                         setMaxFreeGames(value);
                                     }}
                                 />
-                                {selectedReels.length < 5 && (
+                                {scatterReelCount < 5 && (
                                     <Text size="xs" c="dimmed">
                                         Unlisted counts pay zero; 4- and 5-scatter awards need 4 and 5 reels.
                                     </Text>
@@ -440,14 +482,20 @@ export function ScatterFreeGamesWizard({
                             <div className="studio-fg-metrics">
                                 <Metric
                                     label="Trigger"
-                                    value={`${(preview.triggerProbability * 100).toFixed(2)}%`}
-                                    hint="per 100 spins"
+                                    value={localPreview === undefined ? "—" : `${(localPreview.triggerProbability * 100).toFixed(2)}%`}
+                                    hint={localPreview === undefined ? undefined : "per 100 spins"}
                                 />
-                                <Metric label="Average award" value={preview.expectedAward.toFixed(2)} hint="free games" />
+                                <Metric
+                                    label="Average award"
+                                    value={localPreview === undefined ? "—" : localPreview.expectedAward.toFixed(2)}
+                                    hint={localPreview === undefined ? undefined : "free games"}
+                                />
                                 <Metric
                                     label="Retrigger"
-                                    value={preview.retriggerFactor.toFixed(2)}
-                                    hint={preview.retriggerFactor >= 1 ? "needs a cap" : "safe below 1"}
+                                    value={localPreview === undefined ? "—" : localPreview.retriggerFactor.toFixed(2)}
+                                    hint={localPreview === undefined
+                                        ? undefined
+                                        : localPreview.retriggerFactor >= 1 ? "needs a cap" : "safe below 1"}
                                 />
                                 <Metric label="Exact RTP" value={metricExactRtp} hint={exactRtpHint} emphasis />
                             </div>
@@ -542,7 +590,7 @@ export function ScatterFreeGamesWizard({
                     {error !== undefined && (
                         <Alert color="red" variant="light" title="Not ready to add">
                             <Text size="sm">{error}</Text>
-                            {preview.retriggerFactor >= 1 && parsedMaxFreeGames === undefined && (
+                            {localPreview !== undefined && localPreview.retriggerFactor >= 1 && parsedMaxFreeGames === undefined && (
                                 <Button
                                     size="xs"
                                     variant="light"
@@ -562,7 +610,7 @@ export function ScatterFreeGamesWizard({
                     {highScatterFrequency && (
                         <Alert color="yellow" variant="light" title="Scatter frequency is high for production">
                             <Text size="sm">
-                                {(preview.triggerProbability * 100).toFixed(4)}% trigger per spin. Lengthen the reels; a cap only bounds retriggers.
+                                {(localPreview.triggerProbability * 100).toFixed(4)}% trigger per spin. Lengthen the reels; a cap only bounds retriggers.
                             </Text>
                             <Anchor
                                 href="#/docs/reel-strip-generation"
@@ -599,23 +647,25 @@ export function ScatterFreeGamesWizard({
                             />
                         </UnstyledButton>
                         <Collapse expanded={detailsOpen}>
-                            <Text size="xs" c="dimmed" mt={6}>
-                                Trigger probability: {(preview.triggerProbability * 100).toFixed(4)}%;
-                                average award {preview.expectedAward.toFixed(4)} free games;
-                                retrigger factor {preview.retriggerFactor.toFixed(4)}. {starterMathNote}
-                            </Text>
-                            <Text size="xs" c="dimmed" mt={4}>
-                                {reelLengthDescription}. A quick demo works with these strips; production needs a rarer scatter.
-                            </Text>
+                            {localPreview === undefined ? (
+                                <Text size="xs" c="dimmed" mt={6}>
+                                    The exact check evaluates {reelModelLabels[reelModel.mode]}; the local strip
+                                    estimate only applies to literal strips.
+                                </Text>
+                            ) : (
+                                <>
+                                    <Text size="xs" c="dimmed" mt={6}>
+                                        Trigger probability: {(localPreview.triggerProbability * 100).toFixed(4)}%;
+                                        average award {localPreview.expectedAward.toFixed(4)} free games;
+                                        retrigger factor {localPreview.retriggerFactor.toFixed(4)}. {starterMathNote}
+                                    </Text>
+                                    <Text size="xs" c="dimmed" mt={4}>
+                                        {reelLengthDescription}. A quick demo works with these strips; production needs a rarer scatter.
+                                    </Text>
+                                </>
+                            )}
                         </Collapse>
                     </div>
-
-                    <Checkbox
-                        label="I understand this is a demo starting point; I'll rebalance before production."
-                        checked={demoAcknowledged}
-                        onChange={(event) => setDemoAcknowledged(event.currentTarget.checked)}
-                        data-pokie-demo-acknowledgement="scatter-free-games"
-                    />
                 </Stack>
             </div>
             <Group
@@ -627,7 +677,7 @@ export function ScatterFreeGamesWizard({
             >
                 <Button variant="default" onClick={onClose}>Cancel</Button>
                 <Button
-                    disabled={error !== undefined || exactPreview.status === "loading" || !demoAcknowledged}
+                    disabled={error !== undefined || exactPreview.status === "loading"}
                     title={addDemoTitle}
                     onClick={() => {
                         mutate((draft) => applyToDraft(draft));

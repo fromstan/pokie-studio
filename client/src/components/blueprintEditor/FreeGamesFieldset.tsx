@@ -1,4 +1,4 @@
-import {Alert, Badge, Button, Checkbox, Group, NumberInput, Select, Table, Text} from "@mantine/core";
+import {Alert, Badge, Button, Group, NumberInput, Select, Table, Text} from "@mantine/core";
 import {useState} from "react";
 import type {ValidationIssue} from "../../api/types";
 import {asStringList} from "../../domain/asStringList";
@@ -41,14 +41,11 @@ export function FreeGamesFieldset({
     const [newAwarded, setNewAwarded] = useState<number | string>("");
     const [addAwardError, setAddAwardError] = useState<string>();
     const [wizardOpen, setWizardOpen] = useState(false);
-    const [demoAcknowledged, setDemoAcknowledged] = useState(false);
     const errors = issues.filter((issue) => issue.severity === "error");
     const warnings = issues.filter((issue) => issue.severity !== "error");
 
     const hasScatter = scatters.length > 0;
-    let addFreeGamesTitle: string | undefined;
-    if (!hasScatter) addFreeGamesTitle = "Add a scatter symbol in Symbols first.";
-    else if (!demoAcknowledged) addFreeGamesTitle = "Confirm that you understand this is a demo setup before adding.";
+    const addFreeGamesTitle = hasScatter ? undefined : "Add a scatter symbol in Symbols first.";
     const scatterHint = (
         <Alert color="yellow" variant="light" title="Add a scatter symbol first" mb="xs">
             <Text size="sm">
@@ -86,17 +83,10 @@ export function FreeGamesFieldset({
                 ) : (
                     scatterHint
                 )}
-                <Checkbox
-                    label="I understand this is a demo starting point; I will rebalance before production."
-                    checked={demoAcknowledged}
-                    onChange={(event) => setDemoAcknowledged(event.currentTarget.checked)}
-                    data-pokie-demo-acknowledgement="free-games"
-                    mb="xs"
-                />
                 <Button
                     variant="default"
                     size="xs"
-                    disabled={!hasScatter || !demoAcknowledged}
+                    disabled={!hasScatter}
                     title={addFreeGamesTitle}
                     onClick={() => mutate((b) => addFreeGames(b))}
                 >

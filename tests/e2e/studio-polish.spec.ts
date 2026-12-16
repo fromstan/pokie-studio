@@ -153,7 +153,7 @@ test("the balanced 243-ways demo scales the paytable to about 96% RTP", async ({
     expect(Number(await a3.inputValue())).toBeLessThan(2);
 });
 
-test("a large optimization search is disclosed and needs acknowledgement", async ({page}) => {
+test("a large optimization search is disclosed before running", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
@@ -177,8 +177,7 @@ test("a large optimization search is disclosed and needs acknowledgement", async
     }
     await expect(page.getByText(/Large search space:/)).toBeVisible();
     await expect(page.getByText(/This run evaluates at most 1,000/)).toBeVisible();
-    await expect(run).toBeDisabled();
-    await page.getByLabel("I understand this large exact search may take a long time.").check();
+    await expect(page.getByLabel(/I understand/)).toHaveCount(0);
     await expect(run).toBeEnabled();
 });
 
@@ -370,7 +369,6 @@ test("a free-games design can be scaled to a whole-round target and saved as a s
     await page.getByRole("button", {name: "Set up scatter + free games"}).click();
     const wizard = page.getByRole("dialog");
     await expect(wizard.getByRole("switch", {name: /Also add .* as a Wild/})).toBeChecked();
-    await wizard.getByRole("checkbox", {name: /I understand this is a demo starting point/}).check();
     await wizard.getByRole("button", {name: "Add scatter and free games"}).click();
     await page.getByRole("button", {name: "Save"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});

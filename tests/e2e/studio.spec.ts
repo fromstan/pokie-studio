@@ -1997,8 +1997,6 @@ test("free games guides scatter placement and the mechanic setup in one step", a
     await expect(dialog.getByText(/Whole-round hit frequency:/)).toBeVisible();
     await expect(dialog.getByLabel("Maximum free games per feature")).toHaveValue("50");
     const addDemo = dialog.getByRole("button", {name: "Add scatter and free games"});
-    await expect(addDemo).toBeDisabled();
-    await dialog.getByRole("checkbox", {name: /I understand this is a demo starting point/}).check();
     await expect(addDemo).toBeEnabled();
     await addDemo.click();
     await expect(page.getByLabel("3 scatters free games awarded")).toHaveValue("7");
@@ -2038,7 +2036,6 @@ test("free games wizard offers a cap for a supercritical setup and blocks Add wh
 
     await dialog.getByRole("button", {name: "Use a 50-free-game cap"}).click();
     await expect(dialog.getByLabel("Maximum free games per feature")).toHaveValue("50");
-    await dialog.getByRole("checkbox", {name: /I understand this is a demo starting point/}).check();
     await expect(add).toBeEnabled();
     await dialog.getByRole("button", {name: "Calculate exact RTP"}).click();
     await expect(add).toBeDisabled();
@@ -2053,6 +2050,25 @@ test("free games wizard offers a cap for a supercritical setup and blocks Add wh
     await expect(page.getByLabel("Maximum free games per feature")).toHaveValue("50");
 });
 
+test("the scatter wizard places the scatter in shared symbol weights without manual strips", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /Reels/}).click();
+    await page.getByRole("radio", {name: "Symbol weights"}).check({force: true});
+    await expect(page.getByRole("textbox", {name: "A weight"})).toBeVisible({timeout: 30_000});
+    await page.getByRole("tab", {name: /Mechanics/}).click();
+    await page.getByRole("button", {name: "Set up scatter + free games"}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("All 5 reels", {exact: true})).toBeVisible();
+    await expect(dialog.getByText(/manual reel strips/)).toHaveCount(0);
+    const add = dialog.getByRole("button", {name: "Add scatter and free games"});
+    await expect(add).toBeEnabled();
+    await add.click();
+    await expect(page.getByText("Scatter symbol")).toBeVisible();
+    await page.getByRole("tab", {name: /Reels/}).click();
+    await expect(page.getByRole("textbox", {name: "S weight"})).toHaveValue("1");
+});
+
 test("free games starts with exact 3/4/5 scatter awards and explains that unlisted counts award zero", async ({
     page,
 }) => {
@@ -2064,8 +2080,6 @@ test("free games starts with exact 3/4/5 scatter awards and explains that unlist
     await page.getByRole("checkbox", {name: "Symbol 5 is scatter"}).check();
     await page.getByRole("tab", {name: /Mechanics/}).click();
     const addDirect = page.getByRole("button", {name: "Add free games"});
-    await expect(addDirect).toBeDisabled();
-    await page.getByRole("checkbox", {name: /I understand this is a demo starting point/}).check();
     await expect(addDirect).toBeEnabled();
     await addDirect.click();
 
@@ -3667,7 +3681,6 @@ test("a hard free-games cap makes termination and total RTP explicit", async ({p
     await page.getByLabel("Game name").fill("Cap E2E");
     await page.getByRole("tab", {name: /Mechanics/}).click();
     await page.getByRole("button", {name: "Set up scatter + free games"}).click();
-    await page.getByRole("dialog").getByRole("checkbox", {name: /I understand this is a demo starting point/}).check();
     await page.getByRole("dialog").getByRole("button", {name: "Add scatter and free games"}).click();
     const cap = page.getByLabel("Maximum free games per feature");
     await expect(cap).toBeVisible({timeout: 30_000});

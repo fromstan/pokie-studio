@@ -79,6 +79,83 @@ describe("Studio blueprint form operations", () => {
         });
     });
 
+    it("places the scatter in shared symbol weights when the reels are generated", () => {
+        const blueprint: Record<string, unknown> = {
+            reels: 5,
+            symbols: ["A", "K"],
+            symbolWeights: {A: 4, K: 6},
+            paytable: {A: {"3": 8}, K: {"3": 1}},
+            mechanics: {},
+        };
+
+        applyScatterFreeGamesSetup(blueprint, "S", [0, 2, 4], {3: 7, 4: 10, 5: 13});
+
+        expect(blueprint.scatters).toEqual(["S"]);
+        expect(blueprint.symbolWeights).toEqual({A: 4, K: 6, S: 1});
+        expect(readFreeGames(blueprint)).toMatchObject({scatterSymbol: "S", maxFreeGames: 50});
+    });
+
+    it("moves one generated count instead of changing the reel length", () => {
+        const blueprint: Record<string, unknown> = {
+            reels: 2,
+            symbols: ["A", "K"],
+            reelStripGeneration: [
+                {type: "generated", length: 5, seed: 1, symbolCounts: {A: 3, K: 2}},
+                {type: "generated", length: 4, seed: 2, symbolWeights: {A: 3, K: 1}},
+            ],
+            paytable: {A: {"3": 8}, K: {"3": 1}},
+            mechanics: {},
+        };
+
+        applyScatterFreeGamesSetup(blueprint, "S", [0, 1], {3: 7, 4: 10, 5: 13});
+
+        const entries = blueprint.reelStripGeneration as Array<Record<string, unknown>>;
+        expect(entries[0]).toMatchObject({symbolCounts: {A: 3, K: 1, S: 1}});
+        expect(entries[1]).toMatchObject({symbolWeights: {A: 3, K: 1, S: 1}});
+    });
+
+    it("appends the scatter to every variant of a whole-sequence reel", () => {
+        const blueprint: Record<string, unknown> = {
+            reelSequences: [
+                {type: "exact", symbols: ["A", "K"]},
+                {type: "weighted", variants: [
+                    {id: "one", symbols: ["A"], weight: 1},
+                    {id: "two", symbols: ["K"], weight: 2},
+                ]},
+            ],
+            symbols: ["A", "K"],
+            paytable: {A: {"3": 8}, K: {"3": 1}},
+            mechanics: {},
+        };
+
+        applyScatterFreeGamesSetup(blueprint, "S", [0, 1], {3: 7, 4: 10, 5: 13});
+
+        expect(blueprint.reelSequences).toEqual([
+            {type: "exact", symbols: ["A", "K", "S"]},
+            {type: "weighted", variants: [
+                {id: "one", symbols: ["A", "S"], weight: 1},
+                {id: "two", symbols: ["K", "S"], weight: 2},
+            ]},
+        ]);
+    });
+
+    it("relies on the engine default reels when no reel model is authored", () => {
+        const blueprint: Record<string, unknown> = {
+            reels: 5,
+            symbols: ["A", "K"],
+            paytable: {A: {"3": 8}, K: {"3": 1}},
+            mechanics: {},
+        };
+
+        applyScatterFreeGamesSetup(blueprint, "S", [0, 2, 4], {3: 7, 4: 10, 5: 13});
+
+        expect(blueprint.symbols).toEqual(["A", "K", "S"]);
+        expect(blueprint.scatters).toEqual(["S"]);
+        expect(blueprint.reelStrips).toBeUndefined();
+        expect(blueprint.symbolWeights).toBeUndefined();
+        expect(readFreeGames(blueprint)).toMatchObject({scatterSymbol: "S"});
+    });
+
     it("keeps an existing hard cap when the guided scatter setup updates awards", () => {
         const blueprint: Record<string, unknown> = {
             symbols: ["A", "K", "Q", "J"],

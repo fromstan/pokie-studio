@@ -42,16 +42,34 @@ describe("placeWildOnEveryReel", () => {
         expect(blueprint.reelStrips).toEqual([["A", "W"], ["W", "A"]]);
     });
 
-    it("refuses per-reel generated strips instead of guessing", () => {
+    it("writes into per-reel generated entries instead of refusing them", () => {
         const blueprint: Record<string, unknown> = {
             reels: 2,
             symbols: ["A"],
-            reelStripGeneration: [{type: "generated"}, {type: "literal", strip: ["A"]}],
+            reelStripGeneration: [
+                {type: "generated", length: 3, seed: 1, symbolCounts: {A: 3}},
+                {type: "literal", strip: ["A"]},
+            ],
             paytable: {A: {"2": 5}},
         };
         const result = placeWildOnEveryReel(blueprint, "W");
-        expect(result.status).toBe("unsupported");
-        expect(blueprint.reelStripGeneration).toBeDefined();
+        expect(result).toEqual({status: "applied", reels: 2});
+        expect(blueprint.reelStripGeneration).toEqual([
+            {type: "generated", length: 3, seed: 1, symbolCounts: {A: 2, W: 1}},
+            {type: "literal", strip: ["A", "W"]},
+        ]);
+    });
+
+    it("relies on the engine default reels when no reel model is authored", () => {
+        const blueprint: Record<string, unknown> = {
+            reels: 5,
+            symbols: ["A"],
+            paytable: {A: {"3": 5}},
+        };
+        const result = placeWildOnEveryReel(blueprint, "W");
+        expect(result).toEqual({status: "applied", reels: 5});
+        expect(blueprint.wilds).toEqual(["W"]);
+        expect(blueprint.reelStrips).toBeUndefined();
     });
 });
 
