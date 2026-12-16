@@ -66,6 +66,23 @@ test("a built package keeps extraction evidence collapsed and the game design re
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(3000);
 });
 
+test("clickable controls use a hand cursor across Home and Design", async ({page}) => {
+    await page.goto("/#/home/design");
+    const start = page.getByRole("button", {name: "Select Classic Slot"});
+    await expect(start).toHaveCSS("cursor", "pointer");
+    await start.click();
+
+    await expect(page.locator("#blueprint-create-game")).toHaveCSS("cursor", "pointer");
+    await expect(page.locator("[data-pokie-basics-random]")).toHaveCSS("cursor", "pointer");
+    await expect(page.getByRole("tab", {name: /^Layout/})).toHaveCSS("cursor", "pointer");
+
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    await expect(page.locator(".studio-reel-source-option").first()).toHaveCSS("cursor", "pointer");
+
+    await page.getByRole("tab", {name: /^Layout/}).click();
+    await expect(page.locator(".studio-payline-card").first().getByRole("button", {name: "Set payline 1 reel 1 to row 1"})).toHaveCSS("cursor", "pointer");
+});
+
 test("mobile project paths keep their differentiating tail and every control is touch-sized", async ({page}) => {
     test.setTimeout(240_000);
     await page.setViewportSize({width: 390, height: 844});

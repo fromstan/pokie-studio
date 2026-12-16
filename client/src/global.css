@@ -50,6 +50,17 @@ body,
     white-space: nowrap;
 }
 
+/* Native controls and Mantine primitives share one hand cursor; Mantine's own
+   cursor variable is set to pointer in theme.ts. Specific drag/sort affordances
+   below can still override it. */
+:where(button:not(:disabled), [role="button"]:not([aria-disabled="true"]), [role="tab"], summary, a[href], label[for]) {
+    cursor: pointer;
+}
+
+:where(button:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+}
+
 .studio-app-breadcrumb-item {
     overflow: hidden;
     text-overflow: ellipsis;
