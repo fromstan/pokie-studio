@@ -1,5 +1,4 @@
-import {Alert, Anchor, Button, Chip, Collapse, Group, Modal, NumberInput, Paper, Progress, SegmentedControl, SimpleGrid, Stack, Switch, Text, TextInput, UnstyledButton} from "@mantine/core";
-import {IconChevronDown} from "@tabler/icons-react";
+import {Alert, Anchor, Button, Chip, Group, Modal, NumberInput, Paper, Progress, SegmentedControl, SimpleGrid, Stack, Switch, Text, TextInput} from "@mantine/core";
 import {useEffect, useRef, useState} from "react";
 import {formatAnalysisNumber} from "../../domain/formatAnalysisNumber.js";
 import {describeRtpSanityWarning} from "@fromstan/pokie-core/browser";
@@ -14,7 +13,6 @@ import {
     placeWildOnEveryReel,
     readFreeGames,
     repeatSelectedReelStrips,
-    type ReelGenerationMode,
 } from "../../domain/blueprintFormOps";
 import {MECHANIC_PRESET_LABELS} from "../../domain/mechanicPresets";
 import {
@@ -144,7 +142,6 @@ export function ScatterFreeGamesWizard({
             setMaxFreeGames(100);
         }
     };
-    const [detailsOpen, setDetailsOpen] = useState(false);
     const rows = typeof blueprint.rows === "number" && blueprint.rows > 0 ? blueprint.rows : 3;
     const parsedAwards = {
         3: Number(awards[3] ?? 0),
@@ -276,16 +273,6 @@ export function ScatterFreeGamesWizard({
     const exactWarning = exactPreview.status === "ok"
         ? describeRtpSanityWarning(exactFreeGames?.totalRtp ?? exactPreview.view.analysis.rtp)
         : undefined;
-    let starterMathNote: string | undefined;
-    if (localPreview === undefined) {
-        starterMathNote = undefined;
-    } else if (parsedMaxFreeGames !== undefined && Number.isSafeInteger(parsedMaxFreeGames) && parsedMaxFreeGames >= 1) {
-        starterMathNote = `The ${parsedMaxFreeGames}-free-game cap keeps total RTP finite even when the retrigger factor is 1 or higher.`;
-    } else if (localPreview.expectedFreeSpins === undefined) {
-        starterMathNote = "The retrigger series does not converge; this starter would have unbounded total RTP.";
-    } else {
-        starterMathNote = `Expected free spins per trigger including retriggers: ${localPreview.expectedFreeSpins.toFixed(4)}.`;
-    }
     const highScatterFrequency = localPreview !== undefined && localPreview.triggerProbability > 0.02;
     const addDemoTitle = exactPreview.status === "loading"
         ? "Wait for the exact RTP calculation to finish, or cancel it before adding."
@@ -295,13 +282,6 @@ export function ScatterFreeGamesWizard({
         : new Set(reelModel.reelLengths).size === 1
             ? `${reelModel.reelLengths[0]} stops on each of ${reelModel.reelLengths.length} reels`
             : `${reelModel.reelLengths.join(" / ")} stops across the reels`;
-    const reelModelLabels: Record<ReelGenerationMode, string> = {
-        default: "engine default reels",
-        reelStrips: "manual reel strips",
-        symbolWeights: "shared symbol weights",
-        reelStripGeneration: "per-reel generated reels",
-        reelSequences: "whole-sequence reels",
-    };
     const placementDescription = perReelSelection
         ? literalStrips
             ? `${reelLengthDescription}. One stop per selected reel is replaced.`
@@ -631,41 +611,6 @@ export function ScatterFreeGamesWizard({
                             Turn off longer demo reels or use Simulation.
                         </Text>
                     )}
-
-                    <div>
-                        <UnstyledButton
-                            className="studio-fg-details-toggle"
-                            onClick={() => setDetailsOpen((current) => !current)}
-                            aria-expanded={detailsOpen}
-                        >
-                            <span>Math details</span>
-                            <IconChevronDown
-                                size={14}
-                                stroke={1.7}
-                                className={detailsOpen ? "studio-fg-details-chevron is-open" : "studio-fg-details-chevron"}
-                                aria-hidden="true"
-                            />
-                        </UnstyledButton>
-                        <Collapse expanded={detailsOpen}>
-                            {localPreview === undefined ? (
-                                <Text size="xs" c="dimmed" mt={6}>
-                                    The exact check evaluates {reelModelLabels[reelModel.mode]}; the local strip
-                                    estimate only applies to literal strips.
-                                </Text>
-                            ) : (
-                                <>
-                                    <Text size="xs" c="dimmed" mt={6}>
-                                        Trigger probability: {(localPreview.triggerProbability * 100).toFixed(4)}%;
-                                        average award {localPreview.expectedAward.toFixed(4)} free games;
-                                        retrigger factor {localPreview.retriggerFactor.toFixed(4)}. {starterMathNote}
-                                    </Text>
-                                    <Text size="xs" c="dimmed" mt={4}>
-                                        {reelLengthDescription}. A quick demo works with these strips; production needs a rarer scatter.
-                                    </Text>
-                                </>
-                            )}
-                        </Collapse>
-                    </div>
                 </Stack>
             </div>
             <Group

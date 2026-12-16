@@ -1988,8 +1988,8 @@ test("free games guides scatter placement and the mechanic setup in one step", a
     await expect(dialog.getByLabel("Maximum free games per feature")).toHaveValue("25");
     await dialog.getByText("Demo", {exact: true}).click();
     await expect(dialog.getByLabel("3 scatters free games awarded")).toHaveValue("7");
-    await dialog.getByRole("button", {name: "Math details"}).click();
-    await expect(dialog.getByText(/Trigger probability: \d+\.\d+%/)).toBeVisible();
+    await expect(dialog.getByText("Trigger", {exact: true})).toBeVisible();
+    await expect(dialog.getByText("per 100 spins", {exact: true})).toBeVisible();
     await dialog.getByRole("button", {name: "Calculate exact RTP"}).click();
     await expect(dialog.getByText(/Total RTP/)).toBeVisible({timeout: 120_000});
     await expect(dialog.getByText(/paid-spin \+/).first()).toBeVisible();

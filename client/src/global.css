@@ -4981,27 +4981,6 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     line-height: 1.2;
 }
 
-.studio-fg-details-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--mantine-color-dimmed);
-    font-size: var(--mantine-font-size-xs);
-    font-weight: 600;
-}
-
-.studio-fg-details-toggle:hover {
-    color: var(--mantine-color-text);
-}
-
-.studio-fg-details-chevron {
-    transition: transform 150ms ease;
-}
-
-.studio-fg-details-chevron.is-open {
-    transform: rotate(180deg);
-}
-
 @media (max-width: 60em) {
     .studio-fg-grid {
         grid-template-columns: minmax(0, 1fr);
