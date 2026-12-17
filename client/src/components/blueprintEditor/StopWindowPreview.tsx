@@ -35,11 +35,11 @@ export function StopWindowPreview({
     const visibleSet = new Set(visibleIndices);
     const visibleSymbols = visibleIndices.map((index) => strip[index] as string);
     const wraps = effectiveStop + visibleCount > strip.length;
-    const moveTo = (rawTarget: number): void => {
+    const moveTo = (rawTarget: number, forcedDirection?: "up" | "down"): void => {
         const target = ((Math.trunc(rawTarget) % strip.length) + strip.length) % strip.length;
         if (target === effectiveStop) return;
         const forward = target > effectiveStop || (effectiveStop === strip.length - 1 && target === 0);
-        setSpin((current) => ({key: current.key + 1, direction: forward ? "up" : "down"}));
+        setSpin((current) => ({key: current.key + 1, direction: forcedDirection ?? (forward ? "up" : "down")}));
         setStop(target);
     };
 
@@ -49,7 +49,7 @@ export function StopWindowPreview({
         if (strip.length <= 1) return;
         let target = effectiveStop;
         while (target === effectiveStop) target = Math.floor(Math.random() * strip.length);
-        moveTo(target);
+        moveTo(target, "up");
     };
 
     return (

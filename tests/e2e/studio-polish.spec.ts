@@ -984,6 +984,7 @@ test("Stop window preview works as a visual reel window for Manual and Generated
     const stopBadge = page.locator(".studio-stop-preview .studio-stop-window-caption .mantine-Badge-root");
     const beforeRandom = (await stopBadge.textContent()) ?? "";
     await page.locator(".studio-stop-preview").getByRole("button", {name: "Random stop"}).click();
+    await expect(page.locator(".studio-stop-preview .studio-reel-roll")).toHaveAttribute("data-spin", "up");
     await expect(stopBadge).not.toHaveText(beforeRandom);
 
     // Changing between a normal window and one that wraps must not move the Prev/Next controls,
