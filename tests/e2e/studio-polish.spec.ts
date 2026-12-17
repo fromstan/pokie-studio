@@ -807,23 +807,62 @@ test("a relative build output path previews the same destination the path hint r
     expect(destination).toBe(hintDestination);
 });
 
-test("Browse uses the system file dialog instead of an in-app file browser", async ({page}) => {
+test("Browse uses the browser's native file dialog and uploads when the server is headless", async ({page}) => {
     await page.route("**/api/home/fs/native-browse", (route) => route.fulfill({
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({status: "unavailable", reason: "No graphical display was detected on the machine running Studio's server."}),
     }));
-    await page.goto("/#/home/projects");
-    const location = page.getByRole("textbox", {name: "Game location"});
-    await location.fill("./my-game");
-    const field = page.locator("[data-pokie-path-input]").filter({has: location});
-    await field.getByRole("button", {name: "Browse…"}).click();
-    await page.getByRole("menuitem", {name: "Choose a folder…"}).click();
-    await expect(page.getByText("System file dialog unavailable")).toBeVisible();
-    await expect(page.getByText(/No graphical display was detected/)).toBeVisible();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByText("Studio file browser")).toHaveCount(0);
-    await expect(location).toHaveValue("./my-game");
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-upload-picker-e2e-"));
+    const design = path.join(folder, "uploaded.json");
+    fs.writeFileSync(design, "{}");
+    try {
+        await page.goto("/#/home/projects");
+        const location = page.getByRole("textbox", {name: "Game location"});
+        const field = page.locator("[data-pokie-path-input]").filter({has: location});
+        await field.getByRole("button", {name: "Browse…"}).click();
+        const chooserPromise = page.waitForEvent("filechooser");
+        await page.getByRole("menuitem", {name: "Choose a file…"}).click();
+        const chooser = await chooserPromise;
+        await chooser.setFiles(design);
+        await expect(location).toHaveValue(/pokie-studio-uploads\/.*uploaded\.json$/);
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page.getByText("Studio file browser")).toHaveCount(0);
+    } finally {
+        fs.rmSync(folder, {recursive: true, force: true});
+    }
+});
+
+test("Browse uploads a browser-picked folder when the server is headless", async ({page}) => {
+    await page.route("**/api/home/fs/native-browse", (route) => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({status: "unavailable", reason: "No graphical display was detected on the machine running Studio's server."}),
+    }));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-folder-upload-e2e-"));
+    const project = path.join(root, "my-game");
+    fs.mkdirSync(path.join(project, "assets"), {recursive: true});
+    fs.writeFileSync(path.join(project, "index.html"), "<!doctype html>");
+    fs.writeFileSync(path.join(project, "assets", "note.txt"), "hello");
+    try {
+        await page.goto("/#/home/projects");
+        const location = page.getByRole("textbox", {name: "Game location"});
+        const field = page.locator("[data-pokie-path-input]").filter({has: location});
+        await field.getByRole("button", {name: "Browse…"}).click();
+        const chooserPromise = page.waitForEvent("filechooser");
+        await page.getByRole("menuitem", {name: "Choose a folder…"}).click();
+        const chooser = await chooserPromise;
+        await chooser.setFiles(project);
+        await expect(location).toHaveValue(/pokie-studio-uploads\/.*\/my-game$/);
+        const uploaded = await location.inputValue();
+        const response = await page.request.get(`/api/home/fs/browse?path=${encodeURIComponent(uploaded)}`);
+        expect(response.ok()).toBe(true);
+        const view = await response.json() as {entries: Array<{name: string; isDirectory: boolean}>};
+        expect(view.entries.map((entry) => entry.name)).toContain("assets");
+        expect(view.entries.map((entry) => entry.name)).toContain("index.html");
+    } finally {
+        fs.rmSync(root, {recursive: true, force: true});
+    }
 });
 
 test("the game design form has no custom edit-history controls", async ({page}) => {
@@ -1603,7 +1642,7 @@ test("a pending paid round keeps its own bet instead of showing a next-round sel
     }
 });
 
-test("symbol artwork is imported through the native picker", async ({page}) => {
+test("symbol artwork uploads from the browser file picker when the server is headless", async ({page}) => {
     test.setTimeout(120_000);
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-artwork-picker-e2e-"));
     const artworkPath = path.join(folder, "symbol.png");
@@ -1616,12 +1655,15 @@ test("symbol artwork is imported through the native picker", async ({page}) => {
         await page.route("**/api/home/fs/native-browse", (route) => route.fulfill({
             status: 200,
             contentType: "application/json",
-            body: JSON.stringify({status: "selected", path: artworkPath}),
+            body: JSON.stringify({status: "unavailable", reason: "No graphical display was detected on the machine running Studio's server."}),
         }));
         await page.goto("/#/home/design");
         await page.getByRole("button", {name: "Select Classic Slot"}).click();
         await page.getByRole("tab", {name: /Symbols/}).click();
+        const chooserPromise = page.waitForEvent("filechooser");
         await page.getByRole("button", {name: "Select PNG", exact: true}).first().click();
+        const chooser = await chooserPromise;
+        await chooser.setFiles(artworkPath);
         await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(page.getByRole("button", {name: "Change", exact: true}).first()).toBeVisible({timeout: 30_000});
     } finally {

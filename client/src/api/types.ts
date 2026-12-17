@@ -388,8 +388,8 @@ export type StudioFsBrowseView =
     | {status: "error"; error: string; resolvedPath: string; reason: StudioFsBrowseErrorReason};
 
 // GET /api/home/fs/native-browse/availability's own DTO — see
-// cli/studio/home/StudioNativePickerService.ts's own doc comment. Studio has no in-app file browser, so
-// an unavailable picker surfaces its reason in the field and the author can type the path.
+// cli/studio/home/StudioNativePickerService.ts's own doc comment. When it is unavailable, source fields
+// fall back to the browser's native picker and upload; destination fields report the reason inline.
 export type StudioNativePickerAvailabilityView = {status: "available"} | {status: "unavailable"; reason: string};
 
 export type StudioNativePickerFileFilter = {name: string; extensions: string[]};
@@ -401,6 +401,29 @@ export type StudioNativePickerResultView =
     | {status: "selected"; path: string}
     | {status: "cancelled"}
     | {status: "unavailable"; reason: string}
+    | {status: "error"; message: string};
+
+export type StudioUploadFileInput = {
+    /** File name for a file upload, or the relative path inside the uploaded folder. */
+    path: string;
+    dataBase64: string;
+    /** True for every continuation chunk of a larger file. */
+    append?: boolean;
+};
+
+// POST /api/home/fs/upload's own DTO. Non-final batches return "pending"; the final batch returns the
+// server-side temporary path (and a display name) ready for existing path-based import/load APIs.
+export type StudioUploadRequest = {
+    uploadId: string;
+    kind: "file" | "directory";
+    directoryName?: string;
+    done: boolean;
+    files: StudioUploadFileInput[];
+};
+
+export type StudioUploadResultView =
+    | {status: "pending"}
+    | {status: "selected"; path: string; displayPath: string}
     | {status: "error"; message: string};
 
 // GET /api/home/fs/default-location's own DTO — see cli/studio/home/StudioDefaultLocationView.ts's own

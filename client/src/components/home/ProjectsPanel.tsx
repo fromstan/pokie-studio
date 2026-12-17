@@ -929,6 +929,7 @@ export function ProjectsPanel({
                                 label="New location"
                                 placeholder="/path/to/moved-project"
                                 kind="any"
+                                pathPurpose="destination"
                                 browseTitle="Choose the moved project"
                                 browseId="relocate-project-location"
                                 value={relocationLocation}

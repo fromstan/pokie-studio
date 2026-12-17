@@ -7,6 +7,7 @@ import {useStudioApi} from "../../context/StudioApiProvider";
 import {resolvePathHintBase} from "../../domain/pathHint";
 import {setRememberedBrowseLocation} from "../../domain/rememberedBrowseLocation";
 import {resolveBrowseStartLocation} from "../../domain/resolveBrowseStartLocation";
+import {canUploadFromBrowser, pickBrowserFiles, uploadBrowserFiles} from "../../domain/browserFileUpload";
 import {errorMessage} from "../../domain/errorMessage";
 
 export type PathBrowseKind = "directory" | "file" | "any";
@@ -108,12 +109,12 @@ function describePathIssue(reason: StudioFsBrowseErrorReason | "network", path: 
 
 // A plain path TextInput plus a "Browse" action and a resolved-path hint fetched on focus -- so a bare
 // "." (or any relative path) always has a concrete, current location shown alongside it instead of being
-// opaque. Browse opens the real, system-native OS dialog through Studio's server (see
-// StudioNativePickerService): that is the only way to get an actual filesystem path back, since a
-// browser deliberately never exposes one. Studio never grows its own HTML file tree or modal picker --
-// when the host cannot show a native dialog, the field says why and the author can type the path.
-// `kind: "any"` asks which kind of native dialog to open (file or folder) because the OS itself never
-// offers both in one dialog. A Cancel leaves the field untouched.
+// opaque. Browse first asks Studio's server for the real, system-native OS dialog (StudioNativePickerService).
+// When the server is headless or remote and cannot show one, import/load fields use the browser's own
+// native file or folder picker and upload the selected bytes to Studio's temporary uploads root, which
+// yields the server-side path this field needs. Studio never grows its own HTML file tree; destination
+// fields still need a path on the server, and a Cancel leaves the field untouched. `kind: "any"` asks
+// which kind of dialog to open (file or folder) because neither OS dialog offers both at once.
 export const PathInput = forwardRef<HTMLInputElement, PathInputProps>(({
     kind = "directory",
     pathPurpose = "existing",
@@ -140,7 +141,7 @@ export const PathInput = forwardRef<HTMLInputElement, PathInputProps>(({
     const [nativeSelection, setNativeSelection] = useState<NativeSelection | undefined>(undefined);
     // A native dialog is the only file browser this field has. When the host cannot show one, say so
     // here and keep the typed path usable instead of silently switching to an in-app HTML file tree.
-    const [pickerError, setPickerError] = useState<{title: string; detail: string} | undefined>(undefined);
+    const [pickerError, setPickerError] = useState<{title: string; detail: string; hint?: string} | undefined>(undefined);
     const [browseMenuOpened, setBrowseMenuOpened] = useState(false);
     // Bumped on every resolveHint/rememberAndSelect call so a response for an earlier value -- one that
     // arrives after the field has since moved on to a newer value -- can recognize itself as stale (its
@@ -231,14 +232,41 @@ export const PathInput = forwardRef<HTMLInputElement, PathInputProps>(({
                 rememberAndSelect(result.path);
                 return;
             }
+            if (result.status === "cancelled") return;
+            // The server cannot pop an OS dialog (headless/remote host). For an import/load field the
+            // browser's own native dialog can pick the file or folder and upload it to Studio's
+            // temporary uploads root, which yields the server-side path this field needs.
+            if (canUploadFromBrowser(pickKind, pickKind === "file" ? mode ?? "open" : undefined, pathPurpose)) {
+                const files = await pickBrowserFiles(pickKind, filters?.flatMap((filter) => filter.extensions));
+                if (files === undefined) return;
+                const uploaded = await uploadBrowserFiles(fetchImpl, pickKind, files);
+                if (uploaded.status === "selected") {
+                    rememberAndSelect(uploaded.path);
+                    return;
+                }
+                if (uploaded.status === "error") {
+                    setPickerError({
+                        title: "Couldn't upload the selected files",
+                        detail: uploaded.message,
+                        hint: "Try a smaller file or folder, or type the path instead.",
+                    });
+                }
+                return;
+            }
             if (result.status === "unavailable") {
-                setPickerError({title: "System file dialog unavailable", detail: result.reason});
+                const needsServerPath = pathPurpose === "destination" || mode === "save";
+                setPickerError({
+                    title: needsServerPath ? "Server path required" : "Server file dialog unavailable",
+                    detail: result.reason,
+                    hint: needsServerPath
+                        ? "This field is a destination on the machine running Studio. Type its path, or leave it blank for the default."
+                        : "Type the path instead, or start Studio on a machine with a desktop.",
+                });
                 return;
             }
             if (result.status === "error") {
                 setPickerError({title: "Couldn't open the system file dialog", detail: result.message});
             }
-            // "cancelled" is a deliberate no-op: the field stays exactly as the author left it.
         } catch (failure: unknown) {
             setPickerError({title: "Couldn't open the system file dialog", detail: errorMessage(failure)});
         } finally {
@@ -339,7 +367,9 @@ export const PathInput = forwardRef<HTMLInputElement, PathInputProps>(({
             {pickerError !== undefined && (
                 <Alert color="red" variant="light" role="alert" title={pickerError.title}>
                     <Text size="sm">{pickerError.detail}</Text>
-                    <Text size="xs" c="dimmed">Type the path instead, or make a native file dialog available on the machine running Studio.</Text>
+                    <Text size="xs" c="dimmed">
+                        {pickerError.hint ?? "Type the path instead, or make a native file dialog available on the machine running Studio."}
+                    </Text>
                 </Alert>
             )}
         </Stack>

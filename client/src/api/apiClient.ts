@@ -40,6 +40,8 @@ import type {
     StudioNativePickerAvailabilityView,
     StudioNativePickerFileFilter,
     StudioNativePickerResultView,
+    StudioUploadRequest,
+    StudioUploadResultView,
     StudioOpenFolderView,
     StudioRevealPathView,
     StudioOutcomeLibraryGenerateEstimateView,
@@ -253,7 +255,7 @@ export async function resolveDefaultBrowseLocation(fetchImpl: FetchLike, name?: 
 
 // Whether this same machine (the one running Studio's server) can show a real native OS folder/file
 // dialog at all. Other host actions (Open output folder, Reveal) use it to disable themselves with a
-// reason; PathInput's own Browse attempts the native dialog and reports the same reason inline.
+// reason; source fields fall back to a browser picker + upload, destination fields report it inline.
 export async function checkNativePickerAvailability(fetchImpl: FetchLike): Promise<StudioNativePickerAvailabilityView> {
     const response = await fetchImpl("/api/home/fs/native-browse/availability");
     return (await response.json()) as StudioNativePickerAvailabilityView;
@@ -292,6 +294,21 @@ export async function pickNativePath(fetchImpl: FetchLike, request: NativeBrowse
         body: JSON.stringify(request),
     });
     return (await response.json()) as StudioNativePickerResultView;
+}
+
+// Sends one bounded batch of browser-selected files to Studio's server for headless/remote sessions.
+// The final request (done=true) returns the temporary upload path; the resulting path is then used by
+// the existing path-based import/load APIs.
+export async function uploadFilesystemBatch(fetchImpl: FetchLike, request: StudioUploadRequest): Promise<StudioUploadResultView> {
+    const response = await fetchImpl("/api/home/fs/upload", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(request),
+    });
+    if (!response.ok) {
+        throw new Error(await extractErrorMessage(response, "Failed to upload the selected file"));
+    }
+    return (await response.json()) as StudioUploadResultView;
 }
 
 export async function importSymbolArtwork(fetchImpl: FetchLike, sourcePath: string): Promise<StudioSymbolArtworkImportView> {

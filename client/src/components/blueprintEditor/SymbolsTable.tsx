@@ -18,6 +18,7 @@ import {
 import {randomSymbolConfiguration} from "../../domain/gameRandomizer";
 import {setRememberedBrowseLocation} from "../../domain/rememberedBrowseLocation";
 import {resolveBrowseStartLocation} from "../../domain/resolveBrowseStartLocation";
+import {pickBrowserFiles, uploadBrowserFiles} from "../../domain/browserFileUpload";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {BufferedTextInput} from "../common/BufferedTextInput";
 import {EmptyState} from "../common/EmptyState";
@@ -227,8 +228,8 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
         setDiagnostic(undefined);
         try {
             // Start where your images actually live (the remembered artwork folder, then Documents/Home)
-            // instead of Studio's own dist directory. The server opens the real OS dialog; Studio has no
-            // HTML file browser of its own to fall back to.
+            // instead of Studio's own dist directory. Try the server's real OS dialog first; when the
+            // server is headless/remote, use the browser's own native file dialog and upload the PNG.
             const startLocation = await resolveBrowseStartLocation({
                 fetchImpl,
                 currentValue: "",
@@ -244,10 +245,16 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                 await importArtwork(symbolId, picked.path);
                 return;
             }
-            if (picked.status === "unavailable") {
-                setDiagnostic(`System file dialog unavailable: ${picked.reason}`);
-            } else if (picked.status === "error") {
-                setDiagnostic(`Couldn't open the system file dialog: ${picked.message}`);
+            if (picked.status === "cancelled") return;
+            const files = await pickBrowserFiles("file", ["png"]);
+            if (files === undefined) return;
+            const uploaded = await uploadBrowserFiles(fetchImpl, "file", files);
+            if (uploaded.status === "selected") {
+                await importArtwork(symbolId, uploaded.path);
+                return;
+            }
+            if (uploaded.status === "error") {
+                setDiagnostic(`Couldn't upload symbol artwork: ${uploaded.message}`);
             }
         } catch (error) {
             setDiagnostic(error instanceof Error ? error.message : String(error));
