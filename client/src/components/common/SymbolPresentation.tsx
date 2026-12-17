@@ -45,7 +45,7 @@ export function symbolArtworkFromBlueprint(blueprint: Record<string, unknown>): 
     return asArtwork(blueprint.symbolArtwork);
 }
 
-export function SymbolPresentation({symbolId, artwork, size = 28}: {symbolId: string; artwork?: SymbolArtwork; size?: number}) {
+export function SymbolPresentation({symbolId, artwork, size = 28, label = "beside"}: {symbolId: string; artwork?: SymbolArtwork; size?: number; label?: "beside" | "none"}) {
     // Blueprint-editor callers provide their in-memory artwork map, which is authoritative for that
     // unsaved draft. Do not also request project artwork: it can be stale and turns a local preview
     // into an unrelated network request.
@@ -55,18 +55,22 @@ export function SymbolPresentation({symbolId, artwork, size = 28}: {symbolId: st
     if (reference === undefined || reference === failedReference) {
         return <>{symbolId}</>;
     }
-    // Artwork can contain an older label (for example, after a symbol is renamed). Keep the canonical
-    // Blueprint id visible beside it, so View Mode always exposes the persisted model rather than making
-    // the artwork's pixels appear to be its authoritative value.
-    return <>
+    const image = (
         <img
             src={`/api/project/symbol-artwork?path=${encodeURIComponent(reference)}`}
             alt={symbolId}
             width={size}
             height={size}
-            style={{objectFit: "contain", verticalAlign: "middle"}}
+            style={{objectFit: "contain", verticalAlign: "middle", maxWidth: "100%"}}
             onError={() => setFailedReference(reference)}
         />
+    );
+    if (label === "none") return image;
+    // Artwork can contain an older label (for example, after a symbol is renamed). Keep the canonical
+    // Blueprint id visible beside it, so View Mode always exposes the persisted model rather than making
+    // the artwork's pixels appear to be its authoritative value.
+    return <>
+        {image}
         {" "}{symbolId}
     </>;
 }

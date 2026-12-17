@@ -45,6 +45,12 @@ export function StopWindowPreview({
 
     const roleFor = (symbolId: string): "wild" | "scatter" | undefined =>
         wilds.includes(symbolId) ? "wild" : scatters.includes(symbolId) ? "scatter" : undefined;
+    const pickRandomStop = (): void => {
+        if (strip.length <= 1) return;
+        let target = effectiveStop;
+        while (target === effectiveStop) target = Math.floor(Math.random() * strip.length);
+        moveTo(target);
+    };
 
     return (
         <div className="studio-stop-preview">
@@ -62,28 +68,21 @@ export function StopWindowPreview({
                                 <div
                                     key={`${index}-${symbolId}`}
                                     className={`studio-stop-window-cell${role === undefined ? "" : ` is-${role}`}`}
+                                    title={role === undefined ? symbolId : `${symbolId} · ${role}`}
                                 >
-                                    <span className="studio-stop-window-row">Row {index + 1}</span>
                                     <span className="studio-stop-window-symbol">
-                                        <SymbolPresentation symbolId={symbolId} artwork={artwork} size={26} />
+                                        <SymbolPresentation symbolId={symbolId} artwork={artwork} size={54} label="none" />
                                     </span>
-                                    {role !== undefined && (
-                                        <Badge size="xs" variant="light" color={role === "wild" ? "grape" : "orange"}>
-                                            {role === "wild" ? "Wild" : "Scatter"}
-                                        </Badge>
-                                    )}
                                 </div>
                             );
                         })}
                         </div>
                     </div>
                     <div className="studio-stop-window-caption">
-                        <Group justify="center" gap="xs" wrap="nowrap">
-                            <Badge variant="light">Stop {effectiveStop}</Badge>
-                            <Text size="xs" c="dimmed" className="studio-stop-window-meta">
-                                {visibleCount} visible row{visibleCount === 1 ? "" : "s"}
-                            </Text>
-                        </Group>
+                        <Badge variant="light">Stop {effectiveStop}</Badge>
+                        <Text size="xs" c="dimmed" className="studio-stop-window-meta">
+                            {visibleCount} visible row{visibleCount === 1 ? "" : "s"}
+                        </Text>
                         <Text size="xs" c="dimmed" className="studio-stop-window-wrap">
                             {wraps ? "Wraps to stop 0" : "\u00a0"}
                         </Text>
@@ -120,6 +119,14 @@ export function StopWindowPreview({
                             onClick={() => moveTo(effectiveStop + 1)}
                         >
                             Next stop ›
+                        </Button>
+                        <Button
+                            size="xs"
+                            variant="default"
+                            aria-label="Random stop"
+                            onClick={pickRandomStop}
+                        >
+                            Random stop
                         </Button>
                     </Group>
                     <Group gap="xs" align="flex-end" wrap="wrap">
@@ -163,7 +170,9 @@ export function StopWindowPreview({
                                 onClick={() => moveTo(index)}
                             >
                                 <span className="studio-stop-track-index">{index}</span>
-                                <span className="studio-stop-track-symbol">{symbolId}</span>
+                                <span className="studio-stop-track-symbol">
+                                    <SymbolPresentation symbolId={symbolId} artwork={artwork} size={18} label="none" />
+                                </span>
                             </button>
                         );
                     })}

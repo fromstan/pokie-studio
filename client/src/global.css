@@ -5005,7 +5005,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 
 .studio-stop-preview-top {
     display: grid;
-    grid-template-columns: minmax(170px, 220px) minmax(0, 1fr);
+    grid-template-columns: minmax(116px, 132px) minmax(0, 1fr);
     gap: var(--mantine-spacing-lg);
     align-items: start;
 }
@@ -5021,23 +5021,26 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 .studio-stop-window-frame {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
     width: 100%;
-    max-width: 200px;
-    padding: 12px;
-    border-radius: 18px;
+    max-width: 116px;
+    padding: 8px;
+    border-radius: 16px;
     background: light-dark(#f7f5ee, var(--mantine-color-dark-6));
     box-shadow: inset 0 0 0 1px light-dark(#e4e3da, var(--mantine-color-dark-4));
 }
 
 .studio-stop-window-cell {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 8px;
-    min-height: 48px;
-    padding: 6px 10px;
-    border-radius: 10px;
+    justify-content: center;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    padding: 4px;
+    border-radius: 12px;
     background: light-dark(#ffffff, var(--mantine-color-dark-7));
+    overflow: hidden;
 }
 
 .studio-stop-window-cell.is-wild {
@@ -5048,14 +5051,6 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 .studio-stop-window-cell.is-scatter {
     background: light-dark(var(--mantine-color-orange-0), #2d2218);
     box-shadow: inset 3px 0 0 light-dark(var(--mantine-color-orange-5), var(--mantine-color-orange-4));
-}
-
-.studio-stop-window-row {
-    flex: 0 0 auto;
-    min-width: 30px;
-    color: var(--mantine-color-dimmed);
-    font-size: 10px;
-    font-weight: 600;
 }
 
 .studio-stop-window-caption {
@@ -5090,13 +5085,25 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 }
 
 .studio-stop-window-symbol {
-    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
     min-width: 0;
-    font-size: 1.05rem;
-    font-weight: 700;
-    line-height: 1.2;
+    color: light-dark(var(--mantine-color-gray-9), var(--mantine-color-gray-0));
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1;
     text-align: center;
     overflow-wrap: anywhere;
+}
+
+.studio-stop-window-symbol img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
 }
 
 .studio-stop-controls {
@@ -5181,7 +5188,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     }
 
     .studio-stop-window-frame {
-        max-width: 240px;
+        max-width: 132px;
     }
 }
 
