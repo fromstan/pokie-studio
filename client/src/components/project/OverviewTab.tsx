@@ -1,5 +1,7 @@
 import {AdvancedValidationPanel} from "../common/AdvancedValidationPanel";
-import {Button, Table, Text} from "@mantine/core";
+import {Button, Group, Table, Text} from "@mantine/core";
+import type {ReactNode} from "react";
+import {IconCircleCheck, IconFolderOpen, IconHash, IconInfoCircle, IconMapPin, IconPackage, IconPencil, IconRefresh, IconShieldCheck, IconTag} from "@tabler/icons-react";
 import {useState} from "react";
 import type {StudioProjectOrigin} from "../../api/types";
 import {
@@ -11,12 +13,14 @@ import {
     type ProjectValidationView,
 } from "../../domain/interpret/ProjectDashboard";
 import {describeProjectActionError} from "../../domain/projectActionError";
+import {shortPathTail} from "../../domain/shortPath";
 import {CollapsiblePageSection} from "../common/CollapsiblePageSection";
 import {ProjectValidationScopeBadges} from "../common/ValidationScopeBadges";
 import {ErrorState} from "../common/ErrorState";
 import {IssueList} from "../common/IssueList";
 import {LoadingState} from "../common/LoadingState";
 import {NextStepCallout} from "../common/NextStepCallout";
+import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
 import {ExactMathPanel} from "./ExactMathPanel";
 import {OverviewSummary} from "./OverviewSummary";
@@ -79,6 +83,7 @@ function ValidationDiagnostics({view, onRevalidate}: {view: ProjectValidationVie
                     data-pokie-lifecycle="operation"
                     data-pokie-transaction-state="read-only-operation"
                     data-pokie-lifecycle-operation="project-validation"
+                    leftSection={<IconRefresh size={14} stroke={1.7} aria-hidden="true" />}
                     onClick={onRevalidate}
                     loading={view.status === "loading"}
                 >
@@ -130,12 +135,25 @@ export function OverviewTab({
     const canGenerateExact = header.capabilities.includes(OUTCOME_LIBRARY_GENERATE_CAPABILITY);
     const [exactMathStatus, setExactMathStatus] = useState<ProjectMathStatus>(header.type === "wasm" || !canGenerateExact ? "missing" : "loading");
     const [exactSummary, setExactSummary] = useState<ExactMathSummary>();
+    const [copiedPath, setCopiedPath] = useState(false);
+    const copyProjectPath = (): void => {
+        navigator.clipboard.writeText(header.projectRoot)
+            .then(() => {
+                setCopiedPath(true);
+                window.setTimeout(() => setCopiedPath(false), 1600);
+            })
+            .catch(() => setCopiedPath(false));
+    };
+
+    const detailLabel = (icon: ReactNode, label: string): ReactNode => (
+        <Group gap={6} wrap="nowrap" align="center">
+            <span className="studio-table-label-icon" aria-hidden="true">{icon}</span>
+            {label}
+        </Group>
+    );
 
     return (
         <div>
-            <div style={{marginBottom: "var(--mantine-spacing-sm)"}}>
-                <VolatilityBandsControl compact />
-            </div>
             {/* An author reads whole-round behaviour first. The exact card below remains the proven
                 paid-spin reference; this summary defaults to the latest current simulation so the first
                 metrics on the page are the ones a player actually experiences. */}
@@ -161,34 +179,48 @@ export function OverviewTab({
                     onAction={onOpenPlay}
                 />
             )}
-            <Table className="studio-metadata" aria-label="Project facts" withRowBorders={false} mb="md">
-                <Table.Tbody>
-                    <Table.Tr>
-                        <Table.Th>ID</Table.Th>
-                        <Table.Td>{header.id}</Table.Td>
-                    </Table.Tr>
-                    <Table.Tr>
-                        <Table.Th>Version</Table.Th>
-                        <Table.Td>{header.version}</Table.Td>
-                    </Table.Tr>
-                    <Table.Tr>
-                        <Table.Th>Game format</Table.Th>
-                        <Table.Td>{header.type ? describeProjectType(header.type as Exclude<typeof header.type, "wasm">) : "Unknown"}</Table.Td>
-                    </Table.Tr>
-                    <Table.Tr>
-                        <Table.Th>Added to Studio</Table.Th>
-                        <Table.Td>{describeAddedToStudio(header.origin)}</Table.Td>
-                    </Table.Tr>
-                    <Table.Tr>
-                        <Table.Th>Location</Table.Th>
-                        <Table.Td className="studio-technical-text" style={{overflowWrap: "anywhere"}}>{header.projectRoot}</Table.Td>
-                    </Table.Tr>
-                    <Table.Tr>
-                        <Table.Th>Editable</Table.Th>
-                        <Table.Td>{editable ? "Editable — you can change this game in Studio." : "Read-only — this game can't be changed directly in Studio."}</Table.Td>
-                    </Table.Tr>
-                </Table.Tbody>
-            </Table>
+            <PageSection legend="Project details" icon={<IconInfoCircle size={18} stroke={1.7} />}>
+                <Table className="studio-metadata" aria-label="Project facts" withRowBorders={false}>
+                    <Table.Tbody>
+                        <Table.Tr>
+                            <Table.Th>{detailLabel(<IconHash size={14} stroke={1.7} />, "ID")}</Table.Th>
+                            <Table.Td>{header.id}</Table.Td>
+                        </Table.Tr>
+                        <Table.Tr>
+                            <Table.Th>{detailLabel(<IconTag size={14} stroke={1.7} />, "Version")}</Table.Th>
+                            <Table.Td>{header.version}</Table.Td>
+                        </Table.Tr>
+                        <Table.Tr>
+                            <Table.Th>{detailLabel(<IconPackage size={14} stroke={1.7} />, "Game format")}</Table.Th>
+                            <Table.Td>{header.type ? describeProjectType(header.type as Exclude<typeof header.type, "wasm">) : "Unknown"}</Table.Td>
+                        </Table.Tr>
+                        <Table.Tr>
+                            <Table.Th>{detailLabel(<IconFolderOpen size={14} stroke={1.7} />, "Added to Studio")}</Table.Th>
+                            <Table.Td>{describeAddedToStudio(header.origin)}</Table.Td>
+                        </Table.Tr>
+                        <Table.Tr>
+                            <Table.Th>{detailLabel(<IconMapPin size={14} stroke={1.7} />, "Location")}</Table.Th>
+                            <Table.Td>
+                                <span className="studio-path-tail" title={header.projectRoot} aria-label={`Project location: ${header.projectRoot}`}>
+                                    {shortPathTail(header.projectRoot)}
+                                </span>
+                                <Button size="compact-xs" variant="subtle" mt={4} onClick={copyProjectPath} aria-live="polite">
+                                    {copiedPath ? "Copied" : "Copy path"}
+                                </Button>
+                            </Table.Td>
+                        </Table.Tr>
+                        <Table.Tr>
+                            <Table.Th>{detailLabel(<IconPencil size={14} stroke={1.7} />, "Editable")}</Table.Th>
+                            <Table.Td>
+                                <Group gap={6} wrap="nowrap" align="center">
+                                    <IconCircleCheck size={14} stroke={1.7} aria-hidden="true" />
+                                    {editable ? "Editable — you can change this game in Studio." : "Read-only — this game can't be changed directly in Studio."}
+                                </Group>
+                            </Table.Td>
+                        </Table.Tr>
+                    </Table.Tbody>
+                </Table>
+            </PageSection>
 
             <div style={{marginBottom: "var(--mantine-spacing-sm)"}}>
                 <ProjectValidationScopeBadges view={validation} mathStatus={exactMathStatus} exactMathSupported={canGenerateExact} />
@@ -196,12 +228,18 @@ export function OverviewTab({
             <CollapsiblePageSection
                 key={validation.status === "success" && !validation.summary.hasIssues && !(validation.status === "success" && hasFeatureTerminationWarning(validation.summary.advanced)) ? "collapsed" : "expanded"}
                 legend="Validation"
+                icon={<IconShieldCheck size={18} stroke={1.7} />}
                 summary={describeValidationSummary(validation, exactMathStatus, canGenerateExact)}
                 defaultOpened={validation.status !== "success" || (validation.status === "success" && (validation.summary.hasIssues || hasFeatureTerminationWarning(validation.summary.advanced)))}
             >
                 <Text size="md" c="dimmed" mb="sm">The structural check covers the project format. It does not establish mathematical balance or certification. Math is checked separately through exact math and simulation.</Text>
                 <ValidationDiagnostics view={validation} onRevalidate={onRevalidate} />
             </CollapsiblePageSection>
+            {/* A portfolio-wide display preference belongs below the game's own result and checks,
+                not between the reader and the one next action. */}
+            <div style={{marginTop: "var(--mantine-spacing-md)"}}>
+                <VolatilityBandsControl compact />
+            </div>
         </div>
     );
 }

@@ -1,13 +1,16 @@
-import {Alert, Button, Group, Stack, Text, TextInput, type TextInputProps} from "@mantine/core";
+import {Alert, Button, Group, Menu, Stack, Text, TextInput, type TextInputProps} from "@mantine/core";
 import {IconAlertCircle} from "@tabler/icons-react";
 import {forwardRef, useEffect, useId, useRef, useState} from "react";
-import {browseFilesystem, checkNativePickerAvailability, pickNativePath} from "../../api/apiClient";
+import {browseFilesystem, pickNativePath} from "../../api/apiClient";
 import type {StudioFsBrowseErrorReason, StudioNativePickerFileFilter} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {resolvePathHintBase} from "../../domain/pathHint";
 import {setRememberedBrowseLocation} from "../../domain/rememberedBrowseLocation";
 import {resolveBrowseStartLocation} from "../../domain/resolveBrowseStartLocation";
-import {PathBrowseModal, type PathBrowseKind} from "./PathBrowseModal";
+import {canUploadFromBrowser, pickBrowserFiles, uploadBrowserFiles} from "../../domain/browserFileUpload";
+import {errorMessage} from "../../domain/errorMessage";
+
+export type PathBrowseKind = "directory" | "file" | "any";
 
 type PathInputProps = TextInputProps & {
     kind?: PathBrowseKind;
@@ -33,11 +36,9 @@ type PathInputProps = TextInputProps & {
     // suggestion) -- every other caller omits it.
     defaultLocationName?: string;
     fileFilters?: StudioNativePickerFileFilter[];
-    // `kind: "any"` deliberately keeps its ordinary Browse action on the server-side picker: a
-    // native OS dialog can choose a file *or* a folder, but not both truthfully in one request. A
-    // caller that accepts both can still expose one focused native shortcut for the file-shaped
-    // member of that union (Import Project uses this for PAR workbooks) without taking away the
-    // established generic Browse flow for package directories.
+    // `kind: "any"` Browse asks which native dialog to open (file or folder) because an OS dialog
+    // cannot choose both at once. A caller can still expose one focused native shortcut for the
+    // file-shaped member of that union (Import Project uses this for PAR workbooks).
     nativePicker?: {
         kind: "file" | "directory";
         label: string;
@@ -108,16 +109,12 @@ function describePathIssue(reason: StudioFsBrowseErrorReason | "network", path: 
 
 // A plain path TextInput plus a "Browse" action and a resolved-path hint fetched on focus -- so a bare
 // "." (or any relative path) always has a concrete, current location shown alongside it instead of being
-// opaque. Browse itself tries a real, system-native OS dialog first (see StudioNativePickerService) --
-// the only way to get an actual filesystem path back, since a browser deliberately never exposes one --
-// and only opens PathBrowseModal's "Studio file browser" once the native dialog is confirmed unavailable
-// (a headless/remote Studio server) or itself fails. `kind: "any"` skips the
-// native dialog entirely and always goes straight to that fallback modal instead -- StudioNativePickerService
-// only ever asks the OS for a folder dialog or a file dialog, never both at once, so there's no truthful
-// native call this kind could make; the fallback modal, unlike the native dialog, already lets a "any"
-// field select either. A Cancel from either picker leaves the field untouched. The chosen start location
-// (see resolveBrowseStartLocation.ts) is reused as the fallback modal's own initial location too, so
-// falling back never loses that precedence.
+// opaque. Browse first asks Studio's server for the real, system-native OS dialog (StudioNativePickerService).
+// When the server is headless or remote and cannot show one, import/load fields use the browser's own
+// native file or folder picker and upload the selected bytes to Studio's temporary uploads root, which
+// yields the server-side path this field needs. Studio never grows its own HTML file tree; destination
+// fields still need a path on the server, and a Cancel leaves the field untouched. `kind: "any"` asks
+// which kind of dialog to open (file or folder) because neither OS dialog offers both at once.
 export const PathInput = forwardRef<HTMLInputElement, PathInputProps>(({
     kind = "directory",
     pathPurpose = "existing",
@@ -134,16 +131,18 @@ export const PathInput = forwardRef<HTMLInputElement, PathInputProps>(({
     defaultValue,
     onFocus,
     onChange,
+    className,
     ...rest
 }: PathInputProps, ref) => {
     const fetchImpl = useStudioApi();
     const issueId = useId();
-    const [modalOpened, setModalOpened] = useState(false);
-    const [modalInitialPath, setModalInitialPath] = useState("");
-    const [modalKind, setModalKind] = useState<PathBrowseKind>(kind);
     const [hint, setHint] = useState<HintState>({status: "idle"});
     const [browsing, setBrowsing] = useState(false);
     const [nativeSelection, setNativeSelection] = useState<NativeSelection | undefined>(undefined);
+    // A native dialog is the only file browser this field has. When the host cannot show one, say so
+    // here and keep the typed path usable instead of silently switching to an in-app HTML file tree.
+    const [pickerError, setPickerError] = useState<{title: string; detail: string; hint?: string} | undefined>(undefined);
+    const [browseMenuOpened, setBrowseMenuOpened] = useState(false);
     // Bumped on every resolveHint/rememberAndSelect call so a response for an earlier value -- one that
     // arrives after the field has since moved on to a newer value -- can recognize itself as stale (its
     // captured id no longer matches the latest) and skip setHint instead of clobbering the current hint.
@@ -207,50 +206,13 @@ export const PathInput = forwardRef<HTMLInputElement, PathInputProps>(({
         }
     };
 
-    const openFallbackModal = (initialPath: string, fallbackKind: PathBrowseKind): void => {
-        setModalInitialPath(initialPath);
-        setModalKind(fallbackKind);
-        setModalOpened(true);
-    };
-
-    const handleBrowseClick = async (): Promise<void> => {
+    const pickWithNativeDialog = async (
+        pickKind: "file" | "directory",
+        mode?: "open" | "save",
+        filters: StudioNativePickerFileFilter[] | undefined = fileFilters,
+    ): Promise<void> => {
         setBrowsing(true);
-        try {
-            const startLocation = await resolveBrowseStartLocation({fetchImpl, currentValue, browseId, relevantDirectory, defaultLocationName, kind});
-            if (kind !== "any") {
-                const availability = await checkNativePickerAvailability(fetchImpl);
-                if (availability.status === "available") {
-                    const result = await pickNativePath(fetchImpl, {kind, mode: kind === "file" ? filePickerMode : undefined, startPath: startLocation, fileFilters});
-                    if (result.status === "selected") {
-                        rememberAndSelect(result.path);
-                        return;
-                    }
-                    if (result.status === "cancelled") {
-                        return;
-                    }
-                    // "unavailable"/"error" falls through to the fallback modal below.
-                }
-            }
-            openFallbackModal(startLocation ?? currentValue, kind);
-        } catch {
-            // A native-availability/pick request that itself fails to reach the server (offline, a
-            // transient error) is treated the same as "unavailable" -- fall back to the modal rather
-            // than leaving Browse looking like it did nothing.
-            openFallbackModal(currentValue, kind);
-        } finally {
-            setBrowsing(false);
-        }
-    };
-
-    // A deliberately opt-in native shortcut for a specific member of an otherwise generic path
-    // field. Its fallback remains the same Studio file browser as ordinary Browse, while
-    // retaining this shortcut's narrower selection kind so a PAR-sheet action cannot select a
-    // directory when the native picker is unavailable.
-    const handleNativePickerClick = async (): Promise<void> => {
-        if (nativePicker === undefined) {
-            return;
-        }
-        setBrowsing(true);
+        setPickerError(undefined);
         try {
             const startLocation = await resolveBrowseStartLocation({
                 fetchImpl,
@@ -258,35 +220,80 @@ export const PathInput = forwardRef<HTMLInputElement, PathInputProps>(({
                 browseId,
                 relevantDirectory,
                 defaultLocationName,
-                kind: nativePicker.kind,
+                kind: pickKind,
             });
-            const availability = await checkNativePickerAvailability(fetchImpl);
-            if (availability.status === "available") {
-                const result = await pickNativePath(fetchImpl, {
-                    kind: nativePicker.kind,
-                    mode: nativePicker.kind === "file" ? nativePicker.filePickerMode ?? "open" : undefined,
-                    startPath: startLocation,
-                    fileFilters: nativePicker.fileFilters,
-                });
-                if (result.status === "selected") {
-                    rememberAndSelect(result.path);
-                    return;
-                }
-                if (result.status === "cancelled") {
-                    return;
-                }
+            const result = await pickNativePath(fetchImpl, {
+                kind: pickKind,
+                mode: pickKind === "file" ? mode ?? "open" : undefined,
+                startPath: startLocation,
+                fileFilters: filters,
+            });
+            if (result.status === "selected") {
+                rememberAndSelect(result.path);
+                return;
             }
-            openFallbackModal(startLocation ?? currentValue, nativePicker.kind);
-        } catch {
-            openFallbackModal(currentValue, nativePicker.kind);
+            if (result.status === "cancelled") return;
+            // The server cannot pop an OS dialog (headless/remote host). For an import/load field the
+            // browser's own native dialog can pick the file or folder and upload it to Studio's
+            // temporary uploads root, which yields the server-side path this field needs.
+            if (canUploadFromBrowser(pickKind, pickKind === "file" ? mode ?? "open" : undefined, pathPurpose)) {
+                const files = await pickBrowserFiles(pickKind, filters?.flatMap((filter) => filter.extensions));
+                if (files === undefined) return;
+                const uploaded = await uploadBrowserFiles(fetchImpl, pickKind, files);
+                if (uploaded.status === "selected") {
+                    rememberAndSelect(uploaded.path);
+                    return;
+                }
+                if (uploaded.status === "error") {
+                    setPickerError({
+                        title: "Couldn't upload the selected files",
+                        detail: uploaded.message,
+                        hint: "Try a smaller file or folder, or type the path instead.",
+                    });
+                }
+                return;
+            }
+            if (result.status === "unavailable") {
+                const needsServerPath = pathPurpose === "destination" || mode === "save";
+                setPickerError({
+                    title: needsServerPath ? "Server path required" : "Server file dialog unavailable",
+                    detail: result.reason,
+                    hint: needsServerPath
+                        ? "This field is a destination on the machine running Studio. Type its path, or leave it blank for the default."
+                        : "Type the path instead, or start Studio on a machine with a desktop.",
+                });
+                return;
+            }
+            if (result.status === "error") {
+                setPickerError({title: "Couldn't open the system file dialog", detail: result.message});
+            }
+        } catch (failure: unknown) {
+            setPickerError({title: "Couldn't open the system file dialog", detail: errorMessage(failure)});
         } finally {
             setBrowsing(false);
         }
     };
 
+    const handleBrowseClick = (): void => {
+        if (kind === "any") {
+            setBrowseMenuOpened(true);
+            return;
+        }
+        void pickWithNativeDialog(kind, kind === "file" ? filePickerMode : undefined);
+    };
+
+    const handleNativePickerClick = (): void => {
+        if (nativePicker === undefined) return;
+        void pickWithNativeDialog(
+            nativePicker.kind,
+            nativePicker.filePickerMode ?? (nativePicker.kind === "file" ? "open" : undefined),
+            nativePicker.fileFilters,
+        );
+    };
+
     const issue = hint.status === "error" ? describePathIssue(hint.reason, hint.path, kind) : undefined;
     return (
-        <Stack gap={4}>
+        <Stack className={className} gap={4} data-pokie-path-input="true">
             <Group align="flex-end" gap="xs" wrap="wrap">
                 <TextInput
                     ref={ref}
@@ -297,6 +304,7 @@ export const PathInput = forwardRef<HTMLInputElement, PathInputProps>(({
                     }}
                     onChange={(event) => {
                         setNativeSelection(undefined);
+                        setPickerError(undefined);
                         onChange?.(event);
                         resolveHint(event.currentTarget.value);
                     }}
@@ -306,9 +314,33 @@ export const PathInput = forwardRef<HTMLInputElement, PathInputProps>(({
                     value={nativeSelection?.path ?? value}
                     defaultValue={defaultValue}
                 />
-                <Button variant="default" onClick={handleBrowseClick} loading={browsing}>
-                    Browse…
-                </Button>
+                {kind === "any" ? (
+                    <Menu opened={browseMenuOpened} onChange={setBrowseMenuOpened} position="bottom-end" withinPortal>
+                        <Menu.Target>
+                            <Button
+                                variant="default"
+                                loading={browsing}
+                                title={browseTitle ?? DEFAULT_BROWSE_TITLE[kind]}
+                                onClick={handleBrowseClick}
+                            >
+                                Browse…
+                            </Button>
+                        </Menu.Target>
+                        <Menu.Dropdown>
+                            <Menu.Item onClick={() => void pickWithNativeDialog("file", filePickerMode)}>Choose a file…</Menu.Item>
+                            <Menu.Item onClick={() => void pickWithNativeDialog("directory")}>Choose a folder…</Menu.Item>
+                        </Menu.Dropdown>
+                    </Menu>
+                ) : (
+                    <Button
+                        variant="default"
+                        onClick={handleBrowseClick}
+                        loading={browsing}
+                        title={browseTitle ?? DEFAULT_BROWSE_TITLE[kind]}
+                    >
+                        Browse…
+                    </Button>
+                )}
                 {nativePicker !== undefined && (
                     <Button variant="default" onClick={handleNativePickerClick} loading={browsing}>
                         {nativePicker.label}
@@ -332,14 +364,14 @@ export const PathInput = forwardRef<HTMLInputElement, PathInputProps>(({
                     <Text size="sm">{issue.remediation}</Text>
                 </Alert>
             )}
-            <PathBrowseModal
-                opened={modalOpened}
-                onClose={() => setModalOpened(false)}
-                onSelect={rememberAndSelect}
-                kind={modalKind}
-                initialPath={modalInitialPath}
-                title={browseTitle ?? DEFAULT_BROWSE_TITLE[kind]}
-            />
+            {pickerError !== undefined && (
+                <Alert color="red" variant="light" role="alert" title={pickerError.title}>
+                    <Text size="sm">{pickerError.detail}</Text>
+                    <Text size="xs" c="dimmed">
+                        {pickerError.hint ?? "Type the path instead, or make a native file dialog available on the machine running Studio."}
+                    </Text>
+                </Alert>
+            )}
         </Stack>
     );
 });

@@ -1,4 +1,4 @@
-import {Alert, Badge, Button, Checkbox, Group, NumberInput, Select, Table, Text} from "@mantine/core";
+import {Alert, Badge, Button, Group, NumberInput, Select, Table, Text} from "@mantine/core";
 import {useState} from "react";
 import type {ValidationIssue} from "../../api/types";
 import {asStringList} from "../../domain/asStringList";
@@ -9,7 +9,6 @@ import {parseNumericDraft} from "../../domain/numericInput";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {BufferedNumberInput} from "../common/BufferedNumberInput";
 import {IssueList} from "../common/IssueList";
-import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
 import {ScatterFreeGamesWizard} from "./ScatterFreeGamesWizard";
@@ -41,18 +40,15 @@ export function FreeGamesFieldset({
     const [newAwarded, setNewAwarded] = useState<number | string>("");
     const [addAwardError, setAddAwardError] = useState<string>();
     const [wizardOpen, setWizardOpen] = useState(false);
-    const [demoAcknowledged, setDemoAcknowledged] = useState(false);
     const errors = issues.filter((issue) => issue.severity === "error");
     const warnings = issues.filter((issue) => issue.severity !== "error");
 
     const hasScatter = scatters.length > 0;
-    let addFreeGamesTitle: string | undefined;
-    if (!hasScatter) addFreeGamesTitle = "Add a scatter symbol in Symbols first.";
-    else if (!demoAcknowledged) addFreeGamesTitle = "Confirm that you understand this is a demo setup before adding.";
+    const addFreeGamesTitle = hasScatter ? undefined : "Add a scatter symbol in Symbols first.";
     const scatterHint = (
         <Alert color="yellow" variant="light" title="Add a scatter symbol first" mb="xs">
             <Text size="sm">
-                Free games need a scatter symbol to trigger. Add both in one guided step, or edit Symbols and Reels yourself.
+                Free games need a scatter to trigger. Set up both in one step, or edit Symbols and Reels manually.
             </Text>
             <Group mt={6} gap="xs">
                 <Button size="xs" onClick={() => setWizardOpen(true)}>
@@ -69,7 +65,7 @@ export function FreeGamesFieldset({
 
     if (freeGames === undefined) {
         return (
-            <PageSection legend="Free games">
+            <>
                 {wizardOpen && (
                     <ScatterFreeGamesWizard
                         blueprint={blueprint}
@@ -81,28 +77,22 @@ export function FreeGamesFieldset({
                 )}
                 {hasScatter ? (
                     <Text size="sm" c="dimmed" mb="xs">
-                        No scatter-triggered free games configured.
+                        No free games configured.
                     </Text>
                 ) : (
                     scatterHint
                 )}
-                <Checkbox
-                    label="I understand this is a demo starting point, not a balanced production game. I will retune the paytable or reels before production."
-                    checked={demoAcknowledged}
-                    onChange={(event) => setDemoAcknowledged(event.currentTarget.checked)}
-                    data-pokie-demo-acknowledgement="free-games"
-                    mb="xs"
-                />
-                <Button
-                    variant="default"
-                    size="xs"
-                    disabled={!hasScatter || !demoAcknowledged}
-                    title={addFreeGamesTitle}
-                    onClick={() => mutate((b) => addFreeGames(b))}
-                >
-                    Add free games
-                </Button>
-            </PageSection>
+                <Group align="center">
+                    <Button
+                        disabled={!hasScatter}
+                        title={addFreeGamesTitle}
+                        onClick={() => mutate((b) => addFreeGames(b))}
+                    >
+                        Add free games
+                    </Button>
+                    <Text size="xs" c="dimmed">Starts at 7 / 10 / 13 games with a 50-game cap.</Text>
+                </Group>
+            </>
         );
     }
 
@@ -117,7 +107,7 @@ export function FreeGamesFieldset({
     const unreachableLabel = describeCountList(unreachableCounts);
 
     return (
-        <PageSection legend="Free games">
+        <>
             {wizardOpen && (
                 <ScatterFreeGamesWizard
                     blueprint={blueprint}
@@ -130,13 +120,12 @@ export function FreeGamesFieldset({
             <IssueList title="Errors" issues={errors} />
             <IssueList title="Warnings" issues={warnings} />
             {!hasScatter && scatterHint}
-            <Text>Free games can retrigger; awards add together.</Text>
             <Text size="xs" c="dimmed" mb="sm">
-                Each row is an exact scatter count. Only the counts listed below trigger free games; any unlisted count awards 0.
+                Each row is an exact scatter count; unlisted counts award 0. Retriggers add together.
             </Text>
             <NumberInput
                 label="Maximum free games per feature (optional)"
-                description="Caps the trigger award and every retrigger. Leave blank for uncapped additive retriggers."
+                description="Caps awards and retriggers; blank = uncapped."
                 aria-label="Maximum free games per feature"
                 min={1}
                 max={MAX_FREE_GAMES_CAP}
@@ -149,14 +138,13 @@ export function FreeGamesFieldset({
             {freeGames.maxFreeGames === undefined ? (
                 <Alert color="yellow" variant="light" title="Additive retriggers have no hard cap" mb="sm">
                     <Text size="xs">
-                        Exact total RTP is an expected value. The project&apos;s feature check will warn that not every possible round is proven to end.
-                        Set a maximum free-games cap to make feature termination provable.
+                        Exact RTP is an expected value and termination is not proven. Set a cap to bound the feature.
                     </Text>
                 </Alert>
             ) : (
-                <Alert color="green" variant="light" title={`Capped at ${freeGames.maxFreeGames} free games per feature`} mb="sm">
+                <Alert className="studio-success-alert" color="green" variant="light" title={`Capped at ${freeGames.maxFreeGames} free games per feature`} mb="sm">
                     <Text size="xs">
-                        The cap covers the trigger award and every retrigger, so the feature cannot exceed it. Exact total RTP remains finite even when the retrigger factor is 1 or higher.
+                        Covers awards and retriggers; the feature cannot exceed the cap.
                     </Text>
                 </Alert>
             )}
@@ -228,9 +216,8 @@ export function FreeGamesFieldset({
                     data-pokie-unreachable-awards="true"
                 >
                     <Text size="xs">
-                        The current reels can show at most {maxVisibleScatters} {freeGames.scatterSymbol} symbols at
-                        once, so the {unreachableLabel} cannot trigger. They are kept for a future reel layout;
-                        edit Reels or remove them if this game should not advertise that tier.
+                        Current reels show at most {maxVisibleScatters} {freeGames.scatterSymbol} at once, so the {unreachableLabel} cannot trigger.
+                        Keep them for a future layout or remove them.
                     </Text>
                 </Alert>
             )}
@@ -291,7 +278,7 @@ export function FreeGamesFieldset({
                     {addAwardError}
                 </Alert>
             )}
-        </PageSection>
+        </>
     );
 }
 

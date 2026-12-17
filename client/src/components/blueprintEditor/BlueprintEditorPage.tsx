@@ -1,15 +1,18 @@
-import {Alert, Anchor, Badge, Button, Collapse, Group, SegmentedControl, Text, Title} from "@mantine/core";
+import {Alert, Anchor, Badge, Button, Collapse, Drawer, Group, Menu, SegmentedControl, Tabs, Text, Title} from "@mantine/core";
+import {notifications} from "@mantine/notifications";
 import {useDisclosure} from "@mantine/hooks";
-import {useCallback, useEffect, useRef, useState} from "react";
-import {useNavigate} from "react-router-dom";
+import {IconArrowLeft, IconChecklist, IconCopy, IconCopyPlus, IconDeviceFloppy, IconSettings, IconSparkles} from "@tabler/icons-react";
+import {useCallback, useEffect, useMemo, useRef, useState} from "react";
+import {useLocation, useNavigate} from "react-router-dom";
 import {checkBlueprintSource, loadBlueprint, previewBlueprintMath, saveBlueprint, saveManagedBlueprint, validateBlueprint} from "../../api/apiClient";
-import type {ParSheetConversionEvidence, StudioProjectRegistryView} from "../../api/types";
+import type {ParSheetConversionEvidence, StudioProjectRegistryView, ValidationIssue} from "../../api/types";
 import {useAllowNextDesignNavigation} from "../../context/DesignNavigationGuardContext";
 import {BlueprintFieldIssuesProvider} from "../../context/BlueprintFieldIssuesContext";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {clearPersistedBlueprintDraft, loadPersistedBlueprintDraft, savePersistedBlueprintDraft} from "../../domain/blueprintDraftStorage";
-import {createRecommendedBlueprint} from "../../domain/blueprintEditorState";
-import type {BlueprintSectionId} from "../../domain/interpret/BlueprintSections";
+import {createBlankBlueprint, createRecommendedBlueprint} from "../../domain/blueprintEditorState";
+import {BLUEPRINT_SECTIONS, sectionForFieldIssueKey, type BlueprintSectionId} from "../../domain/interpret/BlueprintSections";
+import {hasEmptyPaytable, requireAuthoredPaytable} from "../../domain/interpret/BlueprintValidationPolicy";
 import {errorMessage} from "../../domain/errorMessage";
 import {balanceMetricsFromView, type PaytableBalanceNotice, type PaytableBalanceScope} from "../../domain/paytableBalance";
 import {
@@ -32,6 +35,14 @@ import {useConfirm} from "../../hooks/useConfirm";
 import {useDoubleSubmitGuard} from "../../hooks/useDoubleSubmitGuard";
 import {useDesignFocusVisibility} from "../../hooks/useDesignFocusVisibility";
 import {readFreeGames} from "../../domain/blueprintFormOps";
+import {
+    FIXABLE_SECTION_LABELS,
+    fixAllMissingBlueprintValues,
+    fixBlueprintMissingSection,
+    hasFixableMissingValues,
+    type FixableBlueprintSection,
+} from "../../domain/fixMissingBlueprint";
+import {createRandomGameName} from "../../domain/gameIdentity";
 import {ProjectSwitchCancelledError, useConfirmedProjectOpen, useOpenProject} from "../../hooks/useOpenProject";
 import {ErrorState} from "../common/ErrorState";
 import {QuickActions} from "../common/QuickActions";
@@ -43,7 +54,6 @@ import {BlueprintLoadSaveControls} from "./BlueprintLoadSaveControls";
 import {BlueprintValidationPanel} from "./BlueprintValidationPanel";
 import {BlueprintMathPreviewPanel, type BlueprintMathPreviewStatus} from "./BlueprintMathPreviewPanel";
 import {GameModelPreviewPanel} from "./GameModelPreviewPanel";
-import {GettingStartedGuide} from "./GettingStartedGuide";
 import {ReadinessChecklist} from "./ReadinessChecklist";
 import {StartingPointPanel} from "./StartingPointPanel";
 import {LayoutFieldset} from "./LayoutFieldset";
@@ -56,8 +66,11 @@ import {ReelGenerationModeSelector} from "./ReelGenerationModeSelector";
 import {SaveAsNewProjectModal} from "./SaveAsNewProjectModal";
 import {SectionedFormEditor} from "./SectionedFormEditor";
 import {SymbolsTable} from "./SymbolsTable";
+import {isLineWinModel} from "./WinModelControls";
 
-type StarterModeNotice = "lines20" | "ways" | "clusters" | "ways6x5" | "clusters6x5";
+type StarterModeNotice = "ways" | "clusters";
+
+type DeveloperTab = "files" | "json" | "par" | "build";
 
 type ShapeBalanceNotice =
     | {status: "idle"}
@@ -67,9 +80,6 @@ type ShapeBalanceNotice =
 
 function starterModeTitle(mode: StarterModeNotice): string {
     switch (mode) {
-        case "lines20": return "20-line";
-        case "ways6x5": return "6×5 ways";
-        case "clusters6x5": return "6×5 clusters";
         case "ways": return "243-ways";
         case "clusters": return "Clusters";
         default: return "Starter";
@@ -91,7 +101,6 @@ type DebouncedCallbackTimer = {
 const AUTO_VALIDATE_DEBOUNCE_MS = 600;
 // One entry per field edit; enough to recover a normal paytable experiment without retaining the
 // entire editing session in memory.
-const EDIT_HISTORY_LIMIT = 50;
 
 function useDebouncedCallbackTimer(): DebouncedCallbackTimer {
     const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -130,11 +139,19 @@ const SOURCE_CHECK_POLL_MS = 500;
 // fine, just isn't what was last confirmed) or "unavailable" (deleted, moved, or no longer valid JSON).
 type SourceDrift = {kind: "changed"} | {kind: "unavailable"; message: string};
 
-import {applyStandardBlueprintTemplate} from "../../domain/standardBlueprintTemplates";
+// A blank design is still setup, not a broken game. Clearing its identity should stay as calm as
+// the initial blank screen, even though the draft now has a later revision.
+function isStructurallyBlank(blueprint: Record<string, unknown>): boolean {
+    const symbols = blueprint.symbols;
+    const paytable = blueprint.paytable;
+    return (!Array.isArray(symbols) || symbols.length === 0)
+        && (typeof paytable !== "object" || paytable === null || Array.isArray(paytable) || Object.keys(paytable).length === 0);
+}
+
 // `guided`/`initialPath`/`initialParSheetPath` are purely additive -- omitted (the removed "Advanced
 // Tools" raw editor's own usage), this component renders exactly as it always has. `guided` adds a step
 // indicator + next-step hint and tucks JSON mode/Load-by-path/Save/PAR Sheet Import-Export/package builds
-// behind an "advanced options" disclosure. Create game design saves the draft and opens its workspace;
+// behind a "developer tools" disclosure. Create saves the draft and opens its workspace;
 // exporting a package works directly off the draft without requiring a saved source. `initialPath`, when set, auto-loads that blueprint
 // on mount, reusing the exact same handleLoad a manual Load click would use. `initialParSheetPath` (set
 // when Home's own Projects "Import Project" action detects a PAR sheet -- see HomePage's own doc
@@ -143,6 +160,8 @@ import {applyStandardBlueprintTemplate} from "../../domain/standardBlueprintTemp
 export function BlueprintEditorPage({
     guided = false,
     initialPath,
+    returnTo,
+    returnLabel,
     initialParSheetPath,
     recoverParImport = false,
     recoveryRequest,
@@ -155,6 +174,10 @@ export function BlueprintEditorPage({
 }: {
     guided?: boolean;
     initialPath?: string;
+    /** A page to return to when this design was opened from an existing project or the Projects list. */
+    returnTo?: string;
+    /** Visible name for that return destination, e.g. "Back to project". */
+    returnLabel?: string;
     initialParSheetPath?: string;
     /** A retained job restores its path for inspection but must not re-run Import automatically. */
     recoverParImport?: boolean;
@@ -175,31 +198,18 @@ export function BlueprintEditorPage({
     const openWithConfirmation = useConfirmedProjectOpen();
     const openProject = useOpenProject();
     const navigate = useNavigate();
+    const location = useLocation();
+    const designStarted = (location.state as {pokieDesignStarted?: boolean} | null)?.pokieDesignStarted === true;
     const allowNextDesignNavigation = useAllowNextDesignNavigation();
     const confirm = useConfirm();
     // Design Game opens on a real, immediately playable Recommended Project. The raw editor remains
     // intentionally blank when used outside this guided entry point.
     const editor = useBlueprintEditor(guided ? createRecommendedBlueprint() : undefined);
-    // A small, purely local edit history. It deliberately sits above the form sections so every
-    // section's mutate() call passes through the same snapshot point; wholesale replacements
-    // (New/Load/JSON Apply/PAR import) clear it via the formGeneration effect below.
-    const editHistoryRef = useRef<Record<string, unknown>[]>([]);
-    const editRedoRef = useRef<Record<string, unknown>[]>([]);
-    const restoringEditHistoryRef = useRef(false);
-    const [editHistoryAvailability, setEditHistoryAvailability] = useState({canUndo: false, canRedo: false});
     const [activeDesignSection, setActiveDesignSection] = useState<BlueprintSectionId>("basics");
     useEffect(() => {
-        // loadFrom() is used both by wholesale replacements and by the two history handlers. Only the
-        // latter may keep the stacks alive; every other formGeneration bump starts a new edit lifetime.
-        if (restoringEditHistoryRef.current) {
-            restoringEditHistoryRef.current = false;
-            return;
-        }
-        editHistoryRef.current = [];
-        editRedoRef.current = [];
-        setEditHistoryAvailability({canUndo: false, canRedo: false});
+        // A wholesale replacement starts a fresh editing lifetime: return to the first section and
+        // discard every local numeric draft along with the old blueprint.
         setActiveDesignSection("basics");
-        // A wholesale replacement discards every local numeric draft along with the old blueprint.
         fieldIssuesRef.current = {};
         setFieldIssues({});
     }, [editor.formGeneration]);
@@ -215,7 +225,7 @@ export function BlueprintEditorPage({
     const [loadView, setLoadView] = useState<BlueprintLoadView>({status: "idle"});
     const [saveView, setSaveView] = useState<BlueprintSaveView>({status: "idle"});
     // The guided flow's own prominent "Save" action (see handleGuidedSave below) -- kept separate from
-    // `saveView` above since that one renders inside the advanced-options Collapse and would be invisible
+    // `saveView` above since that one renders inside the developer-tools drawer and would be invisible
     // whenever this action's own result needs to be seen.
     const [managedSaveView, setManagedSaveView] = useState<BlueprintSaveView>({status: "idle"});
     const [workspaceOpenError, setWorkspaceOpenError] = useState<string>();
@@ -227,12 +237,55 @@ export function BlueprintEditorPage({
     const workspaceOpenRequestIdRef = useRef(0);
     const [showManagedConflictComparison, setShowManagedConflictComparison] = useState(false);
     const [validationView, setValidationView] = useState<BlueprintValidationView>({status: "idle"});
+    // Keep the action disabled while a known-blocked draft is re-checked. Without this, every edit on
+    // an invalid design briefly re-enabled Save during "checking", then disabled it again when the same
+    // errors came back -- a visible on/off flicker while typing.
+    const lastValidationBlockedRef = useRef(false);
+    // The exact revision produced by a fresh "Start from scratch" choice. Until the author edits it, the
+    // editor stays calm: no auto-validation, no red field errors, and a single neutral next-step hint.
+    const blankStartRevisionRef = useRef<number | undefined>(undefined);
+    useEffect(() => {
+        if (validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive") {
+            lastValidationBlockedRef.current = true;
+        } else if (validationView.status === "ok") {
+            lastValidationBlockedRef.current = false;
+        }
+    }, [validationView.status]);
     // Numeric fields keep the exact invalid draft visible while the author corrects it. Those drafts
     // are not in the Blueprint yet, so the page must know about them: otherwise a Save could persist
     // the last valid value while the screen still showed the rejected one.
     const [fieldIssues, setFieldIssues] = useState<Record<string, string>>({});
     const fieldIssuesRef = useRef<Record<string, string>>({});
+    // Server validation and the authored-payline requirement stay quiet while the author fills the
+    // form. The first Save click reveals them; field-level input errors remain immediate.
+    const [validationRevealed, setValidationRevealed] = useState(() =>
+        initialPath !== undefined || initialParSheetPath !== undefined || recoveryRequest !== undefined);
+    // Only an explicit Create/Save click may move focus to the first problem. Ordinary edits trigger
+    // background validation too, and that must never pull the author out of the section they are using.
+    const [validationFocusRequest, setValidationFocusRequest] = useState(0);
+    // Home keeps this editor mounted while switching between projects and tabs. A saved or imported
+    // source can arrive after mount, and its validation must be visible immediately.
+    useEffect(() => {
+        if (initialPath !== undefined || initialParSheetPath !== undefined || recoveryRequest !== undefined) {
+            setValidationRevealed(true);
+        }
+    }, [initialPath, initialParSheetPath, recoveryRequest]);
     const hasFieldIssues = Object.keys(fieldIssues).length > 0;
+    const fieldIssueEntries = (() => {
+        const seen = new Set<BlueprintSectionId>();
+        const entries: {section?: BlueprintSectionId; label: string; message: string}[] = [];
+        for (const [key, message] of Object.entries(fieldIssues)) {
+            const section = sectionForFieldIssueKey(key);
+            if (section !== undefined && seen.has(section)) continue;
+            if (section !== undefined) seen.add(section);
+            entries.push({
+                section,
+                label: section === undefined ? "Form" : BLUEPRINT_SECTIONS.find((candidate) => candidate.id === section)?.label ?? "Form",
+                message,
+            });
+        }
+        return entries;
+    })();
     const reportFieldIssue = useCallback((key: string, message: string | undefined): void => {
         const current = fieldIssuesRef.current;
         if (message === undefined) {
@@ -260,7 +313,7 @@ export function BlueprintEditorPage({
     // Read this tab's recovery slot once on mount. An explicit source route owns its initial
     // document. Restore remains an explicit replacement through the same dirty guards as Load;
     // mounting or validating the starter must not overwrite the pending recovery choice.
-    const [persistedDraft] = useState(() => guided && recoveryRequest === undefined ? loadPersistedBlueprintDraft() : undefined);
+    const [persistedDraft, setPersistedDraft] = useState(() => guided && recoveryRequest === undefined ? loadPersistedBlueprintDraft() : undefined);
     const [draftRecoveryDismissed, setDraftRecoveryDismissed] = useState(false);
     // The persistent "last successful build" record BlueprintBuildPanel renders -- kept here, not inside
     // that panel's own local state, so it survives that panel's own key={`build-${formGeneration}`}
@@ -288,7 +341,12 @@ export function BlueprintEditorPage({
     const loadGuard = useDoubleSubmitGuard();
     const saveGuard = useDoubleSubmitGuard();
     const {begin: beginValidate, end: endValidate, isBlocked: isValidateBlocked} = useDoubleSubmitGuard();
-    const [advancedOpened, {toggle: toggleAdvanced, open: openAdvanced}] = useDisclosure(Boolean(initialParSheetPath || recoveryRequest !== undefined));
+    const [developerToolsOpened, {open: openDeveloperToolsDrawer, close: closeDeveloperToolsDrawer}] = useDisclosure(Boolean(initialParSheetPath || recoveryRequest !== undefined));
+    const [developerTab, setDeveloperTab] = useState<DeveloperTab>(initialParSheetPath || recoveryRequest !== undefined ? "par" : "files");
+    const openDeveloperTools = useCallback((tab: DeveloperTab = "files"): void => {
+        setDeveloperTab(tab);
+        openDeveloperToolsDrawer();
+    }, [openDeveloperToolsDrawer]);
     // The guided landing's three launch cards disappear once the author has committed to a path or
     // started editing. They are a launcher, not a permanent banner on top of every later screen.
     const [startingPointDismissed, setStartingPointDismissed] = useState(false);
@@ -318,17 +376,25 @@ export function BlueprintEditorPage({
     // useDisclosure's own initial value above only ever covers a fresh mount -- Projects -> Design (both
     // under the same `/home/:tab` route, see HomePage's own routing doc comment) never remounts this page,
     // so a *second* "Import Project" -> "Open in Design Game" click while already on the Design tab would
-    // otherwise land on a PAR sheet the advanced-options Collapse (and therefore
-    // ParSheetImportExportPanel's own auto-import effect inside it -- Mantine's Collapse defers a hidden
-    // child's effects via React's Activity API) never actually reveals. Reacting to initialParSheetPath
-    // itself, not just reading it once, closes that gap the same way ParSheetImportExportPanel's own
-    // initialImportPath effect below now does.
+    // otherwise land on a PAR sheet hidden inside the developer-tools drawer (whose PAR tab is not the
+    // active one) and never reveal ParSheetImportExportPanel's auto-import effect. Reacting to
+    // initialParSheetPath itself, not just reading it once, closes that gap the same way
+    // ParSheetImportExportPanel's own initialImportPath effect below now does.
     useEffect(() => {
         if (initialParSheetPath || recoveryRequest !== undefined) {
-            openAdvanced();
+            openDeveloperTools("par");
         }
-    }, [initialParSheetPath, openAdvanced, recoveryRequest]);
-    const [newDialogOpened, {open: openNewDialog, close: closeNewDialog}] = useDisclosure(false);
+    }, [initialParSheetPath, openDeveloperTools, recoveryRequest]);
+    const [newDialogOpened, {open: openNewDialogRaw, close: closeNewDialog}] = useDisclosure(false);
+    const [newDialogInitialStep, setNewDialogInitialStep] = useState<"choose" | "random">("choose");
+    const openNewDialog = (): void => {
+        setNewDialogInitialStep("choose");
+        openNewDialogRaw();
+    };
+    const openTemplateDialog = (): void => {
+        setNewDialogInitialStep("random");
+        openNewDialogRaw();
+    };
     // A single-level "undo" for the New flow's own Blank/Generate random replace -- see
     // handleChooseBlank/handleUseRandomBlueprint below for where this is captured, and
     // handleUndoReplace for the restore itself. `validAtRevision` is the revision the replace itself
@@ -379,6 +445,22 @@ export function BlueprintEditorPage({
         jsonDraftDirtyRef.current = dirty;
         setJsonDraftDirty(dirty);
     }, []);
+    const closeDeveloperTools = useCallback((): void => {
+        if (!jsonDraftDirty) {
+            closeDeveloperToolsDrawer();
+            return;
+        }
+        confirm("Close developer tools? The unapplied JSON edit will be discarded.", () => {
+            reportJsonDraftDirty(false);
+            closeDeveloperToolsDrawer();
+        });
+    }, [closeDeveloperToolsDrawer, confirm, jsonDraftDirty, reportJsonDraftDirty]);
+    // A successful raw load/save returns the author to the design, not to a floating file drawer.
+    useEffect(() => {
+        if (loadView.status === "ok" || saveView.status === "ok") {
+            closeDeveloperToolsDrawer();
+        }
+    }, [closeDeveloperToolsDrawer, loadView.status, saveView.status]);
     // Save success mutates cleanRevisionRef from an async callback, which (being a ref) doesn't itself
     // trigger a re-render -- this forces one so `isDirty` below gets recomputed against whatever
     // editor.state.revision *actually* is by then (which may have moved past what was saved, if the user
@@ -458,11 +540,7 @@ export function BlueprintEditorPage({
             }
             return previous.status === "ok" || previous.status === "invalid" ? {status: "stale"} : previous;
         });
-        const before = editor.getCurrentState().blueprint;
         editor.mutate(mutate);
-        editHistoryRef.current = [...editHistoryRef.current.slice(-(EDIT_HISTORY_LIMIT - 1)), before];
-        editRedoRef.current = [];
-        setEditHistoryAvailability({canUndo: true, canRedo: false});
     };
     const handleBalancePaytable = async (
         targetRtp: number = 0.96,
@@ -693,6 +771,15 @@ export function BlueprintEditorPage({
     // comments) purely to avoid a one-frame stale-validation flash between their own replace and this
     // effect running; every other bump still relies on this alone.
     const hasRunRevisionEffectRef = useRef(false);
+    // While the start screen is deliberately restored over a clean draft, the autosave effect must not
+    // write that throwaway starter back into the tab's recovery slot -- otherwise a refresh would drop
+    // the user into the editor again instead of the start choices.
+    const suppressDraftAutosaveRef = useRef(false);
+    useEffect(() => {
+        if (startingPointDismissed) {
+            suppressDraftAutosaveRef.current = false;
+        }
+    }, [startingPointDismissed]);
     // Visibility changes and StrictMode's repeated mount effects are not document edits. In
     // particular, neither may replace the retained draft with this mount's starter document.
     const lastPersistedRevisionRef = useRef(editor.state.revision);
@@ -711,6 +798,14 @@ export function BlueprintEditorPage({
     useEffect(() => {
         const isInitialMount = !hasRunRevisionEffectRef.current;
         hasRunRevisionEffectRef.current = true;
+        // A fresh blank draft is a setup form, not an invalid design yet. Keep it calm until the
+        // author actually edits something; only then start validating and autosaving.
+        if (guided && blankStartRevisionRef.current !== undefined && isStructurallyBlank(editor.state.blueprint)) {
+            cancelAutoValidate();
+            setValidationView({status: "idle"});
+            lastPersistedRevisionRef.current = editor.state.revision;
+            return undefined;
+        }
         // Typing can outlast the debounce while an older check is still in flight. Keep its busy
         // boundary visible until the current revision's follow-up settles; the old result is discarded.
         setValidationView((prev) => {
@@ -729,7 +824,7 @@ export function BlueprintEditorPage({
         if (!isInitialMount && editor.state.revision !== lastPersistedRevisionRef.current) {
             lastPersistedRevisionRef.current = editor.state.revision;
             // Source loads and no-op mounts cannot overwrite an unanswered recovery choice.
-            if (!persistedDraft || draftRecoveryDismissed || editor.state.revision !== cleanRevisionRef.current) {
+            if (!suppressDraftAutosaveRef.current && (!persistedDraft || draftRecoveryDismissed || editor.state.revision !== cleanRevisionRef.current)) {
                 savePersistedBlueprintDraft(editor.state.blueprint, importedFromParSheetPath, parConversionEvidence);
             }
         }
@@ -908,13 +1003,28 @@ export function BlueprintEditorPage({
     // paint even one frame of the *replaced* draft's own errors/warnings still describing the prior one.
     // `setBuiltSnapshot(undefined)` for the same reason -- the prior draft's own last build describes a
     // blueprint this one has nothing to do with (see builtSnapshot's own doc comment).
+    // Returning to the start screen never silently keeps an old recovery slot alive: a new choice
+    // discards it only after the author acts, while Restore/Discard in the notice are explicit.
+    const forgetRecoveredDraft = useCallback((): void => {
+        clearPersistedBlueprintDraft();
+        setPersistedDraft(undefined);
+        setDraftRecoveryDismissed(true);
+    }, []);
+    useEffect(() => {
+        if (startingPointDismissed) forgetRecoveredDraft();
+    }, [forgetRecoveredDraft, startingPointDismissed]);
+
     const handleChooseBlank = (): void => {
+        setStartingPointDismissed(true);
+        setValidationRevealed(false);
+        lastValidationBlockedRef.current = true;
+        forgetRecoveredDraft();
         const snapshot = captureReplaceSnapshot();
         resetDraftIdentity();
         setPendingParSheetPath(undefined);
         const revisionBeforeReplace = editor.state.revision;
         nextFormGenerationIsClean.current = true;
-        editor.newBlueprint();
+        editor.newBlueprint(createBlankBlueprint(createRandomGameName()));
         setBlueprintPath(undefined);
         setOverwriteConfirmedForPath(undefined);
         sourceVersionRef.current = undefined;
@@ -922,12 +1032,16 @@ export function BlueprintEditorPage({
         setSourceDrift(undefined);
         setLoadView({status: "idle"});
         setSaveView({status: "idle"});
+        blankStartRevisionRef.current = revisionBeforeReplace + 1;
         setValidationView({status: "idle"});
         setBuiltSnapshot(undefined);
         setImportedFromParSheetPath(undefined);
         setParConversionEvidence(undefined);
-        setUndoSnapshot({...snapshot, validAtRevision: revisionBeforeReplace + 1});
+        setUndoSnapshot(snapshot.wasClean && snapshot.path === undefined
+            ? undefined
+            : {...snapshot, validAtRevision: revisionBeforeReplace + 1});
         closeNewDialog();
+        scrollDesignTop();
     };
 
     const handleChooseRecommended = (): void => {
@@ -942,12 +1056,16 @@ export function BlueprintEditorPage({
     // like Blank. Explicit `setValidationView`/`setBuiltSnapshot` resets for the same reason as
     // handleChooseBlank's own.
     const handleUseRandomBlueprint = (blueprint: unknown): void => {
+        setStartingPointDismissed(true);
+        setValidationRevealed(false);
+        forgetRecoveredDraft();
         const snapshot = captureReplaceSnapshot();
         resetDraftIdentity();
         setPendingParSheetPath(undefined);
         const revisionBeforeReplace = editor.state.revision;
         nextFormGenerationIsClean.current = true;
         editor.loadFrom(blueprint);
+        blankStartRevisionRef.current = undefined;
         setBlueprintPath(undefined);
         setOverwriteConfirmedForPath(undefined);
         sourceVersionRef.current = undefined;
@@ -955,12 +1073,63 @@ export function BlueprintEditorPage({
         setSourceDrift(undefined);
         setLoadView({status: "idle"});
         setSaveView({status: "idle"});
-        setValidationView({status: "idle"});
+        setValidationView({status: "loading"});
         setBuiltSnapshot(undefined);
         setImportedFromParSheetPath(undefined);
         setParConversionEvidence(undefined);
-        setUndoSnapshot({...snapshot, validAtRevision: revisionBeforeReplace + 1});
+        setUndoSnapshot(snapshot.wasClean && snapshot.path === undefined
+            ? undefined
+            : {...snapshot, validAtRevision: revisionBeforeReplace + 1});
         closeNewDialog();
+        scrollDesignTop();
+    };
+
+    // Discard the current draft and return to the original start screen. Dirty designs and saved
+    // projects ask first; the reset is deliberate, not a side effect of opening a tool. When the
+    // editor was opened from the start menu, it has its own history entry, so Back to starts uses
+    // the browser's own Back path and leaves no stale editor entry behind.
+    const resetToStartChoices = (): void => {
+        closeDeveloperToolsDrawer();
+        setValidationRevealed(false);
+        suppressDraftAutosaveRef.current = true;
+        clearPersistedBlueprintDraft();
+        setPersistedDraft(undefined);
+        setDraftRecoveryDismissed(true);
+        handleChooseRecommended();
+        setUndoSnapshot(undefined);
+        setStartingPointDismissed(false);
+        window.scrollTo({top: 0, behavior: "smooth"});
+    };
+    const resetToStartChoicesRef = useRef(resetToStartChoices);
+    useEffect(() => {
+        resetToStartChoicesRef.current = resetToStartChoices;
+    });
+    const canStepBack = (): boolean => {
+        const index = (window.history.state as {idx?: unknown} | null)?.idx;
+        return typeof index === "number" && index > 0;
+    };
+    const returnToStartChoices = (): void => {
+        const leave = (): void => {
+            if (designStarted && canStepBack()) {
+                // This transition was already confirmed above; don't make the router's dirty guard
+                // ask the same question a second time.
+                allowNextDesignNavigation();
+                navigate(-1);
+                return;
+            }
+            resetToStartChoices();
+        };
+        if (isDirty || blueprintPath !== undefined) {
+            confirm("Start over? This discards the current draft and returns to the starting choices.", leave);
+        } else {
+            leave();
+        }
+    };
+
+    // A start row is usually tapped after the landing page scrolled down. Once the row disappears,
+    // return to the top so the sticky save bar never covers the first controls of the editor.
+    const scrollDesignTop = (): void => {
+        window.requestAnimationFrame(() => window.scrollTo({top: 0, behavior: "auto"}));
     };
 
     // Restores exactly what a New-flow replace overwrote -- see undoSnapshot's own doc comment for why
@@ -991,6 +1160,7 @@ export function BlueprintEditorPage({
     };
 
     const runLoad = (path: string): void => {
+        blankStartRevisionRef.current = undefined;
         if (!loadGuard.begin()) {
             return;
         }
@@ -1073,6 +1243,10 @@ export function BlueprintEditorPage({
             setImportedFromParSheetPath(persistedDraft.importedFromParSheetPath);
             setParConversionEvidence(persistedDraft.conversionEvidence as ParSheetConversionEvidence | undefined);
             setDraftRecoveryDismissed(true);
+            setStartingPointDismissed(true);
+            clearPersistedBlueprintDraft();
+            setPersistedDraft(undefined);
+            blankStartRevisionRef.current = undefined;
         };
         if (editor.getCurrentState().revision !== cleanRevisionRef.current || jsonDraftDirty || sequenceDraftDirty) {
             confirm("Restore the saved draft? The unsaved design and unapplied JSON edits will be replaced.", restore);
@@ -1083,6 +1257,7 @@ export function BlueprintEditorPage({
 
     const handleDiscardDraft = (): void => {
         clearPersistedBlueprintDraft();
+        setPersistedDraft(undefined);
         setDraftRecoveryDismissed(true);
     };
 
@@ -1092,6 +1267,7 @@ export function BlueprintEditorPage({
     // BlueprintBuildPanel `sourcePath` going forward. `overwriteConfirmedForPath` resets since this isn't
     // a JSON path Save has ever confirmed overwriting.
     const applyImportedBlueprint = (importedBlueprint: unknown, sourcePath: string, conversionEvidence: ParSheetConversionEvidence): void => {
+        blankStartRevisionRef.current = undefined;
         resetDraftIdentity();
         // The Projects -> "Open in Start a game" path is one-shot. Clear it before the form-generation
         // remount so the import panel does not reopen on the just-applied draft and offer to import it
@@ -1388,6 +1564,7 @@ export function BlueprintEditorPage({
     const getValidatedGuidedSaveState = (): ReturnType<typeof editor.getCurrentState> | undefined => {
         if (Object.keys(fieldIssuesRef.current).length > 0) return undefined;
         const currentState = editor.getCurrentState();
+        if (hasEmptyPaytable(currentState.blueprint)) return undefined;
         const completedValidation = completedValidationRef.current;
         return !editor.modeDrafts.current.wholeSequenceDraft?.dirty && sourceDrift === undefined && completedValidation?.validation.status === "ok"
             && completedValidation.revision === currentState.revision
@@ -1419,7 +1596,12 @@ export function BlueprintEditorPage({
     });
 
     const handleGuidedSave = (tuneRtp = false): void => {
-        if (hasFieldIssues) {
+        setValidationRevealed(true);
+        setValidationFocusRequest((request) => request + 1);
+        if (isFreshBlank || hasFieldIssues || paytableEmpty || lineModelWithoutPaylines) {
+            if (validationView.status !== "loading") {
+                handleValidateRef.current();
+            }
             return;
         }
         if (shapeBalanceNotice.status === "loading") {
@@ -1481,7 +1663,7 @@ export function BlueprintEditorPage({
     }, [editor.state.revision, guidedSavePending, saveGuard, validationView]);
 
     // A collision is recoverable without asking the author to invent an id: the server offers the first
-    // free managed sibling (for example starter-slot-2), and this applies it to the draft so the next
+    // free managed sibling (for example classic-slot-2), and this applies it to the draft so the next
     // Create click is valid. Never applied automatically: a Game id is identity, not a cosmetic name.
     const applySuggestedGameId = (suggestedGameId: string): void => {
         mutateBlueprint((draft) => {
@@ -1496,7 +1678,7 @@ export function BlueprintEditorPage({
     };
     const suggestedGameId = managedSaveView.status === "failed" ? managedSaveView.suggestedGameId : undefined;
     // Older/damaged collisions may not carry a server suggestion. Never invent a clickable id in that
-    // case: the client cannot know which sibling ids are free, and a "try starter-slot-2" that is
+    // case: the client cannot know which sibling ids are free, and a "try classic-slot-2" that is
     // itself taken reads as a broken product. Keep the field error, let the author choose, and only
     // offer a one-click candidate when the server has actually checked one.
     const collisionNeedsFieldError = managedSaveView.status === "failed"
@@ -1521,34 +1703,90 @@ export function BlueprintEditorPage({
     };
 
     const {blueprint, revision} = editor.state;
-
-    const formModeContent = guided ? (
-        <SectionedFormEditor
-            key={editor.formGeneration}
-            blueprint={blueprint}
-            mutate={mutateBlueprint}
-            drafts={editor.drafts}
-            modeDrafts={editor.modeDrafts}
-            revision={revision}
-            validationView={validationView}
-            gameIdConflict={gameIdConflict}
-            onGameIdChanged={dismissSaveFailureOnGameIdEdit}
-            onSequenceDirtyChange={setSequenceDraftDirty}
-            initialSection={activeDesignSection}
-            onSectionChange={setActiveDesignSection}
-            onFreeGamesAdded={() => setFreeGamesBalanceOffer(true)}
-        />
-    ) : (
-        <div key={editor.formGeneration}>
-            <MetadataFieldset blueprint={blueprint} mutate={mutateBlueprint} />
-            <LayoutFieldset blueprint={blueprint} mutate={mutateBlueprint} />
-            <SymbolsTable blueprint={blueprint} mutate={mutateBlueprint} />
-            <BetsList blueprint={blueprint} mutate={mutateBlueprint} />
-            <PaylinesEditor blueprint={blueprint} mutate={mutateBlueprint} />
-            <PaytableEditor blueprint={blueprint} mutate={mutateBlueprint} />
-            <ReelGenerationModeSelector blueprint={blueprint} mutate={mutateBlueprint} drafts={editor.drafts} modeDrafts={editor.modeDrafts} revision={revision} onDirtyChange={setSequenceDraftDirty} />
-        </div>
+    const lineModelWithoutPaylines = guided
+        && isLineWinModel(blueprint)
+        && (!Array.isArray(blueprint.paylines) || blueprint.paylines.length === 0);
+    const blueprintInfo = typeof blueprint.info === "object" && blueprint.info !== null && !Array.isArray(blueprint.info)
+        ? blueprint.info as Record<string, unknown>
+        : undefined;
+    const gameName = typeof blueprintInfo?.name === "string" && blueprintInfo.name.trim().length > 0
+        ? blueprintInfo.name.trim()
+        : "Untitled game";
+    const isFreshBlank = guided
+        && blankStartRevisionRef.current !== undefined
+        && isStructurallyBlank(blueprint)
+        && blueprintPath === undefined
+        && importedFromParSheetPath === undefined;
+    const symbolsEmpty = !Array.isArray(blueprint.symbols) || blueprint.symbols.length === 0;
+    const showFixMissingAction = validationRevealed && hasFixableMissingValues(blueprint);
+    const paytableEmpty = hasEmptyPaytable(blueprint);
+    // The shared validator calls an empty paytable a warning because a zero-pay model still executes.
+    // Studio does not consider such a game ready to save, so its display view promotes that warning
+    // to an error while the canonical server result stays available for source/validation bookkeeping.
+    const displayValidationView = useMemo(
+        () => requireAuthoredPaytable(validationView, blueprint),
+        [blueprint, validationView],
     );
+    // Save must not look like it only found one problem because the server response has not arrived
+    // yet. These prompts mirror the validator's own required-field checks, so every empty required
+    // section gets its badge and message immediately; once the canonical result lands, its identical
+    // issue replaces the prompt instead of being counted twice.
+    const requiredIssues = useMemo<ValidationIssue[]>(() => {
+        if (!validationRevealed) return [];
+        const issues: ValidationIssue[] = [];
+        const info = blueprint.info;
+        if (typeof info !== "object" || info === null || Array.isArray(info)) {
+            issues.push({
+                code: "blueprint-info-missing",
+                severity: "error",
+                message: '"info" must be an object with non-empty "id"/"name"/"version" strings.',
+            });
+        } else {
+            for (const field of ["name", "id", "version"] as const) {
+                const value = (info as Record<string, unknown>)[field];
+                if (typeof value !== "string" || value.trim().length === 0) {
+                    issues.push({
+                        code: `blueprint-info-invalid-${field}`,
+                        severity: "error",
+                        path: `info.${field}`,
+                        message: `"info.${field}" must be a non-empty string.`,
+                    });
+                }
+            }
+        }
+        const symbols = blueprint.symbols;
+        if (!Array.isArray(symbols) || symbols.length === 0 || symbols.some((symbol) => typeof symbol !== "string" || symbol.length === 0)) {
+            issues.push({
+                code: "blueprint-symbols-invalid",
+                severity: "error",
+                message: '"symbols" must be a non-empty array of non-empty strings.',
+            });
+        }
+        const paytable = blueprint.paytable;
+        if (typeof paytable !== "object" || paytable === null || Array.isArray(paytable)) {
+            issues.push({
+                code: "blueprint-paytable-missing",
+                severity: "error",
+                message: '"paytable" must be an object mapping symbol ids to {matchCount: betMultiplier}.',
+            });
+        } else if (paytableEmpty) {
+            issues.push({
+                code: "blueprint-paytable-empty",
+                severity: "error",
+                message: 'The authored empty "paytable" pays zero for every symbol.',
+            });
+        }
+        const bets = blueprint.availableBets;
+        if (bets !== undefined && (!Array.isArray(bets) || bets.length === 0 || !bets.every((bet) => typeof bet === "number" && Number.isFinite(bet) && bet > 0))) {
+            issues.push({
+                code: "blueprint-availablebets-invalid",
+                severity: "error",
+                message: '"availableBets", if present, must be a non-empty array of finite positive numbers.',
+            });
+        }
+        return issues;
+    }, [blueprint, validationRevealed]);
+
     // A pending automatic validation is a prerequisite of the guided save, so the one conflicting
     // primary action must look and behave busy for that whole validation/save sequence. Editing stays
     // available: it is how an author corrects the model while the older validation becomes stale.
@@ -1557,16 +1795,15 @@ export function BlueprintEditorPage({
     // Create/Save while the first pointer's Overview transition is pending.
     const paytableBalancePending = shapeBalanceNotice.status === "loading";
     const guidedActionPending = managedSaveView.status === "loading" || validationView.status === "loading" || workspaceOpenPending || guidedSavePending;
-    // A validation in flight does not disable the primary action: click-to-save is queued and
-    // completes against the validated revision. Only a definitively blocking result disables it.
-    // A paytable balance is different: it mutates the draft asynchronously, so saving during it would
-    // persist the pre-scale design while the page is about to present the scaled one.
-    const guidedActionDisabled = hasFieldIssues || sequenceDraftDirty || paytableBalancePending || managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending || sourceDrift !== undefined ||
-        validationView.status === "invalid" || validationView.status === "error" || validationView.status === "inconclusive";
+    // Server validation and the authored-payline requirement are revealed by the first Save click.
+    // Local field issues (an invalid number still visible in an input) remain immediate and blocking.
+    // Operational work (a running paytable scale or save) always blocks.
+    // Create is deliberately clickable even when required fields are missing. Its job on that click is
+    // to reveal the first validation problem and highlight the fields, not to look dead. Only work that
+    // would race an in-flight operation keeps it disabled.
+    const guidedActionDisabled = sequenceDraftDirty || paytableBalancePending || managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending || sourceDrift !== undefined;
     let guidedActionTitle: string | undefined;
-    if (hasFieldIssues) {
-        guidedActionTitle = "Fix the highlighted field values in the form before saving.";
-    } else if (paytableBalancePending) {
+    if (paytableBalancePending) {
         guidedActionTitle = "Wait for the paytable scale to finish so the saved design matches the preview.";
     } else if (sourceDrift !== undefined) {
         guidedActionTitle = "Reload the changed saved version before saving.";
@@ -1574,16 +1811,12 @@ export function BlueprintEditorPage({
         guidedActionTitle = "Studio is checking the latest edit, then it will save and open the workspace.";
     }
     let saveAndTuneDisabledReason: string | undefined;
-    if (hasFieldIssues) {
-        saveAndTuneDisabledReason = "Fix the highlighted field values in the form before saving and tuning.";
-    } else if (paytableBalancePending) {
+    if (paytableBalancePending) {
         saveAndTuneDisabledReason = "Wait for the paytable scale to finish before saving and tuning.";
+    } else if (validationRevealed && paytableEmpty) {
+        saveAndTuneDisabledReason = "Add at least one payout before saving and tuning.";
     } else if (managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending) {
         saveAndTuneDisabledReason = "Wait for the current save to finish.";
-    } else if (validationView.status === "loading") {
-        saveAndTuneDisabledReason = "Wait for the design check to finish.";
-    } else if (validationView.status !== "ok") {
-        saveAndTuneDisabledReason = "Fix the design checks before saving and tuning.";
     } else if (sequenceDraftDirty) {
         saveAndTuneDisabledReason = "Apply or cancel whole-sequence edits first.";
     } else if (sourceDrift !== undefined) {
@@ -1595,17 +1828,22 @@ export function BlueprintEditorPage({
     const savingBackToSource = blueprintPath !== undefined && overwriteConfirmedForPath === blueprintPath;
     let guidedActionLabel: string;
     if (managedSaveView.status === "loading") {
-        guidedActionLabel = "Saving…";
+        guidedActionLabel = savingBackToSource ? "Saving…" : "Creating…";
     } else if (workspaceOpenPending) {
         guidedActionLabel = "Opening…";
-    } else if (guidedSavePending || validationView.status === "loading") {
-        guidedActionLabel = "Checking design…";
     } else {
-        guidedActionLabel = savingBackToSource ? "Save to source file" : "Create game design";
+        guidedActionLabel = savingBackToSource ? "Save" : "Create";
     }
-    const validationDescriptionId = validationView.status !== "ok" ? "blueprint-create-game-validation" : undefined;
-    let guidedActionDescriptionId = validationDescriptionId;
-    if (workspaceOpenPending) {
+    let guidedActionDescriptionId: string | undefined;
+    if (validationRevealed && isFreshBlank) {
+        guidedActionDescriptionId = "blueprint-symbols-empty";
+    } else if (validationRevealed && symbolsEmpty) {
+        guidedActionDescriptionId = "blueprint-symbols-required";
+    } else if (validationRevealed && paytableEmpty) {
+        guidedActionDescriptionId = "blueprint-paytable-required";
+    } else if (validationRevealed && lineModelWithoutPaylines) {
+        guidedActionDescriptionId = "blueprint-paylines-required";
+    } else if (workspaceOpenPending) {
         guidedActionDescriptionId = "blueprint-create-game-opening";
     } else if (managedSaveView.status === "loading") {
         guidedActionDescriptionId = "blueprint-create-game-saving";
@@ -1614,15 +1852,6 @@ export function BlueprintEditorPage({
     } else if (guidedSavePending) {
         guidedActionDescriptionId = "blueprint-create-game-queued";
     }
-    const saveActionLabel = savingBackToSource ? "Save to source file" : "Create game design";
-    let validationGuidance = `Studio is checking this game design automatically — usually a few seconds. You can keep editing; ${saveActionLabel} will wait for the check and then continue.`;
-    if (validationView.status === "inconclusive") {
-        validationGuidance = `Analysis is inconclusive. Review its limits and retry validation before ${savingBackToSource ? "saving" : "creating"} the game.`;
-    } else if (validationView.status === "invalid") {
-        validationGuidance = `Fix the highlighted design errors before ${savingBackToSource ? "saving" : "creating"} your game. Studio checks your changes automatically.`;
-    } else if (validationView.status === "error") {
-        validationGuidance = "Studio couldn't check this design. It retries once automatically; if the error continues, use Retry validation below.";
-    }
     let buildBlockedMessage: string | undefined;
     if (guided) {
         buildBlockedMessage = "Studio must finish validating this design before building.";
@@ -1630,7 +1859,7 @@ export function BlueprintEditorPage({
             buildBlockedMessage = "Reload or save the changed source before building.";
         } else if (jsonDraftDirty) {
             buildBlockedMessage = "Apply or discard the JSON edit before building.";
-        } else if (validationView.status === "invalid") {
+        } else if (displayValidationView.status === "invalid") {
             buildBlockedMessage = "Fix the validation errors above before building.";
         } else if (managedSaveView.status === "loading" || workspaceOpenPending) {
             buildBlockedMessage = "Wait for this design to finish saving and opening before building.";
@@ -1641,11 +1870,54 @@ export function BlueprintEditorPage({
         !startingPointDismissed &&
         blueprintPath === undefined &&
         !isDirty &&
-        persistedDraft === undefined &&
         importedFromParSheetPath === undefined &&
-        !advancedOpened &&
         initialParSheetPath === undefined &&
         recoveryRequest === undefined;
+    // The start rows are usually tapped after scrolling down on a phone. Once the chosen card hides
+    // them, return to the top before the sticky save bar paints over the new editor controls.
+    const wasShowingStartingPointRef = useRef(showStartingPoint);
+    useEffect(() => {
+        if (wasShowingStartingPointRef.current && !showStartingPoint) {
+            // Give the editor its own history entry when it was opened from the in-page start menu.
+            // The URL does not change, but Browser Back can then return to the choices instead of
+            // skipping past Home. Route-driven entries (a project, the Projects list, a recovery job)
+            // already have their own history entry and must not gain a duplicate one.
+            if (initialPath === undefined && initialParSheetPath === undefined && recoveryRequest === undefined && !designStarted) {
+                navigate(`${location.pathname}${location.search}`, {
+                    state: {...(location.state as Record<string, unknown> | null), pokieDesignStarted: true},
+                });
+            }
+            // Layout replacement and browser scroll anchoring can land after the first frame, so hold
+            // the top position through a short settle window instead of racing them once.
+            const timers = [0, 150, 400].map((delay) => window.setTimeout(() => {
+                window.scrollTo({top: 0, behavior: "auto"});
+            }, delay));
+            wasShowingStartingPointRef.current = false;
+            return () => timers.forEach((timer) => window.clearTimeout(timer));
+        }
+        wasShowingStartingPointRef.current = showStartingPoint;
+        return undefined;
+    }, [showStartingPoint]);
+
+    // Browser Back from a start-card editor lands on the previous (start chooser) entry. Reset the
+    // in-memory editor without adding another history entry so the visible start screen and the
+    // address bar agree. A dirty draft was already confirmed by the shared navigation guard.
+    const designStartedRef = useRef(designStarted);
+    useEffect(() => {
+        const wasStarted = designStartedRef.current;
+        designStartedRef.current = designStarted;
+        if (wasStarted && !designStarted && !showStartingPoint) {
+            resetToStartChoicesRef.current();
+        }
+    }, [designStarted, showStartingPoint]);
+    const validationPanel = (
+        <BlueprintValidationPanel view={displayValidationView} fieldIssueCount={Object.keys(fieldIssues).length} onValidate={handleValidate} automatic={guided} onCancel={() => {
+            validateRequestIdRef.current++;
+            validationAbortRef.current?.abort();
+            completedValidationRef.current = undefined;
+            setValidationView({status: "error", message: "Validation cancelled. Retry to check the current design."});
+        }} />
+    );
     // A uniform paytable scale is exact for paytable-driven wins, including free-game wins. Fixed feature
     // awards do not scale, so the panel shows the exact before/after result and recommends reviewing it
     // instead of hiding the action whenever a mechanic exists (the old behavior forced feature games into
@@ -1671,127 +1943,274 @@ export function BlueprintEditorPage({
             ...(shapeBalanceNotice.total === undefined ? {} : {total: shapeBalanceNotice.total}),
         }
         : undefined;
-    const editSavePending = managedSaveView.status === "loading" || workspaceOpenPending || guidedSavePending;
-    const editHistoryBlocked = jsonDraftDirty || sequenceDraftDirty || sourceDrift !== undefined || editSavePending;
-    const canUndoEdit = editHistoryAvailability.canUndo && !editHistoryBlocked;
-    const canRedoEdit = editHistoryAvailability.canRedo && !editHistoryBlocked;
-    let editHistoryBlockedReason: string | undefined;
-    if (jsonDraftDirty) editHistoryBlockedReason = "Apply or discard the JSON edit first.";
-    else if (sequenceDraftDirty) editHistoryBlockedReason = "Apply or cancel whole-sequence edits first.";
-    else if (sourceDrift !== undefined) editHistoryBlockedReason = "Reload or resolve the changed source first.";
-    else if (editSavePending) editHistoryBlockedReason = "Wait for the current save to finish.";
-    const restoreEditSnapshot = (direction: "undo" | "redo"): void => {
-        if (editHistoryBlocked) return;
-        const source = direction === "undo" ? editHistoryRef.current : editRedoRef.current;
-        const target = direction === "undo" ? editRedoRef.current : editHistoryRef.current;
-        const snapshot = source.pop();
-        if (snapshot === undefined) return;
-        target.push(editor.getCurrentState().blueprint);
-        restoringEditHistoryRef.current = true;
-        completedValidationRef.current = undefined;
-        validationAbortRef.current?.abort();
-        setValidationView((previous) =>
-            previous.status === "ok" || previous.status === "invalid" ? {status: "stale"} : previous,
-        );
-        setShapeBalanceNotice({status: "idle"});
-        editor.loadFrom(snapshot);
-        setEditHistoryAvailability({
-            canUndo: editHistoryRef.current.length > 0,
-            canRedo: editRedoRef.current.length > 0,
+    const fixMissingValues = (target: FixableBlueprintSection | "all"): void => {
+        let fixed: FixableBlueprintSection[] = [];
+        mutateBlueprint((draft) => {
+            if (target === "all") {
+                fixed = fixAllMissingBlueprintValues(draft);
+            } else if (fixBlueprintMissingSection(draft, target)) {
+                fixed = [target];
+            }
         });
+        if (fixed.length > 0) {
+            if (fixed.includes("basics")) dismissSaveFailureOnGameIdEdit();
+            notifications.show({
+                color: "teal",
+                title: "Missing values filled",
+                message: `Auto-filled ${fixed.map((section) => FIXABLE_SECTION_LABELS[section]).join(", ")}.`,
+            });
+        } else {
+            notifications.show({
+                color: "gray",
+                title: "Nothing to fill",
+                message: target === "all" ? "No missing required values were found." : `No missing values were found in ${FIXABLE_SECTION_LABELS[target]}.`,
+            });
+        }
     };
+
+    const reviewContent = (
+        <div className="studio-summary" data-pokie-summary="true">
+            <header className="studio-summary-header">
+                <Group gap="xs" align="center">
+                    <span className="studio-summary-title-icon" aria-hidden="true">
+                        <IconChecklist size={22} stroke={1.7} />
+                    </span>
+                    <Title order={2} className="studio-summary-title">Summary</Title>
+                </Group>
+                <Text size="sm" c="dimmed">
+                    Design overview and exact math.
+                </Text>
+            </header>
+            <div data-pokie-check-model-math="true" className="studio-summary-content">
+                <GameModelPreviewPanel
+                    key={`gamemodel-${editor.formGeneration}`}
+                    embedded
+                    active={activeDesignSection === "review"}
+                    blueprint={blueprint}
+                    sourcePath={blueprintPath}
+                    revision={editor.state.revision}
+                />
+                <BlueprintMathPreviewPanel
+                    key={`mathpreview-${editor.formGeneration}`}
+                    embedded
+                    autoRun={activeDesignSection === "review"}
+                    disabledReason={lineModelWithoutPaylines ? "Add at least one payline in Layout before calculating exact math." : undefined}
+                    blueprint={blueprint}
+                    onStatusChange={setMathPreviewStatus}
+                    onSaveAndTune={guided ? () => handleGuidedSave(true) : undefined}
+                    saveAndTuneDisabledReason={guided ? saveAndTuneDisabledReason : undefined}
+                    onBalancePaytable={canBalanceSavedPaytable ? (request) => {
+                        handleBalancePaytable(request.targetRtp, request.scope).catch(() => undefined);
+                    } : undefined}
+                    balancePaytablePending={shapeBalanceNotice.status === "loading"}
+                    balancePaytableNotice={canBalanceSavedPaytable ? balancePaytableNotice : undefined}
+                    balancePaytableProgress={canBalanceSavedPaytable ? balancePaytableProgress : undefined}
+                    hasFreeGames={hasFreeGamesConfigured}
+                    onSaveAsNewProject={canBalanceSavedPaytable ? () => setSaveAsNewProjectOpen(true) : undefined}
+                    onOpenOverview={savingBackToSource ? () => {
+                        const root = blueprintPath?.replace(/[\/][^\/]*$/, "");
+                        if (root !== undefined && root.length > 0) {
+                            navigate(`/project/${encodeURIComponent(root)}/overview`, {
+                                state: {exactMathAfterOpen: true},
+                            });
+                        }
+                    } : undefined}
+                />
+            </div>
+        </div>
+    );
+
+    const formModeContent = guided ? (
+        <SectionedFormEditor
+            key={editor.formGeneration}
+            blueprint={blueprint}
+            mutate={mutateBlueprint}
+            drafts={editor.drafts}
+            modeDrafts={editor.modeDrafts}
+            revision={revision}
+            validationView={displayValidationView}
+            fieldIssues={fieldIssues}
+            gameIdConflict={gameIdConflict}
+            onGameIdChanged={dismissSaveFailureOnGameIdEdit}
+            onSequenceDirtyChange={setSequenceDraftDirty}
+            initialSection={activeDesignSection}
+            onSectionChange={setActiveDesignSection}
+            onFreeGamesAdded={() => setFreeGamesBalanceOffer(true)}
+            reviewContent={reviewContent}
+            layoutErrorMessage={validationRevealed && lineModelWithoutPaylines ? "At least one payline is required." : undefined}
+            validationRevealed={validationRevealed}
+            localIssues={requiredIssues}
+            focusRequest={validationFocusRequest}
+        />
+    ) : (
+        <div key={editor.formGeneration}>
+            <MetadataFieldset blueprint={blueprint} mutate={mutateBlueprint} />
+            <LayoutFieldset blueprint={blueprint} mutate={mutateBlueprint} />
+            <SymbolsTable blueprint={blueprint} mutate={mutateBlueprint} />
+            <BetsList blueprint={blueprint} mutate={mutateBlueprint} />
+            <PaylinesEditor blueprint={blueprint} mutate={mutateBlueprint} />
+            <PaytableEditor blueprint={blueprint} mutate={mutateBlueprint} />
+            <ReelGenerationModeSelector blueprint={blueprint} mutate={mutateBlueprint} drafts={editor.drafts} modeDrafts={editor.modeDrafts} revision={revision} onDirtyChange={setSequenceDraftDirty} />
+        </div>
+    );
+
+    const jsonPanel = (
+        // Keyed the same way ParSheetImportExportPanel is -- an uncontrolled Textarea would otherwise
+        // keep showing the previous blueprint's JSON after a wholesale replace (New/Random/Load).
+        <BlueprintJsonPanel
+            key={`json-${editor.formGeneration}`}
+            jsonText={editor.state.jsonText}
+            jsonError={editor.state.jsonError}
+            onApply={text => {
+                if (sequenceDraftDirty) confirm("Replace the game design and discard unapplied whole-sequence edits?", () => editor.applyJson(text));
+                else editor.applyJson(text);
+            }}
+            onDraftDirtyChange={reportJsonDraftDirty}
+        />
+    );
+
+    const parSheetPanel = (
+        <div id="par-sheet-import-export">
+            <ParSheetImportExportPanel
+                // A wholesale blueprint replace (New/Load/a successful JSON apply) must reset this
+                // panel's own in-progress import/export state entirely -- same "remount via a
+                // formGeneration-keyed ancestor" technique ReelStripGenerationEditor relies on.
+                key={editor.formGeneration}
+                blueprint={blueprint}
+                blueprintPath={blueprintPath}
+                allowExport={!guided}
+                revision={revision}
+                onApplyImportedBlueprint={handleApplyImportedBlueprint}
+                initialImportPath={recoverParImport ? undefined : pendingParSheetPath}
+                initialImportFieldPath={recoverParImport ? pendingParSheetPath : undefined}
+                initialExportPath={typeof recoveryRequest?.destinationPath === "string" && recoveryRequest.blueprint !== undefined ? recoveryRequest.destinationPath : undefined}
+                onImportSettled={onParImportSettled}
+            />
+        </div>
+    );
+
+    const buildPanel = (
+        <div>
+            {guided && (
+                <Text size="sm" c="dimmed" mb="sm">
+                    Build exports the validated draft to a new or empty directory. It does not save or write
+                    back to the source file.
+                </Text>
+            )}
+            <BlueprintBuildPanel
+                // Output directory/Build Preview/current build-attempt status are this panel's own
+                // local, transient state; `builtSnapshot` deliberately lives in the page so it survives
+                // this remount.
+                key={`build-${editor.formGeneration}`}
+                blueprint={blueprint}
+                sourcePath={blueprintPath}
+                initialOutDir={buildOutDir}
+                builtSnapshot={builtSnapshot}
+                isCurrentDraft={isCurrentDraft}
+                onBuilt={handleBuilt}
+                onRestoreBuilt={handleRestoreBuilt}
+                blocked={guided ? displayValidationView.status !== "ok" || sourceDrift !== undefined || jsonDraftDirty || guidedActionPending : displayValidationView.status === "invalid"}
+                blockedMessage={buildBlockedMessage}
+            />
+        </div>
+    );
+
+    const fileToolsPanel = (
+        <BlueprintLoadSaveControls
+            onNew={openNewDialog}
+            onLoad={handleLoad}
+            onSave={handleSave}
+            onOverwrite={handleOverwrite}
+            onReloadConflict={handleLoad}
+            // NewBlueprintDialog reuses these exact same handlers; suppress the page copy while it is
+            // open so a load/save error never renders twice.
+            loadView={newDialogOpened ? {status: "idle"} : loadView}
+            saveView={newDialogOpened ? {status: "idle"} : saveView}
+            initialLoadPath=""
+            initialSavePath=""
+            saveBlockedReason={hasFieldIssues ? "Fix the highlighted field values in the form before saving." : undefined}
+            showNewAction={!guided && !showStartingPoint}
+        />
+    );
 
     return (
         <BlueprintFieldIssuesProvider report={reportFieldIssue}>
         <div ref={designRegion} className="studio-design-editor">
             {guided && (
                 <>
-                    <Title id="design-game-heading" order={1}>{savingBackToSource ? "Edit Game Design" : "Design Your Game"}</Title>
-                    <Text c="dimmed" size="sm" mb="md">
-                        {savingBackToSource
-                            ? "You are editing the saved game design. Studio checks it as you work; Save to source file writes back to the same project."
-                            : "Start with the ready-to-edit starter, then make it your own. Studio checks the design as you work; Create game design saves it and opens the workspace."}
-                    </Text>
-                    {!savingBackToSource && (
-                        <Text c="dimmed" size="xs" mb="md">
-                            This is a new design draft. A refresh keeps a recovery copy in this tab; use Projects to
-                            reopen a saved game.
-                        </Text>
+                    {!showStartingPoint && (
+                        <Button
+                            className="studio-back-to-starts"
+                            variant="subtle"
+                            size="compact-sm"
+                            mb="xs"
+                            leftSection={<IconArrowLeft size={16} />}
+                            onClick={returnTo === undefined ? returnToStartChoices : () => navigate(returnTo)}
+                        >
+                            {returnTo === undefined ? "Back to starts" : (returnLabel ?? "Back")}
+                        </Button>
+                    )}
+                    <Group gap="sm" align="center" wrap="wrap" mb={showStartingPoint ? undefined : "md"}>
+                        <Title id="design-game-heading" order={1}>{showStartingPoint ? "Design Your Game" : gameName}</Title>
+                        {!showStartingPoint && (
+                            <Badge color={savingBackToSource ? "teal" : "gray"} variant="light" size="lg" tt="none">
+                                {savingBackToSource ? "Saved design" : "Draft · not saved"}
+                            </Badge>
+                        )}
+                    </Group>
+                    {persistedDraft && !draftRecoveryDismissed && (
+                        <div data-pokie-draft-recovery="true" style={{marginBottom: "var(--mantine-spacing-md)"}}>
+                            <RecoveryNotice
+                                message="This tab has an unsaved Design Game draft from your last visit. Restore it to keep editing, or Discard it. Restoring does not save anything."
+                                actionLabel="Restore"
+                                onAction={handleRestoreDraft}
+                                secondaryActionLabel="Discard"
+                                onSecondaryAction={handleDiscardDraft}
+                            />
+                        </div>
                     )}
                     {showStartingPoint && (
                         <div data-pokie-starting-point>
                             <StartingPointPanel
                                 onStartLine={() => {
                                     setStarterModeNotice(undefined);
+                                    setValidationRevealed(false);
                                     setStartingPointDismissed(true);
-                                    window.setTimeout(() => document.querySelector('[data-pokie-primary-action-bar]')?.scrollIntoView({behavior: "smooth", block: "center"}), 50);
-                                }}
-                                onStartLines20={() => {
-                                    setStarterModeNotice("lines20");
-                                    setStartingPointDismissed(true);
-                                    mutateBlueprint((draft) => applyStandardBlueprintTemplate(draft, "lines-5x3-20"));
-                                    window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
+                                    scrollDesignTop();
                                 }}
                                 onStartWays={() => {
                                     setStarterModeNotice("ways");
+                                    setValidationRevealed(false);
                                     setStartingPointDismissed(true);
                                     mutateBlueprint((draft) => {
                                         // Ways do not read the line table. Remove the dormant authored
-                                        // table here exactly as the 6×5 ways template does, so this
-                                        // standard shape starts without a "paylines ... has no effect"
-                                        // validation warning.
+                                        // table here so this standard shape starts without a
+                                        // "paylines ... has no effect" validation warning.
                                         Reflect.deleteProperty(draft, "paylines");
                                         draft.winModel = {type: "ways"};
                                     });
-                                    window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
+                                    scrollDesignTop();
                                 }}
                                 onStartClusters={() => {
                                     setStarterModeNotice("clusters");
+                                    setValidationRevealed(false);
                                     setStartingPointDismissed(true);
                                     mutateBlueprint((draft) => {
                                         Reflect.deleteProperty(draft, "paylines");
                                         draft.winModel = {type: "clusters", minimumClusterSize: 5};
                                     });
-                                    window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
+                                    scrollDesignTop();
                                 }}
-                                onStartWays6x5={() => {
-                                    setStarterModeNotice("ways6x5");
-                                    setStartingPointDismissed(true);
-                                    mutateBlueprint((draft) => applyStandardBlueprintTemplate(draft, "ways-6x5"));
-                                    window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
-                                }}
-                                onStartClusters6x5={() => {
-                                    setStarterModeNotice("clusters6x5");
-                                    setStartingPointDismissed(true);
-                                    mutateBlueprint((draft) => applyStandardBlueprintTemplate(draft, "clusters-6x5"));
-                                    window.setTimeout(() => (document.querySelector('[data-pokie-starter-mode-notice]') ?? document.querySelector('[data-pokie-primary-action-bar]'))?.scrollIntoView({behavior: "smooth", block: "center"}), 100);
-                                }}
-                                onImportPar={() => {
-                                    setStartingPointDismissed(true);
-                                    openAdvanced();
-                                    window.setTimeout(() => {
-                                        const panel = document.getElementById("par-sheet-import-export");
-                                        panel?.scrollIntoView({behavior: "smooth", block: "start"});
-                                        // The launcher says "Open PAR import"; put the caret on the path field so
-                                        // the next action is obvious instead of leaving the user to find Browse.
-                                        panel?.querySelector<HTMLInputElement>("input")?.focus({preventScroll: true});
-                                    }, 120);
-                                }}
-                                onOpenProject={() => navigate("/home/projects")}
-                                onMoreStarts={() => {
-                                    setStartingPointDismissed(true);
-                                    openNewDialog();
-                                }}
+                                onStartBlank={handleChooseBlank}
+                                onGenerateTemplate={openTemplateDialog}
+                                onDeveloperTools={() => openDeveloperTools("files")}
                             />
                         </div>
                     )}
                     {starterModeNotice !== undefined && (
-                        <Alert color="yellow" variant="light" title={`${starterModeTitle(starterModeNotice)} starter is a structural demo`} mb="md" data-pokie-starter-mode-notice={starterModeNotice}>
-                            {starterModeNotice === "lines20"
-                                ? "This applies the classic 20-line pattern to the 5×3 starter. It reuses the demo paytable and reel weights, and 20 lines pay many more combinations than the 3-line starter: exact RTP is expected to be far above 100% until you retune the paytable or reel weights. It is a starting point, not a market-ready result."
-                                : `This starter keeps the demo paytable and changes the layout/win model. Ways and clusters can pay far more combinations, so exact RTP will look unusual (often far above 100%) until you retune the paytable or reel weights.`}
-                            {" "}Use <strong>Preview exact math</strong> below and treat this as a starting point, not a balanced game.
-                            {(starterModeNotice === "lines20" || starterModeNotice === "ways") && (
+                        <Alert color="yellow" variant="light" title={`${starterModeTitle(starterModeNotice)} layout applied`} mb="md" data-pokie-starter-mode-notice={starterModeNotice}>
+                            {`The win model is now ${starterModeTitle(starterModeNotice)}. The paytable and reel weights are unchanged, so exact RTP will differ. Open Summary to see the current exact result.`}
+                            {starterModeNotice === "ways" && (
                                 <Group gap="xs" mt="xs" align="center" wrap="wrap">
                                     <Button
                                         size="sm"
@@ -1802,12 +2221,11 @@ export function BlueprintEditorPage({
                                         }}
                                         data-pokie-balance-standard-shape="true"
                                     >
-                                        Scale to 96% (demo only)
+                                        Scale to 96%
                                     </Button>
                                     <Text size="xs" c="dimmed">
-                                        Preview only: scales every paytable payout from exact RTP and applies the result to
-                                        the draft. Hit frequency, volatility and max win can still be demo-level. The save
-                                        action stays disabled until this calculation finishes.
+                                        Scales every paytable payout to the 96% target and applies the result to the draft.
+                                        Summary reruns exact math after scaling. Save stays disabled until the calculation finishes.
                                     </Text>
                                 </Group>
                             )}
@@ -1816,11 +2234,25 @@ export function BlueprintEditorPage({
                             </Text>
                         </Alert>
                     )}
-                    <div className="studio-create-action-bar" data-pokie-primary-action-bar>
-                        <QuickActions>
+                    {!showStartingPoint && (
+                    <div className="studio-create-action-bar studio-editor-toolbar" data-pokie-primary-action-bar>
+                        <div className="studio-editor-toolbar-row studio-editor-toolbar-row--save-only">
+                            <QuickActions className={`studio-save-actions${showFixMissingAction ? " studio-save-actions--fixable" : ""}`}>
+                            {showFixMissingAction && (
+                                <Button
+                                    variant="default"
+                                    size="sm"
+                                    leftSection={<IconSparkles size={15} stroke={1.7} aria-hidden="true" />}
+                                    onClick={() => fixMissingValues("all")}
+                                    data-pokie-fix-missing="true"
+                                >
+                                    Fix missing
+                                </Button>
+                            )}
                             <Button
                                 id="blueprint-create-game"
-                                data-pokie-validation-state={validationView.status}
+                                data-pokie-validation-state={displayValidationView.status}
+                                leftSection={savingBackToSource ? <IconDeviceFloppy size={16} stroke={1.7} aria-hidden="true" /> : undefined}
                                 onClick={() => handleGuidedSave()}
                                 disabled={guidedActionDisabled}
                                 aria-describedby={guidedActionDescriptionId}
@@ -1830,65 +2262,51 @@ export function BlueprintEditorPage({
                             >
                                 {guidedActionLabel}
                             </Button>
-                            <Button
-                                variant="default"
-                                onClick={() => restoreEditSnapshot("undo")}
-                                disabled={!canUndoEdit}
-                                title={canUndoEdit ? "Undo the last edit" : editHistoryBlockedReason ?? "Nothing to undo yet."}
-                                data-pokie-undo-edit="true"
-                            >
-                                Undo edit
-                            </Button>
-                            <Button
-                                variant="default"
-                                onClick={() => restoreEditSnapshot("redo")}
-                                disabled={!canRedoEdit}
-                                title={canRedoEdit ? "Redo the last undone edit" : editHistoryBlockedReason ?? "Nothing to redo yet."}
-                                data-pokie-redo-edit="true"
-                            >
-                                Redo edit
-                            </Button>
-                            {savingBackToSource && (
-                                <Button
-                                    variant="default"
-                                    onClick={() => setSaveAsNewProjectOpen(true)}
-                                    title="Create a separate managed project from this draft with a fresh Game id. The current project is not changed."
-                                    data-pokie-save-as-new-project="true"
-                                >
-                                    Save as new project
-                                </Button>
-                            )}
-                            {savingBackToSource && (
-                                <Button variant="default" onClick={openAdvanced}>
-                                Save JSON copy
-                                </Button>
-                            )}
+                            <Menu shadow="md" position="bottom-end" withinPortal>
+                                <Menu.Target>
+                                    <Button
+                                        className="studio-save-more"
+                                        variant="default"
+                                        aria-label="More actions"
+                                        title="More actions"
+                                    >
+                                        <span aria-hidden="true">…</span>
+                                    </Button>
+                                </Menu.Target>
+                                <Menu.Dropdown>
+                                    <Menu.Item leftSection={<IconSettings size={15} stroke={1.7} />} onClick={() => openDeveloperTools("files")}>
+                                        Developer tools
+                                    </Menu.Item>
+                                    {savingBackToSource && <Menu.Divider />}
+                                    {savingBackToSource && (
+                                        <Menu.Item
+                                            leftSection={<IconCopyPlus size={15} stroke={1.7} />}
+                                            onClick={() => setSaveAsNewProjectOpen(true)}
+                                            title="Create a separate managed project from this draft with a fresh Game id. The current project is not changed."
+                                        >
+                                            Save as new project
+                                        </Menu.Item>
+                                    )}
+                                    {savingBackToSource && (
+                                        <Menu.Item leftSection={<IconCopy size={15} stroke={1.7} />} onClick={() => openDeveloperTools("files")}>
+                                            Save JSON copy
+                                        </Menu.Item>
+                                    )}
+                                </Menu.Dropdown>
+                            </Menu>
                             {isDirty && (
                                 <Badge
                                     color="yellow"
                                     variant="light"
                                     tt="none"
                                     data-pokie-unsaved-indicator="true"
-                                    title="This draft differs from the saved design. Save to source file before leaving if you want to keep it."
+                                    title="This draft differs from the saved design. Save before leaving if you want to keep it."
                                 >
                                     Unsaved changes
                                 </Badge>
                             )}
                         </QuickActions>
-                        {savingBackToSource && (
-                            <Text size="xs" c="dimmed" mb="sm">
-                            This design is open from <strong style={{overflowWrap: "anywhere"}}>{blueprintPath}</strong>.
-                            Saving writes back to that file and keeps the previous version as <code>.bak</code> beside it.
-                            Use Save JSON copy for a raw file copy; to create another Studio project with a fresh
-                            Game id, use Projects → Duplicate.
-                            </Text>
-                        )}
-                        {mathPreviewStatus === "ok" && !savingBackToSource && (
-                            <Text size="xs" c="dimmed" mb="sm">
-                            Exact math above is a preview of this draft only. After saving, the project will compute its own exact outcome table
-                            on Overview; you can cancel that generation there if you do not need it.
-                            </Text>
-                        )}
+                        </div>
                         {managedSaveView.status === "loading" && !workspaceOpenPending && (
                             <Text id="blueprint-create-game-saving" role="status" c="dimmed" size="sm" mb="sm">
                             Studio is saving your game before opening its workspace.
@@ -1899,17 +2317,47 @@ export function BlueprintEditorPage({
                             Your game was saved. Studio is opening its workspace.
                             </Text>
                         )}
-                        {hasFieldIssues && (
-                            <Alert color="red" variant="light" mb="sm" title="Fix the highlighted field values before saving" data-pokie-field-issues="true">
-                                {Object.values(fieldIssues).slice(0, 3).map((message, index) => (
-                                    <Text key={`${index}-${message}`} size="sm">{message}</Text>
-                                ))}
+                        {validationRevealed && !isFreshBlank && symbolsEmpty && (
+                            <Alert id="blueprint-symbols-required" color="red" variant="light" mb="sm" title="Add at least one symbol" data-pokie-symbols-required="true">
+                                <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+                                    <Text size="sm">The Symbols section is still empty. A game needs at least one symbol on its reels before it can be saved.</Text>
+                                    <Button size="sm" variant="default" aria-label="Fix symbols" onClick={() => fixMissingValues("symbols")} data-pokie-fix-symbols="true">Fix</Button>
+                                </Group>
                             </Alert>
                         )}
-                        {validationView.status !== "ok" && (
-                            <Text id="blueprint-create-game-validation" c="dimmed" size="sm" mb="sm">
-                                {validationGuidance}
-                            </Text>
+                        {validationRevealed && !isFreshBlank && paytableEmpty && (
+                            <Alert id="blueprint-paytable-required" color="red" variant="light" mb="sm" title="Add at least one payout" data-pokie-paytable-required="true">
+                                <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+                                    <Text size="sm">The paytable is still empty, so this game would pay zero. Add at least one payout row before saving.</Text>
+                                    <Button size="sm" variant="default" aria-label="Fix paytable" onClick={() => fixMissingValues("paytable")} data-pokie-fix-paytable="true">Fix</Button>
+                                </Group>
+                            </Alert>
+                        )}
+                        {validationRevealed && lineModelWithoutPaylines && !isFreshBlank && (
+                            <Alert id="blueprint-paylines-required" color="red" variant="light" mb="sm" title="Add at least one payline" data-pokie-paylines-required="true">
+                                <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+                                    <Text size="sm">A line-model game needs at least one authored payline before it can be saved.</Text>
+                                    <Button size="sm" variant="default" aria-label="Fix paylines" onClick={() => fixMissingValues("layout")} data-pokie-fix-paylines="true">Fix</Button>
+                                </Group>
+                            </Alert>
+                        )}
+                        {hasFieldIssues && (
+                            <Alert color="red" variant="light" mb="sm" title="Fix the highlighted field values before saving" data-pokie-field-issues="true">
+                                {fieldIssueEntries.slice(0, 3).map((entry) => (
+                                    <Text key={entry.label} size="sm">
+                                        {entry.section === undefined ? (
+                                            <strong>{entry.label}:</strong>
+                                        ) : (
+                                            <Anchor component="button" type="button" onClick={() => {
+                                                if (entry.section !== undefined) setActiveDesignSection(entry.section);
+                                            }}>
+                                                {entry.label}:
+                                            </Anchor>
+                                        )}{" "}
+                                        {entry.message}
+                                    </Text>
+                                ))}
+                            </Alert>
                         )}
                         {guidedSavePending && validationView.status === "ok" && (
                             <Text id="blueprint-create-game-queued" role="status" c="dimmed" size="sm" mb="sm">
@@ -1937,7 +2385,7 @@ export function BlueprintEditorPage({
                                         if (sourceDrift.kind === "changed" && blueprintPath !== undefined) {
                                             handleLoad(blueprintPath);
                                         } else {
-                                            openAdvanced();
+                                            openDeveloperTools("files");
                                         }
                                     }}
                                 />
@@ -1962,7 +2410,7 @@ export function BlueprintEditorPage({
                                     onSecondaryAction={() => setShowManagedConflictComparison((shown) => !shown)}
                                 />
                                 {managedSaveView.canSaveAs && (
-                                    <Button variant="default" size="xs" mb="sm" onClick={openAdvanced}>
+                                    <Button variant="default" size="xs" mb="sm" onClick={() => openDeveloperTools("files")}>
                                     Save JSON copy
                                     </Button>
                                 )}
@@ -2020,17 +2468,36 @@ export function BlueprintEditorPage({
                             <ErrorState message={describeManagedSaveFailure(managedSaveView.message)} />
                         )}
                     </div>
+                    )}
 
-                    {persistedDraft && !draftRecoveryDismissed && (
-                        <div data-pokie-draft-recovery="true">
-                            <RecoveryNotice
-                                message="This tab has an unsaved Design Game draft from your last visit. Restore it to keep editing, or Discard it. Restoring does not save anything."
-                                actionLabel="Restore"
-                                onAction={handleRestoreDraft}
-                                secondaryActionLabel="Discard"
-                                onSecondaryAction={handleDiscardDraft}
-                            />
+                    {!showStartingPoint && (
+                        <div className="studio-action-bar-footer" data-pokie-design-return>
+                            <Anchor
+                                component="button"
+                                type="button"
+                                aria-label={returnTo === undefined ? "Back to the starting choices" : (returnLabel ?? "Back").replace(/^Back to /, "Return to ")}
+                                onClick={returnTo === undefined ? returnToStartChoices : () => navigate(returnTo)}
+                            >
+                                {returnTo === undefined ? "← Back to starts" : `← ${returnLabel ?? "Back"}`}
+                            </Anchor>
+                            {returnTo !== undefined && (
+                                <Anchor component="button" type="button" c="dimmed" onClick={returnToStartChoices}>
+                                    Start over from choices
+                                </Anchor>
+                            )}
                         </div>
+                    )}
+
+                    {savingBackToSource && (
+                        <details className="studio-source-file" data-pokie-source-file>
+                            <summary>Source file</summary>
+                            <Text size="xs" c="dimmed" mt={4}>
+                                This design is open from <strong className="studio-path-tail">{blueprintPath}</strong>.
+                                Saving writes back to that file and keeps the previous version as <code>.bak</code> beside it.
+                                Use Save JSON copy for a raw file copy; to create another Studio project with a fresh
+                                Game id, use Projects → Duplicate.
+                            </Text>
+                        </details>
                     )}
 
                     {freeGamesBalanceOffer && (
@@ -2063,11 +2530,11 @@ export function BlueprintEditorPage({
                         </Alert>
                     )}
                     {blueprintPath === undefined && shapeBalanceNotice.status === "ok" && (
-                        <Alert color="teal" variant="light" title="Paytable scaled for a demo" mb="md" data-pokie-balanced-shape-result="true">
+                        <Alert className="studio-success-alert" color="teal" variant="light" title="Paytable scaled to 96%" mb="md" data-pokie-balanced-shape-result="true">
                             <Text size="sm">
                                 Exact RTP after paytable scaling: <strong>{(shapeBalanceNotice.rtp * 100).toFixed(4)}%</strong>.
-                                The paytable was scaled uniformly from the structural demo; retune reels and shape before
-                                treating hit frequency, volatility or max win as production-ready.
+                                The paytable was scaled uniformly from the current values. Review the reels, volatility and
+                                max win before building the final package.
                             </Text>
                             <Text size="xs" mt={4}>
                                 <Anchor component="button" type="button" onClick={() => setShapeBalanceNotice({status: "idle"})}>Dismiss</Anchor>
@@ -2079,8 +2546,30 @@ export function BlueprintEditorPage({
                             {shapeBalanceNotice.message}
                         </Alert>
                     )}
-                    <ReadinessChecklist validationView={validationView} mathPreviewStatus={mathPreviewStatus} savedDesign={savingBackToSource} />
-                    <GettingStartedGuide />
+                    {!showStartingPoint && undoSnapshot && undoSnapshot.validAtRevision === revision && (
+                        <div className="studio-undo-bar" role="status">
+                            <Text size="sm">Previous design replaced.</Text>
+                            <Group gap="sm" align="center" wrap="nowrap">
+                                <Button size="xs" variant="default" onClick={handleUndoReplace}>
+                                    Undo
+                                </Button>
+                                <Anchor component="button" type="button" size="xs" onClick={() => setUndoSnapshot(undefined)}>
+                                    Dismiss
+                                </Anchor>
+                            </Group>
+                        </div>
+                    )}
+                    {!showStartingPoint && !isFreshBlank && (validationRevealed || hasFieldIssues || (displayValidationView.status === "ok" && displayValidationView.warnings.length === 0 && !lineModelWithoutPaylines)) && (
+                        <ReadinessChecklist
+                            validationView={displayValidationView}
+                            mathPreviewStatus={mathPreviewStatus}
+                            savedDesign={savingBackToSource}
+                            fieldIssues={fieldIssues}
+                            paylinesRequired={validationRevealed && lineModelWithoutPaylines}
+                            localIssues={requiredIssues}
+                            onRetryValidation={handleValidate}
+                        />
+                    )}
                 </>
             )}
 
@@ -2101,36 +2590,11 @@ export function BlueprintEditorPage({
                 </Group>
             )}
 
-            {guided && (
-                <Text size="sm" mb="sm">
-                    <Anchor component="button" type="button" onClick={toggleAdvanced}>
-                        {advancedOpened ? "Hide" : "Show"} advanced options (file and JSON tools)
-                    </Anchor>
-                </Text>
-            )}
-
-            <BlueprintLoadSaveControls
-                onNew={openNewDialog}
-                onLoad={handleLoad}
-                onSave={handleSave}
-                onOverwrite={handleOverwrite}
-                onReloadConflict={handleLoad}
-                // NewBlueprintDialog reuses these exact same handleLoad/handleSave/handleOverwrite calls
-                // for its own Load existing/dirty-confirm Save steps (see its own doc comment), which
-                // otherwise means an in-dialog load-error/save-conflict would render *twice* -- once
-                // here, once inside the dialog itself, since both would be reading the same loadView/
-                // saveView. Suppressed to "idle" here while the dialog is open (its own copy stays live)
-                // -- the fields behind the modal overlay aren't reachable anyway while it's open.
-                loadView={newDialogOpened ? {status: "idle"} : loadView}
-                saveView={newDialogOpened ? {status: "idle"} : saveView}
-                initialLoadPath=""
-                initialSavePath=""
-                advancedOptionsOpened={guided ? advancedOpened : undefined}
-                saveBlockedReason={hasFieldIssues ? "Fix the highlighted field values in the form before saving." : undefined}
-            />
+            {!guided && fileToolsPanel}
 
             <NewBlueprintDialog
                 opened={newDialogOpened}
+                initialStep={newDialogInitialStep}
                 onClose={closeNewDialog}
                 isDirty={isDirty}
                 blueprintPath={blueprintPath}
@@ -2144,142 +2608,67 @@ export function BlueprintEditorPage({
                 onUseRandomBlueprint={handleUseRandomBlueprint}
             />
 
-            {undoSnapshot && undoSnapshot.validAtRevision === revision && (
-                <RecoveryNotice
-                    message="Replaced the current game design."
-                    actionLabel="Undo"
-                    onAction={handleUndoReplace}
-                />
-            )}
-
-            <Collapse expanded={!guided || advancedOpened}>
-                <SegmentedControl
-                    value={mode}
-                    onChange={(value) => {
-                        const nextMode = value as BlueprintMode;
-                        // Same "confirm before discarding an unapplied edit" gate
-                        // ReelStripGenerationEditor's own selectReel() uses for a dirty reel draft --
-                        // switching away from JSON mode while jsonDraftDirty would otherwise unmount
-                        // BlueprintJsonPanel (and its never-applied draft) with zero warning.
-                        if (mode === "json" && jsonDraftDirty && nextMode !== mode) {
-                            confirm("Switch away from JSON mode? The unapplied JSON edit will be discarded.", () => {
-                                reportJsonDraftDirty(false);
-                                setMode(nextMode);
-                            });
-                            return;
-                        }
-                        if (sequenceDraftDirty && nextMode !== mode) {
-                            confirm("Switch editor mode? Unapplied whole-sequence edits are saved until Apply or Cancel.", () => setMode(nextMode));
-                            return;
-                        }
-                        setMode(nextMode);
-                    }}
-                    data={[
-                        {label: "Form", value: "form"},
-                        {label: "JSON", value: "json"},
-                    ]}
-                    mb="md"
-                    aria-label="Game design editor mode"
-                />
-                <div id="par-sheet-import-export">
-                    <ParSheetImportExportPanel
-                        // A wholesale blueprint replace (New/Load/a successful JSON apply) must reset this
-                        // panel's own in-progress import/export state entirely -- same "remount via a
-                        // formGeneration-keyed ancestor" technique ReelStripGenerationEditor relies on (see
-                        // useBlueprintEditor's own doc comment), since this panel otherwise lives outside the
-                        // Form/JSON content's own key={editor.formGeneration} boundary.
-                        key={editor.formGeneration}
-                        blueprint={blueprint}
-                        blueprintPath={blueprintPath}
-                        allowExport={!guided}
-                        revision={revision}
-                        onApplyImportedBlueprint={handleApplyImportedBlueprint}
-                        initialImportPath={recoverParImport ? undefined : pendingParSheetPath}
-                        initialImportFieldPath={recoverParImport ? pendingParSheetPath : undefined}
-                        initialExportPath={typeof recoveryRequest?.destinationPath === "string" && recoveryRequest.blueprint !== undefined ? recoveryRequest.destinationPath : undefined}
-                        onImportSettled={onParImportSettled}
+            {!guided && (
+                <Collapse expanded>
+                    <SegmentedControl
+                        value={mode}
+                        onChange={(value) => {
+                            const nextMode = value as BlueprintMode;
+                            // Same "confirm before discarding an unapplied edit" gate
+                            // ReelStripGenerationEditor's own selectReel() uses for a dirty reel draft --
+                            // switching away from JSON mode while jsonDraftDirty would otherwise unmount
+                            // BlueprintJsonPanel (and its never-applied draft) with zero warning.
+                            if (mode === "json" && jsonDraftDirty && nextMode !== mode) {
+                                confirm("Switch away from JSON mode? The unapplied JSON edit will be discarded.", () => {
+                                    reportJsonDraftDirty(false);
+                                    setMode(nextMode);
+                                });
+                                return;
+                            }
+                            if (sequenceDraftDirty && nextMode !== mode) {
+                                confirm("Switch editor mode? Unapplied whole-sequence edits are saved until Apply or Cancel.", () => setMode(nextMode));
+                                return;
+                            }
+                            setMode(nextMode);
+                        }}
+                        data={[
+                            {label: "Form", value: "form"},
+                            {label: "JSON", value: "json"},
+                        ]}
+                        mb="md"
+                        aria-label="Game design editor mode"
                     />
-                </div>
-            </Collapse>
-
-            {mode === "form" ? (
-                formModeContent
-            ) : (
-                // Keyed the same way ParSheetImportExportPanel above is -- an uncontrolled Textarea (see
-                // BlueprintJsonPanel's own `defaultValue`) would otherwise keep showing the *previous*
-                // blueprint's JSON after a wholesale replace (New/Random/Load), since React never
-                // reapplies `defaultValue` on its own. Prefixed (not bare `editor.formGeneration`, unlike
-                // ParSheetImportExportPanel's own key above): this element and BlueprintBuildPanel below
-                // are direct siblings of `formModeContent` (whose own root already carries a bare
-                // `key={editor.formGeneration}`, see its own definition above) *within the same parent's
-                // children array*, so reusing that same bare value here would collide with it.
-                <BlueprintJsonPanel
-                    key={`json-${editor.formGeneration}`}
-                    jsonText={editor.state.jsonText}
-                    jsonError={editor.state.jsonError}
-                    onApply={text => {
-                        if (sequenceDraftDirty) confirm("Replace the game design and discard unapplied whole-sequence edits?", () => editor.applyJson(text));
-                        else editor.applyJson(text);
-                    }}
-                    onDraftDirtyChange={reportJsonDraftDirty}
-                />
+                    {parSheetPanel}
+                </Collapse>
             )}
 
-            <BlueprintValidationPanel view={validationView} onValidate={handleValidate} automatic={guided} onCancel={() => {
-                validateRequestIdRef.current++;
-                validationAbortRef.current?.abort();
-                completedValidationRef.current = undefined;
-                setValidationView({status: "error", message: "Validation cancelled. Retry to check the current design."});
-            }} />
-            <GameModelPreviewPanel key={`gamemodel-${editor.formGeneration}`} blueprint={blueprint} sourcePath={blueprintPath} revision={editor.state.revision} />
-            <BlueprintMathPreviewPanel
-                key={`mathpreview-${editor.formGeneration}`}
-                blueprint={blueprint}
-                onStatusChange={setMathPreviewStatus}
-                onSaveAndTune={guided ? () => handleGuidedSave(true) : undefined}
-                saveAndTuneDisabledReason={guided ? saveAndTuneDisabledReason : undefined}
-                onBalancePaytable={canBalanceSavedPaytable ? (request) => {
-                    handleBalancePaytable(request.targetRtp, request.scope).catch(() => undefined);
-                } : undefined}
-                balancePaytablePending={shapeBalanceNotice.status === "loading"}
-                balancePaytableNotice={canBalanceSavedPaytable ? balancePaytableNotice : undefined}
-                balancePaytableProgress={canBalanceSavedPaytable ? balancePaytableProgress : undefined}
-                hasFreeGames={hasFreeGamesConfigured}
-                onSaveAsNewProject={canBalanceSavedPaytable ? () => setSaveAsNewProjectOpen(true) : undefined}
-                onOpenOverview={savingBackToSource ? () => {
-                    const root = blueprintPath?.replace(/[\\/][^\\/]*$/, "");
-                    if (root !== undefined && root.length > 0) {
-                        navigate(`/project/${encodeURIComponent(root)}/overview`, {
-                            state: {exactMathAfterOpen: true},
-                        });
-                    }
-                } : undefined}
-            />
-            <Collapse expanded={!guided || advancedOpened}>
-                {guided && <Text size="sm" c="dimmed" mb="sm">
-                    {savingBackToSource
-                        ? <>This design is open from <strong style={{overflowWrap: "anywhere"}}>{blueprintPath}</strong>. Save writes back to that file and keeps the previous version as <code>.bak</code> beside it; use Save to path below to keep a separate copy. Build Package exports the current validated draft without saving it.</>
-                        : <>Create game design saves this design and opens its workspace. Build Package exports the current validated draft to a new or empty directory without saving it. Export PAR sheets from the workspace’s Build/Export section after saving. Saving does not mean a build output was created.</>}
-                </Text>}
-                <BlueprintBuildPanel
-                    // Same reasoning as BlueprintJsonPanel above -- Output directory/Build Preview/current
-                    // build-attempt status are this panel's own local, transient state and would otherwise
-                    // survive a wholesale replace, showing a stale in-flight/error status for a blueprint
-                    // that's no longer current. `builtSnapshot` itself (the *persistent* last-successful-build
-                    // record) deliberately lives up here instead, precisely so it survives this remount --
-                    // see its own doc comment above.
-                    key={`build-${editor.formGeneration}`}
-                    blueprint={blueprint}
-                    sourcePath={blueprintPath}
-                    initialOutDir={buildOutDir}
-                    builtSnapshot={builtSnapshot}
-                    isCurrentDraft={isCurrentDraft}
-                    onBuilt={handleBuilt}
-                    onRestoreBuilt={handleRestoreBuilt}
-                    blocked={guided ? validationView.status !== "ok" || sourceDrift !== undefined || jsonDraftDirty || guidedActionPending : validationView.status === "invalid"}
-                    blockedMessage={buildBlockedMessage}
-                />
-            </Collapse>
+            {!showStartingPoint && ((!guided && mode === "json") ? jsonPanel : formModeContent)}
+
+            {!guided && validationPanel}
+            {!guided && buildPanel}
+            {guided && (
+                <Drawer
+                    opened={developerToolsOpened}
+                    onClose={closeDeveloperTools}
+                    title="Developer tools"
+                    position="right"
+                    size="xl"
+                    padding="md"
+                >
+                    <Tabs value={developerTab} onChange={(value) => setDeveloperTab(value as DeveloperTab)} keepMounted keepMountedMode="display-none">
+                        <Tabs.List>
+                            <Tabs.Tab value="files">Files</Tabs.Tab>
+                            <Tabs.Tab value="json">JSON</Tabs.Tab>
+                            <Tabs.Tab value="par">PAR</Tabs.Tab>
+                            <Tabs.Tab value="build">Build</Tabs.Tab>
+                        </Tabs.List>
+                        <Tabs.Panel value="files" pt="md">{fileToolsPanel}</Tabs.Panel>
+                        <Tabs.Panel value="json" pt="md">{jsonPanel}</Tabs.Panel>
+                        <Tabs.Panel value="par" pt="md">{parSheetPanel}</Tabs.Panel>
+                        <Tabs.Panel value="build" pt="md">{buildPanel}</Tabs.Panel>
+                    </Tabs>
+                </Drawer>
+            )}
             <SaveAsNewProjectModal
                 opened={saveAsNewProjectOpen}
                 onClose={() => setSaveAsNewProjectOpen(false)}

@@ -88,9 +88,6 @@ const MAX_SEARCH_BUDGET = 1_000_000;
 // author who really wants a larger exhaustive sweep can still set it explicitly under Advanced.
 const AUTO_SEARCH_BUDGET = 1_000;
 const LARGE_SEARCH_SPACE_WARNING = 1_000;
-// A short candidate ladder against a huge domain is still a deliberate, bounded run. Above this
-// evaluated budget, however, you must explicitly acknowledge the long exact search.
-const LARGE_SEARCH_ACKNOWLEDGEMENT_BUDGET = 100;
 const MAX_EXACT_OUTCOMES = 1_000_000;
 const UNDO_TTL_MS = 15 * 60 * 1000;
 const UNDO_STORAGE_PREFIX = "pokie.optimization.undo.";
@@ -502,7 +499,6 @@ export function OptimizationPanel({
     const [customField, setCustomField] = useState("");
     const [showFieldPaths, setShowFieldPaths] = useState(false);
     const [fieldSelectionNotice, setFieldSelectionNotice] = useState<string>();
-    const [largeSearchAcknowledged, setLargeSearchAcknowledged] = useState(false);
     const generation = useRef(0);
     const edited = useRef(false);
     const controller = useRef<AbortController | undefined>(undefined);
@@ -647,7 +643,6 @@ export function OptimizationPanel({
     const domainSize = request === undefined ? 0 : optimizationDomainSize(request.policy);
     const searchSpaceIsLarge = domainSize > LARGE_SEARCH_SPACE_WARNING;
     const budgetCapsSearch = request !== undefined && domainSize > request.policy.budget;
-    const requiresLargeSearchAcknowledgement = request !== undefined && domainSize > AUTO_SEARCH_BUDGET && request.policy.budget > LARGE_SEARCH_ACKNOWLEDGEMENT_BUDGET;
     const selectedPaths = request?.policy.tunables.map((tunable) => tunable.path) ?? [];
     const freeGamesConfigured = hasFreeGames(model);
     // A request created before the feature was added can still say "paid-entry". Keep that explicit
@@ -744,7 +739,6 @@ export function OptimizationPanel({
         setBusy(false);
         setSupportSnapshot(undefined);
         setStarted(undefined);
-        setLargeSearchAcknowledged(false);
         setApplied(false);
         setAppliedRevision(undefined);
         setSaved(undefined);
@@ -856,13 +850,11 @@ export function OptimizationPanel({
                 ? "Reattach to saved work before starting optimization."
                 : "Checking for saved work before starting optimization.";
     else if (support !== undefined && !support.supported) runDisabledReason = `Optimization is unavailable: ${support.reason}`;
-    else if (requiresLargeSearchAcknowledgement && !largeSearchAcknowledged) runDisabledReason = "Acknowledge the large exact search before starting it.";
     const supportDisabled =
         busy || active || parsed.error !== undefined || request === undefined || request.policy.tunables.length === 0;
 
     const action = async (kind: "support" | "start" | "save" | "apply"): Promise<void> => {
         if (kind === "start" && discoveryUnresolved) return;
-        if (kind === "start" && requiresLargeSearchAcknowledgement && !largeSearchAcknowledged) return;
         if ((kind === "save" || kind === "apply") && stale) return;
         // A late model read must not replace the exact request this action is about to submit.
         edited.current = true;
@@ -1144,7 +1136,7 @@ export function OptimizationPanel({
 
     return (
         <Stack mt="lg" data-pokie-optimize-math="true" tabIndex={-1} aria-labelledby="project-optimize-math-heading">
-            <Title order={3} id="project-optimize-math-heading">Optimize math</Title>
+            <Title order={2} size="h3" id="project-optimize-math-heading">Optimize math</Title>
             <Text size="md">
                 Pick a target and candidate values, review the settings, then run. The search evaluates only the values
                 you list, and nothing is written until you apply a reviewed candidate.
@@ -1756,26 +1748,15 @@ export function OptimizationPanel({
                                     : " Tuning fewer fields or narrowing the candidate lists keeps the exact search quick."}
                             </Text>
                             <Text size="xs" mt={4}>
-                                For a large, uniform RTP move, Game design → Edit full design →{" "}
-                                <strong>Scale paytable to target RTP</strong> is faster than selecting every field. Use
-                                this optimizer for a reviewed, field-level adjustment.
+                                For a uniform RTP move,{" "}
+                                <strong>Scale paytable to target RTP</strong> in the full design is faster.
                             </Text>
-                            {requiresLargeSearchAcknowledgement && (
-                                <Checkbox
-                                    mt="xs"
-                                    checked={largeSearchAcknowledged}
-                                    onChange={(event) => setLargeSearchAcknowledged(event.currentTarget.checked)}
-                                    label="I understand this large exact search may take a long time."
-                                    data-pokie-large-search-acknowledgement="true"
-                                />
-                            )}
                         </Alert>
                     )}
 
                     <PageSection legend="Check and run">
                         <Text size="sm" c="dimmed" mb="sm">
-                            Run checks these settings automatically. Use Check settings if you want to review the local
-                            validation of the selected fields, protected fields and target scope before starting.
+                            Run validates these settings first; Check settings shows that local validation without starting.
                         </Text>
                         <Group>
                             <Button
@@ -1788,7 +1769,7 @@ export function OptimizationPanel({
                                 Check settings
                             </Button>
                             <Button
-                                disabled={busy || active || discoveryUnresolved || parsed.error !== undefined || request === undefined || request.policy.tunables.length === 0 || (support !== undefined && !support.supported) || (requiresLargeSearchAcknowledgement && !largeSearchAcknowledged)}
+                                disabled={busy || active || discoveryUnresolved || parsed.error !== undefined || request === undefined || request.policy.tunables.length === 0 || (support !== undefined && !support.supported)}
                                 aria-describedby={runDisabledReason ? runExplanationId : undefined}
                                 onClick={() => {
                                     action("start");
@@ -1985,7 +1966,7 @@ export function OptimizationPanel({
                 </>
             )}
             {appliedToSource && undoNotice === undefined && (
-                <Alert color="green" title="Applied — changes saved to the game design">
+                <Alert className="studio-success-alert" color="green" title="Applied — changes saved to the game design">
                     <Text size="sm">
                         The reviewed values are now part of the saved design. Check settings and run a fresh preview
                         before applying again.
@@ -2013,7 +1994,7 @@ export function OptimizationPanel({
                     )}
                 </Alert>
             )}
-            {undoNotice !== undefined && <Alert color="teal">{undoNotice}</Alert>}
+            {undoNotice !== undefined && <Alert className="studio-success-alert" color="teal">{undoNotice}</Alert>}
             {backup !== undefined && (
                 <Alert color="gray" variant="light" title="Portable pre-apply backup" mt="sm">
                     <Text size="sm">
@@ -2048,7 +2029,7 @@ export function OptimizationPanel({
                     before applying again.
                 </Alert>
             )}
-            {saved && <Alert color="green">Candidate saved: {saved}</Alert>}
+            {saved && <Alert className="studio-success-alert" color="green">Candidate saved: {saved}</Alert>}
             {error && (
                 <Alert color="red" role="alert">
                     {error}
@@ -2072,8 +2053,7 @@ export function OptimizationPanel({
                         setText(event.currentTarget.value);
                         setSupportSnapshot(undefined);
                         setStarted(undefined);
-                        setLargeSearchAcknowledged(false);
-                        setApplied(false);
+                                        setApplied(false);
                         setAppliedRevision(undefined);
                         setSaved(undefined);
                         setError(undefined);

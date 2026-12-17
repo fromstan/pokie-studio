@@ -107,6 +107,7 @@ export function ProfileTargetsCard({projectRoot, metrics}: {projectRoot: string;
     return (
         <div data-pokie-profile-targets="true">
             <CollapsiblePageSection
+                variant="plain"
                 // Targets load from storage after the first render, so a static defaultOpened would
                 // always start collapsed even when a saved profile exists. Remount once the load
                 // completes so the saved targets are visible (and the status badge is not hidden).

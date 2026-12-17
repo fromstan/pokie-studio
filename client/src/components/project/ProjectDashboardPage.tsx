@@ -2,6 +2,7 @@ import {WASM_EXECUTION_BOUNDARY} from "@fromstan/pokie-core/wasm";
 import {isSupersededSimulationRecovery, latestCompletedSimulationAt} from "../../domain/interpret/SimulationRecovery";
 import {Alert, Anchor, Button, Stack, Table, Text, Title} from "@mantine/core";
 import {useDocumentTitle} from "@mantine/hooks";
+import {IconAdjustments, IconCertificate, IconChartBar, IconHistory, IconLayoutDashboard, IconPackageExport, IconPlayerPlay, IconShieldCheck, IconX} from "@tabler/icons-react";
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from "react";
 import {Link, useLocation, useNavigate, useParams} from "react-router-dom";
 import {
@@ -144,7 +145,9 @@ type ProjectTabDescriptor = NavTabItem<ProjectTab> & {
 // of GET /api/project/gameModel's own resolved-project-type-aware projection (see buildProjectGameModel's
 // own doc comment), which is meaningful (if only to truthfully report "not available") for every loaded
 // project type, not gated behind BLUEPRINT_BUILD_CAPABILITY/RUNTIME_EXECUTE_CAPABILITY the way the
-// runtime-operation tabs below are.
+// runtime-operation tabs below are. The one exception is a resolved outcome source: an outcome library
+// and a Stake Engine export have no editable game design at all, so isTabSupported below omits the tab
+// instead of repeating the same unavailable card seven times.
 //
 // "play"/PlayTab is Studio's own -- and only -- game mode -- materializes/loads the project as needed
 // and creates a real session directly in Studio's own backend, no server/host/port/API to set up. It's
@@ -169,14 +172,14 @@ type ProjectTabDescriptor = NavTabItem<ProjectTab> & {
 // own canonical reader/analysis/draw for an "outcome-source" one) -- see the render tree below, never a
 // second, capability-gated tab of its own.
 const ALL_PROJECT_TABS: ProjectTabDescriptor[] = [
-    {value: "overview", label: "Overview", auditControlId: "project-tab:overview"},
-    {value: "gameModel", label: "Game design", auditControlId: "project-tab:gameModel"},
-    {value: "play", label: "Play", auditControlId: "project-tab:play", requiredCapabilities: OUTCOME_SOURCE_SAMPLE_CAPABLE_CAPABILITIES},
-    {value: "simulation", label: "Simulation", auditControlId: "project-tab:simulation", requiredCapabilities: OUTCOME_SOURCE_SAMPLE_CAPABLE_CAPABILITIES},
-    {value: "replay", label: "Replay", auditControlId: "project-tab:replay", requiredCapabilities: OUTCOME_SOURCE_REPLAY_CAPABLE_CAPABILITIES},
-    {value: "exportDeploy", label: "Build/Export", auditControlId: "project-tab:exportDeploy", requiredCapabilities: BUILD_EXPORT_CAPABLE_CAPABILITIES},
-    {value: "certification", label: "Certification", auditControlId: "project-tab:certification", requiredCapabilities: CERTIFICATION_CAPABLE_CAPABILITIES},
-    {value: "provablyFair", label: "Provably Fair", auditControlId: "project-tab:provablyFair", requiredCapabilities: PROVABLY_FAIR_CAPABLE_CAPABILITIES},
+    {value: "overview", label: "Overview", icon: <IconLayoutDashboard size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:overview"},
+    {value: "gameModel", label: "Game design", icon: <IconAdjustments size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:gameModel"},
+    {value: "play", label: "Play", icon: <IconPlayerPlay size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:play", requiredCapabilities: OUTCOME_SOURCE_SAMPLE_CAPABLE_CAPABILITIES},
+    {value: "simulation", label: "Simulation", icon: <IconChartBar size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:simulation", requiredCapabilities: OUTCOME_SOURCE_SAMPLE_CAPABLE_CAPABILITIES},
+    {value: "replay", label: "Replay", icon: <IconHistory size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:replay", requiredCapabilities: OUTCOME_SOURCE_REPLAY_CAPABLE_CAPABILITIES},
+    {value: "exportDeploy", label: "Build/Export", icon: <IconPackageExport size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:exportDeploy", requiredCapabilities: BUILD_EXPORT_CAPABLE_CAPABILITIES},
+    {value: "certification", label: "Certification", icon: <IconCertificate size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:certification", requiredCapabilities: CERTIFICATION_CAPABLE_CAPABILITIES},
+    {value: "provablyFair", label: "Provably Fair", icon: <IconShieldCheck size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:provablyFair", requiredCapabilities: PROVABLY_FAIR_CAPABLE_CAPABILITIES},
 ];
 
 // A project-opening error can happen before this route has safely established which project is
@@ -254,6 +257,12 @@ export function LegacyProjectDashboardRoute() {
 // "stakeAdapter" project reach the same capability-gated tab set every other project type does, rather
 // than a special-cased page of its own.
 function isTabSupported(tab: ProjectTabDescriptor, header: ProjectHeaderView): boolean {
+    // An outcome library/Stake Engine export is a saved set of generated outcomes, not an editable
+    // GameBlueprint. Showing Game design there rendered the same "isn't available" card seven times;
+    // Build/Export is the correct place to inspect or republish that source.
+    if (tab.value === "gameModel" && header.status === "outcome-source") {
+        return false;
+    }
     if (tab.requiredCapabilities === undefined) {
         return true;
     }
@@ -275,7 +284,10 @@ function visibleProjectTabs(header: ProjectHeaderView): NavTabItem<ProjectTab>[]
 // describeUnsupportedProjectOperation.ts) but for a frontend tab rather than a PokieOperation, since
 // studio-client has no dependency on that package (same convention as BLUEPRINT_BUILD_CAPABILITY's own
 // doc comment).
-function describeUnsupportedTabMessage(tab: ProjectTabDescriptor): string {
+function describeUnsupportedTabMessage(tab: ProjectTabDescriptor, header: ProjectHeaderView): string {
+    if (tab.value === "gameModel" && header.status === "outcome-source") {
+        return `"${tab.label}" isn't available for this outcome source. These projects store generated outcomes, not an editable game design; use Build/Export to inspect or republish the source.`;
+    }
     const need = (tab.requiredCapabilities ?? []).map(describeCapability).join(" or ");
     return `"${tab.label}" isn't available for this project -- it requires: ${need}.`;
 }
@@ -1347,9 +1359,17 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     // its operation-specific retained result and recovery actions. The common
     // durable projection remains visible on every other tab, and on this tab
     // for every Outcome Library job the feature workflow does not own.
-    const visibleCommonJobs = activeTab === "exportDeploy"
-        ? commonJobs.jobs.filter((job) => job.id !== featureOwnedOutcomeLibraryJobId)
-        : commonJobs.jobs;
+    // The Simulation tab's own Run step is the single source of progress and Cancel for a simulation.
+    // Repeating the same durable job under Project work produced a second progress bar with its own
+    // unit and sample time (and a second Cancel). Other tabs keep the durable receipt visible.
+    const visibleCommonJobs = commonJobs.jobs.filter((job) => {
+        if (activeTab === "exportDeploy" && job.id === featureOwnedOutcomeLibraryJobId) return false;
+        if (activeTab === "simulation" && job.operation.includes("simulation") &&
+            (job.status === "queued" || job.status === "running" || job.status === "cancelling")) {
+            return false;
+        }
+        return true;
+    });
     // Keep work that can still change or needs attention visible; tuck completed/cancelled receipts
     // into one collapsed disclosure instead of stacking them under every tab.
     const attentionCommonJobs = visibleCommonJobs.filter((job) =>
@@ -1581,7 +1601,10 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     if (navigationLifecycle.tab === activeTab && navigationLifecycle.status === "error") {
         navigationMessage = "Project navigation needs a retry";
     } else if (navigationStatus === "rendered") {
-        navigationMessage = activeTab === "simulation" ? "Simulation workspace" : `${activeTabLabel} ready`;
+        // The visible line is useful only for Simulation, where the section name also frames the
+        // workflow. For other tabs the page title and breadcrumb already say where we are; keep the
+        // live-region text for assistive technology without painting a debug-style "Overview ready".
+        navigationMessage = activeTab === "simulation" ? "Simulation workspace" : activeTabLabel;
     }
 
     if (activeTab === "simulation" && simulationRestorationMessage !== undefined) {
@@ -1662,7 +1685,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                         {copyPathNotice && <Text size="xs" c="dimmed" aria-live="polite">{copyPathNotice}</Text>}
                     </AdvancedDisclosure>
                 )}
-                <Button variant="subtle" size="xs" mt="xs" onClick={handleClose} loading={closeGuard.isBlocked()}>
+                <Button className="studio-close-project" variant="subtle" size="xs" mt="xs" px={0} color="red" leftSection={<IconX size={14} stroke={1.7} aria-hidden="true" />} onClick={handleClose} loading={closeGuard.isBlocked()}>
                     Close project
                 </Button>
                 {closeError && (
@@ -1734,6 +1757,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                         data-pokie-lifecycle-result-control={`project-tab:${activeTab}`}
                         data-pokie-lifecycle-result-state="navigation"
                         data-pokie-lifecycle-terminal={navigationStatus}
+                        className={activeTab === "simulation" ? undefined : "studio-visually-hidden"}
                         size="xs"
                         c="dimmed"
                     >
@@ -1741,7 +1765,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                     </Text>
                     {!activeTabSupported && activeTabDescriptor !== undefined && (
                         <>
-                            <ErrorState message={describeUnsupportedTabMessage(activeTabDescriptor)} />
+                            <ErrorState message={describeUnsupportedTabMessage(activeTabDescriptor, header)} />
                             <Button variant="default" size="xs" mt="sm" onClick={() => setActiveTab("overview")}>
                                 Go to Overview
                             </Button>
@@ -1939,9 +1963,15 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                         its controls while a user presses them. */}
                     <JobObservationNotice discoveryStatus={commonJobs.discoveryStatus} connectionError={commonJobs.connectionError} actionError={commonJobs.actionError ?? (activeTab !== "simulation" && simulation.error !== undefined ? `Simulation control failed. Try again or reattach to saved work. ${simulation.error}` : undefined)} onReattach={commonJobs.refresh} />
                     {visibleCommonJobs.length > 0 && (
-                        <Stack gap="xs" mb="md" aria-labelledby="studio-operations-heading">
-                            <Title id="studio-operations-heading" order={3}>Project work</Title>
-                            <Text size="sm" c="dimmed">Current and saved work stays available here while you continue through this project.</Text>
+                        <Stack
+                            gap="xs"
+                            mb="md"
+                            aria-labelledby={attentionCommonJobs.length > 0 ? "studio-operations-heading" : undefined}
+                            aria-label={attentionCommonJobs.length > 0 ? undefined : "Finished operations"}
+                        >
+                            {attentionCommonJobs.length > 0 && (
+                                <Title id="studio-operations-heading" order={2} size="h3">Project work</Title>
+                            )}
                             {attentionCommonJobs.map(renderCommonJob)}
                             {finishedCommonJobs.length > 0 && (
                                 <details className="studio-finished-jobs">

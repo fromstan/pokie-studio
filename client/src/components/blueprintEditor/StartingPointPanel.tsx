@@ -1,109 +1,137 @@
-import {Anchor, Badge, Button, Group, Paper, SimpleGrid, Stack, Text} from "@mantine/core";
+import {Anchor, Text} from "@mantine/core";
+import {IconArrowRight, IconCompass, IconSettings} from "@tabler/icons-react";
 import {PageSection} from "../common/PageSection";
+import {StartIllustration, type StartIllustrationVariant} from "./StartIllustration";
+
+type StartOption = {
+    title: string;
+    selectLabel: string;
+    summary: string;
+    illustration: StartIllustrationVariant;
+    onSelect: () => void;
+    isStarter?: boolean;
+};
 
 /**
- * The first thing a new author sees before the full editor. The compact row is the whole decision:
- * starter, Ways/Clusters, PAR import, existing project. The longer descriptions stay available under
- * one disclosure instead of pushing the editable sections below the fold.
+ * The first thing a new author sees before the full editor. The five starts are a menu of rows:
+ * two ways to begin fresh and three ready-made slot structures. Every row carries a schematic, a
+ * short factual summary and one Select action, so the choice stays a menu rather than a card grid.
  */
 export function StartingPointPanel({
+    legend = "Choose a starting point",
     onStartLine,
-    onStartLines20,
     onStartWays,
     onStartClusters,
-    onStartWays6x5,
-    onStartClusters6x5,
-    onImportPar,
-    onOpenProject,
-    onMoreStarts,
+    onStartBlank,
+    onGenerateTemplate,
+    onDeveloperTools,
 }: {
+    legend?: string;
     onStartLine: () => void;
-    onStartLines20: () => void;
     onStartWays: () => void;
     onStartClusters: () => void;
-    onStartWays6x5: () => void;
-    onStartClusters6x5: () => void;
-    onImportPar: () => void;
-    onOpenProject: () => void;
-    onMoreStarts: () => void;
+    onStartBlank: () => void;
+    onGenerateTemplate: () => void;
+    onDeveloperTools: () => void;
 }) {
+    const groups: Array<{id: string; label: string; options: StartOption[]}> = [
+        {
+            id: "fresh",
+            label: "Start fresh",
+            options: [
+                {
+                    title: "Start from scratch",
+                    selectLabel: "Select start from scratch",
+                    summary: "Empty 5×3 game; you choose the rules.",
+                    illustration: "blank",
+                    onSelect: onStartBlank,
+                },
+                {
+                    title: "Random game",
+                    selectLabel: "Select random game",
+                    summary: "Generated 5×3 game with name and paytable.",
+                    illustration: "generated",
+                    onSelect: onGenerateTemplate,
+                },
+            ],
+        },
+        {
+            id: "ready",
+            label: "Ready-made slots",
+            options: [
+                {
+                    title: "Classic Slot",
+                    selectLabel: "Select Classic Slot",
+                    summary: "5×3 with five paylines and 96.8% RTP.",
+                    illustration: "starter",
+                    onSelect: onStartLine,
+                    isStarter: true,
+                },
+                {
+                    title: "Ways Slot",
+                    selectLabel: "Select Ways Slot",
+                    summary: "5×3, 243 ways; adjacent reels match.",
+                    illustration: "ways243",
+                    onSelect: onStartWays,
+                },
+                {
+                    title: "Clusters Slot",
+                    selectLabel: "Select Clusters Slot",
+                    summary: "5×3, connected groups of 5+.",
+                    illustration: "clusters",
+                    onSelect: onStartClusters,
+                },
+            ],
+        },
+    ];
+
     return (
-        <PageSection legend="Choose a starting point">
-            <Text size="sm" c="dimmed" mb="xs">
-                Pick a standard shape, switch the win model, or bring in a PAR sheet or existing project.
-            </Text>
-            <Stack gap={6} mb="xs" data-pokie-starter-choice="true">
-                <Group gap="xs" wrap="wrap" align="center" data-pokie-starting-point-actions>
-                    <Text size="xs" c="dimmed" fw={700} tt="uppercase">Starter</Text>
-                    <Button variant="light" onClick={onStartLine}>Use the starter</Button>
-                    <Badge size="xs" color="yellow" variant="light">5×3 · 3 lines · demo math</Badge>
-                </Group>
-                <Text size="xs" c="dimmed">
-                    Demo math: about 96.8% RTP and a 38× max win — structural demo, not a production balance.
-                </Text>
-            </Stack>
-            <Stack gap={6} data-pokie-standard-shapes="true">
-                <Group gap="xs" wrap="wrap" align="center" data-pokie-starting-point-actions>
-                    <Text size="xs" c="dimmed" fw={700} tt="uppercase">Standard shapes</Text>
-                    <Button variant="default" onClick={onStartLines20}>5×3 · 20 lines</Button>
-                    <Button variant="default" onClick={onStartWays}>5×3 · 243 ways</Button>
-                    <Button variant="default" onClick={onStartWays6x5}>6×5 · ways</Button>
-                    <Button variant="default" onClick={onStartClusters}>Clusters</Button>
-                    <Button variant="default" onClick={onStartClusters6x5}>6×5 · clusters</Button>
-                    <Badge size="xs" color="yellow" variant="light" data-pokie-structural-demo="templates">structural demo</Badge>
-                </Group>
-                <Text size="xs" c="dimmed">
-                    The 20-line option is a separate standard shape; all standard shapes are structure-only demos.
-                </Text>
-            </Stack>
-            <Group gap="xs" wrap="wrap" mt="xs" data-pokie-starting-point-actions>
-                <Button variant="default" onClick={onImportPar}>Open PAR import</Button>
-                <Button variant="default" onClick={onOpenProject}>Open Projects</Button>
-                <Anchor component="button" type="button" size="xs" onClick={onMoreStarts}>
-                    Blank or generated template
-                </Anchor>
-            </Group>
-            <details style={{marginTop: "var(--mantine-spacing-sm)"}}>
-                <summary style={{cursor: "pointer"}}>
-                    <Text span size="sm">Compare the three starting paths</Text>
-                </summary>
-                <SimpleGrid cols={{base: 1, sm: 3}} spacing="sm" mt="sm">
-                    <Paper withBorder p="sm" radius="md">
-                        <Stack gap="xs">
-                            <Text fw={600}>New slot</Text>
-                            <Text size="xs" c="dimmed">
-                                Start from the ready-to-edit 5×3 starter: four symbols, three paylines and a
-                                working paytable. <strong>Lines</strong> is the demo-tuned starter. <strong>Ways</strong>{" "}
-                                and <strong>Clusters</strong> keep that same paytable and are structural demos only
-                                until you retune the math.
-                            </Text>
-                        </Stack>
-                    </Paper>
-                    <Paper withBorder p="sm" radius="md">
-                        <Stack gap="xs">
-                            <Text fw={600}>Import a PAR sheet</Text>
-                            <Text size="xs" c="dimmed">
-                                A PAR sheet is the standard slot-math spreadsheet (.xlsx): paytable, reels and RTP
-                                in one exchange file. Bring one into the draft, compare its math first, then apply
-                                it only when you choose.
-                            </Text>
-                        </Stack>
-                    </Paper>
-                    <Paper withBorder p="sm" radius="md">
-                        <Stack gap="xs">
-                            <Text fw={600}>Open an existing game</Text>
-                            <Text size="xs" c="dimmed">
-                                Continue a saved game design, or add a game package, an outcome table or a PAR
-                                workbook from your computer.
-                            </Text>
-                        </Stack>
-                    </Paper>
-                </SimpleGrid>
-                <Text size="xs" c="dimmed" mt="sm">
-                    Standard shapes are structure-only demos; their RTP is expected to be far above 100% until you
-                    retune the paytable or reel weights.
-                </Text>
-            </details>
-        </PageSection>
+        <div className="studio-start-section">
+            <PageSection
+                legend={legend}
+                icon={<IconCompass size={18} stroke={1.7} />}
+                action={(
+                    <Anchor component="button" type="button" className="studio-start-tools" onClick={onDeveloperTools}>
+                        <IconSettings size={15} stroke={1.7} aria-hidden="true" /> Developer tools
+                    </Anchor>
+                )}
+            >
+                <div className="studio-start-list">
+                    {groups.map((group) => (
+                        <section
+                            key={group.id}
+                            className={`studio-start-group studio-start-group--${group.id}`}
+                            aria-labelledby={`studio-start-${group.id}`}
+                        >
+                            <Text component="h3" id={`studio-start-${group.id}`} className="studio-start-group-label">{group.label}</Text>
+                            <div className="studio-start-options">
+                                {group.options.map((option) => (
+                                    <button
+                                        key={option.title}
+                                        type="button"
+                                        className="studio-start-option"
+                                        aria-label={option.selectLabel}
+                                        data-pokie-starter-choice={option.isStarter === true ? "true" : undefined}
+                                        onClick={option.onSelect}
+                                    >
+                                        <span className="studio-start-option-art">
+                                            <StartIllustration variant={option.illustration} />
+                                        </span>
+                                        <span className="studio-start-option-copy">
+                                            <span className="studio-start-option-title">{option.title}</span>
+                                            <span className="studio-start-option-summary">{option.summary}</span>
+                                        </span>
+                                        <span className="studio-start-option-action">
+                                            Select
+                                            <IconArrowRight className="studio-start-option-arrow" size={16} stroke={1.7} aria-hidden="true" />
+                                        </span>
+                                    </button>
+                                ))}
+                            </div>
+                        </section>
+                    ))}
+                </div>
+            </PageSection>
+        </div>
     );
 }

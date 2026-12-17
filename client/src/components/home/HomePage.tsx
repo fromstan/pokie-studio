@@ -1,5 +1,6 @@
 import {Alert, Anchor, Button, Stack, Text, Title} from "@mantine/core";
 import {useDocumentTitle} from "@mantine/hooks";
+import {IconFolderOpen, IconPalette} from "@tabler/icons-react";
 import {useEffect, useRef, useState, type ReactNode} from "react";
 import {Link, useLocation, useNavigate, useParams} from "react-router-dom";
 import {BlueprintEditorPage} from "../blueprintEditor/BlueprintEditorPage";
@@ -25,8 +26,8 @@ import {groupHomeJobs} from "../../domain/interpret/HomeJobs";
 export type HomeTab = "design" | "projects";
 
 const HOME_TABS: NavTabItem<HomeTab>[] = [
-    {value: "design", label: "Design a game", auditControlId: "home-tab:design", panelId: "home-design-panel"},
-    {value: "projects", label: "Projects", auditControlId: "home-tab:projects", panelId: "home-projects-panel"},
+    {value: "design", label: "Design a game", icon: <IconPalette size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "home-tab:design", panelId: "home-design-panel"},
+    {value: "projects", label: "Projects", icon: <IconFolderOpen size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "home-tab:projects", panelId: "home-projects-panel"},
 ];
 
 function isHomeTab(value: string | undefined): value is HomeTab {
@@ -56,7 +57,7 @@ function describeJobOutputAction(result: StudioOpenFolderView, success: string):
 // `<BlueprintEditorPage />` instance here too (the "raw"/non-guided Blueprint Editor) -- since HomePage
 // keeps every tab body permanently mounted (see below), that meant two entirely separate
 // useBlueprintEditor() drafts alive at once, with no relationship to each other. Design Game's own JSON
-// mode and Load/Save-by-path (tucked behind its "Show advanced options" disclosure, see
+// mode and Load/Save-by-path (tucked behind its "developer tools" disclosure, see
 // BlueprintEditorPage's own `guided` doc comment) already cover everything the raw editor offered.
 //
 // The active tab comes from the URL (`/home/:tab`, see routes.tsx), not local state, so refresh/back-
@@ -97,9 +98,11 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
         }
     }, [navigate, tab]);
 
-    const location = useLocation() as {state?: {initialBlueprintPath?: string; initialParSheetPath?: string; recoverParImport?: boolean; recoveryRequest?: Readonly<Record<string, unknown>>; initialBuildOutDir?: string}};
+    const location = useLocation() as {state?: {initialBlueprintPath?: string; initialParSheetPath?: string; recoverParImport?: boolean; recoveryRequest?: Readonly<Record<string, unknown>>; initialBuildOutDir?: string; returnTo?: string; returnLabel?: string}};
     const initialBlueprintPath = location.state?.initialBlueprintPath;
     const initialParSheetPath = location.state?.initialParSheetPath;
+    const designReturnTo = location.state?.returnTo;
+    const designReturnLabel = location.state?.returnLabel;
 
     const designRef = useRef<HTMLDivElement>(null);
     const projectsRef = useRef<HTMLDivElement>(null);
@@ -220,38 +223,36 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
         onDismiss={(id) => dismissHomeJobs([id])}
         actionsDisabledReason={openingDisabledReason(job) ?? (dismissingHomeJobs.includes(job.id) ? "Dismissing this finished job…" : undefined)} />
     );
-    const {active: activeHomeJobs, needsAttention: needsAttentionHomeJobs, archived: archivedHomeJobs} = groupHomeJobs(homeJobs.jobs);
-    const hasHomeJobAttention = activeHomeJobs.length > 0 ||
+    // TEMPORARILY HIDDEN (product decision pending): finished/archived Home jobs are no longer
+    // rendered here. They still exist in homeJobs.jobs and on the server -- nothing is deleted and
+    // no cleanup runs. Active and needs-attention jobs remain visible. The old "background work and
+    // finished jobs" history may come back later as a dedicated Jobs/History page or under Projects,
+    // but it should not return to the Design landing page by accident.
+    const {active: activeHomeJobs, needsAttention: needsAttentionHomeJobs} = groupHomeJobs(homeJobs.jobs);
+    const homeTabs = HOME_TABS.map((tab) => tab.value === "projects" && needsAttentionHomeJobs.length > 0
+        ? {...tab, badge: needsAttentionHomeJobs.length}
+        : tab);
+    const hasVisibleHomeJobs = activeHomeJobs.length > 0 ||
         needsAttentionHomeJobs.length > 0 ||
         homeJobs.connectionError !== undefined ||
         homeJobs.actionError !== undefined ||
         recoveryOpeningError !== undefined ||
         jobOutputNotice !== undefined ||
-        homeJobs.jobs.some((job) => job.result?.outputs?.some((output) => output.unavailableReason !== undefined));
-    const finishedJobsOnly = archivedHomeJobs.length > 0 && !hasHomeJobAttention;
+        dismissHomeJobsError !== undefined;
 
     let homeJobsPanel: ReactNode;
-    if (homeJobs.discoveryStatus !== "pending" && homeJobs.jobs.length === 0 && homeJobs.connectionError === undefined && homeJobs.actionError === undefined) {
+    if (homeJobs.discoveryStatus !== "pending" && !hasVisibleHomeJobs) {
         homeJobsPanel = undefined;
-    } else if (finishedJobsOnly) {
-        homeJobsPanel = (
-            <details style={{marginTop: "var(--mantine-spacing-lg)"}}>
-                <summary>Advanced: older finished jobs ({archivedHomeJobs.length})</summary>
-                <Stack gap="xs" mt="xs">{archivedHomeJobs.map(renderHomeJob)}</Stack>
-            </details>
-        );
     } else {
-        const hasUnavailableOutput = homeJobs.jobs.some((job) => job.result?.outputs?.some((output) => output.unavailableReason !== undefined));
-        const hasBackgroundDetails = archivedHomeJobs.length > 0 || hasUnavailableOutput;
         homeJobsPanel = (
             <Stack gap="xs" mt="lg" aria-label="Home jobs">
-                {activeHomeJobs.length > 0 && <Title order={3}>Active jobs</Title>}
+                {activeHomeJobs.length > 0 && <Title order={2} size="h3">Active jobs</Title>}
                 <JobObservationNotice discoveryStatus={homeJobs.discoveryStatus} connectionError={homeJobs.connectionError} actionError={homeJobs.actionError} onReattach={homeJobs.refresh} />
                 {recoveryOpeningError !== undefined && <Alert role="alert" color="red">{recoveryOpeningError}</Alert>}
                 {activeHomeJobs.map(renderHomeJob)}
                 {needsAttentionHomeJobs.length > 0 && (
                     <>
-                        <Title order={3}>Needs attention</Title>
+                        <Title order={2} size="h3">Needs attention</Title>
                         {needsAttentionHomeJobs.length === 1 ? (
                             <>
                                 <Text size="sm" c="dimmed">
@@ -291,26 +292,6 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
                         )}
                     </>
                 )}
-                {(recoveryOpeningError !== undefined || hasUnavailableOutput) &&
-                    <Button variant="default" onClick={() => navigate("/home/projects")}>Find saved project in Projects</Button>}
-                {hasBackgroundDetails && (
-                    <details>
-                        <summary>
-                            {archivedHomeJobs.length > 0
-                                ? `Advanced: background work and finished jobs (${archivedHomeJobs.length})`
-                                : "Advanced: background work"}
-                        </summary>
-                        <Stack gap="xs" mt="xs">
-                            <Text size="sm" c="dimmed">Finished jobs stay available here; active work remains visible above.</Text>
-                            {archivedHomeJobs.map(renderHomeJob)}
-                            <Button variant="subtle" size="xs" loading={archivedHomeJobs.some(job => dismissingHomeJobs.includes(job.id))} onClick={() => dismissHomeJobs(archivedHomeJobs.map(job => job.id))}>
-                                Clear finished job history
-                            </Button>
-                            {hasUnavailableOutput &&
-                                <Button variant="default" onClick={() => navigate("/home/projects")}>Find saved project in Projects</Button>}
-                        </Stack>
-                    </details>
-                )}
                 {jobOutputNotice !== undefined && <Text size="xs" aria-live="polite" c="dimmed">{jobOutputNotice}</Text>}
                 {dismissHomeJobsError !== undefined && <Alert role="alert" color="red">{dismissHomeJobsError}</Alert>}
             </Stack>
@@ -320,7 +301,7 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
     return (
         <AppShellLayout
             onHomeClick={() => navigate("/home/design")}
-            navbar={<NavTabs items={HOME_TABS} active={activeTab} onSelect={(value) => {
+            navbar={<NavTabs items={homeTabs} active={activeTab} onSelect={(value) => {
                 // A selected section is already the live rendered state.  Do
                 // not manufacture a second history transition from a repeat
                 // native click; the next distinct tab remains the one public
@@ -330,15 +311,12 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
             breadcrumbs={[]}
         >
             <Stack className="studio-page" gap="lg">
-                <Text className="studio-intro" size="sm" c="dimmed">
-                    Design slot games, check exact RTP, simulate, play, inspect replays and export a PAR sheet — no
-                    code needed for those steps. POKIE Studio runs locally; it does not deploy or certify a game for
-                    real-money use. TypeScript and WASM are technical outputs.
-                </Text>
                 <div id="home-design-panel" ref={designRef} role="region" aria-labelledby="design-game-heading" tabIndex={-1} style={{display: activeTab === "design" ? undefined : "none"}}>
                     <BlueprintEditorPage
                         guided
                         initialPath={initialBlueprintPath}
+                        returnTo={designReturnTo}
+                        returnLabel={designReturnLabel}
                         initialParSheetPath={initialParSheetPath}
                         recoverParImport={location.state?.recoverParImport}
                         recoveryRequest={location.state?.recoveryRequest}
@@ -364,24 +342,22 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
                             New here? Go to <Anchor component={Link} to="/home/design">Design a game</Anchor> to begin
                             with a ready-to-edit starter, a blank design, or a generated template.
                         </Text>
+                        {homeJobsPanel}
                         <ProjectsPanel
                             registryVersion={projectRegistryVersion}
                             registeredProject={justSavedManagedProject}
                             isVisible={activeTab === "projects"}
                         />
+                        {activeTab === "projects" && <HomeProjectJobs />}
                     </Stack>
                 </div>
 
-                {homeJobsPanel}
-
-                <HomeProjectJobs />
-
-                <Text size="md" fw={500} c="dimmed">
-                    POKIE Studio runs locally on this computer. Keep the terminal window that started it open while
-                    you work; closing that window stops the local server.
-                </Text>
-
-                <DocumentationLinks />
+                <footer className="studio-home-footer">
+                    <Text size="xs" c="dimmed">
+                        Studio runs locally. Keep the terminal window that started it open while you work.
+                    </Text>
+                    <DocumentationLinks />
+                </footer>
             </Stack>
         </AppShellLayout>
     );

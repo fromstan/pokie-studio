@@ -1,11 +1,13 @@
-import {Alert, Button, Group, NumberInput, Progress, Select, SimpleGrid, Table, Text, Title} from "@mantine/core";
-import {useEffect, useRef, useState} from "react";
+import {Alert, Button, Group, NumberInput, Progress, Select, Table, Text, Title} from "@mantine/core";
+import {IconChartBar} from "@tabler/icons-react";
+import {useEffect, useRef, useState, type ReactNode} from "react";
 import {formatAnalysisNumber} from "../../domain/formatAnalysisNumber.js";
 import {describeRtpSanityWarning} from "@fromstan/pokie-core/browser";
 import {previewBlueprintMath} from "../../api/apiClient";
 import type {StudioBlueprintMathPreviewView} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {errorMessage} from "../../domain/errorMessage";
+import {isStudioOriginError, STUDIO_ORIGIN_ERROR_HELP, STUDIO_ORIGIN_ERROR_MESSAGE} from "../../domain/studioOriginError";
 import {describeFeatureEventLabel} from "../../domain/featureEventLabels";
 import {
     describePaytableBalanceMetricRows,
@@ -17,6 +19,7 @@ import {ErrorState} from "../common/ErrorState";
 import {LoadingState} from "../common/LoadingState";
 import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
+import {SummaryCard} from "./SummaryShared";
 
 type PreviewState =
     | {status: "idle"}
@@ -26,6 +29,21 @@ type PreviewState =
     | {status: "error"; message: string};
 
 export type BlueprintMathPreviewStatus = PreviewState["status"];
+
+function MathPreviewSection({embedded, children}: {embedded: boolean; children: ReactNode}) {
+    return embedded
+        ? (
+            <SummaryCard
+                title="Exact math"
+                icon={<IconChartBar size={17} stroke={1.7} aria-hidden="true" />}
+                span="full"
+                className="studio-summary-math-card"
+            >
+                <div data-pokie-math-preview="true">{children}</div>
+            </SummaryCard>
+        )
+        : <PageSection legend="Game math preview">{children}</PageSection>;
+}
 
 /**
  * Design Game's on-demand exact math preview. This is deliberately separate from the structural Game
@@ -48,10 +66,19 @@ export function BlueprintMathPreviewPanel({
     balancePaytableProgress,
     hasFreeGames = false,
     onSaveAsNewProject,
+    embedded = false,
+    autoRun = false,
 }: {
     blueprint: unknown;
     /** "saved" keeps the same preview mounted after a Game Model save; "draft" is Design Game. */
     mode?: "draft" | "saved";
+    /** Render inside a shared "Check model & math" card instead of its own PageSection. */
+    embedded?: boolean;
+    /**
+     * Summary shows the exact result immediately instead of hiding it behind a button. The saved
+     * project's Game design tab keeps its explicit action and leaves this false.
+     */
+    autoRun?: boolean;
     /**
      * Present while the saved design's raw content is still being loaded (or could not be loaded).
      * Disables the action instead of sending an empty placeholder draft to the exact-math endpoint.
@@ -214,20 +241,90 @@ export function BlueprintMathPreviewPanel({
             });
     }
 
+    // Summary has no "Preview exact math" action. Open the step and the current draft is enumerated
+    // immediately; leaving the step aborts work that is no longer visible.
+    useEffect(() => {
+        if (autoRun) return undefined;
+        lifecycle.current.generation++;
+        lifecycle.current.active?.abort();
+        if (retryTimer.current !== undefined) {
+            clearTimeout(retryTimer.current);
+            retryTimer.current = undefined;
+        }
+        setState((current) => current.status === "loading" ? {status: "idle"} : current);
+        return undefined;
+    }, [autoRun]);
+
+    useEffect(() => {
+        if (!autoRun || disabledReason !== undefined) return;
+        calculate();
+        // calculate is recreated on each render; these are the inputs that should start a new
+        // enumeration. The reset effect above has already cleared the previous result.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [autoRun, blueprintContent, disabledReason, fetchImpl]);
+
+    const metricCards: Array<{label: string; value: string; accent?: "primary" | "secondary"}> = [];
+    if (state.status === "ok") {
+        if (freeGamesTotal !== undefined) {
+            metricCards.push({label: "Total RTP (paid + free games)", value: `${formatAnalysisNumber(freeGamesTotal.totalRtp * 100, 4)}%`, accent: "primary"});
+        }
+        metricCards.push({
+            label: paidSpinLabel,
+            value: `${formatAnalysisNumber(state.view.analysis.rtp * 100, 4)}%`,
+            accent: freeGamesTotal === undefined ? "primary" : "secondary",
+        });
+        if (freeGamesTotal !== undefined) {
+            metricCards.push({label: "Free-games RTP", value: `${formatAnalysisNumber(freeGamesTotal.featureRtp * 100, 4)}%`, accent: "secondary"});
+        }
+        metricCards.push({
+            label: freeGamesTotal !== undefined ? "Hit frequency (paid spins)" : "Hit frequency",
+            value: `${formatAnalysisNumber(state.view.analysis.hitFrequency * 100, 4)}%`,
+        });
+        metricCards.push({
+            label: freeGamesTotal !== undefined ? "Volatility (std. deviation, bet units, paid spins)" : "Volatility (std. deviation, bet units)",
+            value: formatAnalysisNumber(state.view.analysis.standardDeviation, 4),
+        });
+        metricCards.push({
+            label: freeGamesTotal !== undefined ? "Max win (paid spins)" : "Max win (× bet)",
+            value: formatAnalysisNumber(state.view.analysis.maxWin / state.view.stake, 4),
+        });
+        if (freeGamesTotal?.wholeRound !== undefined) {
+            metricCards.push({label: "Hit frequency (whole round)", value: `${formatAnalysisNumber(freeGamesTotal.wholeRound.hitFrequency * 100, 4)}%`});
+            metricCards.push({label: "Volatility (whole round, σ)", value: formatAnalysisNumber(freeGamesTotal.wholeRound.standardDeviation, 4)});
+        }
+        if (wholeRoundMaxLabel !== undefined && wholeRoundMaxValue !== undefined) {
+            metricCards.push({label: wholeRoundMaxLabel, value: wholeRoundMaxValue});
+        }
+        metricCards.push({
+            label: freeGamesTotal !== undefined ? "Outcomes (paid spins)" : "Outcomes",
+            value: state.view.outcomeCount.toLocaleString("en-US"),
+        });
+    }
+    const rtpTotalForBar = freeGamesTotal !== undefined && freeGamesTotal.totalRtp > 0 ? freeGamesTotal.totalRtp : undefined;
+
     return (
-        <PageSection legend="Math preview">
-            <Title order={4}>{mode === "saved" ? "Exact math preview for the saved design" : "Draft exact math preview"}</Title>
+        <div data-pokie-exact-math-state={state.status}>
+        <MathPreviewSection embedded={embedded}>
+            {!embedded && (
+                <Title order={3}>{mode === "saved" ? "Exact math preview for the saved design" : "Draft exact math preview"}</Title>
+            )}
             <Text size="sm" c="dimmed" mb="sm">
                 {mode === "saved"
-                    ? "Calculate exact RTP, hit frequency and volatility from the saved design without writing the project's outcome table. Small designs are enumerated completely; nothing is written and no sampled estimate is presented as exact."
-                    : "Calculate exact RTP, hit frequency and volatility from this draft without saving a project. Small designs are enumerated completely; nothing is written and no sampled estimate is presented as exact."}
+                    ? "Exact enumeration for the saved design; nothing is written."
+                    : "Exact enumeration for this draft; nothing is saved."}
             </Text>
-            <Group align="end" gap="sm" wrap="wrap">
+            {!autoRun && (
                 <Button variant="default" onClick={calculate} loading={state.status === "loading"} disabled={disabledReason !== undefined}>
                     Preview exact math
                 </Button>
-                {onBalancePaytable !== undefined && (
-                    <>
+            )}
+            {onBalancePaytable !== undefined && (
+                <div className="studio-summary-tune-panel">
+                    <Text fw={600} size="sm">Balance paytable</Text>
+                    <Text size="xs" c="dimmed" mb="xs">
+                        Scales paytable payouts and reruns exact math. Fixed feature awards do not scale.
+                    </Text>
+                    <Group align="end" gap="sm" wrap="wrap">
                         <NumberInput
                             label="Target RTP (%)"
                             aria-label="Target RTP for paytable scaling"
@@ -269,14 +366,8 @@ export function BlueprintMathPreviewPanel({
                         >
                             Scale paytable to {effectiveTargetRtpPct}% RTP
                         </Button>
-                    </>
-                )}
-            </Group>
-            {onBalancePaytable !== undefined && (
-                <Text size="xs" c="dimmed" mt={4}>
-                    Uniformly scales every paytable payout and reruns exact math. Fixed feature awards do not scale, so
-                    review the exact result before saving. Nothing is saved until you review and save the design.
-                </Text>
+                    </Group>
+                </div>
             )}
             {balancePaytableProgress !== undefined && (
                 <Alert color="blue" variant="light" mt="sm" title={balancePaytableProgress.phase === "before" ? "Calculating the current exact RTP" : "Calculating the scaled exact RTP"} role="status">
@@ -303,7 +394,7 @@ export function BlueprintMathPreviewPanel({
                 </Alert>
             )}
             {balancePaytableNotice?.status === "ok" && (
-                <Alert color="teal" variant="light" title="Paytable scaled" mt="sm" data-pokie-balance-paytable-result="true">
+                <Alert className="studio-success-alert" color="teal" variant="light" title="Paytable scaled" mt="sm" data-pokie-balance-paytable-result="true">
                     <Text size="sm">
                         Target {describePaytableBalanceScope(balancePaytableNotice.scope)} RTP{" "}
                         <strong>{formatAnalysisNumber(balancePaytableNotice.targetRtp * 100, 4)}%</strong>; exact result{" "}
@@ -365,7 +456,7 @@ export function BlueprintMathPreviewPanel({
                 </Alert>
             )}
             {state.status === "loading" && (
-                <>
+                <div className="studio-summary-math-status">
                     <LoadingState
                         label={`${mode === "saved" ? "Enumerating the saved design" : "Enumerating the current draft"}… ${elapsedSeconds}s`}
                     />
@@ -386,7 +477,7 @@ export function BlueprintMathPreviewPanel({
                             Preparing the exact enumeration…
                         </Text>
                     )}
-                </>
+                </div>
             )}
             {state.status === "unavailable" && (
                 <Alert color="yellow" title="Exact math preview isn't available" mt="sm">
@@ -395,19 +486,33 @@ export function BlueprintMathPreviewPanel({
             )}
             {state.status === "error" && (
                 <ErrorState
-                    message={mode === "saved" ? "We couldn't calculate exact math for the saved design." : "We couldn't calculate exact math for this draft."}
-                    detail={state.message}
+                    message={isStudioOriginError(state.message)
+                        ? STUDIO_ORIGIN_ERROR_MESSAGE
+                        : mode === "saved" ? "We couldn't calculate exact math for the saved design." : "We couldn't calculate exact math for this draft."}
+                    detail={isStudioOriginError(state.message) ? STUDIO_ORIGIN_ERROR_HELP : state.message}
                 />
             )}
             {state.status === "ok" && (
                 <>
                     {freeGamesTotal !== undefined ? (
-                        <Alert color="blue" variant="light" title={freeGamesTotal.maxFreeGames === undefined ? "Free-games RTP included" : "Free-games RTP included (capped)"} mt="sm">
+                        <Alert color="blue" variant="light" title={freeGamesTotal.maxFreeGames === undefined ? "Free-games RTP included" : "Free-games RTP included (capped)"} mt="sm" className="studio-summary-rtp-alert">
                             <Text size="sm">
                                 Total RTP includes additive free-game retriggers{freeGamesTotal.maxFreeGames === undefined ? "" : ` capped at ${freeGamesTotal.maxFreeGames} free games per feature`}: {formatAnalysisNumber(freeGamesTotal.baseRtp * 100, 4)}% paid-spin +{" "}
                                 {formatAnalysisNumber(freeGamesTotal.featureRtp * 100, 4)}% free games ={" "}
                                 <strong>{formatAnalysisNumber(freeGamesTotal.totalRtp * 100, 4)}%</strong>.
                             </Text>
+                            {rtpTotalForBar !== undefined && (
+                                <div className="studio-summary-rtp-split">
+                                    <div className="studio-summary-rtp-bar" aria-hidden="true">
+                                        <span className="is-paid" style={{width: `${(freeGamesTotal.baseRtp / rtpTotalForBar) * 100}%`}} />
+                                        <span className="is-free" style={{width: `${(freeGamesTotal.featureRtp / rtpTotalForBar) * 100}%`}} />
+                                    </div>
+                                    <div className="studio-summary-rtp-legend">
+                                        <span><i className="studio-summary-swatch is-paid" /> Paid spin {formatAnalysisNumber(freeGamesTotal.baseRtp * 100, 2)}%</span>
+                                        <span><i className="studio-summary-swatch is-free" /> Free games {formatAnalysisNumber(freeGamesTotal.featureRtp * 100, 2)}%</span>
+                                    </div>
+                                </div>
+                            )}
                             <Text size="xs" mt={4}>The model assumes free spins use the same reels, paytable and bet, and each trigger awards the recorded count.</Text>
                             {freeGamesTotal.maxFreeGames === undefined && (
                                 <Text size="xs" mt={4}>
@@ -434,26 +539,19 @@ export function BlueprintMathPreviewPanel({
                             <Text size="sm">{describeRtpSanityWarning(freeGamesTotal?.totalRtp ?? state.view.analysis.rtp)}</Text>
                         </Alert>
                     )}
-                    <SimpleGrid cols={{base: 2, md: freeGamesTotal === undefined ? 5 : 4}} spacing="sm" mt="sm">
-                        {freeGamesTotal !== undefined && <Metric label="Total RTP (paid + free games)" value={`${formatAnalysisNumber(freeGamesTotal.totalRtp * 100, 4)}%`} />}
-                        <Metric label={paidSpinLabel} value={`${formatAnalysisNumber(state.view.analysis.rtp * 100, 4)}%`} />
-                        {freeGamesTotal !== undefined && <Metric label="Free-games RTP" value={`${formatAnalysisNumber(freeGamesTotal.featureRtp * 100, 4)}%`} />}
-                        <Metric label={freeGamesTotal !== undefined ? "Hit frequency (paid spins)" : "Hit frequency"} value={`${formatAnalysisNumber(state.view.analysis.hitFrequency * 100, 4)}%`} />
-                        <Metric label={freeGamesTotal !== undefined ? "Volatility (std. deviation, bet units, paid spins)" : "Volatility (std. deviation, bet units)"} value={formatAnalysisNumber(state.view.analysis.standardDeviation, 4)} />
-                        <Metric label={freeGamesTotal !== undefined ? "Max win (paid spins)" : "Max win (× bet)"} value={formatAnalysisNumber(state.view.analysis.maxWin / state.view.stake, 4)} />
-                        {freeGamesTotal?.wholeRound !== undefined && (
-                            <>
-                                <Metric label="Hit frequency (whole round)" value={`${formatAnalysisNumber(freeGamesTotal.wholeRound.hitFrequency * 100, 4)}%`} />
-                                <Metric label="Volatility (whole round, σ)" value={formatAnalysisNumber(freeGamesTotal.wholeRound.standardDeviation, 4)} />
-                            </>
-                        )}
-                        {wholeRoundMaxLabel !== undefined && wholeRoundMaxValue !== undefined && (
-                            <Metric label={wholeRoundMaxLabel} value={wholeRoundMaxValue} />
-                        )}
-                        <Metric label={freeGamesTotal !== undefined ? "Outcomes (paid spins)" : "Outcomes"} value={state.view.outcomeCount.toLocaleString("en-US")} />
-                    </SimpleGrid>
+                    <div className="studio-summary-metric-grid" data-pokie-summary-metrics="true">
+                        {metricCards.map((metric) => (
+                            <div
+                                key={metric.label}
+                                className={`studio-summary-metric${metric.accent === undefined ? "" : ` studio-summary-metric--${metric.accent}`}`}
+                            >
+                                <Text size="xs" c="dimmed" className="studio-summary-metric-label">{metric.label}</Text>
+                                <Text fw={700} className="studio-summary-metric-value">{metric.value}</Text>
+                            </div>
+                        ))}
+                    </div>
                     {onSaveAndTune !== undefined && (
-                        <QuickActions>
+                        <div className="studio-summary-math-actions">
                             <Button
                                 variant="default"
                                 onClick={onSaveAndTune}
@@ -462,18 +560,15 @@ export function BlueprintMathPreviewPanel({
                             >
                                 Save and tune RTP
                             </Button>
-                        </QuickActions>
+                            <Text size="xs" c="dimmed">
+                                Saves and opens Optimize math.{saveAndTuneDisabledReason === undefined ? "" : ` ${saveAndTuneDisabledReason}`}
+                            </Text>
+                        </div>
                     )}
-                    {onSaveAndTune !== undefined && (
-                        <Text size="xs" c="dimmed" mt={4}>
-                            Saves this design and opens Optimize math on Overview, where you can search for a target
-                            RTP.{saveAndTuneDisabledReason === undefined ? "" : ` ${saveAndTuneDisabledReason}`}
-                        </Text>
-                    )}
-                    <Text size="xs" c="dimmed" mt="xs">
+                    <Text size="xs" c="dimmed" mt="sm">
                         {mode === "saved"
-                            ? "Preview only — this does not write the project's saved exact table. Use “Save exact outcome table” on Overview to keep these figures for Simulation, Replay and PAR."
-                            : "Draft only — nothing was saved. Exact for the values currently applied to this draft."}
+                            ? "Preview only — not written to the project's exact table."
+                            : "Draft only — nothing was saved."}
                     </Text>
                     {mode === "saved" && onOpenOverview !== undefined && (
                         <Group mt="sm">
@@ -482,23 +577,12 @@ export function BlueprintMathPreviewPanel({
                             </Button>
                         </Group>
                     )}
-                    <Text size="xs" c="dimmed" mt={4}>
-                        Volatility is the standard deviation of payout per round, in bet units. Max win can exceed the
-                        largest paytable entry when several lines win in the same round. With a cap, the whole-round
-                        maximum is an upper bound: the paid-spin maximum plus the cap in free spins, each at the
-                        paid-spin maximum. Without a cap, the theoretical whole-round maximum is unbounded.
+                    <Text size="xs" c="dimmed" mt="sm">
+                        Volatility = payout std. dev. per round, in bet units. Max win can exceed the largest paytable entry when several lines win in the same round. With a cap, the whole-round max is an upper bound; otherwise unbounded.
                     </Text>
                 </>
             )}
-        </PageSection>
-    );
-}
-
-function Metric({label, value}: {label: string; value: string}) {
-    return (
-        <div>
-            <Text size="xs" c="dimmed">{label}</Text>
-            <Text fw={600}>{value}</Text>
+        </MathPreviewSection>
         </div>
     );
 }

@@ -1,3 +1,4 @@
+import {isStudioOriginError, STUDIO_ORIGIN_ERROR_HELP} from "./studioOriginError";
 // Classifies a scoped path action's raw failure text -- always either a raw Node fs/JSON exception message
 // string-concatenated into a domain DTO server-side (e.g. `Could not read "${path}": ${error.message}`), or
 // a hand-written request-validation rejection (e.g. '"path" is required.') -- into a stable reason, mirroring
@@ -117,6 +118,7 @@ const PATH_ACTION_ISSUE_COPY: Record<PathActionErrorReason, (subject: string) =>
 // an absent/permission/wrong-type/schema failure is an expected, everyday outcome of a user-typed path, not
 // a bug worth surfacing verbatim.
 export function describePathActionError(subject: string, message: string): string {
+    if (isStudioOriginError(message)) return STUDIO_ORIGIN_ERROR_HELP;
     const {status, remediation} = PATH_ACTION_ISSUE_COPY[classifyPathActionErrorReason(message)](subject);
     return `${status} ${remediation}`;
 }

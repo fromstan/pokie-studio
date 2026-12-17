@@ -1,4 +1,5 @@
 import {Alert, Badge, Button, Group, Paper, SimpleGrid, Text, Title} from "@mantine/core";
+import {IconBolt, IconCash, IconChartBar, IconTarget, IconTrophy, IconWaveSine} from "@tabler/icons-react";
 import {useEffect, useRef, useState, type ReactNode} from "react";
 import {getGameModel, getReport, listReports} from "../../api/apiClient";
 import type {StudioSimulationReportListEntry} from "../../api/types";
@@ -255,15 +256,18 @@ export function OverviewSummary({
                     </Text>
                     <SimpleGrid cols={{base: 1, sm: 3}} spacing="md" mt="sm">
                         <OverviewMetric
+                            icon={<IconTarget size={14} stroke={1.7} />}
                             label={<>{sampleHasFeatures ? "Hit frequency (whole round)" : "Hit frequency"}<MathTermHelp term="Hit frequency">The share of completed paid rounds that return any win, including wins settled in free games.</MathTermHelp></>}
                             value={`${(state.report.hitFrequency * 100).toFixed(2)}%`}
                         />
                         <OverviewMetric
+                            icon={<IconWaveSine size={14} stroke={1.7} />}
                             label={<>{sampleHasFeatures ? "Volatility (whole round)" : "Volatility"}<MathTermHelp term="Volatility">The standard deviation of payout per completed paid round, in bet units. Higher means a bumpier ride; it is not an industry low/medium/high class.</MathTermHelp></>}
                             value={state.report.volatility === undefined ? "—" : state.report.volatility.toFixed(2)}
                             accessory={state.report.volatility === undefined ? undefined : <VolatilityBandBadge value={state.report.volatility} size="xs" basis="whole-round volatility" />}
                         />
                         <OverviewMetric
+                            icon={<IconTrophy size={14} stroke={1.7} />}
                             label={<>{sampleHasFeatures ? "Largest observed whole-round win" : "Largest observed win"}<MathTermHelp term="Max win">The largest payout seen in this sample, not the theoretical maximum the game can produce.</MathTermHelp></>}
                             value={`${state.report.maxWin.toFixed(2)}× bet`}
                         />
@@ -272,12 +276,14 @@ export function OverviewSummary({
                         <Group gap="lg" mt="sm" wrap="wrap" data-pokie-overview-sample-bonus="true">
                             {exact?.freeGames === undefined && sampleFreeGamesSupported && sampleTrigger !== undefined && (
                                 <OverviewMetric
+                                    icon={<IconBolt size={14} stroke={1.7} />}
                                     label="Bonus frequency (sample)"
                                     value={`${(sampleTrigger * 100).toFixed(4)}% · 1 in ${formatOneIn(sampleTrigger)}`}
                                 />
                             )}
                             {sampleAverageBonusWin !== undefined && (
                                 <OverviewMetric
+                                    icon={<IconCash size={14} stroke={1.7} />}
                                     label="Average bonus win (sample)"
                                     value={`${sampleAverageBonusWin.toFixed(2)}× bet`}
                                 />
@@ -293,16 +299,16 @@ export function OverviewSummary({
             )}
 
             {state.status === "empty" && (
-                <Alert color="blue" variant="light" title="No simulation sample for this design yet" mt="sm">
-                    <Text size="sm">
+                <div className="studio-inline-status" data-pokie-overview-empty-sample="true">
+                    <Badge color="blue" variant="light" tt="none">No sample yet</Badge>
+                    <Text size="sm" c="dimmed">
                         Run Simulation to estimate hit frequency, volatility and the largest observed win, including
-                        any configured features. The exact card below states whether its RTP is a whole-round or a
-                        paid-spin reference.
+                        any configured features.
                         {state.earlierRuns === 0
                             ? ""
                             : ` ${state.earlierRuns.toLocaleString("en-US")} earlier simulation report${state.earlierRuns === 1 ? "" : "s"} belong${state.earlierRuns === 1 ? "s" : ""} to an earlier design and ${state.earlierRuns === 1 ? "is" : "are"} not used here.`}
                     </Text>
-                </Alert>
+                </div>
             )}
 
             {state.status === "error" && (
@@ -322,16 +328,16 @@ export function OverviewSummary({
             data-pokie-overview-summary="whole-round"
             data-pokie-overview-summary-state={state.status}
         >
-            <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
-                <div>
+            <Group className="studio-overview-summary-header" justify="space-between" align="flex-start" wrap="wrap" gap="sm">
+                <div style={{flex: 1, minWidth: 0}}>
                     <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
                         Round summary
                     </Text>
-                    <Title order={3}>
+                    <Title order={2} size="h3">
                         {exact?.freeGames === undefined ? "RTP summary" : "Whole round (incl. free games)"}
                     </Title>
                 </div>
-                <Button size="sm" variant="light" onClick={onOpenSimulation}>
+                <Button size="sm" leftSection={<IconChartBar size={16} stroke={1.7} aria-hidden="true" />} variant={exact !== undefined && state.status === "empty" ? "filled" : "default"} onClick={onOpenSimulation}>
                     Open Simulation
                 </Button>
             </Group>
@@ -428,12 +434,15 @@ export function OverviewSummary({
     );
 }
 
-function OverviewMetric({label, value, accessory}: {label: ReactNode; value: string; accessory?: ReactNode}) {
+function OverviewMetric({icon, label, value, accessory}: {icon?: ReactNode; label: ReactNode; value: string; accessory?: ReactNode}) {
     return (
         <div>
-            <Text size="xs" c="dimmed">
-                {label}
-            </Text>
+            <Group gap={4} wrap="nowrap" align="center">
+                {icon !== undefined && <span className="studio-metric-icon" aria-hidden="true">{icon}</span>}
+                <Text size="xs" c="dimmed">
+                    {label}
+                </Text>
+            </Group>
             <Group gap={6} align="center" wrap="nowrap">
                 <Text fw={700} size="lg">
                     {value}

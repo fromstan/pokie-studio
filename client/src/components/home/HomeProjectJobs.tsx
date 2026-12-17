@@ -1,4 +1,4 @@
-import {Alert, Button, Stack, Text, Title} from "@mantine/core";
+import {Alert, Button, Group, Paper, Stack, Text} from "@mantine/core";
 import {useEffect, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {checkNativePickerAvailability, getContext, revealOutputPath} from "../../api/apiClient";
@@ -8,6 +8,7 @@ import {useProjectJobs} from "../../hooks/useProjectJobs";
 import {useOpenProject} from "../../hooks/useOpenProject";
 import {useDoubleSubmitGuard} from "../../hooks/useDoubleSubmitGuard";
 import {PROJECT_CONTEXT_CHANGED_EVENT} from "../../domain/projectContextEvents";
+import {shortPathTail} from "../../domain/shortPath";
 import {JobCard} from "../common/JobCard";
 import {JobObservationNotice} from "../common/JobObservationNotice";
 
@@ -100,11 +101,15 @@ function CurrentProjectJobs({projectRoot, onRefreshContext}: {projectRoot: strin
             actionsDisabledReason={outputPending ? "Opening job output. Wait for its result." : undefined} />
     );
     return (
-        <Stack gap="xs" mt="lg" role="region" aria-label="Current project operations">
-            <Title order={3}>Project operations</Title>
-            <Text size="sm" c="dimmed">Your project stays open while you visit Home. Server-owned work continues here. Return to the project to review results or configure an explicit retry.</Text>
-            <Text className="studio-technical-text" size="xs">{projectRoot}</Text>
-            <Button variant="default" onClick={() => navigate(`/project/${encodeURIComponent(projectRoot)}/overview`)}>Return to project</Button>
+        <Paper withBorder p="sm" mt="lg" radius="md" component="section" aria-label="Current project operations" className="studio-project-operations">
+            <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                <div className="studio-project-operations-summary">
+                    <Text fw={600}>Project operations</Text>
+                    <Text size="sm" c="dimmed">Your project stays open while you visit Home. Server-owned work continues here.</Text>
+                    <Text className="studio-path-tail" size="xs" title={projectRoot}>{shortPathTail(projectRoot)}</Text>
+                </div>
+                <Button variant="default" size="sm" onClick={() => navigate(`/project/${encodeURIComponent(projectRoot)}/overview`)}>Return to project</Button>
+            </Group>
             <JobObservationNotice discoveryStatus={jobs.discoveryStatus} connectionError={jobs.connectionError} actionError={jobs.actionError} onReattach={async () => {
                 onRefreshContext();
                 await jobs.refresh();
@@ -117,6 +122,6 @@ function CurrentProjectJobs({projectRoot, onRefreshContext}: {projectRoot: strin
                 </details>
             )}
             {outputNotice !== undefined && <Text size="xs" aria-live="polite">{outputNotice}</Text>}
-        </Stack>
+        </Paper>
     );
 }

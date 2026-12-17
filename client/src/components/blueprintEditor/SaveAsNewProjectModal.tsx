@@ -156,7 +156,7 @@ export function SaveAsNewProjectModal({
                     </>
                 ) : (
                     <>
-                        <Alert color="green" variant="light" title="New project created">
+                        <Alert className="studio-success-alert" color="green" variant="light" title="New project created">
                             <Text size="sm">
                                 <strong>{created.name}</strong> is now a separate project. The original is unchanged.
                             </Text>

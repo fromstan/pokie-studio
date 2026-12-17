@@ -1,5 +1,5 @@
 import {Alert, Button, NumberInput, SegmentedControl, Stepper, Table, Text, Textarea, TextInput} from "@mantine/core";
-import {IconAlertTriangle, IconCircleCheck} from "@tabler/icons-react";
+import {IconAlertTriangle, IconCircleCheck, IconShieldCheck} from "@tabler/icons-react";
 import {useRef, useState, type ReactNode} from "react";
 import {configureFairnessRound, generateFairnessProof, verifyFairnessProof} from "../../api/apiClient";
 import type {FairnessCommitment, FairnessRoundProof} from "../../api/types";
@@ -250,7 +250,10 @@ export function ProvablyFairTab({projectRoot}: {projectRoot?: string} = {}) {
                 </Text>
             )}
 
-            <Stepper active={activeStep} onStepClick={setActiveStep} mb="md" size="sm">
+            <Text size="xs" c="dimmed" mb={4} data-pokie-step-caption>
+                Step {activeStep + 1} of 4
+            </Text>
+            <Stepper className="studio-audit-stepper" active={activeStep} onStepClick={setActiveStep} mb="md" size="sm">
                 <Stepper.Step label="Configure" description="Seeds & mode" aria-current={activeStep === 0 ? "step" : undefined} />
                 <Stepper.Step
                     label="Generate/inspect proof"
@@ -278,51 +281,62 @@ export function ProvablyFairTab({projectRoot}: {projectRoot?: string} = {}) {
                             what&apos;s configured here; rerun Compute commitments before continuing.
                         </Alert>
                     )}
-                    <PathInput
-                        label="Source outcome table directory"
-                        placeholder="./outcomes/bundle"
-                        kind="directory"
-                        browseTitle="Browse for a source outcome table directory"
-                        browseId="provably-fair-configure-bundle-dir"
-                        relevantDirectory={projectRoot}
-                        value={fields.libraryDir}
-                        onChange={(event) => handleFieldsChange({...fields, libraryDir: event.currentTarget.value})}
-                        onPathSelected={(libraryDir) => handleFieldsChange({...fields, libraryDir})}
-                        mb="sm"
-                    />
-                    <TextInput
-                        label="Mode name"
-                        placeholder="base"
-                        value={fields.modeName}
-                        onChange={(event) => handleFieldsChange({...fields, modeName: event.currentTarget.value})}
-                        mb="sm"
-                    />
-                    <TextInput
-                        label="Server seed"
-                        placeholder="operator-server-seed"
-                        value={fields.serverSeed}
-                        onChange={(event) => handleFieldsChange({...fields, serverSeed: event.currentTarget.value})}
-                        mb="sm"
-                    />
-                    <TextInput
-                        label="Client seed"
-                        placeholder="player-client-seed"
-                        value={fields.clientSeed}
-                        onChange={(event) => handleFieldsChange({...fields, clientSeed: event.currentTarget.value})}
-                        mb="sm"
-                    />
-                    <NumberInput
-                        label="Nonce"
-                        min={0}
-                        value={fields.nonce}
-                        onChange={(value) => handleFieldsChange({...fields, nonce: Number(value) || 0})}
-                        mb="sm"
-                    />
+                    <div className="studio-form-grid">
+                        <div className="studio-form-field-wide">
+                            <PathInput
+                                label="Source outcome table directory"
+                                placeholder="./outcomes/bundle"
+                                kind="directory"
+                                required
+                                browseTitle="Browse for a source outcome table directory"
+                                browseId="provably-fair-configure-bundle-dir"
+                                relevantDirectory={projectRoot}
+                                value={fields.libraryDir}
+                                onChange={(event) => handleFieldsChange({...fields, libraryDir: event.currentTarget.value})}
+                                onPathSelected={(libraryDir) => handleFieldsChange({...fields, libraryDir})}
+                            />
+                        </div>
+                        <TextInput
+                            label="Mode name"
+                            placeholder="base"
+                            required
+                            value={fields.modeName}
+                            onChange={(event) => handleFieldsChange({...fields, modeName: event.currentTarget.value})}
+                        />
+                        <NumberInput
+                            label="Nonce"
+                            min={0}
+                            required
+                            value={fields.nonce}
+                            onChange={(value) => handleFieldsChange({...fields, nonce: Number(value) || 0})}
+                            style={{maxWidth: 240}}
+                        />
+                        <TextInput
+                            label="Server seed"
+                            placeholder="operator-server-seed"
+                            required
+                            value={fields.serverSeed}
+                            onChange={(event) => handleFieldsChange({...fields, serverSeed: event.currentTarget.value})}
+                        />
+                        <TextInput
+                            label="Client seed"
+                            placeholder="player-client-seed"
+                            required
+                            value={fields.clientSeed}
+                            onChange={(event) => handleFieldsChange({...fields, clientSeed: event.currentTarget.value})}
+                        />
+                    </div>
                     <QuickActions>
                         <Button id="fairness-compute-commitments" data-pokie-lifecycle="operation" data-pokie-transaction-state="editable-submission" data-pokie-lifecycle-operation="fairness" onClick={runConfigure} loading={configureView.status === "loading"} disabled={!isConfigureValid(fields)}>
                             Compute commitments
                         </Button>
                     </QuickActions>
+                    {!isConfigureValid(fields) && (
+                        <Text size="sm" c="dimmed">
+                            Before you can compute commitments: choose a source outcome table directory and enter a
+                            mode name, server seed and client seed.
+                        </Text>
+                    )}
                     {configureView.status === "error" && (
                         <ErrorState message={describePathActionError("The Provably Fair folder", configureView.message)} />
                     )}
@@ -372,7 +386,7 @@ export function ProvablyFairTab({projectRoot}: {projectRoot?: string} = {}) {
 
             {activeStep === 1 &&
                 (!generateReachable ? (
-                    <EmptyState message="Compute commitments first." />
+                    <EmptyState icon={<IconShieldCheck size={16} stroke={1.7} />} message="Compute commitments first." />
                 ) : (
                     <div>
                         <QuickActions>

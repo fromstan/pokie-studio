@@ -7,7 +7,7 @@ import type {BlueprintValidationView} from "./BlueprintEditor";
 // human-readable `message` -- location info is only inferable from `code` prefixes, so that's what this
 // classifies on. This is a pure display categorization over results the validator already produced, not
 // a re-implementation of any check: the canonical rules stay exactly where they are, server-side.
-export type BlueprintSectionId = "basics" | "layout" | "symbols" | "reels" | "paytable" | "bets" | "mechanics";
+export type BlueprintSectionId = "basics" | "layout" | "symbols" | "reels" | "paytable" | "bets" | "mechanics" | "review";
 
 export const BLUEPRINT_SECTIONS: {id: BlueprintSectionId; label: string}[] = [
     {id: "basics", label: "Game basics"},
@@ -17,6 +17,7 @@ export const BLUEPRINT_SECTIONS: {id: BlueprintSectionId; label: string}[] = [
     {id: "paytable", label: "Paytable"},
     {id: "bets", label: "Bets"},
     {id: "mechanics", label: "Mechanics"},
+    {id: "review", label: "Summary"},
 ];
 
 // Every `blueprint-*` issue code from GameBlueprintValidator.ts falls under exactly one of these
@@ -32,6 +33,8 @@ const SECTION_CODE_PREFIXES: Record<BlueprintSectionId, string[]> = {
     paytable: ["blueprint-paytable-", "blueprint-symbol-missing-payout"],
     bets: ["blueprint-availablebets-", "blueprint-betmode-", "blueprint-betmodes-"],
     mechanics: ["blueprint-mechanics-", "weighted-bonus-"],
+    // Summary is a read-only aggregate of the same checks, not a field-owning section.
+    review: [],
 };
 
 function sectionForIssue(issue: ValidationIssue): BlueprintSectionId | undefined {
@@ -64,6 +67,76 @@ export function classifyIssuesBySection(issues: ValidationIssue[]): {
 
 export type SectionStatus = {tone: "neutral" | "success" | "warning" | "error"; errorCount: number; warningCount: number};
 
+// Required-field checks run locally as soon as the author asks to save, before the asynchronous
+// server validation settles. They intentionally reuse the server's own code/message text so the
+// merged display only adds an issue while the request is still in flight and never duplicates it
+// once the canonical result arrives.
+export function mergeValidationIssues(existing: ValidationIssue[], additions: ValidationIssue[]): ValidationIssue[] {
+    if (additions.length === 0) return existing;
+    const seen = new Set(existing.map(validationIssueKey));
+    const merged = existing.slice();
+    for (const issue of additions) {
+        const key = validationIssueKey(issue);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push(issue);
+    }
+    return merged;
+}
+
+function validationIssueKey(issue: ValidationIssue): string {
+    return `${issue.code}\u0000${issue.severity}\u0000${issue.path ?? ""}\u0000${issue.message}`;
+}
+
+// Adds section-local issue counts (usually the immediate required-field checks) to the canonical
+// status without letting a warning overwrite an existing error tone.
+export function withSectionIssues(status: SectionStatus, issues: ValidationIssue[]): SectionStatus {
+    let errors = 0;
+    let warnings = 0;
+    for (const issue of issues) {
+        if (issue.severity === "error") errors += 1;
+        else if (issue.severity === "warning") warnings += 1;
+    }
+    if (errors === 0 && warnings === 0) return status;
+    return {
+        tone: errors > 0 ? "error" : status.tone === "error" ? "error" : "warning",
+        errorCount: status.errorCount + errors,
+        warningCount: status.warningCount + warnings,
+    };
+}
+
+// Numeric inputs keep an invalid draft visible until the author fixes it. Those drafts are not in the
+// Blueprint yet, so they carry their own page-level keys rather than validation issue paths. Map the
+// known key families back to the section that owns the field so the tab badge, readiness checklist and
+// save-error banner all describe the same problem.
+export function sectionForFieldIssueKey(key: string): BlueprintSectionId | undefined {
+    if (key.startsWith("bet-")) return "bets";
+    if (key.startsWith("paytable-")) return "paytable";
+    return undefined;
+}
+
+export function fieldIssueCountsBySection(fieldIssues: Record<string, string>): Partial<Record<BlueprintSectionId, number>> {
+    const counts: Partial<Record<BlueprintSectionId, number>> = {};
+    for (const key of Object.keys(fieldIssues)) {
+        const section = sectionForFieldIssueKey(key);
+        if (section !== undefined) {
+            counts[section] = (counts[section] ?? 0) + 1;
+        }
+    }
+    return counts;
+}
+
+// Field errors block saving just like validation errors. A section that was otherwise valid must not
+// keep its green check/dot while one of its inputs is still showing an unaccepted value.
+export function withFieldErrors(status: SectionStatus, fieldErrorCount: number): SectionStatus {
+    if (fieldErrorCount <= 0) return status;
+    return {
+        tone: "error",
+        errorCount: status.errorCount + fieldErrorCount,
+        warningCount: status.warningCount,
+    };
+}
+
 // "neutral" before Validate has ever produced a result (idle/loading), after it failed outright (error,
 // e.g. a network failure), or once a previously-completed result has gone "stale" (the draft changed
 // since -- see BlueprintValidationView's own doc comment) -- never show a false "valid"/issue-count
@@ -73,6 +146,15 @@ export type SectionStatus = {tone: "neutral" | "success" | "warning" | "error"; 
 export function describeSectionStatus(sectionId: BlueprintSectionId, view: BlueprintValidationView): SectionStatus {
     if (view.status === "inconclusive" || view.status === "idle" || view.status === "stale" || view.status === "loading" || view.status === "error") {
         return {tone: "neutral", errorCount: 0, warningCount: 0};
+    }
+    // Summary has no fields of its own; its badge must describe the whole design so it cannot show a
+    // green check while another section still has an error.
+    if (sectionId === "review") {
+        const errorCount = view.status === "invalid" ? view.errors.length : 0;
+        const warningCount = view.warnings.length;
+        if (errorCount > 0) return {tone: "error", errorCount, warningCount};
+        if (warningCount > 0) return {tone: "warning", errorCount: 0, warningCount};
+        return {tone: "success", errorCount: 0, warningCount: 0};
     }
     const allIssues = view.status === "invalid" ? [...view.errors, ...view.warnings] : view.warnings;
     const {bySection} = classifyIssuesBySection(allIssues);

@@ -1,8 +1,12 @@
+import {deriveGameIdFromName} from "./gameIdentity";
+import {CLASSIC_5_PAYLINES} from "./paylinePresets";
+
 // Owns the Blueprint Editor's Form<->JSON sync. `blueprint` is the one source of truth (a plain object,
 // possibly holding top-level fields GameBlueprintValidator doesn't know about — see
 // serializeGameBlueprint's own doc comment for why those are never dropped); `jsonText` is always a
 // pretty-printed mirror of it, except while the user has a pending, not-yet-applied edit in the JSON
 // textarea (`jsonError` set, `blueprint` untouched) — see applyJsonText below.
+
 export type BlueprintEditorState = {
     blueprint: Record<string, unknown>;
     jsonText: string;
@@ -27,6 +31,10 @@ const STARTER_BLUEPRINT: Record<string, unknown> = {
     reels: 5,
     rows: 3,
     symbols: [],
+    // Explicitly empty, not omitted: an omitted line-model "paylines" field makes the engine fall
+    // back to its built-in default lines, which makes a blank Studio design look as if it already
+    // has lines the author never added.
+    paylines: [],
     paytable: {},
     availableBets: [1],
 };
@@ -43,24 +51,22 @@ const STARTER_BLUEPRINT: Record<string, unknown> = {
 // heuristic. A/K/Q share the 5-of-a-kind top award (32x) while their 3/4 tiers differ, so the
 // paytable still has a low/high-pay shape; J remains the low payer. 5^5 = 3,125 raw stop combinations
 // keeps the starter's first outcome-library generation both exact and quick (unlike a silent
-// approximation). The resulting math is RTP 96.77%, hit frequency 24.80%, max win 38x bet.
+// approximation). The five paylines are the classic three horizontals plus two diagonals. The payout
+// values are scaled from the 3-line demo table so that this five-line layout lands at RTP 96.768%,
+// hit frequency 39.2% and max win 22.8x bet.
 export function createRecommendedBlueprint(): Record<string, unknown> {
     return {
-        info: {id: "starter-slot", name: "Starter Slot", version: "0.1.0"},
+        info: {id: "classic-slot", name: "Classic Slot", version: "0.1.0"},
         reels: 5,
         rows: 3,
         symbols: ["A", "K", "Q", "J"],
         availableBets: [1, 2, 5],
-        paylines: [
-            [0, 0, 0, 0, 0],
-            [1, 1, 1, 1, 1],
-            [2, 2, 2, 2, 2],
-        ],
+        paylines: CLASSIC_5_PAYLINES.map((line) => [...line]),
         paytable: {
-            A: {"3": 8, "4": 16, "5": 32},
-            K: {"3": 6, "4": 12, "5": 32},
-            Q: {"3": 4, "4": 8, "5": 32},
-            J: {"3": 1, "4": 2, "5": 6},
+            A: {"3": 4.8, "4": 9.6, "5": 19.2},
+            K: {"3": 3.6, "4": 7.2, "5": 19.2},
+            Q: {"3": 2.4, "4": 4.8, "5": 19.2},
+            J: {"3": 0.6, "4": 1.2, "5": 3.6},
         },
         reelStrips: [
             ["A", "K", "Q", "J", "J"],
@@ -78,6 +84,15 @@ export function createRecommendedBlueprint(): Record<string, unknown> {
 // captured before it (see BlueprintEditorState's own doc comment).
 export function createEmptyBlueprintEditorState(fromRevision = 0): BlueprintEditorState {
     return loadBlueprintEditorState(cloneRecord(STARTER_BLUEPRINT), fromRevision);
+}
+
+/** The explicit Blank choice with a ready-to-edit random identity already in place. */
+export function createBlankBlueprint(name: string): Record<string, unknown> {
+    const blueprint = cloneRecord(STARTER_BLUEPRINT);
+    const info = blueprint.info as Record<string, unknown>;
+    info.name = name;
+    info.id = deriveGameIdFromName(name);
+    return blueprint;
 }
 
 // Used both by "Load from path" (server-parsed JSON) and by New Blueprint — the two ways the editor's

@@ -1,5 +1,4 @@
 import {validateAuthoredMechanics} from "@fromstan/pokie-core/browser";
-import {ExistingMechanicsFieldset} from "../blueprintEditor/ExistingMechanicsFieldset";
 import {PackageExtractionDiagnostics} from "./PackageExtractionDiagnostics";
 import {Badge, Button, Group, NativeSelect, NumberInput, Table, Tabs, Text} from "@mantine/core";
 import {getReelGenerationMode} from "../../domain/blueprintFormOps";
@@ -35,9 +34,9 @@ import type {
 import {BlueprintMathPreviewPanel} from "../blueprintEditor/BlueprintMathPreviewPanel";
 import {BetsList} from "../blueprintEditor/BetsList";
 import {BetModesEditor} from "../blueprintEditor/BetModesEditor";
-import {FreeGamesFieldset} from "../blueprintEditor/FreeGamesFieldset";
+import {MechanicsWorkspace} from "../blueprintEditor/mechanics/MechanicsWorkspace";
 import {LayoutFieldset} from "../blueprintEditor/LayoutFieldset";
-import {isLineWinModel, WinModelFieldset} from "../blueprintEditor/WinModelFieldset";
+import {isLineWinModel} from "../blueprintEditor/WinModelControls";
 import {MetadataFieldset} from "../blueprintEditor/MetadataFieldset";
 import {PaylinesEditor} from "../blueprintEditor/PaylinesEditor";
 import {PaytableEditor} from "../blueprintEditor/PaytableEditor";
@@ -419,6 +418,15 @@ function GameWindowView({
     symbols: GameModelSymbol[];
 }) {
     const [stop, setStop] = useState(0);
+    const [spin, setSpin] = useState<{key: number; direction: "up" | "down"}>({key: 0, direction: "up"});
+    const moveStop = (delta: number): void => {
+        setSpin((current) => ({key: current.key + 1, direction: delta >= 0 ? "up" : "down"}));
+        setStop((current) => current + delta);
+    };
+    const setStopTo = (value: number): void => {
+        setSpin((current) => ({key: current.key + 1, direction: value >= stop ? "up" : "down"}));
+        setStop(value);
+    };
     const [inspectionVariants, setInspectionVariants] = useState<Record<number, string>>({});
     if (gameWindow.reels === 0 || reels.length === 0) {
         return <EmptyState message="No reels configured yet." />;
@@ -501,7 +509,7 @@ function GameWindowView({
                     size="xs"
                     variant="default"
                     aria-label="Previous stop"
-                    onClick={() => setStop((current) => current - 1)}
+                    onClick={() => moveStop(-1)}
                 >
                     ‹ Prev stop
                 </Button>
@@ -510,19 +518,26 @@ function GameWindowView({
                     size="xs"
                     step={1}
                     value={stop}
-                    onChange={(value) => setStop(typeof value === "number" ? value : 0)}
+                    onChange={(value) => {
+                        if (typeof value === "number") setStopTo(value);
+                    }}
                     w={120}
                 />
                 <Button
                     size="xs"
                     variant="default"
                     aria-label="Next stop"
-                    onClick={() => setStop((current) => current + 1)}
+                    onClick={() => moveStop(1)}
                 >
                     Next stop ›
                 </Button>
             </Group>
-            <Table.ScrollContainer minWidth={200}>
+            <div
+                key={spin.key}
+                data-spin={spin.key === 0 ? "none" : spin.direction}
+                className="studio-reel-step"
+            >
+                <Table.ScrollContainer minWidth={200}>
                 <Table withColumnBorders aria-label="Inspected game window">
                     <Table.Tbody>
                         {Array.from({length: gameWindow.rows}, (_, rowIndex) => (
@@ -558,7 +573,8 @@ function GameWindowView({
                         ))}
                     </Table.Tbody>
                 </Table>
-            </Table.ScrollContainer>
+                </Table.ScrollContainer>
+            </div>
         </div>
     );
 }
@@ -657,7 +673,7 @@ function FullStripsView({reels}: {reels: GameModelReel[]}) {
         return <EmptyState message="No reels configured yet." />;
     }
     return (
-        <div>
+        <div className="studio-reel-board">
             {reels.map((reel) => (
                 <PageSection key={reel.reelIndex} legend={`Reel ${reel.reelIndex + 1}`}>
                     {reel.weightedVariants && (
@@ -1015,14 +1031,14 @@ function BasicsSection({section}: {section: GameModelProjection["basics"]}) {
         return <UnavailableSection reason={section.reason} />;
     }
     return (
-        <>
-            <Text size="sm">Id: {section.data.id ?? "(none)"}</Text>
-            <Text size="sm">Name: {section.data.name ?? "(none)"}</Text>
-            <Text size="sm">Version: {section.data.version ?? "(none)"}</Text>
-            <Text size="sm">Description: {section.data.description ?? "(none)"}</Text>
-            <Text size="sm">Author: {section.data.author ?? "(none)"}</Text>
-            <Text size="sm">Max win cap: {section.data.maxWin === undefined ? "none" : `${section.data.maxWin}× bet`}</Text>
-        </>
+        <dl className="studio-definition-grid">
+            <div><dt>Id</dt><dd>{section.data.id ?? "(none)"}</dd></div>
+            <div><dt>Name</dt><dd>{section.data.name ?? "(none)"}</dd></div>
+            <div><dt>Version</dt><dd>{section.data.version ?? "(none)"}</dd></div>
+            <div><dt>Description</dt><dd>{section.data.description ?? "(none)"}</dd></div>
+            <div><dt>Author</dt><dd>{section.data.author ?? "(none)"}</dd></div>
+            <div><dt>Max win cap</dt><dd>{section.data.maxWin === undefined ? "none" : `${section.data.maxWin}× bet`}</dd></div>
+        </dl>
     );
 }
 
@@ -1033,18 +1049,23 @@ function LayoutSection({section}: {section: GameModelProjection["layout"]}) {
     }
     return (
         <>
-            <Text size="sm">Reels: {section.data.reels ?? "(none)"}</Text>
-            <Text size="sm">Rows: {section.data.rows ?? "(none)"}</Text>
-            <Text size="sm">
-                Win model: {section.data.winModel.type}
-                {section.data.winModel.type === "clusters" && section.data.winModel.minimumClusterSize !== undefined
-                    ? ` (minimum cluster size ${section.data.winModel.minimumClusterSize})`
-                    : ""}
-            </Text>
-            <Text size="sm">
-                Paylines:{" "}
-                {section.data.winModel.type === "lines" ? section.data.paylineCount ?? 0 : "n/a for this win model"}
-            </Text>
+            <dl className="studio-definition-grid">
+                <div><dt>Reels</dt><dd>{section.data.reels ?? "(none)"}</dd></div>
+                <div><dt>Rows</dt><dd>{section.data.rows ?? "(none)"}</dd></div>
+                <div>
+                    <dt>Win model</dt>
+                    <dd>
+                        {section.data.winModel.type}
+                        {section.data.winModel.type === "clusters" && section.data.winModel.minimumClusterSize !== undefined
+                            ? ` (minimum cluster size ${section.data.winModel.minimumClusterSize})`
+                            : ""}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Paylines</dt>
+                    <dd>{section.data.winModel.type === "lines" ? section.data.paylineCount ?? 0 : "n/a for this win model"}</dd>
+                </div>
+            </dl>
             {section.data.winModel.type === "lines" &&
                 section.data.paylines !== undefined &&
                 section.data.paylines.length > 0 && (
@@ -1161,7 +1182,7 @@ export function GameModelSections({
     const editingMechanics = edit?.ready === true && edit.activeSection === "mechanics";
 
     return (
-        <div>
+        <div className="studio-game-model-sections">
             <PackageExtractionDiagnostics extraction={projection.packageExtraction} />
             <PageSection legend="Game basics" action={edit && <SectionEditAction id="basics" edit={edit} />}>
                 {editingBasics && edit ? (
@@ -1171,6 +1192,7 @@ export function GameModelSections({
                             blueprint={edit.blueprint}
                             mutate={edit.mutate}
                             legend="Game basics"
+                            embedded
                             issues={sectionFieldIssues("basics", edit)}
                         />
                     </fieldset>
@@ -1188,7 +1210,6 @@ export function GameModelSections({
                             mutate={edit.mutate}
                             issues={sectionFieldIssues("layout", edit)}
                         />
-                        <WinModelFieldset blueprint={edit.blueprint} mutate={edit.mutate} />
                         {isLineWinModel(edit.blueprint) && (
                             <PaylinesEditor blueprint={edit.blueprint} mutate={edit.mutate} />
                         )}
@@ -1209,6 +1230,7 @@ export function GameModelSections({
                 )}
             </PageSection>
 
+            <div className="studio-game-model-pair">
             <PageSection legend="Reels" action={edit && <SectionEditAction id="reels" edit={edit} />}>
                 {editingReels && edit ? (
                     <fieldset
@@ -1248,22 +1270,24 @@ export function GameModelSections({
                 ) : (
                     <PaytableSection section={projection.paytable} />
                 )}
-                {edit && (() => {
-                    // `activeSection` flips the instant Edit is clicked, while the editable blueprint is
-                    // still loading. Do not switch the preview to that empty draft during that window --
-                    // keep showing the last saved design until the editable source is ready.
-                    const previewUsesDraft = edit.activeSection !== undefined && edit.ready;
-                    return (
-                        <BlueprintMathPreviewPanel
-                            blueprint={previewUsesDraft ? edit.blueprint : previewBlueprint ?? edit.blueprint}
-                            mode={previewUsesDraft ? "draft" : "saved"}
-                            disabledReason={previewUsesDraft ? undefined : previewDisabledReason}
-                            onRetryDisabled={previewUsesDraft ? undefined : onPreviewRetry}
-                            onOpenOverview={previewUsesDraft ? undefined : onOpenExactMathOverview}
-                        />
-                    );
-                })()}
             </PageSection>
+            </div>
+
+            {edit && (() => {
+                // `activeSection` flips the instant Edit is clicked, while the editable blueprint is
+                // still loading. Do not switch the preview to that empty draft during that window --
+                // keep showing the last saved design until the editable source is ready.
+                const previewUsesDraft = edit.activeSection !== undefined && edit.ready;
+                return (
+                    <BlueprintMathPreviewPanel
+                        blueprint={previewUsesDraft ? edit.blueprint : previewBlueprint ?? edit.blueprint}
+                        mode={previewUsesDraft ? "draft" : "saved"}
+                        disabledReason={previewUsesDraft ? undefined : previewDisabledReason}
+                        onRetryDisabled={previewUsesDraft ? undefined : onPreviewRetry}
+                        onOpenOverview={previewUsesDraft ? undefined : onOpenExactMathOverview}
+                    />
+                );
+            })()}
 
             <PageSection legend="Bets & Modes" action={edit && <SectionEditAction id="bets" edit={edit} />}>
                 {editingBets && edit ? (
@@ -1281,7 +1305,7 @@ export function GameModelSections({
                 {editingMechanics && edit ? (
                     <fieldset disabled={edit.saving} style={{border: 0, padding: 0, margin: 0, minWidth: 0}}>
                         <SectionValidationIssues id="mechanics" edit={edit} />
-                        <FreeGamesFieldset
+                        <MechanicsWorkspace
                             blueprint={edit.blueprint}
                             mutate={edit.mutate}
                             issues={sectionFieldIssues("mechanics", edit)}
@@ -1291,7 +1315,6 @@ export function GameModelSections({
                                     ?.scrollIntoView({behavior: "smooth", block: "center"})
                             }
                         />
-                        <ExistingMechanicsFieldset blueprint={edit.blueprint} mutate={edit.mutate} />
                     </fieldset>
                 ) : (
                     <MechanicsSection section={projection.mechanics} />

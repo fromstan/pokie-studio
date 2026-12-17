@@ -50,6 +50,17 @@ body,
     white-space: nowrap;
 }
 
+/* Native controls and Mantine primitives share one hand cursor; Mantine's own
+   cursor variable is set to pointer in theme.ts. Specific drag/sort affordances
+   below can still override it. */
+:where(button:not(:disabled), [role="button"]:not([aria-disabled="true"]), [role="tab"], summary, a[href], label[for]) {
+    cursor: pointer;
+}
+
+:where(button:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+}
+
 .studio-app-breadcrumb-item {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -75,7 +86,7 @@ body,
 }
 
 .studio-intro {
-    max-width: 75ch;
+    max-width: 70ch;
     padding-block: var(--mantine-spacing-xs);
 }
 
@@ -84,7 +95,13 @@ body,
 .studio-page .mantine-Alert-message,
 .studio-page .studio-section > .mantine-Text-root,
 .studio-page .mantine-Text-root {
-    max-width: 78ch;
+    max-width: 70ch;
+}
+
+/* A recorded-round row is a full-width card, not a paragraph. It uses Text's
+   anchor primitive for keyboard handling, so exempt it from the prose measure. */
+.studio-page .studio-replay-row.mantine-Text-root {
+    max-width: none;
 }
 
 .docs-page {
@@ -92,7 +109,7 @@ body,
 }
 
 .docs-content {
-    max-width: 75ch;
+    max-width: 70ch;
     /* The guides use long unbroken type names inside prose and table cells. Let them wrap on a
        phone instead of widening the whole page; fenced code blocks still scroll in their own <pre>. */
     overflow-wrap: anywhere;
@@ -110,6 +127,17 @@ body,
     line-height: 1.6;
 }
 
+/* Documentation is part of Studio, not a raw browser page. Use the same copper link family as
+   the rest of the product instead of the browser-default blue/purple (which becomes lavender
+   and clashes in dark mode). */
+.docs-content a {
+    color: light-dark(#8b3214, #e69b78);
+}
+
+.docs-content a:visited {
+    color: light-dark(#6e250e, #f0bfa4);
+}
+
 .docs-content table {
     border-collapse: collapse;
     width: 100%;
@@ -118,10 +146,25 @@ body,
 
 .docs-content th,
 .docs-content td {
-    border-bottom: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-bottom: 1px solid light-dark(#c7cec9, var(--mantine-color-dark-4));
     padding: 6px 8px;
     text-align: left;
     vertical-align: top;
+}
+
+.docs-content tbody tr:nth-child(even) {
+    background: light-dark(#f3f1e8, var(--mantine-color-dark-7));
+}
+
+.docs-content :is(th, td) code {
+    white-space: nowrap;
+    font-size: 0.92em;
+}
+
+@media (max-width: 48em) {
+    .docs-content :is(th, td) code {
+        white-space: normal;
+    }
 }
 
 .docs-content pre {
@@ -151,6 +194,31 @@ body,
     padding-inline: var(--mantine-spacing-xs);
 }
 
+/* One heading hierarchy across every workspace: a top-level section is a
+   sans-serif section title; a card or grouping inside it is a smaller sans
+   heading. PageSection carries its nesting depth so this does not depend on
+   each page remembering the right Title size. */
+.studio-page .studio-section[data-depth="0"] .mantine-Fieldset-legend {
+    font-family: var(--mantine-font-family-headings);
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.studio-page .studio-section:not([data-depth="0"]) .mantine-Fieldset-legend {
+    font-family: var(--mantine-font-family);
+    font-size: var(--mantine-font-size-md);
+    font-weight: 600;
+}
+
+/* The legend owns the outline heading; it must look exactly like the legend text it replaced. */
+.studio-section .mantine-Fieldset-legend .studio-section-heading {
+    display: inline;
+    margin: 0;
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+}
+
 /* A section inside another section is a grouping, not another card. Keep the
    hierarchy from turning into a stack of four nested frames; the inner block
    gets a quiet divider and breathing room instead. */
@@ -160,24 +228,120 @@ body,
     border-color: light-dark(#e4e3da, var(--mantine-color-dark-4));
 }
 
+/* Explicit supporting surface: same fieldset semantics and legend, but no
+   third frame. Used inside another card or an opened disclosure. */
+.studio-page .studio-section[data-variant="plain"] {
+    padding: 0;
+    border: 0;
+    border-top: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    padding-top: var(--mantine-spacing-sm);
+}
+
+/* A nested plain group already owns a divider; do not stack a second one. */
+.studio-page .studio-section[data-variant="plain"] .studio-section[data-variant="plain"] {
+    border-top-color: light-dark(#ecebe3, var(--mantine-color-dark-5));
+}
+
 .studio-page .mantine-Button-root {
     /* Compact text actions must remain practical pointer/touch targets. */
     min-height: 30px;
 }
 
 .studio-page .mantine-Button-root[data-variant="default"]:not(:disabled):not([data-disabled]) {
-    background: light-dark(#e8e9df, var(--mantine-color-dark-6));
-    border-color: transparent;
+    background: light-dark(#e8e9df, var(--mantine-color-dark-5));
+    border-color: light-dark(transparent, var(--mantine-color-dark-3));
     color: var(--mantine-color-text);
 }
 
 .studio-page .mantine-Button-root[data-variant="default"]:hover:not(:disabled) {
-    background: light-dark(#d5d6cf, var(--mantine-color-dark-5));
+    background: light-dark(#d5d6cf, var(--mantine-color-dark-4));
 }
 
 .studio-page .mantine-Tabs-list {
     gap: 4px;
     margin-bottom: var(--mantine-spacing-sm);
+}
+
+/* Section switching is a real tab bar, not a settings rail. */
+.studio-page .studio-design-section-tabs {
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: var(--mantine-spacing-md);
+}
+
+.studio-page .studio-design-section-tabs .mantine-Tabs-tab {
+    min-height: 44px;
+    padding-inline: 10px;
+}
+
+/* Between the phone layout and a full desktop, keep the eight step tabs on one line rather than
+   orphaning Review on a second row. The tab list scrolls horizontally; keyboard focus scrolls the
+   active tab back into view. */
+@media (min-width: 48.01em) and (max-width: 80em) {
+    .studio-page .studio-design-section-tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: thin;
+    }
+
+    .studio-page .studio-design-section-tabs .mantine-Tabs-tab {
+        flex: 0 0 auto;
+    }
+}
+
+/* Wide screens use a persistent step rail beside the active section. The rail stays in view while
+   a long form (Paytable, Mechanics) scrolls, and the save surface keeps the same content edge. */
+@media (min-width: 90em) {
+    .studio-design-tabs {
+        display: grid;
+        grid-template-columns: 196px minmax(0, 1fr);
+        gap: var(--mantine-spacing-xl);
+        align-items: start;
+    }
+
+    .studio-design-tabs > .studio-design-section-tabs {
+        position: sticky;
+        top: calc(var(--app-shell-header-offset, 60px) + var(--mantine-spacing-md));
+        grid-column: 1;
+        grid-row: 1;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        align-items: stretch;
+        gap: 2px;
+        margin-bottom: 0;
+        padding-right: var(--mantine-spacing-sm);
+        border-right: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+        overflow: visible;
+    }
+
+    .studio-design-tabs > .studio-design-section-tabs .mantine-Tabs-tab {
+        width: 100%;
+        justify-content: flex-start;
+        padding-inline: 10px;
+        border-bottom: 0;
+        border-left: 3px solid transparent;
+        border-radius: 0;
+    }
+
+    .studio-design-tabs > .studio-design-section-tabs .mantine-Tabs-tab[data-active] {
+        border-bottom: 0;
+        border-left-color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+    }
+
+    .studio-design-tabs > .mantine-Tabs-panel {
+        grid-column: 2;
+        grid-row: 1;
+        min-width: 0;
+    }
+
+    .studio-page .studio-create-action-bar,
+    .studio-page .studio-action-bar-footer {
+        margin-left: calc(196px + var(--mantine-spacing-xl));
+    }
 }
 
 .studio-page .mantine-Tabs-tab[data-active] {
@@ -204,6 +368,20 @@ body,
     padding: var(--mantine-spacing-sm);
     background: light-dark(#f7f5ee, var(--mantine-color-dark-8));
     border-radius: var(--mantine-radius-md);
+}
+
+/* Keep the output's name and Configure action on one row at phone width; the
+   badges and status wrap underneath instead of pushing the action below them. */
+.studio-output-choice > .mantine-Group-root:first-child {
+    align-items: flex-start;
+}
+
+.studio-output-choice > .mantine-Group-root:first-child > .mantine-Button-root {
+    flex: none;
+}
+
+.studio-output-choice > .mantine-Group-root:first-child > .mantine-Group-root {
+    min-width: 0;
 }
 
 .studio-output-status {
@@ -264,6 +442,46 @@ body,
 .studio-metadata :where(th, td) {
     padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
     vertical-align: top;
+}
+
+/* Paths keep their differentiating tail visible; the full value stays on the native title/aria label. */
+.studio-path-tail {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-align: start;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-family: var(--mantine-font-family-monospace);
+    font-size: var(--mantine-font-size-xs);
+}
+
+@media (max-width: 48em) {
+    .studio-metadata,
+    .studio-metadata tbody,
+    .studio-metadata tr,
+    .studio-metadata th,
+    .studio-metadata td {
+        display: block;
+        width: 100%;
+    }
+
+    .studio-metadata tr {
+        padding-block: var(--mantine-spacing-xs);
+        border-bottom: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
+    }
+
+    .studio-metadata tr:last-child {
+        border-bottom: 0;
+    }
+
+    .studio-metadata th {
+        padding-block: 0;
+    }
+
+    .studio-metadata td {
+        padding-block: 2px var(--mantine-spacing-xs);
+    }
 }
 
 .studio-page :where(p, span, td, th, pre, summary) {
@@ -420,11 +638,33 @@ body,
     }
 
     .project-registry-entry {
+        position: relative;
         box-sizing: border-box;
         margin-block: var(--mantine-spacing-sm);
         padding: var(--mantine-spacing-sm);
         border: 1px solid var(--mantine-color-default-border);
         border-radius: var(--mantine-radius-sm);
+    }
+
+    /* The destructive bulk-selection control belongs in the card corner, not
+       as the first labelled row above the project name. */
+    .project-registry-entry > .project-registry-selection {
+        position: absolute;
+        top: var(--mantine-spacing-xs);
+        right: var(--mantine-spacing-xs);
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        width: auto;
+        padding: 0;
+    }
+
+    .project-registry-entry > .project-registry-selection::before {
+        display: none;
+    }
+
+    .project-registry-entry > td[data-label="Project"] {
+        padding-inline-end: 3.25rem;
     }
 
     .project-registry-entry > td {
@@ -576,13 +816,15 @@ body,
 }
 
 #studio-navigation-panel .mantine-NavLink-root[data-active] {
-    background: light-dark(#172d3b, #dc7653);
-    color: light-dark(#fff9ed, #172d3b);
+    background: light-dark(#172d3b, #22343f);
+    color: #fff9ed;
+    box-shadow: inset 3px 0 0 light-dark(transparent, #dc7653);
 }
 
 .studio-simulation-stepper .mantine-Stepper-steps {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
     gap: var(--mantine-spacing-sm);
 }
 
@@ -607,10 +849,86 @@ body,
     padding-bottom: var(--mantine-spacing-xs);
 }
 
+/* Certification and Provably Fair use the same stepper treatment as Simulation. Their default
+   horizontal Mantine stepper wraps into a broken timeline on phones: steps stack, but the
+   connector lines keep pointing into empty space. */
+.studio-audit-stepper .mantine-Stepper-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    align-items: start;
+    gap: var(--mantine-spacing-sm);
+}
+
+.studio-audit-stepper .mantine-Stepper-separator {
+    display: none;
+}
+
+.studio-audit-stepper .mantine-Stepper-step {
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--mantine-spacing-xs);
+    text-align: start;
+}
+
+.studio-audit-stepper .mantine-Stepper-stepBody {
+    margin: 0;
+}
+
+.studio-audit-stepper .mantine-Stepper-step[aria-current="step"] {
+    border-bottom: 3px solid var(--mantine-primary-color-filled);
+    padding-bottom: var(--mantine-spacing-xs);
+}
+
 @media (max-width: 36em) {
     .studio-simulation-stepper .mantine-Stepper-steps {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+}
+
+/* A sequence, not a progress meter: the steps keep their numbered icons, gain a connecting rule,
+   mark completed steps with a check, and the caption above names the current step in words. */
+.studio-simulation-stepper .mantine-Stepper-step,
+.studio-audit-stepper .mantine-Stepper-step {
+    position: relative;
+    padding: 4px 8px 8px;
+    border-radius: var(--mantine-radius-sm);
+}
+
+.studio-simulation-stepper .mantine-Stepper-step:not(:last-child)::after,
+.studio-audit-stepper .mantine-Stepper-step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--stepper-icon-size) / 2 - 1px);
+    left: calc(var(--stepper-icon-size) + 10px);
+    right: 6px;
+    height: 2px;
+    background: var(--mantine-color-default-border);
+    z-index: 0;
+}
+
+.studio-simulation-stepper .mantine-Stepper-step:not([aria-current="step"])[data-progress="true"]::after,
+.studio-audit-stepper .mantine-Stepper-step:not([aria-current="step"])[data-progress="true"]::after {
+    background: var(--mantine-color-teal-5);
+}
+
+.studio-simulation-stepper .mantine-Stepper-step[aria-current="step"],
+.studio-audit-stepper .mantine-Stepper-step[aria-current="step"] {
+    border-bottom: 0;
+    padding-bottom: 8px;
+    background: light-dark(var(--mantine-color-copper-0), var(--mantine-color-dark-6));
+}
+
+.studio-simulation-stepper .mantine-Stepper-step[data-progress="true"]:not([aria-current="step"]) .mantine-Stepper-stepIconContent,
+.studio-audit-stepper .mantine-Stepper-step[data-progress="true"]:not([aria-current="step"]) .mantine-Stepper-stepIconContent {
+    font-size: 0;
+}
+
+.studio-simulation-stepper .mantine-Stepper-step[data-progress="true"]:not([aria-current="step"]) .mantine-Stepper-stepIconContent::after,
+.studio-audit-stepper .mantine-Stepper-step[data-progress="true"]:not([aria-current="step"]) .mantine-Stepper-stepIconContent::after {
+    content: "✓";
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 700;
 }
 
 .studio-simulation-diagnostics p + p {
@@ -656,6 +974,9 @@ body,
 }
 
 .studio-simulation-metrics > tbody > tr > th {
+    display: flex;
+    align-items: flex-start;
+    min-height: calc(2 * 1.55em);
     font-size: var(--mantine-font-size-sm);
     font-weight: 500;
 }
@@ -751,6 +1072,12 @@ body,
     padding-inline-start: var(--mantine-spacing-sm);
 }
 
+.studio-simulation-rough {
+    margin-top: var(--mantine-spacing-sm);
+    padding-inline-start: var(--mantine-spacing-sm);
+    border-inline-start: 3px solid var(--mantine-color-yellow-8);
+}
+
 .studio-simulation-intervals { margin-block: var(--mantine-spacing-xs); }
 .studio-simulation-intervals :is(th, td) {
     padding: .2rem 0;
@@ -766,7 +1093,7 @@ body,
    full-width stream of indistinguishable spinners. Keep large reel sets wrapped. */
 .studio-payline-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
     gap: var(--mantine-spacing-md);
 }
 .studio-payline-card {
@@ -778,22 +1105,391 @@ body,
     background: light-dark(#f7f5ee, #202f38);
 }
 .studio-payline-card legend { font-weight: 700; padding-inline: .4rem; }
-.studio-payline-cells {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
-    gap: var(--mantine-spacing-xs);
+.studio-payline-editor {
+    width: max-content;
+    max-width: 100%;
+    margin-top: var(--mantine-spacing-xs);
 }
-.studio-payline-sketch { width: 7rem; height: 3rem; color: light-dark(#8b3214, #e69b78); fill: currentColor; }
-.studio-payline-edit > summary { cursor: pointer; font-weight: 600; font-size: var(--mantine-font-size-sm); padding-block: .4rem; }
-.studio-payline-edit[open] > summary { margin-bottom: .4rem; }
+.studio-payline-card {
+    position: relative;
+}
 
-/* The guided editor's primary save action must stay reachable while the author scrolls the long
-   starter form. It sits directly under the app masthead and never hides the design title at the top
-   of the page. */
+/* Only the grip starts a drag, so paint-grid clicks and line actions never become accidental drags. */
+.studio-payline-drag-handle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    color: var(--mantine-color-dimmed);
+    opacity: 0.7;
+    cursor: grab;
+    user-select: none;
+    transition: color 120ms ease, opacity 120ms ease, background-color 120ms ease;
+}
+
+.studio-payline-drag-handle:active {
+    cursor: grabbing;
+}
+
+.studio-payline-card:hover .studio-payline-drag-handle,
+.studio-payline-drag-handle:focus-visible {
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+    opacity: 1;
+}
+
+.studio-payline-drag-handle:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: -2px;
+}
+
+.studio-payline-card--dragging {
+    opacity: 0.35;
+}
+
+.studio-payline-card--drop-target {
+    outline: 2px solid light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+    outline-offset: 4px;
+    background: light-dark(var(--mantine-color-copper-0), var(--mantine-color-dark-7));
+}
+
+
+.studio-payline-actions {
+    width: 100%;
+    margin-top: var(--mantine-spacing-xs);
+}
+
+.studio-payline-actions .studio-row-actions {
+    width: 100%;
+    flex-wrap: nowrap;
+}
+
+/* Delete is the destructive edge action: keep it on the right edge of the paint grid, not beside
+   the line's other controls. */
+.studio-payline-actions .studio-row-actions .mantine-ActionIcon-root:last-child {
+    margin-inline-start: auto;
+}
+
+/* A board schematic shared by the Layout counters and the payline overview. It is drawn directly on
+   the page, not inside another card. */
+.studio-board-preview {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.studio-board-preview .board-cell {
+    fill: light-dark(#f7f5ee, var(--mantine-color-dark-6));
+    stroke: light-dark(#c9c8be, var(--mantine-color-dark-4));
+    stroke-width: 1;
+}
+
+.studio-board-preview .board-cell--on-line {
+    fill: light-dark(var(--mantine-color-copper-1), var(--mantine-color-dark-5));
+    stroke: light-dark(var(--mantine-color-copper-4), var(--mantine-color-copper-5));
+}
+
+.studio-board-preview .board-label {
+    fill: var(--mantine-color-dimmed);
+    font-family: var(--mantine-font-family);
+    font-size: 9px;
+    font-weight: 600;
+}
+
+.studio-board-preview .studio-board-line {
+    fill: none;
+    stroke: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.5;
+}
+
+.studio-board-preview .studio-board-line--active {
+    opacity: 1;
+    stroke-width: 2.6;
+}
+
+.studio-board-preview .studio-board-line--dimmed {
+    opacity: 0.12;
+}
+
+.studio-board-preview .board-point {
+    fill: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+/* Layout: two explicit count steppers on the left, the selected board on the right. */
+.studio-layout-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: var(--mantine-spacing-xl);
+    align-items: start;
+}
+
+.studio-layout-controls {
+    min-width: 0;
+}
+
+.studio-layout-counters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--mantine-spacing-lg);
+}
+
+.studio-layout-counter {
+    min-width: 0;
+}
+
+.studio-layout-counter-label {
+    margin-bottom: 4px;
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 600;
+}
+
+.studio-layout-counter-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.studio-layout-counter-controls .mantine-ActionIcon-root {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+}
+
+.studio-layout-counter-value {
+    min-width: 44px;
+    color: var(--mantine-color-text);
+    font-size: var(--mantine-font-size-xl);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    text-align: center;
+}
+
+.studio-layout-preview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.studio-layout-preview .studio-board-preview {
+    width: 100%;
+    max-width: 240px;
+}
+
+.studio-layout-preview-label {
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* The Layout tab is a board rail beside the payline canvas on wide screens, not a stack of
+   full-width sections. Colors and section rules stay the same; only the arrangement changes. */
+.studio-layout-split {
+    display: grid;
+    gap: var(--mantine-spacing-xl);
+    align-items: start;
+    min-width: 0;
+}
+
+.studio-layout-pane {
+    min-width: 0;
+}
+
+.studio-layout-pane-title {
+    margin: 0 0 var(--mantine-spacing-sm);
+    padding-bottom: var(--mantine-spacing-xs);
+    border-bottom: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    font-family: var(--mantine-font-family-headings);
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.studio-layout-split .studio-layout-workspace {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.studio-layout-split .studio-layout-preview {
+    align-items: flex-start;
+}
+
+@media (min-width: 80em) {
+    .studio-layout-split:not(.studio-layout-split--single) {
+        grid-template-columns: 320px minmax(0, 1fr);
+    }
+
+    .studio-layout-split:not(.studio-layout-split--single) .studio-layout-pane--board {
+        position: sticky;
+        top: calc(var(--app-shell-header-offset, 60px) + var(--mantine-spacing-md));
+    }
+
+    .studio-layout-split--single {
+        max-width: 760px;
+    }
+
+    .studio-layout-split--single .studio-layout-workspace {
+        grid-template-columns: minmax(0, 1fr) 260px;
+    }
+
+    .studio-layout-split--single .studio-layout-preview {
+        align-items: center;
+    }
+}
+
+/* Win evaluation belongs to the same board setup as the dimensions: one Layout section, two
+   connected control groups. */
+.studio-layout-model-section {
+    margin-top: var(--mantine-spacing-lg);
+    padding-top: var(--mantine-spacing-md);
+    border-top: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+}
+
+.studio-layout-subheading {
+    margin: 0 0 var(--mantine-spacing-xs);
+    font-family: var(--mantine-font-family);
+    font-size: var(--mantine-font-size-md);
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.studio-win-model {
+    max-width: 640px;
+}
+
+.studio-win-model .mantine-SegmentedControl-root {
+    max-width: 520px;
+}
+
+.studio-win-model-cluster {
+    max-width: 220px;
+}
+
+@media (max-width: 36em) {
+    .studio-win-model,
+    .studio-win-model .mantine-SegmentedControl-root,
+    .studio-win-model-cluster {
+        max-width: none;
+    }
+}
+
+/* Paylines: show every authored line together, then the same board per line. */
+.studio-payline-overview {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: var(--mantine-spacing-lg);
+    align-items: center;
+    margin-bottom: var(--mantine-spacing-md);
+    padding-bottom: var(--mantine-spacing-sm);
+    border-bottom: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+}
+
+.studio-payline-overview-board {
+    min-width: 0;
+}
+
+.studio-payline-overview-board .studio-board-preview {
+    width: 100%;
+    max-width: 260px;
+}
+
+.studio-payline-overview-copy {
+    min-width: 0;
+}
+
+/* Preset rows use the same real board, slightly larger than the per-line card preview. */
+.studio-payline-preset-preview {
+    width: 7.5rem;
+}
+
+.studio-payline-preset-preview .studio-board-preview {
+    width: 100%;
+    max-width: 7.5rem;
+}
+
+@media (max-width: 48em) {
+    .studio-layout-workspace,
+    .studio-payline-overview {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-layout-preview {
+        align-items: flex-start;
+    }
+
+    .studio-layout-preview .studio-board-preview,
+    .studio-payline-overview-board .studio-board-preview {
+        max-width: 220px;
+    }
+}
+
+/* Keep the reference footer at the bottom of the viewport when the page is short, while still
+   letting it flow after the content when the page is taller than the screen. */
+.studio-page:has(> .studio-home-footer) {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100dvh - var(--app-shell-header-offset, 60px) - 2 * var(--mantine-spacing-md));
+}
+
+.studio-home-footer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-xs);
+    margin-top: auto;
+    padding-top: var(--mantine-spacing-md);
+    border-top: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+}
+
+/* Readiness is a one-line status strip, not another content card. Its detail table opens only when
+   the author asks; the strip keeps a stable height while validation moves between states. */
+.studio-readiness {
+    padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+    border: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#fffdf6, var(--mantine-color-dark-7));
+}
+
+.studio-readiness > .mantine-Group-root {
+    min-height: 44px;
+}
+
+/* Undo after a start replacement is a quiet utility bar, not a yellow warning block. */
+.studio-undo-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mantine-spacing-sm);
+    min-height: 44px;
+    padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+    border: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-7));
+}
+
+.studio-readiness-details {
+    margin-top: var(--mantine-spacing-xs);
+}
+
+/* The save panel is the end of the page, not a sticky bar over the form. The editor is a flex
+   column so this block can be ordered after every editing surface without moving its JSX. */
+.studio-design-editor {
+    display: flex;
+    flex-direction: column;
+}
+
 .studio-create-action-bar {
-    position: sticky;
-    top: calc(60px + var(--mantine-spacing-xs));
-    z-index: 5;
+    order: 999;
+    margin-top: var(--mantine-spacing-lg);
     margin-bottom: var(--mantine-spacing-md);
     padding: var(--mantine-spacing-sm);
     background: light-dark(#fffdf6, var(--mantine-color-dark-7));
@@ -806,9 +1502,102 @@ body,
     margin-bottom: 0;
 }
 
+.studio-editor-toolbar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mantine-spacing-sm);
+}
+
+/* The save bar is only its action group; no repeated title or description. */
+.studio-editor-toolbar-row--save-only {
+    justify-content: flex-end;
+}
+
+.studio-editor-toolbar-row .studio-save-actions {
+    margin-bottom: 0;
+}
+
+.studio-back-to-starts {
+    align-self: flex-start;
+}
+
+/* Desktop and mobile both expose the primary Save plus one overflow menu. */
+.studio-save-more {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    padding-inline: 0;
+    font-size: var(--mantine-font-size-lg);
+}
+
+/* The primary action and its overflow menu share one exact height. */
+#blueprint-create-game {
+    height: 44px;
+}
+
+.studio-source-file {
+    margin-top: var(--mantine-spacing-xs);
+}
+
+.studio-source-file > summary {
+    cursor: pointer;
+    font-size: var(--mantine-font-size-xs);
+    color: var(--mantine-color-dimmed);
+}
+
+@media (max-width: 48em) {
+    .studio-create-action-bar .studio-save-actions {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+        column-gap: var(--mantine-spacing-sm);
+        row-gap: var(--mantine-spacing-xs);
+    }
+
+    .studio-create-action-bar .studio-save-actions.studio-save-actions--fixable {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+
+    .studio-create-action-bar .studio-save-actions--fixable #blueprint-create-game {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .studio-create-action-bar .studio-save-actions--fixable [data-pokie-fix-missing] {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .studio-create-action-bar .studio-save-actions--fixable .studio-save-more {
+        grid-column: 3;
+        grid-row: 1;
+    }
+
+    .studio-save-more {
+        width: 44px;
+        min-width: 44px;
+        padding-inline: 0;
+        font-size: var(--mantine-font-size-lg);
+    }
+
+    .studio-source-file > summary {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+    }
+
+    .studio-home-footer a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+}
+
 @media (max-width: 36em) {
     .studio-create-action-bar {
-        top: calc(60px + var(--mantine-spacing-xs));
+        padding: var(--mantine-spacing-xs);
     }
 }
 
@@ -824,11 +1613,211 @@ body,
     font-variant-numeric: tabular-nums;
 }
 
+/* The action group is 400px wide on its own. Let the copy keep a real measure
+   and wrap the actions underneath instead of squeezing the RTP card at 1024px. */
+.studio-key-numbers > .mantine-Group-root {
+    align-items: flex-start;
+}
+
+.studio-key-numbers-copy {
+    flex: 1 1 28rem;
+    min-width: 0;
+}
+
+.studio-key-numbers .mantine-Badge-root {
+    height: auto;
+    max-width: 100%;
+    padding-block: 2px;
+}
+
+.studio-key-numbers .mantine-Badge-label {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+}
+
+/* At-a-glance metrics are a tinted group inside the section, not another bordered card nested in
+   two more frames. */
+.studio-key-number-group {
+    min-width: 0;
+    container-type: inline-size;
+    padding: var(--mantine-spacing-sm);
+    border-radius: var(--mantine-radius-sm);
+    background: light-dark(#f7f5ee, #202f38);
+}
+
+/* Three KPI columns need about 130px each to keep their labels intact.
+   Follow the group's own width, not the viewport's. */
+@container (max-width: 28rem) {
+    .studio-key-number-group .mantine-SimpleGrid-root {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 17rem) {
+    .studio-key-number-group .mantine-SimpleGrid-root {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Exact math and advanced disclosures read as one quiet list of full-width rows
+   with the same chevron, instead of a mix of links and 32px buttons. */
+.studio-page .studio-disclosure > .mantine-Text-root {
+    max-width: none;
+    width: 100%;
+    margin: 0;
+}
+
+.studio-disclosure > .mantine-Text-root > .mantine-Anchor-root {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    max-width: none;
+    padding: 8px 4px;
+    border-top: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
+    color: var(--mantine-color-text);
+    text-decoration: none;
+}
+
+.studio-disclosure > .mantine-Text-root > .mantine-Anchor-root::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin-inline-start: var(--mantine-spacing-xs);
+    border: solid var(--mantine-color-dimmed);
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+    transition: transform 120ms ease;
+}
+
+.studio-disclosure > .mantine-Text-root > .mantine-Anchor-root[aria-expanded="true"]::after {
+    transform: rotate(45deg);
+}
+
 /* Studio's small status badges are part of the information architecture, not decoration.
    Keep their text readable in both schemes; the pastel/dark fill still carries the status. */
 .studio-page .mantine-Badge-label {
-    font-size: 11px;
-    line-height: 1.15;
+    font-size: 12px;
+    line-height: 1.2;
+}
+
+/* Disclosure toggles are rendered as buttons so they are keyboard-operable. Buttons centre
+   their content by default, which leaves a wrapped "Show ..." label visibly centred while
+   every neighbouring paragraph is left-aligned. Keep the text aligned with the page grid. */
+.studio-page button.mantine-Anchor-root {
+    text-align: start;
+}
+
+.studio-close-project .mantine-Button-label {
+    font-weight: 500;
+}
+
+/* Subtle red text on the cream canvas was 4.14:1. Keep the destructive hue but
+   darken it enough for ordinary text contrast in light mode. */
+.studio-close-project:not(:disabled):not([data-disabled]) {
+    --button-color: light-dark(#b42318, var(--mantine-color-red-4)) !important;
+    color: light-dark(#b42318, var(--mantine-color-red-4));
+}
+
+/* The light-mode success/danger text tokens are chosen for filled surfaces, not for the cream
+   canvas. These semantic colours keep their meaning while clearing 4.5:1 on both schemes. */
+.studio-text-success {
+    color: light-dark(#0b6b3a, #8ce99a);
+}
+
+.studio-text-warning {
+    color: light-dark(#9a3412, #ffc078);
+}
+
+/* Studio's dark success surface used to be a saturated green block that read as an alarm. Keep a
+   quiet green tint and let the title/icon carry the status. Every green light alert carries the
+   shared class so this never depends on Mantine's generated colour classes. */
+.studio-success-alert {
+    background: light-dark(var(--mantine-color-green-0), #1d2a23);
+}
+
+.studio-success-alert .mantine-Alert-title {
+    color: light-dark(#0b6b3a, #b2f2bb);
+}
+
+/* Footer documentation links are not inline prose; give them a real pointer target. */
+.studio-page .mantine-List-item .mantine-Anchor-root {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding-block: 5px;
+}
+
+/* Replay's source picker becomes vertical on phones. Inactive options previously read as plain
+   rows of text with one floating active card. Frame every row so the control reads as a radio
+   group, not an accordion. */
+@media (max-width: 48em) {
+    /* Four source labels become a compact 2×2 radio grid. A single vertical column made the
+       inactive options read as an accordion with one floating active card. */
+    .studio-replay-source {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 2px;
+    }
+
+    .studio-replay-source .mantine-SegmentedControl-indicator {
+        display: none;
+    }
+
+    .studio-replay-source .mantine-SegmentedControl-control {
+        border: 1px solid var(--mantine-color-default-border);
+        border-radius: var(--mantine-radius-sm);
+        background: light-dark(var(--mantine-color-white), var(--mantine-color-dark-6));
+    }
+
+    .studio-replay-source .mantine-SegmentedControl-control[data-active] {
+        background: light-dark(var(--mantine-color-copper-0), var(--mantine-color-dark-5));
+        border-color: var(--mantine-color-copper-4);
+    }
+
+    .studio-replay-source .mantine-SegmentedControl-label {
+        justify-content: flex-start;
+        text-align: start;
+        padding-inline: var(--mantine-spacing-sm);
+        min-height: 44px;
+    }
+}
+
+/* Replay's clickable recorded rounds are links, but a link that wraps across two lines reads
+   as a warning. Give every row a card surface and a clear selected state. */
+.studio-replay-row {
+    display: flex;
+    align-items: baseline;
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-sm);
+    background: light-dark(var(--mantine-color-white), var(--mantine-color-dark-6));
+    color: var(--mantine-color-text);
+    text-decoration: none;
+}
+
+.studio-replay-row::after {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin-inline-start: auto;
+    margin-inline-end: 4px;
+    border: solid var(--mantine-color-dimmed);
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+}
+
+.studio-replay-row:hover {
+    background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-5));
+    border-color: var(--mantine-color-copper-4);
+}
+
+.studio-replay-row[aria-current="true"] {
+    background: light-dark(var(--mantine-color-copper-0), var(--mantine-color-dark-6));
+    border-color: var(--mantine-color-copper-4);
 }
 
 .studio-page .mantine-Badge-root[data-variant="light"] .mantine-Badge-label {
@@ -846,6 +1835,13 @@ body,
 .studio-page input[type="number"] {
     -moz-appearance: textfield;
     appearance: textfield;
+}
+
+/* Desktop payout headers are short labels, never words split down the middle. */
+.studio-paytable-table th {
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
 }
 
 /* Breadcrumbs keep their context on phones, but the repeated wordmark is noise.
@@ -877,6 +1873,24 @@ body,
         white-space: nowrap;
     }
 
+    /* The design-section tabs are the page's primary navigation, so show all of them on phones
+       instead of hiding the later sections behind a horizontal scroll. */
+    .studio-page .studio-design-section-tabs {
+        flex-wrap: wrap;
+        overflow-x: visible;
+        overflow-y: visible;
+    }
+
+    .studio-page .studio-design-section-tabs .mantine-Tabs-tab {
+        min-height: 40px;
+        padding-inline: 8px;
+        font-size: var(--mantine-font-size-sm);
+    }
+
+    .studio-page .studio-design-section-tabs .mantine-Tabs-tabSection {
+        display: none;
+    }
+
     /* Three compact form fields do not fit a 390px content column. */
     .studio-target-fields {
         flex-direction: column;
@@ -888,8 +1902,8 @@ body,
         max-width: 100%;
     }
 
-    /* The Paytable is a three-column reference table. Let the header wrap inside
-       the available width instead of clipping the last column. */
+    /* The Paytable is a three-column reference table. Let the header wrap between
+       words inside the available width instead of clipping the last column. */
     .studio-paytable-table {
         table-layout: fixed;
         width: 100%;
@@ -899,6 +1913,62 @@ body,
         padding-inline: 6px;
         overflow-wrap: anywhere;
     }
+
+    .studio-paytable-table th {
+        white-space: normal;
+    }
+
+    /* The editor's four-column payout table becomes one card per payout. A
+       horizontally clipped table hid the actions and cut headings at the
+       viewport edge. */
+    .studio-paytable-editor-table,
+    .studio-paytable-editor-table tbody,
+    .studio-paytable-editor-table tr,
+    .studio-paytable-editor-table td {
+        display: block;
+        width: 100%;
+    }
+
+    .studio-paytable-editor-table {
+        table-layout: auto;
+    }
+
+    .studio-paytable-editor-table thead {
+        display: none;
+    }
+
+    .studio-paytable-editor-table tr {
+        margin-bottom: var(--mantine-spacing-sm);
+        padding: var(--mantine-spacing-sm);
+        border: 1px solid var(--mantine-color-default-border);
+        border-radius: var(--mantine-radius-md);
+        background: light-dark(var(--mantine-color-white), var(--mantine-color-dark-6));
+    }
+
+    .studio-paytable-editor-table td {
+        display: grid;
+        grid-template-columns: minmax(6rem, 38%) minmax(0, 1fr);
+        gap: var(--mantine-spacing-xs);
+        align-items: center;
+        padding: 4px 0;
+        border: 0;
+    }
+
+    .studio-paytable-editor-table td::before {
+        content: attr(data-label);
+        color: var(--mantine-color-dimmed);
+        font-size: var(--mantine-font-size-sm);
+        font-weight: 600;
+    }
+
+    .studio-paytable-editor-table td[data-label="Actions"] {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: end;
+    }
+
+    .studio-paytable-editor-table td[data-label="Actions"]::before {
+        display: none;
+    }
 }
 
 /* The project registry is a comparison table on wide screens. Keep dates and the
@@ -906,6 +1976,14 @@ body,
 .project-registry-date {
     white-space: nowrap;
     font-size: var(--mantine-font-size-xs);
+}
+
+/* The retained Home project card shows a long source path next to its action.
+   Keep that flex item shrinkable so a nowrap path tail cannot widen the page. */
+.studio-project-operations-summary {
+    flex: 1 1 16rem;
+    min-width: 0;
+    max-width: 100%;
 }
 
 @media (min-width: 75.01em) {
@@ -935,18 +2013,28 @@ body,
 }
 
 /* Several report subsections are semantic h3 elements rendered through Text for
-   compactness. Give that level a real heading voice instead of matching body copy. */
+   compactness. They are card headings, so use the sans card voice rather than a
+   second display size below the section title. */
 .studio-page h3.mantine-Text-root {
     margin: 0 0 var(--mantine-spacing-xs);
-    font-family: var(--mantine-font-family-headings);
-    font-size: var(--mantine-font-size-lg);
+    font-family: var(--mantine-font-family);
+    font-size: var(--mantine-font-size-md);
     font-weight: 600;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
 }
 
 /* Disclosure links and toolbar-style buttons are interactive controls, not body copy. */
 .studio-page :where(button, summary) {
-    min-height: 28px;
+    min-height: 32px;
+}
+
+@media (max-width: 48em) {
+    /* Recommendation for primary touch targets; disclosures still read as links because the
+       extra height is mostly padding around the label. */
+    .studio-page :where(button, summary),
+    .studio-page .mantine-List-item .mantine-Anchor-root {
+        min-height: 44px;
+    }
 }
 
 /* Breadcrumb links are real navigation controls; give them a full-height hit
@@ -992,9 +2080,3726 @@ body,
     .studio-app-breadcrumbs > .mantine-Breadcrumbs-separator:first-of-type {
         display: none;
     }
+
+    /* The hidden registry crumb must take its separator with it; otherwise the
+       phone header shows an orphan slash before the project name. */
+    .studio-app-breadcrumbs [data-breadcrumb-index="0"] + .mantine-Breadcrumbs-separator {
+        display: none;
+    }
 }
 
 /* NumberInput's two stacked stepper buttons are already icon-sized controls. */
 .studio-page .mantine-NumberInput-control {
     min-height: 0;
+}
+
+/* Shared form rhythm: short fields take a real column instead of collapsing to their content
+   width, and the grid fills the available card without turning every text field into a 1,000px
+   line. */
+.studio-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: var(--mantine-spacing-sm);
+    align-items: start;
+}
+
+.studio-form-grid > * {
+    min-width: 0;
+}
+
+.studio-form-grid .studio-form-field-wide {
+    grid-column: 1 / -1;
+}
+
+/* Simulation's configure controls sit in one deliberate row: a short numeric field, the seed,
+   target precision and the submit action. Previously the first two fields and the button were
+   three separate islands on a 1,148px card. */
+.studio-simulation-form {
+    display: grid;
+    grid-template-columns: minmax(13rem, 16rem) minmax(14rem, 1fr) minmax(12rem, 15rem) auto;
+    align-items: start;
+    gap: var(--mantine-spacing-sm);
+    width: 100%;
+}
+
+.studio-simulation-form > * {
+    min-width: 0;
+    width: 100%;
+}
+
+/* Labels own the first line; descriptions move below the input. Equal label blocks keep every
+   input on the same baseline even when one field's helper copy is longer. */
+.studio-simulation-form > :where(.mantine-InputWrapper-root, .mantine-Input-root) {
+    display: flex;
+    flex-direction: column;
+}
+
+.studio-simulation-form .mantine-InputWrapper-label {
+    min-height: 2.8em;
+    display: flex;
+    align-items: flex-start;
+}
+
+.studio-simulation-form .mantine-InputWrapper-input {
+    order: 2;
+}
+
+.studio-simulation-form .mantine-InputWrapper-description {
+    order: 3;
+    margin-top: 4px;
+}
+
+.studio-simulation-form .mantine-InputWrapper-error {
+    order: 4;
+}
+
+.studio-simulation-form > .mantine-Button-root {
+    align-self: start;
+    margin-top: 2.8em;
+}
+
+@media (max-width: 75em) {
+    .studio-simulation-form {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .studio-simulation-form > .mantine-Button-root {
+        justify-self: start;
+        width: auto;
+    }
+}
+
+@media (max-width: 48em) {
+    .studio-simulation-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-simulation-form > * {
+        width: 100%;
+    }
+
+    .studio-simulation-form .mantine-InputWrapper-label {
+        min-height: 0;
+    }
+
+    .studio-simulation-form > .mantine-Button-root {
+        margin-top: 0;
+    }
+}
+
+.studio-filter-field {
+    flex: 1 1 12rem;
+    min-width: min(100%, 10rem);
+}
+
+.studio-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* A form-only card should not stretch to the full 76rem report canvas just because its section
+   shares the page shell. */
+.studio-narrow-section {
+    max-width: 48rem;
+}
+
+/* Dark-scheme text links need more luminance than the filled copper accent. #dc7653 is
+   reserved for fills and rules; #f0bfa4 keeps ordinary 12–15px links at AA on both the
+   dark card surface and the navy tinted alerts. */
+:root[data-mantine-color-scheme="dark"] {
+    --mantine-color-anchor: #f0bfa4;
+}
+
+/* The provider's scheme variable is resolved at the root, where a later inline declaration can
+   still win. Scope the readable copper directly to the content column; the navy masthead keeps
+   its own lighter link colour. */
+html[data-mantine-color-scheme="dark"] .studio-page .mantine-Anchor-root {
+    color: #f0bfa4;
+}
+
+html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure > .mantine-Text-root > .mantine-Anchor-root,
+html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-Text-root > .mantine-Anchor-root {
+    color: var(--mantine-color-text);
+}
+
+.docs-content a {
+    color: light-dark(#8b3214, #f0bfa4);
+}
+
+/* The brand keeps its full name while there is room. On a 320px header only the short
+   mark avoids a two-line squeeze without dropping the link's accessible name. */
+.studio-brand-title {
+    white-space: nowrap;
+}
+
+.studio-brand-title-short {
+    display: none;
+}
+
+@media (max-width: 22em) {
+    .studio-brand-title-full {
+        display: none;
+    }
+
+    .studio-brand-title-short {
+        display: inline;
+    }
+}
+
+.studio-app-masthead .mantine-Burger-root {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+/* Row action icons keep their 16px artwork but get a comfortable touch target. The group
+   wraps instead of overlapping neighbouring rows or clipping the field it belongs to. */
+.studio-row-actions .mantine-ActionIcon-root {
+    width: 44px;
+    height: 44px;
+}
+
+/* Destructive row action sits apart from duplicate/duplicate-adjacent controls. */
+.studio-row-actions .mantine-ActionIcon-root:last-child {
+    margin-inline-start: var(--mantine-spacing-md);
+}
+
+.studio-page .mantine-Checkbox-root {
+    min-height: 44px;
+    align-items: center;
+}
+
+.project-registry-selection .mantine-Checkbox-input {
+    width: 24px;
+    height: 24px;
+}
+
+/* Payline painting is a grid of targets, not a row of 24px chips. */
+.studio-payline-picker .mantine-Button-root {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+/* Player bet/mode choices are real controls on Play, so they need touch-sized targets too. */
+.studio-page .player-bet-option,
+.studio-page .player-mode-option,
+.studio-page .studio-bet-option {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+/* The core player ships neutral white chips; Studio's active choice must read
+   as selected, not as an empty field. */
+.studio-page .pokie-player .player-bet-option-selected,
+.studio-page .pokie-player .player-mode-option-selected {
+    background: light-dark(var(--mantine-color-copper-8), var(--mantine-color-copper-4));
+    border-color: light-dark(var(--mantine-color-copper-8), var(--mantine-color-copper-4));
+    color: light-dark(var(--mantine-color-white), var(--mantine-color-dark-9));
+    font-weight: 700;
+}
+
+.studio-page .pokie-player .player-bet-option-selected:hover,
+.studio-page .pokie-player .player-mode-option-selected:hover {
+    background: light-dark(var(--mantine-color-copper-9), var(--mantine-color-copper-3));
+}
+
+/* A recorded round row is a table-like scan pattern: aligned fields instead of a sentence.
+   The row itself stays one link/button; the inner grid only arranges its text. */
+.studio-replay-row-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(4.5rem, 0.5fr) minmax(5.5rem, 0.5fr) auto;
+    flex: 1;
+    min-width: 0;
+    align-items: baseline;
+    gap: 2px var(--mantine-spacing-md);
+}
+
+.studio-replay-row-session,
+.studio-replay-row-spin,
+.studio-replay-row-result,
+.studio-replay-row-time {
+    min-width: 0;
+}
+
+.studio-replay-row-spin,
+.studio-replay-row-time {
+    white-space: nowrap;
+}
+
+.studio-replay-row-result {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.studio-replay-row-time {
+    color: var(--mantine-color-dimmed);
+    font-variant-numeric: tabular-nums;
+}
+
+.studio-replay-row-operation {
+    color: var(--mantine-color-dimmed);
+}
+
+@media (max-width: 40em) {
+    .studio-replay-row-grid {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .studio-replay-row-session {
+        grid-column: 1 / -1;
+    }
+
+    .studio-replay-row-result {
+        text-align: left;
+    }
+}
+
+/* Overview's RTP card keeps its title intact on a 320px screen; the secondary action moves
+   under it instead of squeezing "RTP summary" into three lines. */
+@media (max-width: 30em) {
+    .studio-overview-summary-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
+/* Reel strips are a board to compare, not five full-width stacks. */
+.studio-reel-board {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: var(--mantine-spacing-md);
+    align-items: start;
+}
+
+.studio-reel-board > .studio-section {
+    height: 100%;
+    margin-bottom: 0;
+}
+
+/* Outcome-table modes become labelled cards below the table breakpoint. Six columns in
+   380px reduced every heading and value to one character per line. */
+.studio-outcome-mode-cards {
+    display: none;
+}
+
+.studio-outcome-mode-card {
+    min-width: 0;
+    padding: var(--mantine-spacing-sm);
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(var(--mantine-color-white), var(--mantine-color-dark-6));
+}
+
+.studio-outcome-mode-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+    margin: var(--mantine-spacing-sm) 0;
+}
+
+.studio-outcome-mode-metrics dt {
+    font-size: var(--mantine-font-size-xs);
+    color: var(--mantine-color-dimmed);
+}
+
+.studio-outcome-mode-metrics dd {
+    margin: 0;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 48em) {
+    .studio-outcome-mode-table {
+        display: none;
+    }
+
+    .studio-outcome-mode-cards {
+        display: flex;
+        flex-direction: column;
+        gap: var(--mantine-spacing-sm);
+        margin-top: var(--mantine-spacing-sm);
+    }
+}
+
+/* The replay player's grid was 280px inside a ~690px card. Fill the available grid panel;
+   the packaged player still steps down to 2.25rem cells on phones. */
+.studio-page .pokie-player-card {
+    --player-cell-size: clamp(3rem, 8vw, 7rem);
+}
+
+@media (max-width: 480px) {
+    .studio-page .pokie-player-card {
+        --player-cell-size: 2.25rem;
+    }
+}
+
+/* The saved Game design is a reading surface, not a full-width spreadsheet. Keep short
+   definitions in two columns and let the broad tables own their own scroll. */
+.studio-game-model-sections {
+    max-width: 56rem;
+}
+
+.studio-definition-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: var(--mantine-spacing-sm) var(--mantine-spacing-lg);
+}
+
+.studio-definition-grid dt {
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+}
+
+.studio-definition-grid dd {
+    margin: 2px 0 0;
+    font-weight: 500;
+}
+
+.studio-game-model-pair {
+    display: grid;
+    gap: var(--mantine-spacing-md);
+    margin-bottom: var(--mantine-spacing-md);
+}
+
+.studio-game-model-pair > .studio-section {
+    margin-bottom: 0;
+}
+
+@media (min-width: 75em) {
+    .studio-game-model-pair {
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+        align-items: start;
+    }
+
+    .studio-game-model-pair > .studio-section {
+        height: 100%;
+    }
+
+    .studio-game-model-pair .studio-reel-board {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+/* The player result is the loudest thing after the grid: a short win banner, not another
+   diagnostic paragraph. Neutral for a loss, green only when the round actually paid. */
+.studio-round-outcome {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+    margin-top: var(--mantine-spacing-sm);
+    padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+    border-inline-start: 4px solid var(--mantine-color-gray-5);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-7));
+}
+
+.studio-round-outcome[data-pokie-round-outcome="win"] {
+    border-inline-start-color: var(--mantine-color-teal-6);
+    background: light-dark(var(--mantine-color-teal-0), #1d2a23);
+}
+
+.studio-round-outcome-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* A compact status line instead of a full alert where the data itself is the main content. */
+.studio-inline-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--mantine-spacing-xs);
+    margin-top: var(--mantine-spacing-sm);
+    padding-block: var(--mantine-spacing-xs);
+}
+
+/* Mantine portals render outside .studio-page, so the dialog title needs the Studio heading
+   voice in its own right. The close target is a full touch target at every width. */
+.mantine-Modal-title {
+    font-family: var(--mantine-font-family-headings);
+    font-size: 1.375rem;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+}
+
+.mantine-Modal-close {
+    width: 44px;
+    height: 44px;
+}
+
+/* Disabled actions must not keep the active button's fill. The nearby explanation carries the
+   reason; the control itself visibly recedes and never looks pressable. */
+.studio-page .mantine-Button-root:disabled,
+.studio-page .mantine-Button-root[data-disabled] {
+    --button-bg: light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+    --button-hover: var(--button-bg);
+    --button-color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-gray-3));
+    color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-gray-3));
+    background: var(--button-bg);
+    border-color: light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3));
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+/* Touch targets: every interactive control on a phone needs at least 44×44, including the
+   project rail, table-card actions, disclosures and filter checkboxes. */
+@media (max-width: 48em) {
+    .studio-page .mantine-Button-root {
+        min-height: 44px;
+    }
+
+    #studio-navigation-panel .mantine-NavLink-root {
+        min-height: 44px;
+    }
+
+    .studio-page .mantine-Checkbox-input {
+        width: 24px;
+        height: 24px;
+    }
+
+    .studio-page .mantine-Checkbox-label {
+        min-height: 24px;
+        display: flex;
+        align-items: center;
+    }
+
+    .studio-create-action-bar .mantine-Group-root > .mantine-Button-root:first-child,
+    .studio-narrow-section .mantine-Button-root[data-variant="filled"] {
+        width: 100%;
+    }
+
+    .project-registry-actions .mantine-Group-root {
+        gap: var(--mantine-spacing-sm);
+    }
+
+    .project-registry-actions .mantine-Button-root {
+        flex: 1 1 auto;
+    }
+
+    .studio-simulation-stepper .mantine-Stepper-step,
+    .studio-audit-stepper .mantine-Stepper-step {
+        min-height: 44px;
+    }
+}
+
+/* ---------------------------------------------------------------------------
+   Flat content system
+   Content areas are headings, rules and whitespace. Rounded bordered cards are
+   reserved for controls and modal surfaces, never for page sections.
+   --------------------------------------------------------------------------- */
+
+.studio-page .studio-section,
+.studio-page .studio-section .studio-section,
+.studio-page .studio-section[data-variant="plain"] {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.studio-page .studio-section {
+    margin-bottom: var(--mantine-spacing-xl);
+}
+
+.studio-page .studio-section > .mantine-Fieldset-legend {
+    display: block;
+    width: 100%;
+    margin-bottom: var(--mantine-spacing-sm);
+    padding: 0 0 var(--mantine-spacing-xs);
+    border-bottom: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+}
+
+.studio-page .studio-section .studio-section > .mantine-Fieldset-legend {
+    padding-bottom: 0;
+    border-bottom-color: transparent;
+}
+
+.studio-page .mantine-Paper-root,
+.studio-page .mantine-Card-root {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.studio-page .mantine-Alert-root {
+    border-radius: 0;
+}
+
+/* The status, undo and save areas are quiet rules, not cards. */
+.studio-page .studio-readiness,
+.studio-page .studio-undo-bar,
+.studio-page .studio-create-action-bar {
+    padding: var(--mantine-spacing-sm) 0;
+    border: 0;
+    border-top: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+/* Job, payline, metric and replay surfaces follow the same flat rhythm. */
+.studio-page .studio-job-card,
+.studio-page .studio-payline-card,
+.studio-page .studio-simulation-metrics > tbody > tr,
+.studio-page .studio-outcome-mode-card,
+.studio-page .studio-key-number-group {
+    padding: var(--mantine-spacing-sm) 0;
+    border: 0;
+    border-top: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.studio-page .studio-payline-card legend {
+    padding-inline: 0;
+}
+
+.studio-page .studio-replay-row {
+    padding: var(--mantine-spacing-xs) 0;
+    border: 0;
+    border-bottom: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
+    border-radius: 0;
+    background: transparent;
+}
+
+.studio-page .studio-replay-row[aria-current="true"],
+.studio-page .studio-replay-row[data-active="true"] {
+    border-inline-start: 3px solid var(--mantine-primary-color-filled);
+    padding-inline-start: var(--mantine-spacing-sm);
+    background: transparent;
+}
+
+.studio-page .studio-round-outcome {
+    border-radius: 0;
+    background: transparent;
+}
+
+.studio-simulation-stepper .mantine-Stepper-step,
+.studio-audit-stepper .mantine-Stepper-step {
+    border-radius: 0;
+}
+
+.studio-simulation-stepper .mantine-Stepper-step[aria-current="step"],
+.studio-audit-stepper .mantine-Stepper-step[aria-current="step"] {
+    background: transparent;
+    border-bottom: 2px solid var(--mantine-primary-color-filled);
+}
+
+/* Tabs are text labels with an underline, not pill-shaped cards. */
+.studio-page .mantine-Tabs-tab {
+    border-radius: 0;
+    background: transparent;
+}
+
+.studio-page .mantine-Tabs-tab[data-active] {
+    background: transparent;
+    box-shadow: inset 0 -2px 0 var(--mantine-primary-color-filled);
+}
+
+.studio-page .studio-output-choice {
+    padding: var(--mantine-spacing-sm) 0;
+    border: 0;
+    border-top: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: 0;
+    background: transparent;
+}
+
+@media (max-width: 61.99em) {
+    .studio-page .project-registry-entry {
+        padding: var(--mantine-spacing-sm) 0;
+        border: 0;
+        border-top: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+}
+
+@media (max-width: 48em) {
+    .studio-filter-field {
+        flex: 1 1 100%;
+        min-width: 100%;
+    }
+}
+
+/* An opened disclosure keeps its own Show/Hide summary in reach while the content scrolls. */
+.studio-page details[open] > summary {
+    position: sticky;
+    top: calc(60px + 4px);
+    z-index: 4;
+    padding-block: 4px;
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-8));
+}
+
+/* Disclosure controls stay reachable while their content is open, and every panel ends with its own
+   Hide action. Sticky is scoped to the disclosure's own block, so two open panels never overlap. */
+.studio-disclosure-toggle--open {
+    position: sticky;
+    top: calc(60px + var(--mantine-spacing-xs));
+    z-index: 4;
+    margin-top: 0 !important;
+    padding-block: 6px 4px;
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-8));
+}
+
+.studio-page .studio-disclosure-end {
+    margin-top: var(--mantine-spacing-sm);
+    padding-top: var(--mantine-spacing-xs);
+    border-top: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
+    text-align: end;
+}
+
+.studio-action-bar-footer {
+    order: 1000;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mantine-spacing-sm);
+    margin-top: var(--mantine-spacing-sm);
+    padding-top: var(--mantine-spacing-xs);
+    border-top: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
+    font-size: var(--mantine-font-size-sm);
+}
+
+@media (max-width: 36em) {
+    .studio-action-bar-footer {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+    }
+}
+
+/* The bottom Hide row inside AdvancedDisclosure is the end of the panel, not a second disclosure
+   row: keep it as a quiet inline link above its own rule. */
+.studio-page .studio-disclosure > .studio-disclosure-end > .mantine-Anchor-root {
+    display: inline-flex;
+    justify-content: flex-end;
+    width: auto;
+    padding: 0;
+    border-top: 0;
+    text-decoration: underline;
+}
+
+.studio-page .studio-disclosure > .studio-disclosure-end > .mantine-Anchor-root::after {
+    content: none;
+}
+
+/* Section icons are decorative wayfinding, not a second heading weight. */
+.studio-section .mantine-Fieldset-legend .studio-section-heading {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mantine-spacing-xs);
+}
+
+.studio-section-icon {
+    display: inline-flex;
+    align-items: center;
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+
+.studio-project-type-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+.studio-empty-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    margin-top: 2px;
+    color: var(--mantine-color-dimmed);
+}
+
+.studio-metric-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+.studio-table-label-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+.studio-output-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+/* Small mechanic schematics on the starting-choice rows. They are drawn directly on the page,
+   without a panel behind them, so a start reads as a menu entry rather than a content card. */
+.studio-start-illustration {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.studio-start-illustration .cell {
+    fill: light-dark(#ece9df, var(--mantine-color-dark-6));
+    stroke: light-dark(#c9c8be, var(--mantine-color-dark-4));
+    stroke-width: 0.9;
+}
+
+.studio-start-illustration .cell-dashed {
+    fill: light-dark(#f8f6ed, var(--mantine-color-dark-7));
+    stroke: light-dark(#8e9a94, var(--mantine-color-dark-3));
+    stroke-width: 1.1;
+    stroke-dasharray: 2.2 2.2;
+}
+
+.studio-start-illustration .accent {
+    fill: light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-start-illustration .ink {
+    fill: light-dark(var(--mantine-color-gray-6), var(--mantine-color-gray-4));
+}
+
+.studio-start-illustration .teal {
+    fill: light-dark(var(--mantine-color-teal-5), var(--mantine-color-teal-4));
+}
+
+.studio-start-illustration .gold {
+    fill: light-dark(var(--mantine-color-yellow-5), var(--mantine-color-yellow-4));
+}
+
+.studio-start-illustration .muted {
+    fill: light-dark(var(--mantine-color-gray-5), var(--mantine-color-gray-5));
+}
+
+.studio-start-illustration .line {
+    fill: none;
+    stroke: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.studio-start-illustration .muted-line {
+    fill: none;
+    stroke: light-dark(var(--mantine-color-gray-6), var(--mantine-color-gray-4));
+    stroke-width: 1.6;
+    stroke-linecap: round;
+}
+
+.studio-start-illustration .cluster-cell {
+    fill: light-dark(var(--mantine-color-copper-1), var(--mantine-color-dark-5));
+    stroke: light-dark(var(--mantine-color-copper-3), var(--mantine-color-copper-5));
+}
+
+.studio-start-illustration .cluster-link {
+    fill: none;
+    stroke: light-dark(var(--mantine-color-copper-4), var(--mantine-color-copper-5));
+    stroke-width: 3;
+    stroke-linecap: round;
+    opacity: 0.35;
+}
+
+/* Starting choices are a menu, not a card grid: a group label names the intent, and every option
+   is one row with a schematic, a factual summary and a single Select action. The section, its
+   rule and the rows share one content column; the footer still spans the page. */
+.studio-start-section {
+    max-width: 960px;
+}
+
+.studio-start-list {
+    display: grid;
+    min-width: 0;
+    gap: var(--mantine-spacing-lg);
+}
+
+.studio-start-group {
+    min-width: 0;
+}
+
+.studio-start-group-label {
+    margin: 0 0 var(--mantine-spacing-sm);
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1.3;
+    text-transform: uppercase;
+}
+
+.studio-start-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 44px;
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.studio-start-options {
+    min-width: 0;
+    border-top: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+}
+
+.studio-start-option {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr) auto;
+    gap: var(--mantine-spacing-md);
+    align-items: center;
+    width: 100%;
+    min-height: 104px;
+    padding: 8px 10px;
+    border: 0;
+    border-bottom: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.studio-start-option:hover,
+.studio-start-option:focus-visible {
+    background: light-dark(#f5f2e8, var(--mantine-color-dark-7));
+    box-shadow: inset 3px 0 0 light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-start-option:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: -2px;
+}
+
+.studio-start-option-art {
+    display: block;
+    width: 88px;
+    transition: transform 120ms ease;
+}
+
+.studio-start-option:hover .studio-start-option-art,
+.studio-start-option:focus-visible .studio-start-option-art {
+    transform: translateX(2px);
+}
+
+.studio-start-option-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.studio-start-option-title {
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.studio-start-option-summary {
+    max-width: 62ch;
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-sm);
+    line-height: 1.35;
+    text-wrap: pretty;
+}
+
+.studio-start-option-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding-top: 2px;
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.studio-start-option-arrow {
+    flex: none;
+    transition: transform 120ms ease;
+}
+
+.studio-start-option:hover .studio-start-option-arrow,
+.studio-start-option:focus-visible .studio-start-option-arrow {
+    transform: translateX(2px);
+}
+
+@media (max-width: 36em) {
+    .studio-start-option {
+        grid-template-columns: 56px minmax(0, 1fr) auto;
+        gap: 10px;
+        min-height: 72px;
+        padding: 8px 6px;
+    }
+
+    .studio-start-option-art {
+        width: 56px;
+    }
+
+    .studio-start-option-summary {
+        font-size: var(--mantine-font-size-xs);
+    }
+
+    .studio-start-option-action {
+        gap: 4px;
+        font-size: 10px;
+    }
+}
+
+/* Reels workspace: one calm source picker, then a focused editor for the selected source. */
+.studio-reel-source-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: var(--mantine-spacing-xs);
+    margin-top: var(--mantine-spacing-xs);
+}
+
+.studio-reel-source-option {
+    padding: 10px 12px;
+    border: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#fbfaf5, var(--mantine-color-dark-7));
+    cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.studio-reel-source-option:hover {
+    border-color: light-dark(#b9b8ae, var(--mantine-color-dark-3));
+}
+
+.studio-reel-source-option:has(input:focus-visible) {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
+}
+
+.studio-reel-source-option[data-selected="true"] {
+    border-color: light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+    background: light-dark(#fff8ee, var(--mantine-color-dark-6));
+    box-shadow: inset 3px 0 0 light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-reel-source-description {
+    margin-top: 2px;
+    padding-inline-start: calc(1.5rem + var(--mantine-spacing-xs));
+    line-height: 1.3;
+}
+
+.studio-reel-selector {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--mantine-spacing-xs);
+    margin-bottom: var(--mantine-spacing-md);
+}
+
+.studio-reel-picker {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: var(--mantine-spacing-xs);
+    margin-bottom: var(--mantine-spacing-md);
+}
+
+.studio-reel-picker-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#fbfaf5, var(--mantine-color-dark-7));
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.studio-reel-picker-item:hover {
+    border-color: light-dark(#b9b8ae, var(--mantine-color-dark-3));
+}
+
+.studio-reel-picker-item:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
+}
+
+.studio-reel-picker-item[data-selected="true"] {
+    border-color: light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+    background: light-dark(#fff8ee, var(--mantine-color-dark-6));
+    box-shadow: inset 3px 0 0 light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-reel-editor {
+    padding-top: var(--mantine-spacing-sm);
+    border-top: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
+}
+
+.studio-reel-stops {
+    margin: 0;
+    padding: 0;
+}
+
+.studio-reel-stop-row {
+    display: grid;
+    grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+    gap: var(--mantine-spacing-xs);
+    align-items: center;
+}
+
+.studio-reel-stop-position {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+
+.studio-reel-add-row {
+    margin-top: var(--mantine-spacing-sm);
+    padding-top: var(--mantine-spacing-sm);
+    border-top: 1px solid light-dark(#ecebe3, var(--mantine-color-dark-4));
+}
+
+.studio-reel-config-block {
+    padding: var(--mantine-spacing-sm);
+    border: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#fbfaf5, var(--mantine-color-dark-7));
+}
+
+.studio-reel-config-block .studio-reel-add-row {
+    margin-top: var(--mantine-spacing-xs);
+}
+
+.studio-reel-sequence-controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: var(--mantine-spacing-sm);
+    margin-bottom: var(--mantine-spacing-sm);
+}
+
+.studio-reel-variant {
+    padding: var(--mantine-spacing-sm);
+    margin-bottom: var(--mantine-spacing-sm);
+    border: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#fbfaf5, var(--mantine-color-dark-7));
+}
+
+.studio-reel-variant-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: var(--mantine-spacing-sm);
+    margin-bottom: var(--mantine-spacing-sm);
+}
+
+.studio-reel-sequence-preview + .studio-reel-sequence-preview {
+    margin-top: var(--mantine-spacing-md);
+}
+
+.studio-reel-preview {
+    margin-top: var(--mantine-spacing-lg);
+}
+
+.studio-reel-actions {
+    margin-bottom: 0;
+}
+
+.studio-reels-issue-details {
+    margin-top: var(--mantine-spacing-xs);
+}
+
+.studio-reels-issue-details summary {
+    cursor: pointer;
+    font-size: var(--mantine-font-size-sm);
+}
+
+@media (max-width: 48em) {
+    .studio-reel-variant-grid,
+    .studio-reel-sequence-controls {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-reel-source-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Summary workspace: filled dashboard cards, visual aids, and a calm exact-math panel. */
+.studio-summary {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-md);
+    width: 100%;
+    max-width: 68rem;
+}
+
+.studio-summary-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--mantine-spacing-sm);
+}
+
+.studio-summary-title {
+    margin: 0;
+}
+
+.studio-summary-title-icon {
+    display: inline-flex;
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+.studio-summary-content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-md);
+}
+
+.studio-summary [data-pokie-model-preview] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-md);
+}
+
+.studio-summary-sections {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mantine-spacing-md);
+    align-items: stretch;
+}
+
+.studio-page .studio-summary .studio-summary-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin: 0;
+    padding: 18px 20px 20px;
+    border: 0;
+    border-radius: 16px;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+    box-shadow:
+        0 1px 2px light-dark(rgba(37, 28, 18, 0.05), rgba(0, 0, 0, 0.22)),
+        0 8px 24px light-dark(rgba(37, 28, 18, 0.05), rgba(0, 0, 0, 0.16));
+}
+
+.studio-summary-card--half {
+    grid-column: span 1;
+}
+
+.studio-summary-card--full,
+.studio-summary-card--wide {
+    grid-column: 1 / -1;
+}
+
+.studio-summary-card-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.studio-summary-card-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: light-dark(var(--mantine-color-copper-0), #2b211c);
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+.studio-summary-card-title {
+    font-size: 1.05rem;
+    letter-spacing: -0.01em;
+}
+
+.studio-summary-card-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-left: auto;
+}
+
+.studio-summary-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+}
+
+.studio-summary-card > .mantine-Fieldset-legend {
+    margin-bottom: var(--mantine-spacing-sm);
+    padding-bottom: var(--mantine-spacing-xs);
+    border-bottom: 1px solid light-dark(#eee8da, var(--mantine-color-dark-4));
+}
+
+.studio-summary-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: light-dark(#f1ede2, var(--mantine-color-dark-7));
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.studio-summary-unavailable,
+.studio-summary-note {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+}
+
+.studio-summary-details {
+    margin-top: 4px;
+}
+
+.studio-summary-details summary {
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+    cursor: pointer;
+}
+
+.studio-summary-details pre {
+    margin-top: 4px;
+    font-size: var(--mantine-font-size-xs);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.studio-summary-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.studio-summary-hero-main {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+}
+
+.studio-summary-hero-name {
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+
+.studio-summary-hero-id {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: light-dark(#f4f0e5, var(--mantine-color-dark-7));
+    color: var(--mantine-color-dimmed);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.76rem;
+    overflow-wrap: anywhere;
+}
+
+.studio-summary-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: 8px;
+}
+
+.studio-summary-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+}
+
+.studio-summary-stat--accent {
+    background: light-dark(var(--mantine-color-copper-0), #2b211c);
+    box-shadow: inset 3px 0 0 light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-summary-stat-label {
+    color: var(--mantine-color-dimmed);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.studio-summary-stat-value {
+    font-size: 0.95rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.studio-summary-limit-track {
+    position: relative;
+    height: 8px;
+    margin: 4px 4px 12px;
+    border-radius: 999px;
+    background: light-dark(#ece7db, var(--mantine-color-dark-5));
+}
+
+.studio-summary-limit-track-fill {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(90deg, light-dark(var(--mantine-color-copper-2), var(--mantine-color-copper-7)), light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4)));
+}
+
+.studio-summary-limit-track-dot {
+    position: absolute;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    border: 3px solid light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+    border-radius: 50%;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+    transform: translate(-50%, -50%);
+}
+
+.studio-summary-limit-track-dot.is-start { left: 0; }
+.studio-summary-limit-track-dot.is-end { left: 100%; }
+
+.studio-summary-limit-range {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.studio-summary-limit-card {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+}
+
+.studio-summary-limit-value {
+    display: block;
+    margin-top: 2px;
+    font-size: 1.2rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+}
+
+.studio-summary-limit-arrow {
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-lg);
+}
+
+.studio-summary-layout-grid,
+.studio-summary-reels-layout {
+    display: grid;
+    grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+}
+
+.studio-summary-board-panel,
+.studio-summary-window-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 14px;
+    border-radius: 12px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+}
+
+.studio-summary-board-panel {
+    justify-content: center;
+}
+
+.studio-summary-board-panel .studio-board-preview {
+    width: 100%;
+    max-width: 280px;
+}
+
+.studio-summary-layout-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.studio-summary-callout {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+}
+
+.studio-summary-paylines {
+    padding-top: 12px;
+    border-top: 1px solid light-dark(#eee8da, var(--mantine-color-dark-4));
+}
+
+.studio-summary-payline-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 8px;
+}
+
+.studio-summary-payline {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 12px 8px 8px;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+    color: inherit;
+    text-align: center;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+
+.studio-summary-payline:hover,
+.studio-summary-payline[data-active="true"] {
+    border-color: light-dark(var(--mantine-color-copper-3), var(--mantine-color-copper-6));
+    background: light-dark(var(--mantine-color-copper-0), #2b211c);
+}
+
+.studio-summary-payline[data-active="true"] {
+    transform: translateY(-1px);
+}
+
+.studio-summary-payline:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
+}
+
+.studio-summary-payline-number {
+    position: absolute;
+    top: 5px;
+    left: 8px;
+    color: var(--mantine-color-dimmed);
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.studio-summary-payline-board {
+    width: 98px;
+    margin-top: 8px;
+}
+
+.studio-summary-payline-board .studio-board-preview {
+    width: 100%;
+}
+
+.studio-summary-payline-label {
+    color: var(--mantine-color-dimmed);
+    font-size: 11px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.studio-board-preview .board-cell--highlight {
+    fill: light-dark(#dcf2e7, #1d3a33);
+    stroke: light-dark(var(--mantine-color-teal-6), var(--mantine-color-teal-4));
+    stroke-width: 1.5;
+}
+
+.studio-summary-symbol-grid {
+    display: grid;
+    flex: 1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(96px, 1fr);
+    gap: 8px;
+}
+
+.studio-summary-symbol-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: 88px;
+    padding: 12px 8px;
+    border-radius: 11px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+    text-align: center;
+}
+
+.studio-summary-symbol-card[data-role="wild"] {
+    background: light-dark(var(--mantine-color-grape-0), #241d2f);
+    box-shadow: inset 3px 0 0 light-dark(var(--mantine-color-grape-5), var(--mantine-color-grape-4));
+}
+
+.studio-summary-symbol-card[data-role="scatter"] {
+    background: light-dark(var(--mantine-color-orange-0), #2d2218);
+    box-shadow: inset 3px 0 0 light-dark(var(--mantine-color-orange-5), var(--mantine-color-orange-4));
+}
+
+.studio-summary-symbol-art {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    max-width: 100%;
+    font-size: 1.1rem;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.studio-summary-paytable {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(172px, 1fr));
+    gap: 10px;
+}
+
+.studio-summary-paytable-symbol {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 11px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+}
+
+.studio-summary-paytable-symbol-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+}
+
+.studio-summary-paytable-tiers {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.studio-summary-paytable-tier {
+    min-width: 0;
+}
+
+.studio-summary-tier-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.studio-summary-tier-bar {
+    height: 5px;
+    margin-top: 3px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: light-dark(#e9e3d5, var(--mantine-color-dark-5));
+}
+
+.studio-summary-tier-bar span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-summary-bet-ladder {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.studio-summary-bet-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 38px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: light-dark(var(--mantine-color-copper-0), #2b211c);
+    color: light-dark(var(--mantine-color-copper-8), var(--mantine-color-copper-2));
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.studio-summary-mode-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 8px;
+}
+
+.studio-summary-mode-card {
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+}
+
+.studio-summary-mode-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+
+.studio-summary-mode-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+}
+
+.studio-summary-mode-facts strong {
+    color: var(--mantine-color-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.studio-summary-mechanics-empty {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 0;
+    color: var(--mantine-color-dimmed);
+}
+
+.studio-summary-mechanics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    gap: 8px;
+}
+
+.studio-summary-mechanic-card {
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 11px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+}
+
+.studio-summary-mechanic-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+
+.studio-summary-mechanic-icon {
+    display: inline-flex;
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+.studio-summary-mechanic-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.studio-summary-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.studio-summary-data-chip {
+    display: inline-block;
+    padding: 2px 8px;
+    border: 1px solid light-dark(#e8e2d4, var(--mantine-color-dark-4));
+    border-radius: 999px;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+    font-size: 0.72rem;
+    line-height: 1.5;
+}
+
+.studio-summary-weight-bar {
+    display: flex;
+    gap: 2px;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+}
+
+.studio-summary-weight-bar span {
+    display: block;
+    min-width: 4px;
+    border-radius: 2px;
+}
+
+.studio-summary-weight-bar span[data-tone="0"] { background: light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4)); }
+.studio-summary-weight-bar span[data-tone="1"] { background: light-dark(var(--mantine-color-teal-5), var(--mantine-color-teal-4)); }
+.studio-summary-weight-bar span[data-tone="2"] { background: light-dark(var(--mantine-color-grape-4), var(--mantine-color-grape-5)); }
+.studio-summary-weight-bar span[data-tone="3"] { background: light-dark(var(--mantine-color-orange-4), var(--mantine-color-orange-5)); }
+
+.studio-summary-collection-meter {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.studio-summary-window-grid {
+    display: grid;
+    gap: 4px;
+    width: 100%;
+}
+
+.studio-summary-window-cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    aspect-ratio: 1;
+    padding: 3px;
+    border-radius: 8px;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+    box-shadow: inset 0 0 0 1px light-dark(#e5dfd2, var(--mantine-color-dark-4));
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 700;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.studio-summary-window-cell.is-wild {
+    background: light-dark(var(--mantine-color-grape-0), #2a2039);
+    box-shadow: inset 0 0 0 1px light-dark(var(--mantine-color-grape-4), var(--mantine-color-grape-6));
+}
+
+.studio-summary-window-cell.is-scatter {
+    background: light-dark(var(--mantine-color-orange-0), #35261a);
+    box-shadow: inset 0 0 0 1px light-dark(var(--mantine-color-orange-4), var(--mantine-color-orange-6));
+}
+
+.studio-summary-window-cell.is-empty {
+    color: var(--mantine-color-dimmed);
+}
+
+.studio-summary-window-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+}
+
+.studio-summary-stop-pill {
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.studio-summary-window-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--mantine-spacing-sm);
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+}
+
+.studio-summary-swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 4px;
+    border: 1px solid light-dark(#c9c8be, var(--mantine-color-dark-3));
+    border-radius: 3px;
+    vertical-align: middle;
+}
+
+.studio-summary-swatch.is-wild { background: light-dark(var(--mantine-color-grape-3), var(--mantine-color-grape-6)); }
+.studio-summary-swatch.is-scatter { background: light-dark(var(--mantine-color-orange-3), var(--mantine-color-orange-6)); }
+.studio-summary-swatch.is-paid { background: light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4)); }
+.studio-summary-swatch.is-free { background: light-dark(var(--mantine-color-teal-5), var(--mantine-color-teal-4)); }
+
+.studio-summary-strip-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+}
+
+.studio-summary-strip-card {
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 11px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+}
+
+.studio-summary-token-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.studio-summary-token {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    padding: 2px 7px;
+    border: 1px solid light-dark(#e5dfd2, var(--mantine-color-dark-4));
+    border-radius: 999px;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.studio-summary-token.is-wild {
+    border-color: light-dark(var(--mantine-color-grape-4), var(--mantine-color-grape-6));
+    background: light-dark(var(--mantine-color-grape-0), #2a2039);
+}
+
+.studio-summary-token.is-scatter {
+    border-color: light-dark(var(--mantine-color-orange-4), var(--mantine-color-orange-6));
+    background: light-dark(var(--mantine-color-orange-0), #35261a);
+}
+
+.studio-summary-token-more {
+    align-self: center;
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+}
+
+.studio-summary-variants {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.studio-summary-variant-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.studio-summary-variant-label {
+    color: var(--mantine-color-dimmed);
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+
+.studio-summary-analysis-grid {
+    display: grid;
+    gap: var(--mantine-spacing-md);
+}
+
+.studio-summary-rtp-alert {
+    margin-top: var(--mantine-spacing-sm);
+}
+
+.studio-summary-tune-panel {
+    margin-bottom: var(--mantine-spacing-sm);
+    padding: 12px 14px;
+    border-radius: 11px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+}
+
+.studio-summary-metric-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.studio-summary-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 12px 14px;
+    border-radius: 11px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+}
+
+.studio-summary-metric--primary {
+    background: light-dark(var(--mantine-color-copper-0), #2b211c);
+    box-shadow: inset 3px 0 0 light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-summary-metric--secondary {
+    background: light-dark(var(--mantine-color-teal-0), #1d2a23);
+}
+
+.studio-summary-metric-label {
+    line-height: 1.25;
+}
+
+.studio-summary-metric-value {
+    font-size: 1.3rem;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.studio-summary-metric--primary .studio-summary-metric-value {
+    font-size: 1.45rem;
+}
+
+.studio-summary-math-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mantine-spacing-sm);
+    margin-top: var(--mantine-spacing-md);
+}
+
+.studio-summary-math-status {
+    margin-top: var(--mantine-spacing-md);
+}
+
+.studio-summary-rtp-split {
+    margin-top: var(--mantine-spacing-xs);
+}
+
+.studio-summary-rtp-bar {
+    display: flex;
+    height: 8px;
+    margin-top: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: light-dark(#ecebe3, var(--mantine-color-dark-5));
+}
+
+.studio-summary-rtp-bar .is-paid {
+    background: light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-summary-rtp-bar .is-free {
+    background: light-dark(var(--mantine-color-teal-5), var(--mantine-color-teal-4));
+}
+
+.studio-summary-rtp-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--mantine-spacing-md);
+    margin-top: 4px;
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+}
+
+.studio-summary-card section[aria-label="Mathematical definition comparison"] > button {
+    min-height: 32px;
+    padding: 4px 12px;
+    border: 1px solid light-dark(transparent, var(--mantine-color-dark-3));
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#e8e9df, var(--mantine-color-dark-5));
+    color: var(--mantine-color-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.studio-summary-card section[aria-label="Mathematical definition comparison"] > button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+@media (max-width: 62em) {
+    .studio-summary-sections {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-summary-card--half {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 48em) {
+    .studio-summary-layout-grid,
+    .studio-summary-reels-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-page .studio-summary .studio-summary-card {
+        padding: 16px;
+    }
+}
+
+
+/* Symbols workspace: compact cards with roles, payout cues, reel placement and artwork. */
+/* Mechanics: a compact feature rail and one focused editor. Adding a second mechanic never moves
+   the fields the author is already using, and each preset shows the concrete values it writes. */
+.studio-mechanics-tabs {
+    display: grid;
+    grid-template-columns: 15.5rem minmax(0, 1fr);
+    gap: var(--mantine-spacing-md);
+    align-items: start;
+}
+
+.studio-mechanics-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+}
+
+.studio-mechanic-nav {
+    justify-content: flex-start;
+    height: auto;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: var(--mantine-radius-md);
+    color: var(--mantine-color-text);
+}
+
+.studio-mechanic-nav[data-active] {
+    border-color: light-dark(var(--mantine-color-copper-3), var(--mantine-color-copper-7));
+    background: light-dark(var(--mantine-color-copper-0), #2c2119);
+}
+
+.studio-mechanic-nav-icon {
+    display: inline-flex;
+    flex: none;
+    color: light-dark(var(--mantine-color-copper-7), var(--mantine-color-copper-3));
+}
+
+.studio-mechanic-nav-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    line-height: 1.2;
+    min-width: 0;
+}
+
+.studio-mechanic-nav-title {
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 600;
+}
+
+.studio-mechanic-nav-status {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--mantine-color-dimmed);
+}
+
+.studio-mechanic-nav-status[data-added="true"] {
+    color: var(--mantine-color-teal-7);
+}
+
+.studio-mechanics-panel {
+    min-width: 0;
+    padding: 0;
+}
+
+.studio-mechanic-editor {
+    min-width: 0;
+    padding: var(--mantine-spacing-lg);
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-lg);
+    background: light-dark(#fff, var(--mantine-color-dark-7));
+}
+
+.studio-mechanic-editor-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: light-dark(var(--mantine-color-copper-1), #33251a);
+    color: light-dark(var(--mantine-color-copper-8), var(--mantine-color-copper-3));
+}
+
+.studio-mechanic-flow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: var(--mantine-spacing-md);
+    padding: 9px 12px;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+}
+
+.studio-mechanic-flow-part {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.studio-mechanic-flow-node {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 600;
+    color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-gray-3));
+}
+
+.studio-mechanic-flow-node::before {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-mechanic-flow-arrow {
+    font-size: 12px;
+    color: var(--mantine-color-dimmed);
+}
+
+.studio-mechanic-body {
+    margin-top: var(--mantine-spacing-md);
+}
+
+.studio-mechanic-label {
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.studio-mechanic-presets {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.studio-mechanic-preset {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#fff, var(--mantine-color-dark-7));
+    color: var(--mantine-color-text);
+    text-align: left;
+    cursor: pointer;
+}
+
+.studio-mechanic-preset[data-active="true"] {
+    border-color: light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+    background: light-dark(var(--mantine-color-copper-0), #2c2119);
+    box-shadow: inset 0 0 0 1px light-dark(var(--mantine-color-copper-4), var(--mantine-color-copper-6));
+}
+
+.studio-mechanic-preset-name {
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 700;
+}
+
+.studio-mechanic-preset-summary {
+    font-size: var(--mantine-font-size-xs);
+    line-height: 1.3;
+    color: var(--mantine-color-dimmed);
+}
+
+.studio-mechanic-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mantine-spacing-sm);
+    align-items: start;
+}
+
+.studio-mechanic-fields > * {
+    min-width: 0;
+}
+
+.studio-mechanic-field-full {
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+
+.studio-mechanic-subcard {
+    min-width: 0;
+    background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+}
+
+.studio-mechanic-weight-bar {
+    display: flex;
+    gap: 1px;
+    height: 10px;
+    margin-top: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--mantine-color-gray-2);
+}
+
+.studio-mechanic-weight-bar > span {
+    display: block;
+    min-width: 2px;
+}
+
+.studio-mechanic-weight-bar > span[data-tone="0"] { background: var(--mantine-color-copper-5); }
+.studio-mechanic-weight-bar > span[data-tone="1"] { background: var(--mantine-color-teal-5); }
+.studio-mechanic-weight-bar > span[data-tone="2"] { background: var(--mantine-color-indigo-4); }
+.studio-mechanic-weight-bar > span[data-tone="3"] { background: var(--mantine-color-orange-4); }
+
+.studio-mechanic-effect-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.studio-mechanic-effect-row {
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    align-items: center;
+}
+
+.studio-mechanic-counter {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+@media (max-width: 61.99375em) {
+    .studio-mechanics-tabs {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-mechanics-rail {
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        width: 100%;
+        min-width: 0;
+        overflow: visible !important;
+        gap: 4px;
+    }
+
+    .studio-mechanic-nav {
+        flex: 1 1 45% !important;
+        max-width: calc(50% - 2px);
+        min-width: 0;
+    }
+
+    .studio-mechanic-editor {
+        padding: var(--mantine-spacing-md);
+    }
+}
+
+@media (max-width: 48em) {
+    .studio-mechanic-presets {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-mechanic-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-mechanic-effect-row {
+        grid-template-columns: 44px minmax(0, 1fr);
+    }
+}
+
+.studio-bets-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--mantine-spacing-xs);
+    margin-bottom: var(--mantine-spacing-sm);
+}
+
+.studio-bets-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+}
+
+.studio-bet-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 6px 8px;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#fff, var(--mantine-color-dark-7));
+}
+
+.studio-bet-order {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+    color: var(--mantine-color-dimmed);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.studio-bet-item .studio-row-actions {
+    flex-wrap: nowrap;
+    gap: 0;
+}
+
+.studio-bet-item .studio-row-actions .mantine-ActionIcon-root {
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+}
+
+.studio-bet-value {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.studio-bet-value .mantine-TextInput-input {
+    padding-left: 8px;
+    padding-right: 8px;
+    text-align: center;
+    font-weight: 700;
+}
+
+.studio-bets-empty,
+.studio-bet-modes-empty {
+    padding: var(--mantine-spacing-sm);
+    border: 1px dashed var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+}
+
+.studio-bet-add-panel {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: var(--mantine-spacing-sm);
+    margin-top: var(--mantine-spacing-sm);
+    padding: var(--mantine-spacing-sm);
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+}
+
+.studio-bet-add-panel .mantine-TextInput-root {
+    width: 180px;
+    max-width: 100%;
+}
+
+.studio-bet-modes-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--mantine-spacing-sm);
+    margin-bottom: var(--mantine-spacing-xs);
+}
+
+.studio-bet-modes-help {
+    margin-bottom: var(--mantine-spacing-sm);
+    font-size: var(--mantine-font-size-xs);
+}
+
+.studio-bet-modes-help summary {
+    width: fit-content;
+    color: var(--mantine-color-dimmed);
+    font-weight: 600;
+}
+
+.studio-bet-modes-help[open] summary {
+    margin-bottom: 6px;
+}
+
+.studio-bet-modes-glossary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+    margin: 0;
+    padding: 10px;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+}
+
+.studio-bet-modes-glossary > div {
+    min-width: 0;
+}
+
+.studio-bet-modes-glossary dt {
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 700;
+}
+
+.studio-bet-modes-glossary dd {
+    margin: 0;
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+    line-height: 1.35;
+}
+
+.studio-bet-modes-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-sm);
+}
+
+.studio-bet-mode {
+    min-width: 0;
+    padding: var(--mantine-spacing-sm);
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#fff, var(--mantine-color-dark-7));
+}
+
+.studio-bet-mode-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--mantine-spacing-xs);
+    margin-bottom: var(--mantine-spacing-sm);
+}
+
+.studio-bet-mode-number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+    color: var(--mantine-color-dimmed);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.studio-bet-mode-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mantine-spacing-sm);
+    align-items: start;
+}
+
+.studio-bet-mode-fields > * {
+    min-width: 0;
+}
+
+@media (max-width: 48em) {
+    .studio-bets-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-bet-mode-fields,
+    .studio-bet-modes-glossary {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.studio-symbols-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mantine-spacing-sm);
+    margin-bottom: var(--mantine-spacing-xs);
+}
+
+.studio-symbols-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.studio-symbols-empty {
+    padding: var(--mantine-spacing-md);
+    border: 1px dashed light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#fbfaf5, var(--mantine-color-dark-7));
+}
+
+.studio-symbols-diagnostic {
+    overflow-wrap: anywhere;
+}
+
+.studio-symbol-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+    gap: var(--mantine-spacing-md);
+}
+
+.studio-symbol-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-sm);
+    min-width: 0;
+    padding: var(--mantine-spacing-md);
+    border: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#fffdf9, var(--mantine-color-dark-7));
+    box-shadow: 0 2px 5px light-dark(#172d3b08, #00000020);
+}
+
+.studio-symbol-card[data-role="wild"] {
+    border-inline-start: 4px solid light-dark(var(--mantine-color-grape-5), var(--mantine-color-grape-4));
+}
+
+.studio-symbol-card[data-role="scatter"] {
+    border-inline-start: 4px solid light-dark(var(--mantine-color-orange-5), var(--mantine-color-orange-4));
+}
+
+.studio-symbol-card-header {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-areas:
+        "tile identity"
+        "actions actions";
+    gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+    align-items: start;
+}
+
+.studio-symbol-tile {
+    grid-area: tile;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    overflow: hidden;
+    border: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-6));
+}
+
+.studio-symbol-tile img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.studio-symbol-tile-fallback {
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+
+.studio-symbol-card-identity {
+    grid-area: identity;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.studio-symbol-role-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.studio-symbol-card-actions {
+    grid-area: actions;
+    display: flex;
+    justify-content: flex-end;
+    min-height: 30px;
+}
+
+.studio-symbol-card-actions .studio-row-actions {
+    justify-content: flex-end;
+}
+
+.studio-symbol-roles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+    gap: var(--mantine-spacing-xs);
+}
+
+.studio-symbol-role-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 6px 10px;
+    border: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#fbfaf5, var(--mantine-color-dark-7));
+    cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.studio-symbol-role-option:hover {
+    border-color: light-dark(#b9b8ae, var(--mantine-color-dark-3));
+}
+
+.studio-symbol-role-option[data-kind="wild"][data-active="true"] {
+    border-color: light-dark(var(--mantine-color-grape-4), var(--mantine-color-grape-6));
+    background: light-dark(var(--mantine-color-grape-0), #241d2f);
+}
+
+.studio-symbol-role-option[data-kind="scatter"][data-active="true"] {
+    border-color: light-dark(var(--mantine-color-orange-4), var(--mantine-color-orange-6));
+    background: light-dark(var(--mantine-color-orange-0), #2d2218);
+}
+
+.studio-symbol-role-option .mantine-Checkbox-root {
+    margin-top: 1px;
+}
+
+.studio-symbol-role-option > span:last-child {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.studio-symbol-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+    gap: var(--mantine-spacing-xs);
+}
+
+.studio-symbol-fact-block {
+    min-width: 0;
+    padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+    border: 1px solid light-dark(#ecebe3, var(--mantine-color-dark-4));
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#fbfaf5, var(--mantine-color-dark-7));
+}
+
+.studio-symbol-block-label {
+    margin-bottom: 4px;
+    letter-spacing: 0.04em;
+}
+
+.studio-symbol-pay-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.studio-symbol-pay-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    padding: 2px 7px;
+    border: 1px solid light-dark(var(--mantine-color-copper-2), var(--mantine-color-copper-7));
+    border-radius: 999px;
+    background: light-dark(var(--mantine-color-copper-0), #2b211c);
+    font-size: var(--mantine-font-size-xs);
+}
+
+.studio-symbol-pay-chip strong {
+    font-weight: 700;
+}
+
+.studio-symbol-reel-map {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.studio-symbol-reel-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: 999px;
+    background: light-dark(#ffffff, var(--mantine-color-dark-6));
+    color: var(--mantine-color-dimmed);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.studio-symbol-reel-pill[data-present="true"] {
+    border-color: light-dark(var(--mantine-color-teal-5), var(--mantine-color-teal-4));
+    background: light-dark(var(--mantine-color-teal-0), #1d2a23);
+    color: light-dark(var(--mantine-color-teal-8), var(--mantine-color-teal-2));
+}
+
+.studio-symbol-artwork-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mantine-spacing-xs);
+    padding-top: var(--mantine-spacing-xs);
+    border-top: 1px solid light-dark(#ecebe3, var(--mantine-color-dark-4));
+}
+
+.studio-symbol-artwork-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 150px;
+}
+
+.studio-symbol-add-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-xs);
+    margin-top: var(--mantine-spacing-lg);
+    padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+    border: 1px dashed light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#fbfaf5, var(--mantine-color-dark-7));
+}
+
+@media (max-width: 48em) {
+    .studio-symbol-card {
+        padding: var(--mantine-spacing-sm);
+    }
+
+    .studio-symbol-card-header {
+        grid-template-columns: 52px minmax(0, 1fr);
+    }
+
+    .studio-symbol-tile {
+        width: 52px;
+        height: 52px;
+    }
+
+    .studio-symbol-card-actions .studio-row-actions {
+        justify-content: flex-start;
+    }
+}
+
+/* Reels source pages: shared visual tokens, default guide and source distributions. */
+.studio-reel-source-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8125rem;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+.studio-reel-source-icon {
+    display: inline-flex;
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+.studio-reel-token-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
+.studio-reel-token {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    padding: 2px 6px;
+    border: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
+    border-radius: 999px;
+    background: light-dark(#ffffff, var(--mantine-color-dark-6));
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.studio-reel-token.is-wild {
+    border-color: light-dark(var(--mantine-color-grape-4), var(--mantine-color-grape-6));
+    background: light-dark(var(--mantine-color-grape-0), #2a2039);
+}
+
+.studio-reel-token.is-scatter {
+    border-color: light-dark(var(--mantine-color-orange-4), var(--mantine-color-orange-6));
+    background: light-dark(var(--mantine-color-orange-0), #35261a);
+}
+
+.studio-reel-token--more {
+    border-style: dashed;
+    color: var(--mantine-color-dimmed);
+}
+
+.studio-reel-default-grid {
+    display: grid;
+    grid-template-columns: minmax(260px, 0.95fr) minmax(0, 1fr);
+    gap: var(--mantine-spacing-xl);
+    align-items: start;
+}
+
+.studio-reel-default-visual {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-sm);
+    min-width: 0;
+}
+
+.studio-reel-flow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mantine-spacing-xs);
+}
+
+.studio-reel-flow-node {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-6));
+    color: var(--mantine-color-text);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 600;
+}
+
+.studio-reel-flow-arrow {
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-sm);
+}
+
+.studio-reel-default-columns {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--mantine-spacing-xs);
+    padding: var(--mantine-spacing-sm);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-6));
+}
+
+.studio-reel-default-column {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 42px;
+}
+
+.studio-reel-default-copy {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-sm);
+    min-width: 0;
+}
+
+.studio-reel-default-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+    margin: 0;
+}
+
+.studio-reel-default-facts dt {
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+}
+
+.studio-reel-default-facts dd {
+    margin: 1px 0 0;
+    font-weight: 600;
+}
+
+.studio-reel-hint {
+    padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+    border-inline-start: 3px solid light-dark(var(--mantine-color-copper-4), var(--mantine-color-copper-5));
+    background: light-dark(#fff8ee, #2b211c);
+    font-size: var(--mantine-font-size-sm);
+}
+
+.studio-reel-manual-preview,
+.studio-reel-inline-preview,
+.studio-reel-resolved-preview {
+    padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-6));
+}
+
+.studio-reel-manual-preview {
+    margin-bottom: var(--mantine-spacing-sm);
+}
+
+.studio-reel-inline-preview {
+    margin-top: var(--mantine-spacing-xs);
+    margin-bottom: var(--mantine-spacing-sm);
+}
+
+.studio-reel-resolved-preview {
+    margin-top: var(--mantine-spacing-sm);
+}
+
+.studio-reel-weight-overview {
+    margin-bottom: var(--mantine-spacing-sm);
+}
+
+.studio-reel-weight-stack {
+    display: flex;
+    gap: 2px;
+    height: 10px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: light-dark(#ecebe3, var(--mantine-color-dark-5));
+}
+
+.studio-reel-weight-segment {
+    min-width: 3px;
+    height: 100%;
+    border-radius: 999px;
+}
+
+.studio-reel-weight-segment.segment-0,
+.studio-reel-weight-swatch.segment-0 { background: light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4)); }
+.studio-reel-weight-segment.segment-1,
+.studio-reel-weight-swatch.segment-1 { background: light-dark(var(--mantine-color-teal-5), var(--mantine-color-teal-4)); }
+.studio-reel-weight-segment.segment-2,
+.studio-reel-weight-swatch.segment-2 { background: light-dark(var(--mantine-color-grape-5), var(--mantine-color-grape-4)); }
+.studio-reel-weight-segment.segment-3,
+.studio-reel-weight-swatch.segment-3 { background: light-dark(var(--mantine-color-orange-5), var(--mantine-color-orange-4)); }
+.studio-reel-weight-segment.segment-4,
+.studio-reel-weight-swatch.segment-4 { background: light-dark(var(--mantine-color-gray-5), var(--mantine-color-gray-4)); }
+
+.studio-reel-weight-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+    margin-top: 6px;
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+}
+
+.studio-reel-weight-legend > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.studio-reel-weight-legend strong {
+    color: var(--mantine-color-text);
+}
+
+.studio-reel-weight-swatch {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+}
+
+.studio-reel-weight-share {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 52px;
+}
+
+.studio-reel-weight-bar {
+    height: 4px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: light-dark(#ecebe3, var(--mantine-color-dark-5));
+}
+
+.studio-reel-weight-bar span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-reel-picker-item .studio-reel-token-row {
+    margin-top: 4px;
+}
+
+.studio-reel-picker-item .studio-reel-token {
+    min-width: 20px;
+    padding: 1px 5px;
+    font-size: 10px;
+}
+
+@media (max-width: 48em) {
+    .studio-reel-default-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-reel-default-facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* Manual reel tools: compact bulk actions that stay secondary to the authored strip editor. */
+.studio-reel-tools {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+    gap: var(--mantine-spacing-md);
+    margin-bottom: var(--mantine-spacing-sm);
+    padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-6));
+}
+
+.studio-reel-tool-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-xs);
+    min-width: 0;
+}
+
+.studio-reel-tool-label {
+    letter-spacing: 0.04em;
+}
+
+.studio-reel-tool-group .mantine-Button-root {
+    min-height: 30px;
+}
+
+.studio-reel-copy-preview {
+    margin-top: 2px;
+    padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+    border-radius: var(--mantine-radius-sm);
+    background: light-dark(#ffffff, var(--mantine-color-dark-7));
+}
+
+.studio-reel-counts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+    gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+}
+
+.studio-reel-count-row {
+    display: flex;
+    align-items: center;
+    gap: var(--mantine-spacing-xs);
+    min-width: 0;
+}
+
+.studio-reel-count-symbol {
+    flex: 0 0 auto;
+    min-width: 36px;
+    justify-content: center;
+}
+
+.studio-reel-count-row .mantine-NumberInput-root {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.studio-reel-counts-preview {
+    margin-top: var(--mantine-spacing-sm);
+    padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-6));
+}
+
+/* Generated per-reel modeler: explain the source, expose distribution, and map locked stops. */
+.studio-reel-generated-guide {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-xs);
+    margin-bottom: var(--mantine-spacing-sm);
+    padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-6));
+}
+
+.studio-reel-generated-source-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    gap: var(--mantine-spacing-xs);
+    margin-bottom: var(--mantine-spacing-sm);
+}
+
+.studio-reel-generated-source-option {
+    padding: 8px 10px;
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#ffffff, var(--mantine-color-dark-6));
+}
+
+.studio-reel-generated-source-option[data-selected="true"] {
+    background: light-dark(#fff8ee, #2b211c);
+    box-shadow: inset 3px 0 0 light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-reel-generated-source-option .mantine-Text-root {
+    margin-top: 2px;
+    padding-inline-start: calc(1.5rem + var(--mantine-spacing-xs));
+    line-height: 1.35;
+}
+
+.studio-reel-length-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: var(--mantine-spacing-sm);
+    padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#ffffff, var(--mantine-color-dark-6));
+}
+
+.studio-reel-lock-map {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+    gap: 4px;
+    margin: var(--mantine-spacing-xs) 0 var(--mantine-spacing-sm);
+}
+
+.studio-reel-lock-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    min-height: 40px;
+    min-width: 0;
+    padding: 2px 4px;
+    border-radius: 6px;
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-6));
+    overflow-wrap: anywhere;
+}
+
+.studio-reel-lock-cell[data-locked="true"] {
+    background: light-dark(var(--mantine-color-copper-0), #2b211c);
+    box-shadow: inset 0 -2px 0 light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-reel-lock-index {
+    color: var(--mantine-color-dimmed);
+    font-size: 9px;
+    line-height: 1;
+}
+
+.studio-reel-lock-cell strong {
+    font-size: var(--mantine-font-size-xs);
+    line-height: 1.15;
+}
+
+.studio-reel-warning-details {
+    margin-top: var(--mantine-spacing-xs);
+}
+
+.studio-reel-warning-details summary {
+    cursor: pointer;
+    font-size: var(--mantine-font-size-sm);
+}
+
+.studio-reel-tools--single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* Generated source bulk tools and seed chip. */
+.studio-reel-seed-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: light-dark(#ffffff, var(--mantine-color-dark-7));
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.studio-reel-bulk-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+    gap: var(--mantine-spacing-sm);
+}
+
+.studio-reel-bulk-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-xs);
+    min-width: 0;
+    padding: var(--mantine-spacing-sm);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-6));
+}
+
+.studio-reel-bulk-preview-tokens {
+    margin-top: var(--mantine-spacing-sm);
+    padding-top: var(--mantine-spacing-xs);
+    border-top: 1px solid light-dark(#e4e3da, var(--mantine-color-dark-4));
+}
+
+/* Stop window preview: a visual reel window plus a clickable strip position track. */
+.studio-stop-preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-md);
+}
+
+.studio-stop-preview-top {
+    display: grid;
+    grid-template-columns: minmax(116px, 132px) minmax(0, 1fr);
+    gap: var(--mantine-spacing-lg);
+    align-items: start;
+}
+
+.studio-stop-window-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--mantine-spacing-xs);
+    min-width: 0;
+}
+
+.studio-stop-window-frame {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    max-width: 116px;
+    padding: 8px;
+    border-radius: 16px;
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-6));
+    box-shadow: inset 0 0 0 1px light-dark(#e4e3da, var(--mantine-color-dark-4));
+}
+
+.studio-stop-window-cell {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    padding: 4px;
+    border-radius: 12px;
+    background: light-dark(#ffffff, var(--mantine-color-dark-7));
+    overflow: hidden;
+}
+
+.studio-stop-window-cell.is-wild {
+    background: light-dark(var(--mantine-color-grape-0), #241d2f);
+    box-shadow: inset 3px 0 0 light-dark(var(--mantine-color-grape-5), var(--mantine-color-grape-4));
+}
+
+.studio-stop-window-cell.is-scatter {
+    background: light-dark(var(--mantine-color-orange-0), #2d2218);
+    box-shadow: inset 3px 0 0 light-dark(var(--mantine-color-orange-5), var(--mantine-color-orange-4));
+}
+
+.studio-stop-window-caption {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+    text-align: center;
+}
+
+.studio-stop-window-caption .mantine-Badge-root {
+    min-width: 56px;
+    justify-content: center;
+}
+
+.studio-stop-window-caption .mantine-Badge-label,
+.studio-stop-window-meta,
+.studio-stop-window-wrap {
+    font-variant-numeric: tabular-nums;
+}
+
+.studio-stop-window-meta {
+    white-space: nowrap;
+}
+
+/* Reserve one line for the wrap hint so prev/next never move the controls below it. */
+.studio-stop-window-wrap {
+    min-height: 1.45em;
+    line-height: 1.45;
+    white-space: nowrap;
+}
+
+.studio-stop-window-symbol {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    color: light-dark(var(--mantine-color-gray-9), var(--mantine-color-gray-0));
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.studio-stop-window-symbol img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.studio-stop-controls {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-xs);
+    min-width: 0;
+}
+
+.studio-stop-track-section {
+    min-width: 0;
+}
+
+.studio-stop-track {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 4px 2px 8px;
+    scrollbar-width: thin;
+}
+
+.studio-stop-track-cell {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 42px;
+    min-height: 52px;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: 8px;
+    background: light-dark(#f7f5ee, var(--mantine-color-dark-6));
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.studio-stop-track-cell:hover {
+    background: light-dark(#ecebe3, var(--mantine-color-dark-5));
+}
+
+.studio-stop-track-cell.is-wild {
+    background: light-dark(var(--mantine-color-grape-0), #241d2f);
+}
+
+.studio-stop-track-cell.is-scatter {
+    background: light-dark(var(--mantine-color-orange-0), #2d2218);
+}
+
+.studio-stop-track-cell.is-visible {
+    box-shadow: inset 0 -3px 0 light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-stop-track-cell.is-start {
+    box-shadow: inset 0 0 0 2px light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4)), inset 0 -3px 0 light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-stop-track-cell:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
+}
+
+.studio-stop-track-index {
+    color: var(--mantine-color-dimmed);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.studio-stop-track-symbol {
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+@media (max-width: 48em) {
+    .studio-stop-preview-top {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-stop-window-frame {
+        max-width: 132px;
+    }
+}
+
+/* Scatter + free games guided setup: two short steps, one compact preview strip
+   and collapsed math details so the dialog reads as a tool, not a document. */
+.studio-fg-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: var(--mantine-spacing-xs);
+}
+
+.studio-fg-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+    gap: var(--mantine-spacing-md);
+}
+
+.studio-fg-grid > section {
+    min-width: 0;
+}
+
+.studio-fg-step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: light-dark(var(--mantine-color-copper-1), #32251a);
+    color: light-dark(var(--mantine-color-copper-8), var(--mantine-color-copper-3));
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.studio-fg-label {
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.studio-fg-metrics {
+    display: grid;
+    flex: 1 1 320px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--mantine-spacing-md);
+}
+
+.studio-fg-metric {
+    min-width: 0;
+}
+
+.studio-fg-metric-value {
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+
+@media (max-width: 60em) {
+    .studio-fg-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 48em) {
+    .studio-fg-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.studio-fg-actions {
+    flex-wrap: nowrap;
+}
+
+@media (max-width: 40em) {
+    .studio-fg-actions {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .studio-fg-actions > button {
+        width: 100%;
+    }
+
+    .studio-fg-segmented .mantine-SegmentedControl-label {
+        padding-inline: 4px;
+        font-size: 11px;
+    }
+}
+
+/* One face for every demo pick-for-me action: secondary copper, sparkle mark, visible border. */
+.studio-pick-for-me-button {
+    border: 1px solid light-dark(var(--mantine-color-copper-3), var(--mantine-color-copper-7));
+}
+
+/* Reel previews step like a physical reel: the new window enters from the direction it was spun. */
+.studio-reel-roll {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    will-change: transform, filter, opacity;
+}
+
+.studio-stop-window-frame {
+    overflow: hidden;
+}
+
+.studio-reel-roll[data-spin="up"], .studio-reel-step[data-spin="up"] {
+    animation: studio-reel-step-up 320ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.studio-reel-roll[data-spin="down"], .studio-reel-step[data-spin="down"] {
+    animation: studio-reel-step-down 320ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+@keyframes studio-reel-step-up {
+    0% { transform: translateY(56px); opacity: 0.2; filter: blur(6px); }
+    65% { transform: translateY(-4px); opacity: 1; filter: blur(0.5px); }
+    100% { transform: translateY(0); opacity: 1; filter: blur(0); }
+}
+
+@keyframes studio-reel-step-down {
+    0% { transform: translateY(-56px); opacity: 0.2; filter: blur(6px); }
+    65% { transform: translateY(4px); opacity: 1; filter: blur(0.5px); }
+    100% { transform: translateY(0); opacity: 1; filter: blur(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .studio-reel-roll[data-spin], .studio-reel-step[data-spin] {
+        animation: none;
+    }
+}
+
+/* Paytable: symbol cards with a small payout ladder on the left, the add form on the right. */
+.studio-paytable-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: var(--mantine-spacing-md);
+    align-items: start;
+}
+
+.studio-paytable-main,
+.studio-paytable-side {
+    min-width: 0;
+}
+
+.studio-paytable-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--mantine-spacing-xs);
+    margin-bottom: var(--mantine-spacing-sm);
+}
+
+.studio-paytable-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mantine-spacing-sm);
+    align-items: start;
+}
+
+.studio-paytable-symbol {
+    min-width: 0;
+    padding: var(--mantine-spacing-sm);
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#fff, var(--mantine-color-dark-7));
+}
+
+.studio-paytable-symbol-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.studio-paytable-symbol-token {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+    color: light-dark(var(--mantine-color-gray-9), var(--mantine-color-gray-0));
+    font-size: var(--mantine-font-size-md);
+    font-weight: 700;
+}
+
+.studio-paytable-tiers {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.studio-paytable-tier {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: start;
+}
+
+.studio-paytable-tier-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    border-radius: 8px;
+    background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.studio-paytable-tier-input {
+    min-width: 0;
+}
+
+.studio-paytable-tier .studio-row-actions {
+    padding-top: 4px;
+}
+
+.studio-paytable-add {
+    min-width: 0;
+    padding: var(--mantine-spacing-sm);
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#fff, var(--mantine-color-dark-7));
+}
+
+@media (max-width: 61.99375em) {
+    .studio-paytable-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 48em) {
+    .studio-paytable-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-paytable-tier {
+        grid-template-columns: 56px minmax(0, 1fr) auto;
+    }
 }

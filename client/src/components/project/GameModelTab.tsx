@@ -581,19 +581,20 @@ export function GameModelTab({
                 </Alert>
             )}
             {editable && projectRoot !== undefined && (
-                <Alert color="blue" variant="light" title="Import a PAR sheet or edit with the full design editor" mb="sm" data-pokie-game-model-open-editor>
+                <Alert color="blue" variant="light" title="Edit sections here or open the full design editor" mb="sm" data-pokie-game-model-open-editor>
                     <Text size="sm">
-                        Use <strong>Edit</strong> next to a section for a focused change. PAR import, symbols, reels,
-                        mechanics and the draft preview live in the full design editor; open this saved design there,
-                        then open <strong>Show advanced options → PAR Sheet Import</strong> to import and compare a
-                        workbook. Saving writes back to this project; nothing is replaced until you apply the import
-                        and save.
+                        Use <strong>Edit</strong> next to a section for a focused change. PAR import, symbols, reels
+                        and mechanics live in the full design editor; saving there writes back to this project.
                     </Text>
                     <Button
                         variant="default"
                         size="xs"
                         mt="xs"
-                        onClick={() => navigate("/home/design", {state: {initialBlueprintPath: projectRoot}})}
+                        onClick={() => navigate("/home/design", {state: {
+                            initialBlueprintPath: projectRoot,
+                            returnTo: `/project/${encodeURIComponent(projectRoot)}/overview`,
+                            returnLabel: "Back to project",
+                        }})}
                     >
                         Edit full design
                     </Button>
@@ -601,7 +602,7 @@ export function GameModelTab({
             )}
             <details>
                 <summary>Compare mathematical definitions</summary>
-                <MathDefinitionDiffPreview sourcePath={projectRoot} projectRoot={projectRoot} draft={editState.status === "editing" ? editor.state.blueprint : undefined} revision={editor.state.revision} />
+                <MathDefinitionDiffPreview sourcePath={projectRoot} projectRoot={projectRoot} draft={editState.status === "editing" ? editor.state.blueprint : undefined} revision={editor.state.revision} headingLevel={2} />
             </details>
             {editError && <ErrorState message={editError.message} detail={editError.detail} />}
             {validationView.status === "error" && <ErrorState message={describePathActionError("This game model save", validationView.message)} />}

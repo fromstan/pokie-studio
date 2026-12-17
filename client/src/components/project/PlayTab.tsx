@@ -1,4 +1,5 @@
 import {Alert, Badge, Button, Group, Select, Text, TextInput} from "@mantine/core";
+import {IconArrowsShuffle, IconFlag, IconPlayerPlay} from "@tabler/icons-react";
 import {ReactNode, useEffect, useMemo, useState} from "react";
 import {deriveAvailableBetModeIds, deriveAvailableBets, deriveBetModeId} from "@fromstan/pokie-core/client/player";
 import type {PlayScenarioSummary} from "../../api/apiClient";
@@ -126,6 +127,7 @@ function PlaySessionSetup({
                                 <Button
                                     key={value}
                                     size="xs"
+                                    className="studio-bet-option"
                                     variant={value === selectedBet ? "filled" : "default"}
                                     aria-label={`Select bet ${value}`}
                                     aria-pressed={value === selectedBet}
@@ -397,7 +399,7 @@ export function PlayTab({
             error={startingCreditsError}
             inputMode="numeric"
             mb="sm"
-            style={{maxWidth: 320}}
+            style={{maxWidth: 480}}
             data-pokie-starting-credits="true"
         />
     ) : undefined;
@@ -460,31 +462,33 @@ export function PlayTab({
                 )}
                 {loading && <LoadingState label="Starting…" />}
                 {errorNotice}
-                <PageSection legend="Play session" action={mathPreviewBadge}>
-                    {mathPreviewNotice}
-                    {modeField}
-                    {deliveryField}
-                    {startingCreditsField}
-                    <AdvancedDisclosure detail="seed">
-                        {seedField}
-                        <Text size="xs" c="dimmed" mb="sm">
-                            A seed is optional. Recorded spins without one can still be audit-replayed; set a seed if
-                            you want a seeded forward replay later.
-                        </Text>
-                    </AdvancedDisclosure>
-                    <QuickActions>
-                        <Button
-                            loading={loading}
-                            disabled={startingCreditsError !== undefined}
-                            onClick={() => {
-                                setPendingAction("newSession");
-                                onNewSession(seed.trim() || undefined, selectedMode ?? undefined, parsedStartingCredits);
-                            }}
-                        >
-                            Start playing
-                        </Button>
-                    </QuickActions>
-                </PageSection>
+                <div className="studio-narrow-section">
+                    <PageSection legend="Play session" action={mathPreviewBadge}>
+                        {mathPreviewNotice}
+                        {modeField}
+                        {deliveryField}
+                        {startingCreditsField}
+                        <AdvancedDisclosure detail="seed">
+                            {seedField}
+                            <Text size="xs" c="dimmed" mb="sm">
+                                A seed is optional. Recorded spins without one can still be audit-replayed; set a seed if
+                                you want a seeded forward replay later.
+                            </Text>
+                        </AdvancedDisclosure>
+                        <QuickActions>
+                            <Button
+                                loading={loading}
+                                disabled={startingCreditsError !== undefined}
+                                onClick={() => {
+                                    setPendingAction("newSession");
+                                    onNewSession(seed.trim() || undefined, selectedMode ?? undefined, parsedStartingCredits);
+                                }}
+                            >
+                                Start playing
+                            </Button>
+                        </QuickActions>
+                    </PageSection>
+                </div>
             </div>
         );
     }
@@ -556,7 +560,7 @@ export function PlayTab({
                 </div>
             );
     } else {
-        roundResult = <EmptyState message="No round played yet — Spin to play." />;
+        roundResult = <EmptyState icon={<IconPlayerPlay size={16} stroke={1.7} />} message="No round played yet — Spin to play." />;
     }
 
     let spinButtonLabel = "Spin";
@@ -579,6 +583,7 @@ export function PlayTab({
                 )}
                 <QuickActions>
                     <Button
+                        leftSection={spinButtonLabel === "Spin" ? <IconArrowsShuffle size={16} stroke={1.7} aria-hidden="true" /> : <IconFlag size={16} stroke={1.7} aria-hidden="true" />}
                         loading={loading}
                         disabled={spinCreditShortfall !== undefined}
                         title={spinCreditShortfall?.message}

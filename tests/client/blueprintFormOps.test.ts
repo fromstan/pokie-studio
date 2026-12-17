@@ -1,4 +1,4 @@
-import {addFreeGames, addSymbol, applyScatterFreeGamesSetup, deriveSymbolWeightsFromReels, payingScatterSymbols, readFreeGames, repeatSelectedReelStrips, replaceReelStripSymbols, setFreeGamesMaxFreeGames, setReelGenerationMode} from "../../client/src/domain/blueprintFormOps.js";
+import {addFreeGames, addSymbol, applyScatterFreeGamesSetup, clearSymbolWeights, deriveSymbolWeightsFromReels, payingScatterSymbols, readFreeGames, repeatSelectedReelStrips, replaceReelStripGenerationLiteralSymbols, replaceReelStripSymbols, replaceSymbolWeights, setFreeGamesMaxFreeGames, setReelGenerationMode, setSymbolWeight} from "../../client/src/domain/blueprintFormOps.js";
 
 describe("Studio blueprint form operations", () => {
     it("adds a trimmed symbol id and refuses empty or duplicate ids", () => {
@@ -77,6 +77,83 @@ describe("Studio blueprint form operations", () => {
                 maxFreeGames: 50,
             },
         });
+    });
+
+    it("places the scatter in shared symbol weights when the reels are generated", () => {
+        const blueprint: Record<string, unknown> = {
+            reels: 5,
+            symbols: ["A", "K"],
+            symbolWeights: {A: 4, K: 6},
+            paytable: {A: {"3": 8}, K: {"3": 1}},
+            mechanics: {},
+        };
+
+        applyScatterFreeGamesSetup(blueprint, "S", [0, 2, 4], {3: 7, 4: 10, 5: 13});
+
+        expect(blueprint.scatters).toEqual(["S"]);
+        expect(blueprint.symbolWeights).toEqual({A: 4, K: 6, S: 1});
+        expect(readFreeGames(blueprint)).toMatchObject({scatterSymbol: "S", maxFreeGames: 50});
+    });
+
+    it("moves one generated count instead of changing the reel length", () => {
+        const blueprint: Record<string, unknown> = {
+            reels: 2,
+            symbols: ["A", "K"],
+            reelStripGeneration: [
+                {type: "generated", length: 5, seed: 1, symbolCounts: {A: 3, K: 2}},
+                {type: "generated", length: 4, seed: 2, symbolWeights: {A: 3, K: 1}},
+            ],
+            paytable: {A: {"3": 8}, K: {"3": 1}},
+            mechanics: {},
+        };
+
+        applyScatterFreeGamesSetup(blueprint, "S", [0, 1], {3: 7, 4: 10, 5: 13});
+
+        const entries = blueprint.reelStripGeneration as Array<Record<string, unknown>>;
+        expect(entries[0]).toMatchObject({symbolCounts: {A: 3, K: 1, S: 1}});
+        expect(entries[1]).toMatchObject({symbolWeights: {A: 3, K: 1, S: 1}});
+    });
+
+    it("appends the scatter to every variant of a whole-sequence reel", () => {
+        const blueprint: Record<string, unknown> = {
+            reelSequences: [
+                {type: "exact", symbols: ["A", "K"]},
+                {type: "weighted", variants: [
+                    {id: "one", symbols: ["A"], weight: 1},
+                    {id: "two", symbols: ["K"], weight: 2},
+                ]},
+            ],
+            symbols: ["A", "K"],
+            paytable: {A: {"3": 8}, K: {"3": 1}},
+            mechanics: {},
+        };
+
+        applyScatterFreeGamesSetup(blueprint, "S", [0, 1], {3: 7, 4: 10, 5: 13});
+
+        expect(blueprint.reelSequences).toEqual([
+            {type: "exact", symbols: ["A", "K", "S"]},
+            {type: "weighted", variants: [
+                {id: "one", symbols: ["A", "S"], weight: 1},
+                {id: "two", symbols: ["K", "S"], weight: 2},
+            ]},
+        ]);
+    });
+
+    it("relies on the engine default reels when no reel model is authored", () => {
+        const blueprint: Record<string, unknown> = {
+            reels: 5,
+            symbols: ["A", "K"],
+            paytable: {A: {"3": 8}, K: {"3": 1}},
+            mechanics: {},
+        };
+
+        applyScatterFreeGamesSetup(blueprint, "S", [0, 2, 4], {3: 7, 4: 10, 5: 13});
+
+        expect(blueprint.symbols).toEqual(["A", "K", "S"]);
+        expect(blueprint.scatters).toEqual(["S"]);
+        expect(blueprint.reelStrips).toBeUndefined();
+        expect(blueprint.symbolWeights).toBeUndefined();
+        expect(readFreeGames(blueprint)).toMatchObject({scatterSymbol: "S"});
     });
 
     it("keeps an existing hard cap when the guided scatter setup updates awards", () => {
@@ -216,5 +293,130 @@ describe("Studio blueprint form operations", () => {
         setReelGenerationMode(blueprint, "symbolWeights", drafts);
 
         expect(blueprint.symbolWeights).toEqual({A: 9, K: 1});
+    });
+
+    it("switching from manual reels to whole sequences starts from the current strips", () => {
+        const blueprint: Record<string, unknown> = {
+            reels: 2,
+            symbols: ["A", "K", "Q"],
+            reelStrips: [["A", "K", "Q"], ["Q", "K"]],
+        };
+
+        setReelGenerationMode(blueprint, "reelSequences");
+
+        expect(blueprint.reelStrips).toBeUndefined();
+        expect(blueprint.reelSequences).toEqual([
+            {type: "exact", symbols: ["A", "K", "Q"]},
+            {type: "exact", symbols: ["Q", "K"]},
+        ]);
+    });
+
+    it("seeds manual strips and per-reel literals from the current symbol weights instead of leaving empty reels", () => {
+        const blueprint: Record<string, unknown> = {
+            reels: 2,
+            rows: 3,
+            symbols: ["A", "K", "Q"],
+            symbolWeights: {A: 2, K: 1, Q: 1},
+        };
+        setReelGenerationMode(blueprint, "reelStrips");
+        expect(blueprint.symbolWeights).toBeUndefined();
+        expect(blueprint.reelStrips).toHaveLength(2);
+        for (const strip of blueprint.reelStrips as string[][]) {
+            expect(strip).toHaveLength(4);
+            expect(strip.filter((symbol) => symbol === "A")).toHaveLength(2);
+            expect(strip).toContain("K");
+            expect(strip).toContain("Q");
+        }
+        expect((blueprint.reelStrips as string[][])[0]).not.toEqual((blueprint.reelStrips as string[][])[1]);
+
+        const modeler: Record<string, unknown> = {
+            reels: 2,
+            rows: 3,
+            symbols: ["A", "K"],
+            symbolWeights: {A: 2, K: 1},
+        };
+        setReelGenerationMode(modeler, "reelStripGeneration");
+        expect(modeler.symbolWeights).toBeUndefined();
+        const entries = modeler.reelStripGeneration as Array<{type: string; strip?: string[]}>;
+        expect(entries).toHaveLength(2);
+        expect(entries[0]).toEqual({type: "literal", strip: ["A", "A", "K"]});
+        expect(entries[1]?.strip).toEqual(["A", "K", "A"]);
+    });
+
+    it("converts per-reel literal and generated entries to usable manual strips", () => {
+        const blueprint: Record<string, unknown> = {
+            reels: 2,
+            symbols: ["A", "K"],
+            reelStripGeneration: [
+                {type: "literal", strip: ["A", "K", "A"]},
+                {type: "generated", length: 4, seed: 1, symbolWeights: {A: 3, K: 1}},
+            ],
+        };
+        setReelGenerationMode(blueprint, "reelStrips");
+        expect(blueprint.reelStripGeneration).toBeUndefined();
+        expect(blueprint.reelStrips).toEqual([
+            ["A", "K", "A"],
+            ["A", "A", "A", "K"],
+        ]);
+    });
+
+    it("starts whole sequences from configured symbols when no authored reels exist", () => {
+        const blueprint: Record<string, unknown> = {
+            reels: 2,
+            symbols: ["A", "K", "Q"],
+        };
+        setReelGenerationMode(blueprint, "reelSequences");
+        expect(blueprint.reelSequences).toEqual([
+            {type: "exact", symbols: ["A", "K", "Q"]},
+            {type: "exact", symbols: ["A", "K", "Q"]},
+        ]);
+    });
+
+    it("replaces and clears shared symbol weights in one mutation", () => {
+        const blueprint: Record<string, unknown> = {symbolWeights: {A: 1, K: 2}};
+
+        replaceSymbolWeights(blueprint, {A: 4, K: 6, Q: 8});
+        expect(blueprint.symbolWeights).toEqual({A: 4, K: 6, Q: 8});
+
+        setSymbolWeight(blueprint, "A", 9);
+        expect(blueprint.symbolWeights).toEqual({A: 9, K: 6, Q: 8});
+
+        clearSymbolWeights(blueprint);
+        expect(blueprint.symbolWeights).toEqual({});
+    });
+
+    it("replaces one per-reel literal strip without touching the other reels", () => {
+        const blueprint: Record<string, unknown> = {
+            reelStripGeneration: [
+                {type: "literal", strip: ["A", "K"]},
+                {type: "generated", length: 4, seed: 1, symbolCounts: {A: 4}},
+                {type: "literal", strip: ["Q"]},
+            ],
+        };
+
+        replaceReelStripGenerationLiteralSymbols(blueprint, 0, ["A", "Q", "A"]);
+
+        expect(blueprint.reelStripGeneration).toEqual([
+            {type: "literal", strip: ["A", "Q", "A"]},
+            {type: "generated", length: 4, seed: 1, symbolCounts: {A: 4}},
+            {type: "literal", strip: ["Q"]},
+        ]);
+    });
+
+    it("switching from symbol weights to whole sequences starts from a valid representative sequence", () => {
+        const blueprint: Record<string, unknown> = {
+            reels: 1,
+            symbols: ["A", "K", "Q"],
+            symbolWeights: {A: 2, K: 1, Q: 1},
+        };
+
+        setReelGenerationMode(blueprint, "reelSequences");
+
+        expect(blueprint.symbolWeights).toBeUndefined();
+        const reels = blueprint.reelSequences as Array<{type: string; symbols: string[]}>;
+        expect(reels).toHaveLength(1);
+        expect(reels[0]?.type).toBe("exact");
+        expect(reels[0]?.symbols).toHaveLength(4);
+        expect(reels[0]?.symbols.filter((symbol) => symbol === "A")).toHaveLength(2);
     });
 });

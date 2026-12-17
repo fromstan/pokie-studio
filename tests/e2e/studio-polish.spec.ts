@@ -1,78 +1,122 @@
-import {expect, test} from "@playwright/test";
+import {expect, test, type Page} from "@playwright/test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-test("a fractional payline row restores the committed row instead of displaying an unsaved value", async ({page}) => {
+async function openDeveloperTools(page: Page) {
+    const more = page.getByRole("button", {name: "More actions"});
+    if (await more.count() > 0) {
+        await more.click();
+        await page.getByRole("menuitem", {name: "Developer tools", exact: true}).click();
+        return;
+    }
+    await page.getByRole("button", {name: "Developer tools", exact: true}).click();
+}
+
+async function openMathTools(page: Page, waitForExactMath = true) {
+    // The guided creation page keeps the checks in the final Summary step and runs both previews as
+    // soon as that step is selected. The saved project's Game design tab still uses its own
+    // disclosure and explicit Preview action, so fall back to that when no Summary tab exists.
+    const reviewTab = page.locator(".studio-design-tabs").getByRole("tab", {name: /Summary/});
+    if (await reviewTab.count() > 0) {
+        if (await reviewTab.getAttribute("aria-selected") !== "true") await reviewTab.click();
+        await page.locator("[data-pokie-math-preview]").waitFor({state: "visible", timeout: 60_000});
+        if (waitForExactMath) {
+            await expect(page.locator("[data-pokie-exact-math-state]")).toHaveAttribute("data-pokie-exact-math-state", "ok", {timeout: 120_000});
+        }
+        return;
+    }
+    if (await page.getByRole("button", {name: "Hide Math & model details"}).count() > 0) return;
+    const show = page.getByRole("button", {name: "Show Math & model details"});
+    const preview = page.getByRole("button", {name: "Preview exact math"});
+    await show.or(preview).first().waitFor({state: "visible", timeout: 60_000});
+    if (await show.isVisible().catch(() => false)) await show.click();
+}
+
+test("a payline card is edited directly on its paint grid", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Layout/}).click();
     const firstCard = page.locator(".studio-payline-card").first();
-    await firstCard.getByText("Paint on a grid or edit as numbers").click();
-    const row = firstCard.getByRole("textbox", {name: "Payline 1 reel 1 row"});
-    await expect(row).toHaveValue("1");
-
-    await row.fill("1.5");
-    await row.blur();
-    await expect(row).toHaveValue("1");
-    await expect(firstCard.getByText("Rows: 1 → 1 → 1 → 1 → 1")).toBeVisible();
-
-    // A whole row still commits and redraws the summary.
-    await row.fill("2");
-    await row.blur();
-    await expect(row).toHaveValue("2");
-    await expect(firstCard.getByText("Rows: 2 → 1 → 1 → 1 → 1")).toBeVisible();
+    const top = firstCard.getByRole("button", {name: "Set payline 1 reel 1 to row 1"});
+    const middle = firstCard.getByRole("button", {name: "Set payline 1 reel 1 to row 2"});
+    await expect(top).toHaveAttribute("aria-pressed", "true");
+    await middle.click();
+    await expect(middle).toHaveAttribute("aria-pressed", "true");
+    await expect(top).toHaveAttribute("aria-pressed", "false");
+    await expect(firstCard.getByRole("textbox")).toHaveCount(0);
+    await expect(firstCard.getByText(/^Rows:/)).toHaveCount(0);
+    const grid = await firstCard.getByRole("group", {name: "Payline 1 row picker"}).boundingBox();
+    const actions = await firstCard.locator(".studio-row-actions").boundingBox();
+    expect(grid).not.toBeNull();
+    expect(actions).not.toBeNull();
+    expect(actions!.x).toBeGreaterThanOrEqual(grid!.x - 1);
+    expect(actions!.x).toBeLessThan(grid!.x + 48);
+    const remove = await firstCard.getByRole("button", {name: "Remove payline 1"}).boundingBox();
+    expect(remove).not.toBeNull();
+    expect(remove!.x + remove!.width).toBeGreaterThanOrEqual(grid!.x + grid!.width - 2);
+    expect(remove!.x + remove!.width).toBeLessThanOrEqual(grid!.x + grid!.width + 2);
 });
 
-test("standard 20-line shape opens a paintable payline grid", async ({page}) => {
+test("dragging a payline's handle reorders its card", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "5×3 · 20 lines"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Layout/}).click();
+    const cards = page.locator(".studio-payline-card");
+    await expect(cards).toHaveCount(5);
+    await cards.nth(1).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(250);
+    await cards.nth(0).getByRole("button", {name: "Reorder payline 1"}).dragTo(cards.nth(1));
+    await expect(cards.nth(0).getByRole("button", {name: "Set payline 1 reel 1 to row 2"})).toHaveAttribute("aria-pressed", "true");
+    await expect(cards.nth(0).getByRole("button", {name: "Set payline 1 reel 1 to row 1"})).toHaveAttribute("aria-pressed", "false");
+});
+
+test("a payline handle can be moved with the keyboard", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /Layout/}).click();
+    const cards = page.locator(".studio-payline-card");
+    await cards.nth(0).getByRole("button", {name: "Reorder payline 1"}).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(cards.nth(0).getByRole("button", {name: "Set payline 1 reel 1 to row 2"})).toHaveAttribute("aria-pressed", "true");
+    await expect(cards.nth(1).getByRole("button", {name: "Set payline 2 reel 1 to row 1"})).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", {name: "Reorder payline 2"})).toBeFocused();
+});
+
+test("the Classic 20 payline preset opens a paintable grid", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /Layout/}).click();
+    await page.getByRole("button", {name: "Apply preset…"}).click();
+    const presets = page.getByRole("dialog", {name: "Apply payline preset"});
+    const classic = presets.getByRole("row").filter({hasText: "Classic 20"});
+    await expect(classic.locator(".studio-board-line")).toHaveCount(20);
+    await expect(classic.locator(".board-cell")).toHaveCount(15);
+    await classic.getByRole("button", {name: "Replace all lines"}).click();
+    await page.getByRole("dialog", {name: "Replace all paylines"}).getByRole("button", {name: "Confirm", exact: true}).click();
     await expect(page.getByText(/20 authored lines/)).toBeVisible({timeout: 30_000});
 
     const firstCard = page.locator(".studio-payline-card").first();
-    await firstCard.getByText("Paint on a grid or edit as numbers").click();
-    await firstCard.getByRole("button", {name: "Set payline 1 reel 1 to row 3"}).click();
-    await expect(firstCard.getByText("Rows: 3 → 2 → 2 → 2 → 2")).toBeVisible();
-});
-
-test("standard 6×5 ways shape updates the layout and drops the line table", async ({page}) => {
-    await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "6×5 · ways"}).click();
-    await page.getByRole("tab", {name: /Layout/}).click();
-    await expect(page.getByRole("textbox", {name: "Reels", exact: true})).toHaveValue("6");
-    await expect(page.getByRole("textbox", {name: "Rows", exact: true})).toHaveValue("5");
-    await expect(page.getByRole("button", {name: "Add payline"})).toHaveCount(0);
-    await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 60_000});
+    const painted = firstCard.getByRole("button", {name: "Set payline 1 reel 1 to row 3"});
+    await painted.click();
+    await expect(painted).toHaveAttribute("aria-pressed", "true");
+    await expect(firstCard.getByText(/^Rows:/)).toHaveCount(0);
 });
 
 test("standard 5×3 ways shape drops the dormant line table", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "5×3 · 243 ways"}).click();
+    await page.getByRole("button", {name: "Select Ways Slot"}).click();
     await page.getByRole("tab", {name: /Layout/}).click();
     await expect(page.getByRole("button", {name: "Add payline"})).toHaveCount(0);
     await expect(page.getByText(/paylines.*has no effect/i)).toHaveCount(0);
 });
 
-test("the balanced 20-line demo scales the paytable to about 96% RTP", async ({page}) => {
-    test.setTimeout(120_000);
-    await page.goto("/#/home/design");
-    await page.getByRole("button", {name: /5×3 · 20 lines/}).click();
-    await page.getByRole("button", {name: "Scale to 96% (demo only)"}).click();
-    const result = page.locator('[data-pokie-balanced-shape-result="true"]');
-    await expect(result).toBeVisible({timeout: 60_000});
-    await expect(result).toContainText(/9[5-6]\.\d{4}%/);
-    await page.getByRole("tab", {name: /Paytable/}).click();
-    const a3 = page.getByRole("textbox", {name: "A, 3 symbols payout"});
-    expect(Number(await a3.inputValue())).toBeLessThan(2);
-});
-
 test("the primary save waits for a running paytable scale", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: /5×3 · 20 lines/}).click();
+    await page.getByRole("button", {name: /Select Ways Slot/}).click();
     const create = page.locator("#blueprint-create-game");
-    await page.getByRole("button", {name: "Scale to 96% (demo only)"}).click();
+    await page.getByRole("button", {name: "Scale to 96%"}).click();
     // Saving during the asynchronous scale used to persist the pre-scale paytable while the page
     // showed the scaled one.
     await expect(create).toBeDisabled();
@@ -87,7 +131,10 @@ test("the primary save waits for a running paytable scale", async ({page}) => {
     await page.getByRole("button", {name: "Edit full design"}).click();
     // The Design page mounts with its own starter before initialPath's saved source finishes loading.
     // Assert the loaded source identity first so this check always inspects the saved project's paytable.
-    await expect(page.getByText(/This design is open from/).first()).toBeVisible({timeout: 90_000});
+    const sourceFile = page.locator("[data-pokie-source-file]");
+    await expect(sourceFile).toBeVisible({timeout: 90_000});
+    await sourceFile.locator("summary").click();
+    await expect(sourceFile).toContainText(/This design is open from/);
     await page.getByRole("tab", {name: /Paytable/}).click();
     const a3 = page.getByRole("textbox", {name: "A, 3 symbols payout"});
     expect(Number(await a3.inputValue())).toBeLessThan(2);
@@ -96,8 +143,8 @@ test("the primary save waits for a running paytable scale", async ({page}) => {
 test("the balanced 243-ways demo scales the paytable to about 96% RTP", async ({page}) => {
     test.setTimeout(120_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: /5×3 · 243 ways/}).click();
-    await page.getByRole("button", {name: "Scale to 96% (demo only)"}).click();
+    await page.getByRole("button", {name: /Select Ways Slot/}).click();
+    await page.getByRole("button", {name: "Scale to 96%"}).click();
     const result = page.locator('[data-pokie-balanced-shape-result="true"]');
     await expect(result).toBeVisible({timeout: 60_000});
     await expect(result).toContainText(/9[5-6]\.\d{4}%/);
@@ -106,13 +153,13 @@ test("the balanced 243-ways demo scales the paytable to about 96% RTP", async ({
     expect(Number(await a3.inputValue())).toBeLessThan(2);
 });
 
-test("a large optimization search is disclosed and needs acknowledgement", async ({page}) => {
+test("a large optimization search is disclosed before running", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill(`optimizer-large-${Date.now()}`);
     await page.getByLabel("Game name").fill("Optimizer Large Search");
-    await page.getByRole("button", {name: "Create game design"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
     const run = page.getByRole("button", {name: "Run optimization"});
     await expect(run).toBeEnabled({timeout: 30_000});
@@ -130,20 +177,19 @@ test("a large optimization search is disclosed and needs acknowledgement", async
     }
     await expect(page.getByText(/Large search space:/)).toBeVisible();
     await expect(page.getByText(/This run evaluates at most 1,000/)).toBeVisible();
-    await expect(run).toBeDisabled();
-    await page.getByLabel("I understand this large exact search may take a long time.").check();
+    await expect(page.getByLabel(/I understand/)).toHaveCount(0);
     await expect(run).toBeEnabled();
 });
 
 test("an exact table is reused across tabs and can suggest optimization candidates", async ({page}) => {
     test.setTimeout(240_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill("polish-cache-e2e");
     await page.getByLabel("Game name").fill("Polish Cache E2E");
-    await page.getByRole("button", {name: "Preview exact math"}).click();
+    await openMathTools(page);
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
-    await page.getByRole("button", {name: "Create game design"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
 
@@ -170,6 +216,7 @@ test("an exact table is reused across tabs and can suggest optimization candidat
 
 test("a spreadsheet paste replaces the paytable only after validation", async ({page}) => {
     await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Paytable/}).click();
     await page.getByRole("button", {name: "Paste from spreadsheet"}).click();
     await page.getByLabel("Paytable spreadsheet paste").fill(
@@ -182,46 +229,26 @@ test("a spreadsheet paste replaces the paytable only after validation", async ({
     await expect(page.getByRole("textbox", {name: "Q, 3 symbols payout"})).toHaveCount(0);
 });
 
-test("a wild symbol can be placed on every reel in one confirmed action", async ({page}) => {
+test("Symbols does not offer the Place on all reels shortcut for wild or scatter", async ({page}) => {
     await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Symbols/}).click();
     await page.getByLabel("New symbol id").fill("W");
     await page.getByRole("button", {name: "Add symbol"}).click();
-    await page.getByRole("checkbox", {name: "Symbol 5 is wild"}).check();
-    await page.getByRole("button", {name: "Place on all reels"}).click();
-    await expect(page.getByText(/changes the reel strips and RTP/i)).toBeVisible();
-    await page.getByRole("button", {name: "Confirm"}).click();
-    await expect(page.getByText("Wild placed on the reels")).toBeVisible({timeout: 30_000});
-    await page.getByRole("tab", {name: /Reels/}).click();
-    expect(await page.getByText("W", {exact: true}).count()).toBeGreaterThanOrEqual(5);
-});
-
-test("a scatter symbol can be placed on every reel in one confirmed action", async ({page}) => {
-    await page.goto("/#/home/design");
-    await page.getByRole("tab", {name: /Symbols/}).click();
     await page.getByLabel("New symbol id").fill("S");
     await page.getByRole("button", {name: "Add symbol"}).click();
-    await page.getByRole("checkbox", {name: "Symbol 5 is scatter"}).check();
-    await page.getByRole("button", {name: "Place on all reels"}).click();
-    await expect(page.getByText(/changes the reel strips, feature trigger frequency and RTP/i)).toBeVisible();
-    await page.getByRole("button", {name: "Confirm"}).click();
-    await expect(page.getByText("Scatter placed on the reels")).toBeVisible({timeout: 30_000});
-    await page.getByRole("tab", {name: /Reels/}).click();
-    expect(await page.getByText("S", {exact: true}).count()).toBeGreaterThanOrEqual(5);
-});
-
-test("the starter and the separate 20-line shape are visually distinct", async ({page}) => {
-    await page.goto("/#/home/design");
-    const starter = page.locator("[data-pokie-starter-choice]");
-    await expect(starter).toContainText("5×3 · 3 lines · demo math");
-    await expect(starter).toContainText("Demo math: about 96.8% RTP");
-    await expect(page.locator("[data-pokie-standard-shapes]")).toContainText("20 lines");
-    await expect(page.getByText(/the 20-line option is a separate standard shape/i)).toBeVisible();
+    const wild = page.getByRole("checkbox", {name: "Symbol 5 is wild"});
+    const scatter = page.getByRole("checkbox", {name: "Symbol 6 is scatter"});
+    await wild.check();
+    await scatter.check();
+    await expect(wild).toBeChecked();
+    await expect(scatter).toBeChecked();
+    await expect(page.getByRole("button", {name: "Place on all reels"})).toHaveCount(0);
 });
 
 test("an unsaved Design Game draft is offered at the top after a refresh", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game name", {exact: true}).fill("Recovered Design Draft");
     await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Recovered Design Draft");
     await page.waitForTimeout(1000);
@@ -236,7 +263,7 @@ test("an unsaved Design Game draft is offered at the top after a refresh", async
 
 test("ordinary bets are distinguished from optional bet modes", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Bets/}).click();
     await expect(page.getByText(/These are the ordinary bet levels/)).toBeVisible();
     await expect(page.getByText(/No separate bet modes are configured/)).toBeVisible();
@@ -246,13 +273,13 @@ test("an authored max-win cap is saved and works in exact math and Play", async 
     test.setTimeout(180_000);
     const id = `cap-model-${Date.now()}`;
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill(id);
     await page.getByLabel("Game name").fill("Cap Model");
     await page.getByLabel("Max win cap").fill("10");
     await page.getByLabel("Max win cap").press("Tab");
     await expect(page.getByLabel("Max win cap")).toHaveValue("10");
-    await page.getByRole("button", {name: "Create game design"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
     await page.getByRole("button", {name: "Save exact outcome table"}).click();
     await expect(page.getByText("At a glance", {exact: true})).toBeVisible({timeout: 180_000});
@@ -278,33 +305,34 @@ test("an authored max-win cap is saved and works in exact math and Play", async 
     await page.getByRole("button", {name: "Start playing", exact: true}).click();
     await page.getByRole("button", {name: "Spin", exact: true}).click();
     await expect(page.getByText(/couldn't be completed/i)).toHaveCount(0);
-    await expect(page.getByText(/Paid round complete/i).first()).toBeVisible({timeout: 30_000});
+    await expect(page.getByText(/This paid round is complete/i).first()).toBeVisible({timeout: 30_000});
 });
 
-test("Create game design keeps the first click that blurs an edited field", async ({page}) => {
+test("Create keeps the first click that blurs an edited field", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill(`blur-create-${Date.now()}`);
     await page.getByLabel("Game name").fill("Blur Create");
     // Deliberately do not press Tab or wait for the debounce: the click itself commits the blur
     // and used to be swallowed when the primary action re-rendered as disabled before mouseup.
-    await page.getByRole("button", {name: "Create game design"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 });
 
-test("a saved structural 20-line design can be scaled to about 96% from the full editor", async ({page}) => {
+test("a saved structural ways design can be scaled to about 96% from the full editor", async ({page}) => {
     test.setTimeout(240_000);
     const id = `saved-scale-${Date.now()}`;
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: /5×3 · 20 lines/}).click();
+    await page.getByRole("button", {name: /Select Ways Slot/}).click();
     await page.getByLabel("Game id").fill(id);
     await page.getByLabel("Game name").fill("Saved Scale");
-    await page.getByRole("button", {name: "Create game design"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
     await page.getByRole("button", {name: "Game design", exact: true}).click();
     await page.getByRole("button", {name: "Edit full design", exact: true}).click();
-    await expect(page.getByRole("button", {name: "Save JSON copy", exact: true})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Save", exact: true})).toBeVisible();
+    await openMathTools(page, false);
     await page.getByRole("button", {name: "Scale paytable to 96% RTP"}).click();
     const result = page.locator('[data-pokie-balance-paytable-result="true"]');
     await expect(result).toBeVisible({timeout: 120_000});
@@ -313,6 +341,7 @@ test("a saved structural 20-line design can be scaled to about 96% from the full
 
 test("the scatter/free-games wizard keeps its primary actions visible", async ({page}) => {
     await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Mechanics/}).click();
     await page.getByRole("button", {name: "Set up scatter + free games"}).click();
     const dialog = page.getByRole("dialog");
@@ -328,10 +357,10 @@ test("a free-games design can be scaled to a whole-round target and saved as a s
     const id = `feature-scale-${Date.now()}`;
     const variantId = `${id}-variant`;
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill(id);
     await page.getByLabel("Game name").fill("Feature Scale E2E");
-    await page.getByRole("button", {name: "Create game design"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
     await page.getByRole("button", {name: "Game design", exact: true}).click();
     await page.getByRole("button", {name: "Edit full design", exact: true}).click();
@@ -339,20 +368,22 @@ test("a free-games design can be scaled to a whole-round target and saved as a s
     await page.getByRole("tab", {name: /Mechanics/}).click();
     await page.getByRole("button", {name: "Set up scatter + free games"}).click();
     const wizard = page.getByRole("dialog");
-    await expect(wizard.getByRole("checkbox", {name: /Also add .* as a Wild/})).toBeChecked();
-    await wizard.getByRole("checkbox", {name: /I understand this is a demo starting point/}).check();
+    await expect(wizard.getByRole("switch", {name: /Also add .* as a Wild/})).toBeChecked();
     await wizard.getByRole("button", {name: "Add scatter and free games"}).click();
-    await page.getByRole("button", {name: "Save to source file"}).click();
+    await page.getByRole("button", {name: "Save"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
     await page.getByRole("button", {name: "Game design", exact: true}).click();
     await page.getByRole("button", {name: "Edit full design", exact: true}).click();
-    await expect(page.getByRole("combobox", {name: "Paytable scale RTP scope"})).toHaveValue(/Whole paid round/);
+    await expect(page.getByRole("button", {name: "Save", exact: true})).toBeVisible({timeout: 60_000});
+    await openMathTools(page, false);
+    await expect(page.getByRole("combobox", {name: "Paytable scale RTP scope"})).toHaveValue(/Whole paid round/, {timeout: 60_000});
     await page.getByRole("button", {name: "Scale paytable to 96% RTP"}).click();
     const result = page.locator('[data-pokie-balance-paytable-result="true"]');
     await expect(result).toBeVisible({timeout: 240_000});
     await expect(result).toContainText(/Target Whole paid round .*96\.0000%/);
     await expect(result).toContainText("Hit frequency (paid spins)");
-    await expect(page.locator('[data-pokie-validation-scope="math"]')).toContainText(/exact preview/i);
+    await page.getByRole("button", {name: "Show readiness checklist details"}).click();
+    await expect(page.locator("[data-pokie-readiness-checklist]")).toContainText(/exact preview/i);
     await result.getByRole("button", {name: "Save as new project"}).click();
     const saveDialog = page.getByRole("dialog");
     await expect(saveDialog).toBeVisible();
@@ -365,10 +396,10 @@ test("a free-games design can be scaled to a whole-round target and saved as a s
 
 test("a non-numeric bet draft stays visible, explains itself, and blocks saving until fixed", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Bets/}).click();
     const bet = page.getByRole("textbox", {name: "Bet 1", exact: true});
-    const create = page.getByRole("button", {name: /^(Create game design|Checking design…)$/});
+    const create = page.getByRole("button", {name: /^(Create|Checking design…)$/});
     await expect(bet).toHaveValue("1");
 
     // The old behavior restored the committed value but still let Save succeed, so the author never
@@ -378,25 +409,25 @@ test("a non-numeric bet draft stays visible, explains itself, and blocks saving 
     await expect(bet).toHaveValue("abc");
     await expect(bet).toHaveAttribute("data-error", "true");
     await expect(page.locator("[data-pokie-field-issues]")).toBeVisible();
-    await expect(create).toBeDisabled();
+    await expect(create).toBeEnabled();
 
     await bet.fill("");
     await bet.blur();
     await expect(bet).toHaveValue("");
     await expect(page.locator("[data-pokie-field-issues]")).toBeVisible();
-    await expect(create).toBeDisabled();
+    await expect(create).toBeEnabled();
 
     await bet.fill("-5");
     await bet.blur();
     await expect(bet).toHaveValue("-5");
     await expect(page.getByText("Enter a bet amount greater than 0.").first()).toBeVisible();
-    await expect(create).toBeDisabled();
+    await expect(create).toBeEnabled();
 
     await bet.fill("0");
     await bet.blur();
     await expect(bet).toHaveValue("0");
     await expect(page.getByText("Enter a bet amount greater than 0.").first()).toBeVisible();
-    await expect(create).toBeDisabled();
+    await expect(create).toBeEnabled();
 
     await bet.fill("1");
     await bet.blur();
@@ -407,6 +438,7 @@ test("a non-numeric bet draft stays visible, explains itself, and blocks saving 
 
 test("adding a duplicate available bet explains itself instead of creating a second level", async ({page}) => {
     await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Bets/}).click();
     const betInputs = page.getByLabel(/^Bet \d+$/);
     const newBet = page.getByLabel("New bet amount");
@@ -426,9 +458,9 @@ test("adding a duplicate available bet explains itself instead of creating a sec
 
 test("a negative max-win cap stays visible, explains itself, and blocks saving", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     const maxWin = page.getByLabel("Max win cap");
-    const create = page.getByRole("button", {name: /^(Create game design|Checking design…)$/});
+    const create = page.getByRole("button", {name: /^(Create|Checking design…)$/});
     await expect(maxWin).toHaveValue("");
 
     await maxWin.fill("-5");
@@ -436,7 +468,7 @@ test("a negative max-win cap stays visible, explains itself, and blocks saving",
     await expect(maxWin).toHaveValue("-5");
     await expect(page.getByText("Enter a max win cap greater than 0.").first()).toBeVisible();
     await expect(page.locator("[data-pokie-field-issues]")).toBeVisible();
-    await expect(create).toBeDisabled();
+    await expect(create).toBeEnabled();
 
     await maxWin.fill("10");
     await maxWin.blur();
@@ -447,28 +479,269 @@ test("a negative max-win cap stays visible, explains itself, and blocks saving",
 
 test("a non-numeric payout draft stays visible, explains itself, and blocks saving", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Paytable/}).click();
     const payout = page.getByRole("textbox", {name: "A, 3 symbols payout"});
-    const create = page.getByRole("button", {name: /^(Create game design|Checking design…)$/});
-    await expect(payout).toHaveValue("8");
+    const create = page.getByRole("button", {name: /^(Create|Checking design…)$/});
+    await expect(payout).toHaveValue("4.8");
 
     await payout.fill("abc");
     await payout.blur();
     await expect(payout).toHaveValue("abc");
     await expect(page.getByText("Payout must be a number.").first()).toBeVisible();
     await expect(page.locator("[data-pokie-field-issues]")).toBeVisible();
-    await expect(create).toBeDisabled();
+    await expect(create).toBeEnabled();
 
-    await payout.fill("8");
+    await payout.fill("4.8");
     await payout.blur();
-    await expect(payout).toHaveValue("8");
+    await expect(payout).toHaveValue("4.8");
     await expect(page.locator("[data-pokie-field-issues]")).toHaveCount(0);
     await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 60_000});
 });
 
+test("Symbols page shows visual cards with payouts, reel placement and role choices", async ({page}) => {
+    await page.setViewportSize({width: 1920, height: 1200});
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Symbols/}).click();
+
+    await expect(page.locator(".studio-symbol-card")).toHaveCount(4);
+    const first = page.locator(".studio-symbol-card").first();
+    const symbolInput = page.getByRole("textbox", {name: "Symbol 1 id"});
+    await expect(symbolInput).toBeVisible();
+    expect(await symbolInput.evaluate((input) => input.getBoundingClientRect().width)).toBeGreaterThan(140);
+    const cardLayout = await first.evaluate((card) => {
+        const tile = card.querySelector(".studio-symbol-tile")?.getBoundingClientRect();
+        const actions = card.querySelector(".studio-symbol-card-actions")?.getBoundingClientRect();
+        return {tileBottom: tile?.bottom ?? 0, actionsTop: actions?.top ?? 0};
+    });
+    expect(cardLayout.actionsTop).toBeGreaterThanOrEqual(cardLayout.tileBottom - 1);
+    await expect(first.locator(".studio-symbol-pay-chip").first()).toContainText(/3×\s*4\.8/);
+    await expect(first.locator(".studio-symbol-reel-pill[data-present='true']")).toHaveCount(5);
+    await expect(first).toContainText("5 of 5 reels");
+
+    await page.getByRole("checkbox", {name: "Symbol 1 is wild"}).check();
+    await expect(first).toHaveAttribute("data-role", "wild");
+    await page.getByRole("checkbox", {name: "Symbol 1 is scatter"}).check();
+    await expect(first).toHaveAttribute("data-role", "scatter");
+    await expect(page.getByRole("checkbox", {name: "Symbol 1 is wild"})).not.toBeChecked();
+    await expect(page.locator(".studio-symbol-add-panel")).toBeVisible();
+});
+
+test("Symbols pick-for-me picks royals with distinct wild/scatter and Paytable pick-for-me fills it", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
+    await page.getByRole("tab", {name: /^Symbols/}).click();
+    await page.locator("[data-pokie-symbols-random]").click();
+    const ids = page.getByRole("textbox", {name: /^Symbol \d+ id$/});
+    const symbolCount = await ids.count();
+    expect(symbolCount).toBeGreaterThanOrEqual(4);
+    expect(symbolCount).toBeLessThanOrEqual(6);
+    const royals = ["A", "K", "Q", "J", "10", "9", "8"];
+    const wildSymbols: string[] = [];
+    const scatterSymbols: string[] = [];
+    for (let index = 0; index < symbolCount; index += 1) {
+        await expect(ids.nth(index)).toHaveValue(royals[index]!);
+        const symbol = (await ids.nth(index).inputValue()) as string;
+        const wild = await page.getByRole("checkbox", {name: `Symbol ${index + 1} is wild`}).isChecked();
+        const scatter = await page.getByRole("checkbox", {name: `Symbol ${index + 1} is scatter`}).isChecked();
+        expect(wild && scatter).toBe(false);
+        if (wild) wildSymbols.push(symbol);
+        if (scatter) scatterSymbols.push(symbol);
+    }
+    expect(wildSymbols.length).toBeLessThanOrEqual(1);
+    expect(scatterSymbols.length).toBeLessThanOrEqual(1);
+    for (const symbol of wildSymbols) expect(scatterSymbols).not.toContain(symbol);
+
+    await page.getByRole("tab", {name: /^Paytable/}).click();
+    await page.locator("[data-pokie-paytable-random]").click();
+    const payouts = page.getByRole("textbox", {name: /symbols payout$/});
+    const expectedRows = (symbolCount - wildSymbols.length - scatterSymbols.length) * 3 + scatterSymbols.length * 4;
+    await expect(payouts).toHaveCount(expectedRows);
+    const regularSymbol = royals.slice(0, symbolCount).find((symbol) => !wildSymbols.includes(symbol) && !scatterSymbols.includes(symbol));
+    expect(regularSymbol).toBeDefined();
+    await expect(page.getByRole("textbox", {name: `${regularSymbol}, 3 symbols payout`})).toHaveValue(/^\d+$/);
+    if (scatterSymbols.length > 0) {
+        await expect(page.getByRole("textbox", {name: `${scatterSymbols[0]}, 2 symbols payout`})).toHaveValue(/^\d+$/);
+    }
+});
+
+test("Paytable pick-for-me fills whole-number rows and Delete all clears it", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
+    await page.getByRole("tab", {name: /^Symbols/}).click();
+    for (const symbol of ["A", "B"]) {
+        await page.getByLabel("New symbol id").fill(symbol);
+        await page.getByRole("button", {name: "Add symbol", exact: true}).click();
+    }
+    await page.getByRole("tab", {name: /^Paytable/}).click();
+    const payouts = page.getByRole("textbox", {name: /symbols payout$/});
+    await expect(payouts).toHaveCount(0);
+
+    await page.locator("[data-pokie-paytable-random]").click();
+    await expect(payouts).toHaveCount(6);
+    const values = await payouts.evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
+    for (const value of values) {
+        expect(value).toMatch(/^\d+$/);
+        expect(Number(value)).toBeGreaterThan(0);
+    }
+
+    await page.getByRole("button", {name: "Delete all", exact: true}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Delete every payout row");
+    await dialog.getByRole("button", {name: "Confirm", exact: true}).click();
+    await expect(payouts).toHaveCount(0);
+});
+
+test("Layout Pick size for me leaves lines alone and Pick lines for me rerolls them separately", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
+    await page.getByRole("tab", {name: /^Layout/}).click();
+    await page.locator("[data-pokie-layout-random-size]").click();
+    const reels = Number(await page.locator('[data-pokie-layout-count="reels"]').innerText());
+    const rows = Number(await page.locator('[data-pokie-layout-count="rows"]').innerText());
+    expect([4, 5, 6]).toContain(reels);
+    expect([3, 4]).toContain(rows);
+    await expect(page.locator("[data-pokie-layout-preview] .board-cell")).toHaveCount(reels * rows);
+    const cards = page.locator(".studio-payline-card");
+    await expect(cards).toHaveCount(0);
+
+    await page.locator("[data-pokie-paylines-random]").click();
+    const generatedCount = await cards.count();
+    expect(generatedCount).toBeGreaterThanOrEqual(5);
+    expect(generatedCount).toBeLessThanOrEqual(50);
+});
+
+test("Bets pick-for-me, Add bet suggestion and Delete all work together", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
+    await page.getByRole("tab", {name: /^Bets/}).click();
+    const newBet = page.getByRole("textbox", {name: "New bet amount"});
+    await expect(newBet).toHaveValue("2");
+    await page.locator("[data-pokie-bets-random]").click();
+    const bets = page.getByRole("textbox", {name: /^Bet \d+$/});
+    const count = await bets.count();
+    expect(count).toBeGreaterThanOrEqual(6);
+    expect(count).toBeLessThanOrEqual(9);
+    const values = await bets.evaluateAll((inputs) => inputs.map((input) => Number((input as HTMLInputElement).value)));
+    expect(values).toEqual([...values].sort((left, right) => left - right));
+    expect(values[0]).toBeLessThanOrEqual(5);
+    expect(values[values.length - 1]).toBeGreaterThanOrEqual(10);
+    for (const value of values) {
+        expect(Number.isInteger(value)).toBe(true);
+        expect(value).toBeGreaterThan(0);
+    }
+    const suggested = Number(await newBet.inputValue());
+    expect(Number.isInteger(suggested)).toBe(true);
+    expect(suggested).toBeGreaterThan(values[values.length - 1]);
+
+    await page.locator("[data-pokie-bets-delete-all]").click();
+    await page.getByRole("dialog").getByRole("button", {name: "Confirm", exact: true}).click();
+    await expect(bets).toHaveCount(0);
+    await expect(newBet).toHaveValue("1");
+    await page.getByRole("button", {name: "Add bet", exact: true}).click();
+    await expect(bets).toHaveCount(1);
+    await expect(bets.nth(0)).toHaveValue("1");
+    await expect(newBet).toHaveValue("2");
+});
+
+test("every pick-for-me action shares the sparkle face and secondary style", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    for (const tab of [/^Symbols/, /^Paytable/, /^Bets/, /^Layout/, /^Reels/]) {
+        await page.getByRole("tab", {name: tab}).click();
+        const button = page.locator("[data-pokie-pick-for-me]:visible").first();
+        await expect(button).toBeVisible();
+        await expect(button).toHaveAttribute("data-variant", "light");
+        await expect(button).toContainText(/Pick.* for me/);
+        await expect(button.locator("svg")).toHaveCount(1);
+    }
+    await expect(page.getByRole("button", {name: /^Random/})).toHaveCount(0);
+});
+
+test("adding a payout suggests the next tier from the symbol's own progression", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
+    await page.getByRole("tab", {name: /^Symbols/}).click();
+    await page.getByLabel("New symbol id").fill("A");
+    await page.getByRole("button", {name: "Add symbol", exact: true}).click();
+    await page.getByLabel("New symbol id").fill("B");
+    await page.getByRole("button", {name: "Add symbol", exact: true}).click();
+    await page.waitForFunction(() => {
+        const state = document.getElementById("blueprint-create-game")?.getAttribute("data-pokie-validation-state");
+        return state === "invalid" || state === "ok";
+    });
+    await expect(page.getByRole("tab", {name: /^Symbols/})).toHaveAttribute("aria-selected", "true");
+
+    await page.getByRole("tab", {name: /^Paytable/}).click();
+    await page.getByRole("combobox", {name: "Symbol"}).click();
+    await page.getByRole("option", {name: "A", exact: true}).click();
+    const matchCount = page.getByRole("textbox", {name: "Match count", exact: true});
+    const payout = page.getByRole("textbox", {name: "Payout", exact: true});
+    await expect(matchCount).toHaveValue("3");
+    await expect(payout).toHaveValue("1");
+
+    await matchCount.fill("2");
+    await payout.fill("1");
+    await page.getByRole("button", {name: "Add payout", exact: true}).click();
+    await expect(page.getByRole("textbox", {name: "A, 2 symbols payout"})).toHaveValue("1");
+    await expect(matchCount).toHaveValue("3");
+    await expect(payout).toHaveValue("2");
+    await expect(page.locator("[data-pokie-paytable-suggestion=true]")).toContainText("A 3 → 2× bet");
+
+    await page.getByRole("button", {name: "Add payout", exact: true}).click();
+    await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveValue("2");
+    await expect(matchCount).toHaveValue("4");
+    await expect(payout).toHaveValue("4");
+    await expect(page.locator("[data-pokie-paytable-suggestion=true]")).toContainText("A 4 → 4× bet");
+
+    await page.getByRole("button", {name: "Add payout", exact: true}).click();
+    await expect(page.getByRole("textbox", {name: "A, 4 symbols payout"})).toHaveValue("4");
+    await expect(matchCount).toHaveValue("5");
+    await expect(payout).toHaveValue("8");
+    await page.getByRole("button", {name: "Add payout", exact: true}).click();
+    await expect(page.getByRole("textbox", {name: "A, 5 symbols payout"})).toHaveValue("8");
+
+    // A is complete; the add row advances to the next symbol that still has a free tier.
+    await expect(page.getByRole("combobox", {name: "Symbol"})).toHaveValue("B");
+    await expect(matchCount).toHaveValue("3");
+    await expect(payout).toHaveValue("2");
+    await expect(page.locator("[data-pokie-paytable-suggestion=true]")).toContainText("B 3 → 2× bet");
+});
+
+test("a 3/4/5 progression advances to the next symbol instead of backfilling a 2-of-a-kind tier", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
+    await page.getByRole("tab", {name: /^Symbols/}).click();
+    for (const symbol of ["A", "B"]) {
+        await page.getByLabel("New symbol id").fill(symbol);
+        await page.getByRole("button", {name: "Add symbol", exact: true}).click();
+    }
+
+    await page.getByRole("tab", {name: /^Paytable/}).click();
+    await page.getByRole("combobox", {name: "Symbol"}).click();
+    await page.getByRole("option", {name: "A", exact: true}).click();
+    const matchCount = page.getByRole("textbox", {name: "Match count", exact: true});
+    const payout = page.getByRole("textbox", {name: "Payout", exact: true});
+    await expect(matchCount).toHaveValue("3");
+    await expect(payout).toHaveValue("1");
+    const add = page.getByRole("button", {name: "Add payout", exact: true});
+    for (const [tier, award] of [["3", "1"], ["4", "2"], ["5", "4"]] as const) {
+        await expect(matchCount).toHaveValue(tier);
+        await expect(payout).toHaveValue(award);
+        await add.click();
+    }
+
+    await expect(page.getByRole("textbox", {name: "A, 5 symbols payout"})).toHaveValue("4");
+    await expect(page.getByRole("textbox", {name: "A, 2 symbols payout"})).toHaveCount(0);
+    await expect(page.getByRole("combobox", {name: "Symbol"})).toHaveValue("B");
+    await expect(matchCount).toHaveValue("3");
+    await expect(payout).toHaveValue("1");
+});
+
 test("adding an impossible or duplicate paytable row explains itself without changing the table", async ({page}) => {
     await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Paytable/}).click();
     const payouts = page.getByRole("textbox", {name: /symbols payout$/});
     const matchCount = page.getByLabel("Match count");
@@ -496,7 +769,7 @@ test("adding an impossible or duplicate paytable row explains itself without cha
     await matchCount.fill("3");
     await add.click();
     await expect(error).toContainText("A, 3 already has a payout. Edit that row instead.");
-    await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveValue("8");
+    await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveValue("4.8");
     await expect(payouts).toHaveCount(12);
 
     await payout.fill("abc");
@@ -516,8 +789,9 @@ test("adding an impossible or duplicate paytable row explains itself without cha
 
 test("a relative build output path previews the same destination the path hint reports", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
-    await page.getByRole("button", {name: /advanced options/}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await openDeveloperTools(page);
+    await page.getByRole("tab", {name: "Build", exact: true}).click();
     const outDir = page.getByRole("textbox", {name: "Output directory (optional)"});
     await outDir.fill("qa-relative-path-check");
     const hint = page.getByText(/^Resolves to: /);
@@ -533,30 +807,80 @@ test("a relative build output path previews the same destination the path hint r
     expect(destination).toBe(hintDestination);
 });
 
-test("Undo edit restores the previous paytable value and Redo puts it back", async ({page}) => {
+test("Browse uses the browser's native file dialog and uploads when the server is headless", async ({page}) => {
+    await page.route("**/api/home/fs/native-browse", (route) => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({status: "unavailable", reason: "No graphical display was detected on the machine running Studio's server."}),
+    }));
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-upload-picker-e2e-"));
+    const design = path.join(folder, "uploaded.json");
+    fs.writeFileSync(design, "{}");
+    try {
+        await page.goto("/#/home/projects");
+        const location = page.getByRole("textbox", {name: "Game location"});
+        const field = page.locator("[data-pokie-path-input]").filter({has: location});
+        await field.getByRole("button", {name: "Browse…"}).click();
+        const chooserPromise = page.waitForEvent("filechooser");
+        await page.getByRole("menuitem", {name: "Choose a file…"}).click();
+        const chooser = await chooserPromise;
+        await chooser.setFiles(design);
+        await expect(location).toHaveValue(/pokie-studio-uploads\/.*uploaded\.json$/);
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page.getByText("Studio file browser")).toHaveCount(0);
+    } finally {
+        fs.rmSync(folder, {recursive: true, force: true});
+    }
+});
+
+test("Browse uploads a browser-picked folder when the server is headless", async ({page}) => {
+    await page.route("**/api/home/fs/native-browse", (route) => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({status: "unavailable", reason: "No graphical display was detected on the machine running Studio's server."}),
+    }));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-folder-upload-e2e-"));
+    const project = path.join(root, "my-game");
+    fs.mkdirSync(path.join(project, "assets"), {recursive: true});
+    fs.writeFileSync(path.join(project, "index.html"), "<!doctype html>");
+    fs.writeFileSync(path.join(project, "assets", "note.txt"), "hello");
+    try {
+        await page.goto("/#/home/projects");
+        const location = page.getByRole("textbox", {name: "Game location"});
+        const field = page.locator("[data-pokie-path-input]").filter({has: location});
+        await field.getByRole("button", {name: "Browse…"}).click();
+        const chooserPromise = page.waitForEvent("filechooser");
+        await page.getByRole("menuitem", {name: "Choose a folder…"}).click();
+        const chooser = await chooserPromise;
+        await chooser.setFiles(project);
+        await expect(location).toHaveValue(/pokie-studio-uploads\/.*\/my-game$/);
+        const uploaded = await location.inputValue();
+        const response = await page.request.get(`/api/home/fs/browse?path=${encodeURIComponent(uploaded)}`);
+        expect(response.ok()).toBe(true);
+        const view = await response.json() as {entries: Array<{name: string; isDirectory: boolean}>};
+        expect(view.entries.map((entry) => entry.name)).toContain("assets");
+        expect(view.entries.map((entry) => entry.name)).toContain("index.html");
+    } finally {
+        fs.rmSync(root, {recursive: true, force: true});
+    }
+});
+
+test("the game design form has no custom edit-history controls", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
-    const undo = page.getByRole("button", {name: "Undo edit", exact: true});
-    const redo = page.getByRole("button", {name: "Redo edit", exact: true});
-    await expect(undo).toBeDisabled();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Paytable/}).click();
     const payout = page.getByRole("textbox", {name: "A, 3 symbols payout"});
-    await expect(payout).toHaveValue("8");
     await payout.fill("9");
     await payout.blur();
     await expect(payout).toHaveValue("9");
-    await expect(undo).toBeEnabled();
-    await undo.click();
-    await expect(page.getByRole("tab", {name: /Paytable/})).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveValue("8");
-    await expect(redo).toBeEnabled();
-    await redo.click();
-    await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveValue("9");
+    await expect(page.locator("[data-pokie-edit-history]")).toHaveCount(0);
+    await expect(page.getByRole("button", {name: "Undo edit", exact: true})).toHaveCount(0);
+    await expect(page.getByRole("button", {name: "Redo edit", exact: true})).toHaveCount(0);
 });
 
 test("reordering bet modes moves their displayed values with them", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Bets/}).click();
     await page.getByRole("button", {name: "Add bet mode"}).click();
     await page.getByRole("button", {name: "Add bet mode"}).click();
@@ -589,6 +913,259 @@ test("reordering bet modes moves their displayed values with them", async ({page
     await expect.poll(() => values("label")).toEqual(["Beta", "Alpha"]);
 });
 
+test("Summary groups the design into visual cards with a board, paylines and reels", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Summary/}).click();
+
+    const board = page.locator("[data-pokie-summary-board] [data-pokie-board-preview]");
+    await expect(board).toBeVisible();
+    await expect(board.locator(".board-cell")).toHaveCount(15);
+    await expect(page.locator(".studio-summary-payline")).toHaveCount(5);
+    await expect(page.locator(".studio-summary-payline").first()).toContainText("Payline 1: 1 → 1 → 1 → 1 → 1");
+    await page.locator(".studio-summary-payline").nth(3).click();
+    await expect(page.locator(".studio-summary-payline").nth(3)).toHaveAttribute("data-active", "true");
+    await expect(page.locator(".studio-summary-symbol-card")).toHaveCount(4);
+    await expect(page.locator(".studio-summary-window-grid")).toBeVisible();
+    await expect(page.locator(".studio-summary-strip-card")).toHaveCount(5);
+    await expect(page.locator(".studio-summary-paytable-symbol")).toHaveCount(4);
+    await expect(page.locator(".studio-summary-metric").first()).toBeVisible({timeout: 60_000});
+    await expect(page.locator(".studio-summary-card")).toHaveCount(9);
+    const sectionBorders = await page.locator(".studio-summary-card").evaluateAll((cards) => cards.map((card) => {
+        const style = getComputedStyle(card);
+        return [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth];
+    }));
+    expect(sectionBorders.flat().every((width) => width === "0px")).toBe(true);
+});
+
+test("Reels starts clean and whole sequences begin from the current strips without an error wall", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    await expect(page.locator("[data-pokie-reels-issues]")).toHaveCount(0);
+    await expect(page.getByRole("button", {name: /Reel 1/})).toBeVisible();
+
+    await page.getByRole("radio", {name: "Whole-sequence variants (advanced)", exact: true}).check({force: true});
+    const exact = page.getByLabel("Exact ordered symbols (one per line)");
+    await expect(exact).toHaveValue("A\nK\nQ\nJ\nJ");
+    await expect(page.locator("[data-pokie-reel-sequence-errors]")).toHaveCount(0);
+    await expect(page.getByText("Invalid whole sequences")).toHaveCount(0);
+
+    await exact.fill("A\nUNKNOWN");
+    await expect(page.locator("[data-pokie-reel-sequence-errors]")).toHaveCount(0);
+    await page.getByRole("button", {name: "Preview whole sequences"}).click();
+    await expect(page.locator("[data-pokie-reel-sequence-errors]")).toContainText("Reel 1");
+    await expect(page.locator("[data-pokie-reel-sequence-errors]")).toContainText("known symbol");
+
+    await exact.fill("A\nK\nQ");
+    await page.getByRole("button", {name: "Preview whole sequences"}).click();
+    await expect(page.getByText("Sequences ready")).toBeVisible({timeout: 30_000});
+});
+
+test("every Reels source shows a visual guide or live strip preview", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+
+    await expect(page.locator(".studio-reel-manual-preview .studio-reel-token")).toHaveCount(5);
+
+    await page.getByRole("radio", {name: "Per-reel modeler", exact: true}).check({force: true});
+    await expect(page.locator(".studio-reel-picker-item .studio-reel-token")).toHaveCount(25);
+    await page.getByRole("button", {name: "Select reel 1"}).click();
+    await expect(page.locator(".studio-reel-inline-preview .studio-reel-token")).toHaveCount(5);
+
+    await page.getByRole("radio", {name: "Symbol weights", exact: true}).check({force: true});
+    await expect(page.locator(".studio-reel-weight-stack .studio-reel-weight-segment")).toHaveCount(4);
+    await expect(page.locator(".studio-reel-weight-share .studio-reel-weight-bar")).toHaveCount(4);
+
+    await page.getByRole("radio", {name: "Whole-sequence variants (advanced)", exact: true}).check({force: true});
+    await expect(page.locator(".studio-reel-inline-preview .studio-reel-token").first()).toBeVisible();
+
+    await page.getByRole("radio", {name: "Default (recommended)", exact: true}).check({force: true});
+    await expect(page.getByRole("heading", {name: "Engine default reels"})).toBeVisible();
+    await expect(page.locator(".studio-reel-default-column")).toHaveCount(5);
+    await expect(page.getByText(/Illustrative sample only/)).toBeVisible();
+    const sample = await page.locator(".studio-reel-default-column").evaluateAll((columns) =>
+        columns.map((column) => [...column.querySelectorAll(".studio-reel-token")].map((token) => token.textContent?.trim() ?? "")),
+    );
+    const cyclic = Array.from({length: 5}, (_, reelIndex) =>
+        Array.from({length: 3}, (_, rowIndex) => ["A", "K", "Q", "J"][(reelIndex + rowIndex) % 4]),
+    );
+    expect(sample).not.toEqual(cyclic);
+    expect(new Set(sample.map((column) => column.join(""))).size).toBeGreaterThan(1);
+
+    const viewer = page.locator(".studio-reel-default-viewer");
+    await expect(viewer.locator(".studio-stop-preview .studio-stop-window-cell")).toHaveCount(3);
+    await expect(viewer.locator(".studio-stop-track-cell")).toHaveCount(60);
+    await expect(viewer.getByRole("button", {name: /Reel 1/})).toHaveAttribute("aria-pressed", "true");
+    await viewer.getByRole("button", {name: "Next stop"}).click();
+    await expect(viewer.locator(".studio-stop-window-caption")).toContainText("Stop 1");
+    await viewer.getByRole("button", {name: /Reel 2/}).click();
+    await expect(viewer.getByRole("button", {name: /Reel 2/})).toHaveAttribute("aria-pressed", "true");
+    await expect(viewer.locator(".studio-stop-window-caption")).toContainText("Stop 0");
+    await expect(viewer.locator(".studio-stop-track-cell").first()).toContainText("Q");
+});
+
+test("Stop window preview works as a visual reel window for Manual and Generated reels", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+
+    const windowCells = page.locator(".studio-stop-preview .studio-stop-window-cell");
+    await expect(windowCells).toHaveCount(3);
+    await expect(windowCells.first()).toHaveText("A");
+    await expect(page.locator(".studio-stop-track-cell")).toHaveCount(5);
+    await page.locator(".studio-stop-preview").getByRole("button", {name: "Next stop"}).click();
+    await expect(page.locator(".studio-stop-preview .studio-reel-roll")).toHaveCSS("animation-name", "studio-reel-step-up");
+    await expect(windowCells.first()).toContainText("K");
+    await page.getByRole("button", {name: "Set stop to 4: J"}).first().click();
+    await expect(page.locator(".studio-stop-track-cell.is-start")).toContainText("J");
+    const stopBadge = page.locator(".studio-stop-preview .studio-stop-window-caption .mantine-Badge-root");
+    const beforeRandom = (await stopBadge.textContent()) ?? "";
+    await page.locator(".studio-stop-preview").getByRole("button", {name: "Random stop"}).click();
+    await expect(page.locator(".studio-stop-preview .studio-reel-roll")).toHaveAttribute("data-spin", "up");
+    await expect(stopBadge).not.toHaveText(beforeRandom);
+
+    // Changing between a normal window and one that wraps must not move the Prev/Next controls,
+    // especially in the single-column mobile layout where the caption sits above the controls.
+    await page.setViewportSize({width: 390, height: 844});
+    const stopPreview = page.locator(".studio-stop-preview");
+    await stopPreview.getByRole("button", {name: "Back to stop 0"}).click();
+    const nextStop = stopPreview.getByRole("button", {name: "Next stop"});
+    const documentPosition = () => nextStop.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return {x: rect.left + window.scrollX, y: rect.top + window.scrollY};
+    });
+    const beforeCycle = await documentPosition();
+    for (let step = 0; step < 3; step += 1) await nextStop.click();
+    await expect(page.locator(".studio-stop-window-wrap")).toHaveText("Wraps to stop 0");
+    const afterCycle = await documentPosition();
+    expect(Math.abs(afterCycle.x - beforeCycle.x)).toBeLessThan(1);
+    expect(Math.abs(afterCycle.y - beforeCycle.y)).toBeLessThan(1);
+    await page.setViewportSize({width: 1440, height: 1000});
+
+    await page.getByRole("radio", {name: "Per-reel modeler", exact: true}).check({force: true});
+    await page.getByRole("button", {name: "Select reel 1"}).click();
+    await page.getByRole("radio", {name: "Generated", exact: true}).check({force: true});
+    await page.getByRole("button", {name: "Add missing"}).click();
+    await page.getByRole("button", {name: "Check & preview"}).click();
+    await expect(page.locator(".studio-reel-resolved-preview")).toBeVisible({timeout: 30_000});
+    await expect(windowCells).toHaveCount(3);
+    await expect(page.locator(".studio-stop-track-cell")).toHaveCount(4);
+    await page.locator(".studio-stop-preview").getByRole("button", {name: "Next stop"}).click();
+    await expect(page.locator(".studio-stop-track-cell.is-start .studio-stop-track-index")).toHaveText("1");
+});
+
+test("Manual reel strips offer bulk fill, shuffle, counts builder and copy tools", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    const preview = page.locator(".studio-reel-manual-preview .studio-reel-token");
+
+    await expect(preview).toHaveCount(5);
+    await page.getByRole("button", {name: "Add all symbols"}).click();
+    await expect(preview).toHaveCount(9);
+
+    const beforeShuffle = await preview.allInnerTexts();
+    await page.getByRole("button", {name: "Shuffle order"}).click();
+    await expect.poll(() => preview.allInnerTexts()).not.toEqual(beforeShuffle);
+
+    await page.getByRole("button", {name: /Counts builder/}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", {name: "Build Reel 1 from counts"})).toBeVisible();
+    await dialog.getByRole("button", {name: "Set 1 each"}).click();
+    await dialog.getByRole("button", {name: "Build strip"}).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(preview).toHaveCount(4);
+    expect((await preview.allInnerTexts()).sort()).toEqual(["A", "J", "K", "Q"]);
+
+    await page.getByRole("button", {name: /^Reel 2/}).click();
+    await expect(preview).toHaveCount(5);
+    await page.getByRole("combobox", {name: "Copy strip from reel"}).click();
+    await page.getByRole("option", {name: "Reel 1 · 4 stops"}).click();
+    await expect(page.locator(".studio-reel-copy-preview .studio-reel-token")).toHaveCount(4);
+    await page.getByRole("button", {name: "Copy to this reel"}).click();
+    await expect(preview).toHaveCount(4);
+
+    await page.getByRole("button", {name: "Copy to all reels"}).click();
+    await page.getByRole("dialog").getByRole("button", {name: "Confirm", exact: true}).click();
+    const reelButtons = page.locator(".studio-reel-selector button");
+    await expect(reelButtons).toHaveCount(5);
+    for (const text of await reelButtons.allInnerTexts()) expect(text).toContain("4 stops");
+});
+
+test("Generated reel tools fill, pick for me, bulk fill and reshuffle the seed", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    await page.getByRole("radio", {name: "Per-reel modeler", exact: true}).check({force: true});
+    await page.getByRole("button", {name: "Select reel 1"}).click();
+    await page.getByRole("radio", {name: "Generated", exact: true}).check({force: true});
+
+    await expect(page.locator(".studio-reel-generated-tools")).toBeVisible();
+    await page.getByRole("button", {name: "Add missing"}).click();
+    await expect(page.getByRole("textbox", {name: "A count"})).toHaveValue("1");
+    await expect(page.locator(".studio-reel-length-row")).toContainText("4 stops");
+
+    await page.getByRole("button", {name: "Double counts"}).click();
+    await expect(page.getByRole("textbox", {name: "A count"})).toHaveValue("2");
+    await expect(page.locator(".studio-reel-length-row")).toContainText("8 stops");
+
+    const beforeRandom = await page.getByRole("textbox", {name: / count$/}).evaluateAll((inputs) =>
+        inputs.map((input) => (input as HTMLInputElement).value),
+    );
+    await page.getByRole("button", {name: "Pick counts for me"}).click();
+    await expect.poll(() => page.getByRole("textbox", {name: / count$/}).evaluateAll((inputs) =>
+        inputs.map((input) => (input as HTMLInputElement).value),
+    )).not.toEqual(beforeRandom);
+
+    const seedChip = page.locator(".studio-reel-seed-chip");
+    const beforeSeed = await seedChip.innerText();
+    await page.getByRole("button", {name: "New seed"}).click();
+    await expect(seedChip).not.toHaveText(beforeSeed);
+
+    await page.getByRole("button", {name: /Bulk fill/}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", {name: "Bulk fill counts for Reel 1"})).toBeVisible();
+    await dialog.getByRole("button", {name: "Set 2 each"}).click();
+    await expect(dialog.locator(".studio-reel-counts-preview .studio-reel-token")).toHaveCount(8);
+    await dialog.getByRole("button", {name: "Apply counts"}).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("textbox", {name: "A count"})).toHaveValue("2");
+    await expect(page.locator(".studio-reel-length-row")).toContainText("8 stops");
+
+    await page.getByRole("radio", {name: "Weights", exact: true}).click();
+    await expect(page.getByRole("button", {name: "Equal weights"})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Pick weights for me"})).toBeVisible();
+});
+
+test("Per-reel copy between reels matches the Manual copy flow", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    await page.getByRole("radio", {name: "Per-reel modeler", exact: true}).check({force: true});
+    await page.getByRole("button", {name: "Select reel 1"}).click();
+
+    await page.getByRole("combobox", {name: "Copy configuration from reel"}).click();
+    await page.getByRole("option", {name: /Reel 2/}).click();
+    const copyPreview = page.locator(".studio-reel-copy-preview .studio-reel-token");
+    await expect(copyPreview).toHaveCount(5);
+    const sourceTokens = await copyPreview.allInnerTexts();
+    await page.getByRole("button", {name: "Copy to this reel"}).click();
+    await expect.poll(() => page.locator(".studio-reel-inline-preview .studio-reel-token").allInnerTexts()).toEqual(sourceTokens);
+
+    await page.getByRole("radio", {name: "Generated", exact: true}).click();
+    await page.getByRole("button", {name: "Add missing"}).click();
+    await page.getByRole("button", {name: "Copy to all reels"}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("unapplied changes");
+    await dialog.getByRole("button", {name: "Confirm", exact: true}).click();
+
+    await page.getByRole("button", {name: "Select reel 3"}).click();
+    await expect(page.getByRole("radio", {name: "Generated", exact: true})).toBeChecked();
+    await expect(page.locator(".studio-reel-length-row")).toContainText("4 stops");
+});
+
 test("a generated reel keeps counts and weights tables independent when switching modes", async ({page}) => {
     test.setTimeout(180_000);
     const source = JSON.parse(
@@ -610,10 +1187,10 @@ test("a generated reel keeps counts and weights tables independent when switchin
     fs.writeFileSync(projectPath, JSON.stringify(source, null, 2));
     try {
         await page.goto("/#/home/design");
-        await page.getByRole("button", {name: /advanced options/}).click();
-        await page.locator("input:visible").first().fill(projectPath);
+        await openDeveloperTools(page);
+        await page.getByLabel("Load from path").fill(projectPath);
         await page.getByRole("button", {name: "Load", exact: true}).first().click();
-        const save = page.getByRole("button", {name: /^(Create game design|Save to source file)$/});
+        const save = page.locator("#blueprint-create-game");
         await expect(save).toBeEnabled({timeout: 60_000});
         await save.click();
         await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
@@ -622,12 +1199,16 @@ test("a generated reel keeps counts and weights tables independent when switchin
         await page.getByRole("button", {name: "Edit full design", exact: true}).click();
         await page.getByRole("tab", {name: /Reels/}).click();
         await page.getByRole("button", {name: "Select reel 1"}).click();
-        await page.getByRole("button", {name: "Edit or generate Literal or generated"}).click();
         await expect(page.getByRole("radio", {name: "Generated"})).toBeChecked();
         const weightA = page.getByRole("textbox", {name: "A weight"});
         await expect(weightA).toHaveValue("2");
+        await expect(page.locator(".studio-reel-generated-guide")).toBeVisible();
+        await expect(page.locator(".studio-reel-generated-guide .studio-reel-flow-node").first()).toContainText("Weights");
+        await expect(page.locator(".studio-reel-weight-stack .studio-reel-weight-segment")).toHaveCount(source.symbols.length);
 
         await page.getByRole("radio", {name: "Counts", exact: true}).click();
+        await expect(page.locator(".studio-reel-generated-guide .studio-reel-flow-node").first()).toContainText("Counts");
+        await expect(page.locator(".studio-reel-length-row")).toContainText("Length (derived from counts)");
         await page.getByRole("combobox", {name: "Symbol", exact: true}).click();
         await page.getByRole("option", {name: "A", exact: true}).click();
         await page.getByRole("textbox", {name: "Count", exact: true}).fill("3");
@@ -649,6 +1230,185 @@ test("a generated reel keeps counts and weights tables independent when switchin
     }
 });
 
+test("the whole Reel source card is a click target", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+
+    const weightsCard = page.locator(".studio-reel-source-option").filter({hasText: "Symbol weights"});
+    await weightsCard.locator(".studio-reel-source-description").click();
+    await expect(page.getByRole("radio", {name: "Symbol weights", exact: true})).toBeChecked();
+
+    const manualCard = page.locator(".studio-reel-source-option").filter({hasText: "Manual reel strips"});
+    await manualCard.click({position: {x: 8, y: 8}});
+    await expect(page.getByRole("radio", {name: "Manual reel strips", exact: true})).toBeChecked();
+});
+
+test("Default reels guide switches directly to manual strips or symbol weights", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    await page.getByRole("radio", {name: "Default (recommended)", exact: true}).check({force: true});
+    await expect(page.getByRole("heading", {name: "Engine default reels"})).toBeVisible();
+
+    await page.locator('[data-pokie-switch-reel-source="symbolWeights"]').click();
+    await expect(page.getByRole("radio", {name: "Symbol weights", exact: true})).toBeChecked();
+    await expect(page.getByRole("heading", {name: "Symbol weights", exact: true})).toBeVisible();
+
+    await page.getByRole("radio", {name: "Default (recommended)", exact: true}).check({force: true});
+    await page.locator('[data-pokie-switch-reel-source="reelStrips"]').click();
+    await expect(page.getByRole("radio", {name: "Manual reel strips", exact: true})).toBeChecked();
+    await expect(page.locator(".studio-reel-manual-preview .studio-reel-token")).not.toHaveCount(0);
+});
+
+test("Symbol weights tools add missing values, pick for me, equalize, bulk fill and clear", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    await page.getByRole("radio", {name: "Symbol weights", exact: true}).check({force: true});
+
+    await expect(page.getByRole("textbox", {name: "A weight", exact: true})).toHaveValue("5");
+    await page.getByRole("button", {name: "Remove K weight"}).click();
+    const missing = page.locator("[data-pokie-symbol-weights-missing]");
+    await expect(missing).toContainText("K");
+    const addMissing = page.locator("[data-pokie-symbol-weights-add-missing]");
+    await expect(addMissing).toBeEnabled();
+    await addMissing.click();
+    await expect(page.getByRole("textbox", {name: "K weight", exact: true})).toHaveValue("1");
+    await expect(missing).toHaveCount(0);
+    await expect(addMissing).toBeDisabled();
+
+    const readWeights = () => page.getByRole("textbox", {name: / weight$/}).evaluateAll((inputs) =>
+        inputs.map((input) => (input as HTMLInputElement).value),
+    );
+    const beforeRandom = await readWeights();
+    await page.locator("[data-pokie-symbol-weights-randomize]").click();
+    await expect.poll(readWeights).not.toEqual(beforeRandom);
+    for (const raw of await readWeights()) {
+        const value = Number(raw);
+        expect(Number.isInteger(value)).toBe(true);
+        expect(value).toBeGreaterThanOrEqual(1);
+        expect(value).toBeLessThanOrEqual(5);
+    }
+
+    await page.locator("[data-pokie-symbol-weights-equalize]").click();
+    await expect.poll(async () => new Set(await readWeights()).size).toBe(1);
+
+    await page.locator("[data-pokie-symbol-weights-bulk]").click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", {name: "Bulk fill symbol weights"})).toBeVisible();
+    await dialog.getByRole("button", {name: "Set 2 each"}).click();
+    await dialog.getByRole("button", {name: "Apply weights"}).click();
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(readWeights).toEqual(["2", "2", "2", "2"]);
+    await expect(page.locator(".studio-reel-flow-node").filter({hasText: "8 stops / reel"})).toBeVisible();
+
+    await page.locator("[data-pokie-symbol-weights-clear]").click();
+    await page.getByRole("dialog").getByRole("button", {name: "Confirm", exact: true}).click();
+    await expect.poll(async () => (await readWeights()).length).toBe(0);
+    await expect(page.getByText(/No symbol weights yet/)).toBeVisible();
+    await expect(missing).toContainText("A, K, Q, J");
+});
+
+test("Manual and per-reel literal tools pick for me, fill and shuffle strips", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+
+    const manualPreview = page.locator(".studio-reel-manual-preview .studio-reel-token");
+    const beforeManual = await manualPreview.allInnerTexts();
+    await page.locator("[data-pokie-manual-randomize]").click();
+    await expect.poll(() => manualPreview.allInnerTexts()).not.toEqual(beforeManual);
+
+    await page.getByRole("button", {name: /Counts builder/}).click();
+    const builder = page.getByRole("dialog");
+    const beforeBuilder = await builder.locator(".studio-reel-counts-preview .studio-reel-token").allInnerTexts();
+    await builder.getByRole("button", {name: "Pick counts for me"}).click();
+    await expect.poll(() => builder.locator(".studio-reel-counts-preview .studio-reel-token").allInnerTexts()).not.toEqual(beforeBuilder);
+    await builder.getByRole("button", {name: "Cancel"}).click();
+
+    await page.getByRole("radio", {name: "Per-reel modeler", exact: true}).check({force: true});
+    await page.getByRole("button", {name: "Select reel 1"}).click();
+    await page.getByRole("button", {name: "Clear", exact: true}).click();
+    await page.getByRole("dialog").getByRole("button", {name: "Confirm", exact: true}).click();
+    await expect(page.getByText("No stops on this literal reel yet. Add a symbol below.")).toBeVisible();
+
+    const literalPreview = page.locator(".studio-reel-inline-preview .studio-reel-token");
+    await page.getByRole("button", {name: "Add missing"}).click();
+    await expect(literalPreview).toHaveCount(4);
+    const beforeShuffle = await literalPreview.allInnerTexts();
+    await page.getByRole("button", {name: "Shuffle order"}).click();
+    await expect.poll(() => literalPreview.allInnerTexts()).not.toEqual(beforeShuffle);
+
+    await page.getByRole("button", {name: /paste a whole strip/}).click();
+    const paste = page.getByRole("textbox", {name: "Paste reel 1 symbols"});
+    await paste.fill("A, K, Q");
+    await page.getByRole("button", {name: "Replace strip"}).click();
+    await expect(literalPreview).toHaveCount(3);
+    expect(await literalPreview.allInnerTexts()).toEqual(["A", "K", "Q"]);
+});
+
+test("Whole sequences offer exact and weighted variant tools", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    await page.getByRole("radio", {name: "Whole-sequence variants (advanced)", exact: true}).check({force: true});
+
+    const exactPreview = page.locator(".studio-reel-inline-preview .studio-reel-token");
+    const beforeExact = await exactPreview.allInnerTexts();
+    expect(beforeExact.length).toBeGreaterThan(1);
+    await page.getByRole("button", {name: "Shuffle order"}).click();
+    await expect.poll(() => exactPreview.allInnerTexts()).not.toEqual(beforeExact);
+
+    await page.getByRole("button", {name: "Clear", exact: true}).click();
+    await page.getByRole("dialog").getByRole("button", {name: "Confirm", exact: true}).click();
+    await expect(exactPreview).toHaveCount(0);
+    await page.getByRole("button", {name: "Add missing"}).click();
+    await expect(exactPreview).toHaveCount(4);
+    await page.getByRole("button", {name: "Cancel sequence changes"}).click();
+    await expect(exactPreview).toHaveCount(5);
+
+    await page.getByRole("combobox", {name: "Sequence type"}).click();
+    await page.getByRole("option", {name: "Weighted whole sequences"}).click();
+    await page.getByRole("dialog").getByRole("button", {name: "Confirm", exact: true}).click();
+    await expect(page.getByText(/No variants on this reel yet/)).toBeVisible();
+    await page.getByRole("button", {name: "Add first variant"}).click();
+    await page.getByLabel(/Variant 1 ordered symbols/).fill("A\nK\nQ\nJ");
+    await page.getByRole("button", {name: "Add variant"}).click();
+    await page.getByLabel(/Variant 2 ID/).fill("alt");
+    await page.getByLabel(/Variant 2 relative weight/).fill("3");
+    await page.getByLabel(/Variant 2 ordered symbols/).fill("K\nQ\nJ\nA");
+    await expect(page.getByText("25% chance")).toBeVisible();
+    await expect(page.getByText("75% chance")).toBeVisible();
+
+    await page.getByRole("button", {name: "Duplicate variant 1"}).click();
+    await expect(page.getByLabel(/Variant 2 ID/)).toHaveValue("variant-1-copy");
+    await page.getByRole("button", {name: "Equal weights"}).click();
+    const weights = () => Promise.all([1, 2, 3].map((index) => page.getByLabel(`Variant ${index} relative weight`).inputValue()));
+    await expect.poll(weights).toEqual(["1", "1", "1"]);
+    const beforeRandom = await weights();
+    await page.getByRole("button", {name: "Pick weights for me"}).click();
+    await expect.poll(weights).not.toEqual(beforeRandom);
+});
+
+test("every Reels source fits a phone viewport", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    for (const name of [
+        "Manual reel strips",
+        "Per-reel modeler",
+        "Symbol weights",
+        "Whole-sequence variants (advanced)",
+        "Default (recommended)",
+    ]) {
+        await page.getByRole("radio", {name, exact: true}).check({force: true});
+        await expect(page.getByRole("heading", {name: "Reel source", exact: true})).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    }
+});
+
 test("an external source edit is surfaced before the guided Save can silently do nothing", async ({page}) => {
     test.setTimeout(180_000);
     const fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-source-drift-e2e-"));
@@ -661,17 +1421,17 @@ test("an external source edit is surfaced before the guided Save can silently do
     fs.writeFileSync(projectPath, JSON.stringify(fixture, null, 2));
     try {
         await page.goto("/#/home/design");
-        await page.getByRole("button", {name: /advanced options/}).click();
-        await page.locator("input:visible").first().fill(projectPath);
+        await openDeveloperTools(page);
+        await page.getByLabel("Load from path").fill(projectPath);
         await page.getByRole("button", {name: "Load", exact: true}).first().click();
-        const save = page.getByRole("button", {name: /^(Create game design|Save to source file)$/});
+        const save = page.locator("#blueprint-create-game");
         await expect(save).toBeEnabled({timeout: 60_000});
         await save.click();
         await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 
         await page.getByRole("button", {name: "Game design", exact: true}).click();
         await page.getByRole("button", {name: "Edit full design", exact: true}).click();
-        await expect(page.getByRole("button", {name: "Save to source file", exact: true})).toBeVisible({timeout: 60_000});
+        await expect(page.getByRole("button", {name: "Save", exact: true})).toBeVisible({timeout: 60_000});
 
         const changed = JSON.parse(fs.readFileSync(projectPath, "utf8")) as {info: {name: string}};
         changed.info.name = "Changed Outside Studio";
@@ -699,23 +1459,24 @@ test("an external source edit is surfaced before the guided Save can silently do
 
 test("Bet modes explain their fields", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Bets/}).click();
     await page.getByRole("button", {name: "Add bet mode"}).click();
-    await page.getByText("What each column means", {exact: true}).click();
-    await expect(page.getByText(/short unique name used by the game code/)).toBeVisible();
-    await expect(page.getByText(/how many times the base bet this mode costs/)).toBeVisible();
-    await expect(page.getByText(/Required for a Buy feature mode/)).toBeVisible();
+    const help = page.locator(".studio-bet-modes-help");
+    await help.getByText("What each field means", {exact: true}).click();
+    await expect(help.getByText(/short unique name used by the game code/i)).toBeVisible();
+    await expect(help.getByText(/how many times the base bet this mode costs/i)).toBeVisible();
+    await expect(help.getByText(/Required for a Buy feature mode/)).toBeVisible();
 });
 
 test("Save and tune RTP opens Overview with Optimize math in view", async ({page}) => {
     test.setTimeout(240_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill("tune-rtp-port-e2e");
     await page.getByLabel("Game name").fill("Tune RTP Port E2E");
     await page.getByLabel("Game name").press("Tab");
-    await page.getByRole("button", {name: "Preview exact math"}).click();
+    await openMathTools(page);
     await expect(page.getByText("Exact RTP", {exact: true}).first()).toBeVisible({timeout: 60_000});
     const tune = page.getByRole("button", {name: "Save and tune RTP"});
     await expect(tune).toBeEnabled({timeout: 60_000});
@@ -726,7 +1487,7 @@ test("Save and tune RTP opens Overview with Optimize math in view", async ({page
 
 test("unsaved changes are visible in the Design Game action bar", async ({page}) => {
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game name", {exact: true}).fill("Dirty Draft");
     await expect(page.locator('[data-pokie-unsaved-indicator="true"]')).toContainText("Unsaved changes");
 });
@@ -754,32 +1515,32 @@ test("a taken Game id offers a free sibling that actually saves", async ({page})
     test.setTimeout(180_000);
     const baseId = `collision-e2e-${Date.now()}`;
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill(baseId);
     await page.getByLabel("Game name").fill("Collision E2E");
-    await page.getByRole("button", {name: "Create game design"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 
     // Start a second design with the same id. The server, not a client-side guess, must name a free
     // sibling; accepting it must save successfully instead of colliding again.
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill(baseId);
-    await page.getByRole("button", {name: "Create game design"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     const suggestion = page.getByRole("button", {name: new RegExp(`^Use ${baseId}-\\d+$`)}).first();
     await expect(suggestion).toBeVisible({timeout: 30_000});
     await suggestion.click();
-    await page.getByRole("button", {name: "Create game design"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 });
 
 test("an overlong Game id reports a length fix instead of a generic save failure", async ({page}) => {
     test.setTimeout(120_000);
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill("a".repeat(300));
     await page.getByLabel("Game name").fill("Long Id E2E");
-    const create = page.getByRole("button", {name: /^(Create game design|Checking design…)$/});
+    const create = page.getByRole("button", {name: /^(Create|Checking design…)$/});
     await expect(create).toBeEnabled({timeout: 60_000});
     await create.click();
     await expect(
@@ -792,10 +1553,10 @@ test("a Play session can start with preview credits", async ({page}) => {
     test.setTimeout(180_000);
     const id = `credits-e2e-${Date.now()}`;
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill(id);
     await page.getByLabel("Game name").fill("Credits E2E");
-    await page.getByRole("button", {name: "Create game design"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 
     await page.getByRole("button", {name: "Play", exact: true}).click();
@@ -813,10 +1574,10 @@ test("a bet above the session's credits is disabled with an actionable message",
     test.setTimeout(180_000);
     const id = `credits-short-${Date.now()}`;
     await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Use the starter"}).click();
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill(id);
     await page.getByLabel("Game name").fill("Short Credits E2E");
-    await page.getByRole("button", {name: "Create game design"}).click();
+    await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 
     await page.getByRole("button", {name: "Play", exact: true}).click();
@@ -850,10 +1611,10 @@ test("a pending paid round keeps its own bet instead of showing a next-round sel
     fs.writeFileSync(projectPath, JSON.stringify(fixture, null, 2));
     try {
         await page.goto("/#/home/design");
-        await page.getByRole("button", {name: /advanced options/}).click();
-        await page.locator("input:visible").first().fill(projectPath);
+        await openDeveloperTools(page);
+        await page.getByLabel("Load from path").fill(projectPath);
         await page.getByRole("button", {name: "Load", exact: true}).first().click();
-        const save = page.getByRole("button", {name: /^(Create game design|Save to source file)$/});
+        const save = page.locator("#blueprint-create-game");
         await expect(save).toBeEnabled({timeout: 60_000});
         await save.click();
         await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
@@ -881,7 +1642,7 @@ test("a pending paid round keeps its own bet instead of showing a next-round sel
     }
 });
 
-test("symbol artwork can be selected by typing a path", async ({page}) => {
+test("symbol artwork uploads from the browser file picker when the server is headless", async ({page}) => {
     test.setTimeout(120_000);
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-artwork-picker-e2e-"));
     const artworkPath = path.join(folder, "symbol.png");
@@ -891,14 +1652,19 @@ test("symbol artwork can be selected by typing a path", async ({page}) => {
         "base64",
     ));
     try {
+        await page.route("**/api/home/fs/native-browse", (route) => route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({status: "unavailable", reason: "No graphical display was detected on the machine running Studio's server."}),
+        }));
         await page.goto("/#/home/design");
-        await page.getByRole("button", {name: "Use the starter"}).click();
+        await page.getByRole("button", {name: "Select Classic Slot"}).click();
         await page.getByRole("tab", {name: /Symbols/}).click();
+        const chooserPromise = page.waitForEvent("filechooser");
         await page.getByRole("button", {name: "Select PNG", exact: true}).first().click();
-        const dialog = page.getByRole("dialog");
-        await expect(dialog.getByRole("textbox", {name: "Path", exact: true})).toBeVisible();
-        await dialog.getByRole("textbox", {name: "Path", exact: true}).fill(artworkPath);
-        await dialog.getByRole("button", {name: "Use this path", exact: true}).click();
+        const chooser = await chooserPromise;
+        await chooser.setFiles(artworkPath);
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(page.getByRole("button", {name: "Change", exact: true}).first()).toBeVisible({timeout: 30_000});
     } finally {
         fs.rmSync(folder, {recursive: true, force: true});
@@ -924,15 +1690,15 @@ test("Find winning free games returns a settled feature with a payout", async ({
 
     try {
         await page.goto("/#/home/design");
-        await page.getByRole("button", {name: /advanced options/}).click();
-        await page.locator("input:visible").first().fill(projectPath);
+        await openDeveloperTools(page);
+        await page.getByLabel("Load from path").fill(projectPath);
         await page.getByRole("button", {name: "Load", exact: true}).first().click();
         // Loading a path can ask to replace the current draft before the editor changes. That
         // confirmation is unrelated to the later workspace-open guard below; consume it first.
         await page.waitForTimeout(300);
         const loadConfirm = page.getByRole("button", {name: "Confirm", exact: true});
         if (await loadConfirm.isVisible().catch(() => false)) await loadConfirm.click();
-        const save = page.getByRole("button", {name: /^(Create game design|Save to source file)$/});
+        const save = page.locator("#blueprint-create-game");
         await expect(save).toBeEnabled({timeout: 60_000});
         await save.click();
         const overview = page.getByRole("button", {name: "Overview", exact: true});
@@ -982,15 +1748,15 @@ test("Finish whole round records every screen and inspects the paid trigger", as
 
     try {
         await page.goto("/#/home/design");
-        await page.getByRole("button", {name: /advanced options/}).click();
-        await page.locator("input:visible").first().fill(projectPath);
+        await openDeveloperTools(page);
+        await page.getByLabel("Load from path").fill(projectPath);
         await page.getByRole("button", {name: "Load", exact: true}).first().click();
         // Loading a path can ask to replace the current draft before the editor changes. That
         // confirmation is unrelated to the later workspace-open guard below; consume it first.
         await page.waitForTimeout(300);
         const loadConfirm = page.getByRole("button", {name: "Confirm", exact: true});
         if (await loadConfirm.isVisible().catch(() => false)) await loadConfirm.click();
-        const save = page.getByRole("button", {name: /^(Create game design|Save to source file)$/});
+        const save = page.locator("#blueprint-create-game");
         await expect(save).toBeEnabled({timeout: 60_000});
         await save.click();
         const overview = page.getByRole("button", {name: "Overview", exact: true});

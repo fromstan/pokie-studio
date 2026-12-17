@@ -1,4 +1,5 @@
 import {Button, Stack, Text} from "@mantine/core";
+import {IconPackageExport} from "@tabler/icons-react";
 import {useEffect, useId, useRef, useState} from "react";
 import {buildBlueprint, openOutputFolder, previewBlueprintBuild, ProjectOpenError} from "../../api/apiClient";
 import {useStudioApi} from "../../context/StudioApiProvider";
@@ -435,7 +436,7 @@ export function BlueprintBuildPanel({
     const transientResult: BuildProjectView = result.status === "ok" ? {status: "idle"} : result;
 
     return (
-        <PageSection legend="Build">
+        <PageSection legend="Build" icon={<IconPackageExport size={18} stroke={1.7} />}>
             <QuickActions>
                 <PathInput
                     label="Output directory (optional)"

@@ -7,13 +7,10 @@ export type MechanicStartingPreset = "safe" | "conservative" | "generous";
 export type FeatureChainPresetKey = "cascade" | "respins" | "collection";
 
 export const MECHANIC_PRESET_LABELS: Readonly<Record<MechanicStartingPreset, string>> = {
-    safe: "Demo starter",
+    safe: "Demo",
     conservative: "Conservative",
     generous: "Generous",
 };
-
-export const MECHANIC_PRESET_DESCRIPTION =
-    "Starting values only. Exact math and simulation still decide whether the mechanic fits your RTP and volatility target.";
 
 const CASCADE_MAX: Readonly<Record<MechanicStartingPreset, number>> = {safe: 20, conservative: 10, generous: 50};
 const RESPIN_GRANT: Readonly<Record<MechanicStartingPreset, number>> = {safe: 3, conservative: 2, generous: 5};

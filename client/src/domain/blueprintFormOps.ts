@@ -281,15 +281,169 @@ export type SymbolPlacementResult =
 /** Backwards-compatible alias for callers that only know the wild-placement action. */
 export type WildPlacementResult = SymbolPlacementResult;
 
-type PlaceableSpecialSymbol = "wild" | "scatter";
+export type ReelSymbolKind = "wild" | "scatter";
+type ReelSymbolWrite = "append" | "replace";
 
-function placeSpecialOnEveryReel(
+/** How the current reel model exposes reels, and where the scatter can be placed. */
+export type ReelModelDescription = {
+    mode: ReelGenerationMode;
+    reelCount: number;
+    /** Literal, per-reel generated and whole-sequence models address reels individually. */
+    perReelSelection: boolean;
+    /** Stops per reel where the model exposes a length; empty for shared models. */
+    reelLengths: number[];
+};
+
+function reelStripGenerationEntryLength(entry: Record<string, unknown>): number {
+    if (entry.type === "literal" || Array.isArray(entry.strip)) return asStringArray(entry.strip).length;
+    if (typeof entry.length === "number" && Number.isFinite(entry.length)) return Math.max(0, Math.floor(entry.length));
+    const counts = asNumberRecord(entry.symbolCounts);
+    return Object.values(counts).reduce((sum, count) => sum + count, 0);
+}
+
+function reelSequenceEntryLength(value: unknown): number {
+    if (!isRecord(value)) return 0;
+    if (Array.isArray(value.variants)) {
+        const first = value.variants.find(isRecord);
+        return first === undefined ? 0 : asStringArray(first.symbols).length;
+    }
+    return asStringArray(value.symbols).length;
+}
+
+/**
+ * A scatter or wild is a symbol in the reel model, not a property of literal strips. Every source
+ * exposes a different way to write it: literal strips and literal per-reel entries replace a stop,
+ * shared weights get a value, generated counts move one count, and whole sequences append the symbol
+ * to each variant. The shared models (engine default, symbol weights) put the symbol on every reel.
+ */
+export function describeReelModel(blueprint: Record<string, unknown>): ReelModelDescription {
+    const mode = getReelGenerationMode(blueprint);
+    if (mode === "reelStrips") {
+        const strips = asReelStrips(blueprint.reelStrips);
+        return {mode, reelCount: strips.length, perReelSelection: true, reelLengths: strips.map((strip) => strip.length)};
+    }
+    if (mode === "reelStripGeneration") {
+        const entries = asReelStripGenerationEntries(blueprint.reelStripGeneration);
+        return {mode, reelCount: entries.length, perReelSelection: true, reelLengths: entries.map(reelStripGenerationEntryLength)};
+    }
+    if (mode === "reelSequences") {
+        const entries = Array.isArray(blueprint.reelSequences) ? blueprint.reelSequences : [];
+        return {mode, reelCount: entries.length, perReelSelection: true, reelLengths: entries.map(reelSequenceEntryLength)};
+    }
+    const declared = typeof blueprint.reels === "number" && Number.isInteger(blueprint.reels) && blueprint.reels > 0
+        ? blueprint.reels
+        : 5;
+    return {mode, reelCount: declared, perReelSelection: false, reelLengths: []};
+}
+
+// The same "least disruptive replacement" preference for both literal strips and generated counts:
+// lowest-paying symbol first, then the most frequent, then a deterministic symbol order.
+function chooseReplacementSymbol(
+    blueprint: Record<string, unknown>,
+    counts: Readonly<Record<string, number>>,
+    symbolId: string,
+): string | undefined {
+    const paytable = asPaytable(blueprint.paytable);
+    let best: {id: string; maxPayout: number; count: number} | undefined;
+    for (const [id, count] of Object.entries(counts)) {
+        if (id === symbolId || count <= 0) continue;
+        const row = paytable[id];
+        const maxPayout = row === undefined
+            ? 0
+            : Math.max(0, ...Object.values(row).filter((value): value is number => Number.isFinite(value)));
+        if (best === undefined
+            || maxPayout < best.maxPayout
+            || (maxPayout === best.maxPayout && count > best.count)
+            || (maxPayout === best.maxPayout && count === best.count && id > best.id)) {
+            best = {id, maxPayout, count};
+        }
+    }
+    return best?.id;
+}
+
+function placeSymbolInStrip(
+    blueprint: Record<string, unknown>,
+    strip: readonly string[],
+    symbolId: string,
+    write: ReelSymbolWrite,
+): string[] {
+    if (strip.includes(symbolId)) return [...strip];
+    if (write === "append" || strip.length === 0) return [...strip, symbolId];
+    const counts = new Map<string, number>();
+    for (const id of strip) if (id !== symbolId) counts.set(id, (counts.get(id) ?? 0) + 1);
+    const countsRecord: Record<string, number> = {};
+    for (const [id, count] of counts) countsRecord[id] = count;
+    const replacement = chooseReplacementSymbol(blueprint, countsRecord, symbolId);
+    if (replacement === undefined) return [...strip];
+    const position = strip.lastIndexOf(replacement);
+    return strip.map((id, index) => index === position ? symbolId : id);
+}
+
+function writeReelStripGenerationSymbol(
+    blueprint: Record<string, unknown>,
+    entry: Record<string, unknown>,
+    symbolId: string,
+    write: ReelSymbolWrite,
+): boolean {
+    if (entry.type === "literal" || Array.isArray(entry.strip)) {
+        const strip = asStringArray(entry.strip);
+        const next = placeSymbolInStrip(blueprint, strip, symbolId, write);
+        if (next.length === strip.length && next.every((id, index) => id === strip[index])) return false;
+        entry.strip = next;
+        return true;
+    }
+    if (isRecord(entry.symbolWeights)) {
+        const weights = asNumberRecord(entry.symbolWeights);
+        if ((weights[symbolId] ?? 0) > 0) return false;
+        entry.symbolWeights = {...weights, [symbolId]: 1};
+        return true;
+    }
+    if (isRecord(entry.symbolCounts)) {
+        const counts = asNumberRecord(entry.symbolCounts);
+        if ((counts[symbolId] ?? 0) > 0) return false;
+        // Locked positions still need their symbol copies, so only unlocked symbols can donate a count.
+        const locked = new Set(Object.values(asLockedPositions(entry.lockedPositions)));
+        const donors: Record<string, number> = {};
+        for (const [id, count] of Object.entries(counts)) {
+            if (!locked.has(id)) donors[id] = count;
+        }
+        const replacement = chooseReplacementSymbol(blueprint, donors, symbolId);
+        if (replacement === undefined) return false;
+        counts[replacement] = (counts[replacement] ?? 0) - 1;
+        if (counts[replacement] <= 0) Reflect.deleteProperty(counts, replacement);
+        counts[symbolId] = 1;
+        entry.symbolCounts = counts;
+        return true;
+    }
+    return false;
+}
+
+function writeReelSequenceSymbol(reel: unknown, symbolId: string): boolean {
+    if (!isRecord(reel)) return false;
+    if (Array.isArray(reel.variants)) {
+        const variants = reel.variants.filter(isRecord);
+        if (variants.length === 0) return false;
+        // Variants of one reel must keep equal lengths, so every variant gains the symbol together.
+        if (variants.every((variant) => asStringArray(variant.symbols).includes(symbolId))) return false;
+        reel.variants = reel.variants.map((variant) => isRecord(variant)
+            ? {...variant, symbols: [...asStringArray(variant.symbols), symbolId]}
+            : variant);
+        return true;
+    }
+    const symbols = asStringArray(reel.symbols);
+    if (symbols.includes(symbolId)) return false;
+    reel.symbols = [...symbols, symbolId];
+    return true;
+}
+
+function writeReelSymbol(
     blueprint: Record<string, unknown>,
     symbolId: string,
-    kind: PlaceableSpecialSymbol,
+    kind: ReelSymbolKind,
+    reelIndexes: readonly number[],
+    write: ReelSymbolWrite,
 ): SymbolPlacementResult {
     const id = symbolId.trim();
-    const label = kind === "wild" ? "wild" : "scatter";
     if (id.length === 0) return {status: "unsupported", reason: "Choose a symbol id first."};
     if (!asStringArray(blueprint.symbols).includes(id)) addSymbol(blueprint, id);
     if (kind === "wild") {
@@ -298,47 +452,69 @@ function placeSpecialOnEveryReel(
         toggleScatterSymbol(blueprint, id);
     }
 
-    if (Array.isArray(blueprint.reelStrips)) {
+    const model = describeReelModel(blueprint);
+    if (model.mode === "default") {
+        // The engine's default generator builds every strip from symbols/wilds/scatters.
+        return {status: "applied", reels: model.reelCount};
+    }
+    if (model.mode === "symbolWeights") {
+        const weights = asNumberRecord(blueprint.symbolWeights);
+        if ((weights[id] ?? 0) > 0) return {status: "unchanged", reason: `"${id}" already has a positive shared weight.`};
+        blueprint.symbolWeights = {...weights, [id]: 1};
+        return {status: "applied", reels: model.reelCount};
+    }
+
+    const targets = [...new Set(reelIndexes)].filter((index) => index >= 0 && index < model.reelCount);
+    let changed = 0;
+    if (model.mode === "reelStrips") {
         const strips = asReelStrips(blueprint.reelStrips).map((strip) => [...strip]);
-        let changed = 0;
-        strips.forEach((strip) => {
-            if (strip.includes(id)) return;
-            strip.push(id);
+        for (const index of targets) {
+            const strip = strips[index];
+            if (strip === undefined) continue;
+            const next = placeSymbolInStrip(blueprint, strip, id, write);
+            if (next.length === strip.length && next.every((symbol, position) => symbol === strip[position])) continue;
+            strips[index] = next;
             changed++;
-        });
-        if (changed === 0) return {status: "unchanged", reason: `"${id}" already appears on every reel.`};
+        }
+        if (changed === 0) return {status: "unchanged", reason: `"${id}" already appears on every selected reel.`};
         blueprint.reelStrips = strips;
         return {status: "applied", reels: changed};
     }
-
-    if (blueprint.reelStripGeneration !== undefined) {
-        return {
-            status: "unsupported",
-            reason: `This design uses per-reel generated strips. Add the ${label} in Reels → per-reel modeler, or switch to symbol weights.`,
-        };
-    }
-
-    if (typeof blueprint.symbolWeights === "object" && blueprint.symbolWeights !== null && !Array.isArray(blueprint.symbolWeights)) {
-        const weights = {...(blueprint.symbolWeights as Record<string, unknown>)};
-        if (typeof weights[id] === "number" && weights[id] > 0) {
-            return {status: "unchanged", reason: `"${id}" already has a positive shared weight.`};
+    if (model.mode === "reelStripGeneration") {
+        const entries = asReelStripGenerationEntries(blueprint.reelStripGeneration).map((entry) => ({...entry}));
+        for (const index of targets) {
+            const entry = entries[index];
+            if (entry !== undefined && writeReelStripGenerationSymbol(blueprint, entry, id, write)) changed++;
         }
-        weights[id] = 1;
-        blueprint.symbolWeights = weights;
-        return {status: "applied", reels: reelCount(blueprint)};
+        if (changed === 0) return {status: "unchanged", reason: `"${id}" is already configured on every selected reel.`};
+        blueprint.reelStripGeneration = entries;
+        return {status: "applied", reels: changed};
     }
+    const sequences = Array.isArray(blueprint.reelSequences)
+        ? JSON.parse(JSON.stringify(blueprint.reelSequences)) as unknown[]
+        : [];
+    for (const index of targets) {
+        if (writeReelSequenceSymbol(sequences[index], id)) changed++;
+    }
+    if (changed === 0) return {status: "unchanged", reason: `"${id}" already appears on every selected reel.`};
+    blueprint.reelSequences = sequences;
+    return {status: "applied", reels: changed};
+}
 
-    return {
-        status: "unsupported",
-        reason: `This design has no literal strips or shared symbol weights yet. Add reels in Reels, then place the ${label} again.`,
-    };
+function placeSpecialOnEveryReel(
+    blueprint: Record<string, unknown>,
+    symbolId: string,
+    kind: ReelSymbolKind,
+): SymbolPlacementResult {
+    const model = describeReelModel(blueprint);
+    const everyReel = Array.from({length: model.reelCount}, (_, index) => index);
+    return writeReelSymbol(blueprint, symbolId, kind, everyReel, "append");
 }
 
 /**
- * One guided action an author reaches for: make this symbol a wild and put it on every reel. It
- * deliberately supports the two representations the starter/Design flow uses (literal strips and
- * shared symbol weights) and refuses the advanced per-reel generated modes rather than guessing how
- * a wild should be injected into a constraint-based generator. The caller confirms the RTP change.
+ * One guided action an author reaches for: make this symbol a wild and put it on every reel. The
+ * write follows the current reel model (literal strips, per-reel generated entries, whole sequences,
+ * shared weights, or the engine default) instead of demanding one representation.
  */
 export function placeWildOnEveryReel(blueprint: Record<string, unknown>, symbolId: string): SymbolPlacementResult {
     return placeSpecialOnEveryReel(blueprint, symbolId, "wild");
@@ -638,35 +814,6 @@ export function addFreeGames(blueprint: Record<string, unknown>): void {
     blueprint.mechanics = mechanics;
 }
 
-// Replace one existing stop instead of appending a stop: appending changes every symbol's probability
-// and can tank the base RTP before the feature is even tuned. Prefer the lowest-paying symbol on that
-// reel (the least disruptive replacement), then the most frequent, then the latest occurrence so the
-// choice is deterministic.
-function chooseScatterReplacementIndex(blueprint: Record<string, unknown>, reelIndex: number, symbolId: string): number | undefined {
-    const strip = asReelStrips(blueprint.reelStrips)[reelIndex];
-    if (strip === undefined) return undefined;
-    const paytable = asPaytable(blueprint.paytable);
-    const counts = new Map<string, number>();
-    for (const id of strip) if (id !== symbolId) counts.set(id, (counts.get(id) ?? 0) + 1);
-    let best: {index: number; maxPayout: number; count: number} | undefined;
-    for (let index = strip.length - 1; index >= 0; index--) {
-        const id = strip[index]!;
-        if (id === symbolId) continue;
-        const row = paytable[id];
-        const maxPayout = row === undefined
-            ? 0
-            : Math.max(0, ...Object.values(row).filter((value): value is number => Number.isFinite(value)));
-        const count = counts.get(id) ?? 0;
-        if (best === undefined
-            || maxPayout < best.maxPayout
-            || (maxPayout === best.maxPayout && count > best.count)
-            || (maxPayout === best.maxPayout && count === best.count && index > best.index)) {
-            best = {index, maxPayout, count};
-        }
-    }
-    return best?.index;
-}
-
 // Repeat only the selected literal reels until each reaches the requested minimum stop count. Repeating
 // the authored strip exactly preserves its symbol proportions, so lengthening a demo reel lowers the
 // scatter's visible frequency without silently changing the base-game symbol mix. Unselected reels are
@@ -693,10 +840,10 @@ export function repeatSelectedReelStrips(
     });
 }
 
-// Guided scatter + free-games setup: one atomic draft mutation that adds a new scatter symbol, puts
-// it on every selected literal reel, enables free games and writes the starter award table. Keeping
-// this in the domain layer (rather than three separate UI mutations) means the symbol, reels and
-// mechanic can never be half-applied if one step is rejected.
+// Guided scatter + free-games setup: one atomic draft mutation that adds a new scatter symbol, writes
+// it into the current reel model, enables free games and writes the starter award table. Keeping this
+// in the domain layer (rather than three separate UI mutations) means the symbol, reels and mechanic
+// can never be half-applied if one step is rejected.
 export function applyScatterFreeGamesSetup(
     blueprint: Record<string, unknown>,
     symbolId: string,
@@ -706,15 +853,11 @@ export function applyScatterFreeGamesSetup(
 ): void {
     const id = symbolId.trim();
     if (id.length === 0) return;
-    if (!asStringArray(blueprint.symbols).includes(id)) addSymbol(blueprint, id);
-    if (!asStringArray(blueprint.scatters).includes(id)) toggleScatterSymbol(blueprint, id);
-    const strips = asReelStrips(blueprint.reelStrips);
-    for (const reelIndex of [...new Set(selectedReels)]) {
-        if (strips[reelIndex] === undefined) continue;
-        const replacementIndex = chooseScatterReplacementIndex(blueprint, reelIndex, id);
-        if (replacementIndex === undefined) addReelStripSymbol(blueprint, reelIndex, id);
-        else setReelStripSymbolAt(blueprint, reelIndex, replacementIndex, id);
-    }
+    const model = describeReelModel(blueprint);
+    // A literal strip replaces one stop so the demo does not change every symbol's probability;
+    // generated counts move one count, shared weights get their own value, and whole sequences gain
+    // the symbol in every variant. Shared models place it on every reel regardless of selection.
+    writeReelSymbol(blueprint, id, "scatter", model.perReelSelection ? selectedReels : [], "replace");
     if (readFreeGames(blueprint) === undefined) addFreeGames(blueprint);
     setFreeGamesScatterSymbol(blueprint, id);
     // The guided wizard can author the cap up front. An omitted options object preserves an existing
@@ -918,6 +1061,64 @@ function countSymbolsInReelStripGeneration(blueprint: Record<string, unknown>, c
     }
 }
 
+function representativeStripFromMix(mix: Record<string, number>, fallbackSymbols: readonly string[]): string[] {
+    const entries = Object.entries(mix).filter(([, value]) => Number.isFinite(value) && value > 0);
+    if (entries.length === 0) return [...fallbackSymbols];
+    const total = entries.reduce((sum, [, value]) => sum + value, 0);
+    const targetLength = Math.max(entries.length, Math.min(100, Math.round(total)));
+    return entries.flatMap(([symbolId, value]) =>
+        Array.from({length: Math.max(1, Math.round((value / total) * targetLength))}, () => symbolId),
+    );
+}
+
+function rotateSymbols(symbols: readonly string[], offset: number): string[] {
+    if (symbols.length === 0) return [];
+    const shift = ((offset % symbols.length) + symbols.length) % symbols.length;
+    return [...symbols.slice(shift), ...symbols.slice(0, shift)];
+}
+
+// Switching to a literal representation should preserve a useful starting point instead of handing
+// the author a board of empty reels. Shared weights become their exact proportional stop mix, while
+// a generated or default source contributes a representative strip that can be edited immediately.
+function deriveReelStripsFromBlueprint(blueprint: Record<string, unknown>): string[][] {
+    const reels = Math.max(1, reelCount(blueprint));
+    const symbols = asStringArray(blueprint.symbols);
+    if (Array.isArray(blueprint.reelStrips)) {
+        return asReelStrips(blueprint.reelStrips);
+    }
+    if (Array.isArray(blueprint.reelStripGeneration)) {
+        const entries = asReelStripGenerationEntries(blueprint.reelStripGeneration);
+        return Array.from({length: reels}, (_, index) => {
+            const entry = entries[index];
+            if (entry?.type === "literal") return asStringArray(entry.strip);
+            if (entry?.type === "generated") {
+                const mix = entry.symbolWeights !== undefined ? asNumberRecord(entry.symbolWeights) : asNumberRecord(entry.symbolCounts);
+                return representativeStripFromMix(mix, symbols);
+            }
+            return [];
+        });
+    }
+    if (isRecord(blueprint.symbolWeights)) {
+        const base = representativeStripFromMix(asSymbolWeights(blueprint.symbolWeights), symbols);
+        return Array.from({length: reels}, (_, index) => rotateSymbols(base, index));
+    }
+    if (Array.isArray(blueprint.reelSequences)) {
+        const definitions = blueprint.reelSequences;
+        return Array.from({length: reels}, (_, index) => {
+            const definition = definitions[index];
+            if (!isRecord(definition)) return [...symbols];
+            if (definition.type === "exact") return asStringArray(definition.symbols);
+            if (definition.type === "weighted" && Array.isArray(definition.variants)) {
+                const variants = definition.variants.filter(isRecord);
+                const chosen = variants.find((variant) => typeof variant.weight === "number" && variant.weight > 0) ?? variants[0];
+                if (chosen !== undefined) return asStringArray(chosen.symbols);
+            }
+            return [...symbols];
+        });
+    }
+    return Array.from({length: reels}, () => [...symbols]);
+}
+
 /**
  * A switch from literal/per-reel reels to the shared "Symbol weights" source must not start by
  * deleting the reels that are already on screen. This derives a usable starting table from whichever
@@ -957,6 +1158,14 @@ export function removeSymbolWeight(blueprint: Record<string, unknown>, symbolId:
     const weights = {...asSymbolWeights(blueprint.symbolWeights)};
     Reflect.deleteProperty(weights, symbolId);
     blueprint.symbolWeights = weights;
+}
+
+export function replaceSymbolWeights(blueprint: Record<string, unknown>, weights: Record<string, number>): void {
+    blueprint.symbolWeights = {...weights};
+}
+
+export function clearSymbolWeights(blueprint: Record<string, unknown>): void {
+    blueprint.symbolWeights = {};
 }
 
 // ---- Reel strip generation (per-reel: each reel independently "literal" or "generated") ----
@@ -1055,6 +1264,10 @@ export function setReelStripGenerationEntryType(
 
 export function addReelStripGenerationLiteralSymbol(blueprint: Record<string, unknown>, reelIndex: number, symbolId: string): void {
     withReelStripGenerationEntry(blueprint, reelIndex, (entry) => ({...entry, strip: [...asStringArray(entry.strip), symbolId]}));
+}
+
+export function replaceReelStripGenerationLiteralSymbols(blueprint: Record<string, unknown>, reelIndex: number, symbols: readonly string[]): void {
+    withReelStripGenerationEntry(blueprint, reelIndex, (entry) => ({...entry, type: "literal", strip: [...symbols]}));
 }
 
 export function setReelStripGenerationLiteralSymbolAt(blueprint: Record<string, unknown>, reelIndex: number, position: number, symbolId: string): void {
@@ -1331,6 +1544,33 @@ function rememberReelGenerationMode(blueprint: Record<string, unknown>, mode: Re
 // each existing strip becomes that reel's literal entry instead of being silently replaced by an empty
 // one. When supplied by the rendered editor, `drafts` restores a previously entered inactive mode;
 // callers without UI drafts retain the canonical conversion behavior used by import and tests.
+function deriveReelSequencesFromReels(blueprint: Record<string, unknown>): Record<string, unknown>[] {
+    const count = Math.max(1, reelCount(blueprint));
+    if (Array.isArray(blueprint.reelStrips)) {
+        const strips = asReelStrips(blueprint.reelStrips);
+        return Array.from({length: count}, (_, index) => ({type: "exact", symbols: [...(strips[index] ?? [])]}));
+    }
+    if (Array.isArray(blueprint.reelStripGeneration)) {
+        const strips = deriveReelStripsFromBlueprint(blueprint);
+        return Array.from({length: count}, (_, index) => ({type: "exact", symbols: [...(strips[index] ?? [])]}));
+    }
+    if (isRecord(blueprint.symbolWeights)) {
+        const mix = asSymbolWeights(blueprint.symbolWeights);
+        const base = representativeStripFromMix(mix, asStringArray(blueprint.symbols));
+        return Array.from({length: count}, (_, index) => ({type: "exact", symbols: rotateSymbols(base, index)}));
+    }
+    if (Array.isArray(blueprint.reelSequences)) {
+        const definitions = blueprint.reelSequences;
+        return Array.from({length: count}, (_, index) => {
+            const definition = definitions[index];
+            if (isRecord(definition) && definition.type === "exact") return {type: "exact", symbols: asStringArray(definition.symbols)};
+            return {type: "exact", symbols: [...asStringArray(blueprint.symbols)]};
+        });
+    }
+    const symbols = asStringArray(blueprint.symbols);
+    return Array.from({length: count}, () => ({type: "exact", symbols: [...symbols]}));
+}
+
 export function setReelGenerationMode(blueprint: Record<string, unknown>, mode: ReelGenerationMode, drafts?: ReelGenerationModeDrafts): void {
     const currentMode = getReelGenerationMode(blueprint);
     if (currentMode === mode) {
@@ -1340,12 +1580,17 @@ export function setReelGenerationMode(blueprint: Record<string, unknown>, mode: 
     // every paytable symbol unreachable and turns a source switch into a validation wall. Derive the
     // starting weights from the reels the author already has before the old representation is removed.
     const derivedSymbolWeights = mode === "symbolWeights" ? deriveSymbolWeightsFromReels(blueprint) : undefined;
+    // The same applies to whole sequences: start from the existing literal strips instead of a
+    // page full of empty weighted reels that immediately fail validation.
+    const derivedSequences = mode === "reelSequences" && drafts?.reelSequences === undefined
+        ? deriveReelSequencesFromReels(blueprint)
+        : undefined;
     if (drafts !== undefined) {
         rememberReelGenerationMode(blueprint, currentMode, drafts);
     }
 
     if (mode === "reelSequences") {
-        blueprint.reelSequences = cloneReelGenerationDraft(drafts?.reelSequences ?? Array.from({length: reelCount(blueprint)}, () => ({type: "weighted", variants: []})));
+        blueprint.reelSequences = cloneReelGenerationDraft(drafts?.reelSequences ?? derivedSequences ?? Array.from({length: reelCount(blueprint)}, () => ({type: "weighted", variants: []})));
         for (const key of ["reelStrips", "reelStripGeneration", "symbolWeights"]) Reflect.deleteProperty(blueprint, key);
         return;
     }
@@ -1357,7 +1602,7 @@ export function setReelGenerationMode(blueprint: Record<string, unknown>, mode: 
         } else if (drafts?.reelStrips !== undefined) {
             strips = cloneReelGenerationDraft(drafts.reelStrips);
         } else {
-            strips = new Array(reelCount(blueprint)).fill([]).map(() => []);
+            strips = deriveReelStripsFromBlueprint(blueprint);
         }
         blueprint.reelStrips = strips;
         Reflect.deleteProperty(blueprint, "reelStripGeneration");
@@ -1379,7 +1624,8 @@ export function setReelGenerationMode(blueprint: Record<string, unknown>, mode: 
         } else if (literalStrips !== undefined) {
             entries = Array.from({length: reelCount(blueprint)}, (_, reelIndex) => ({type: "literal", strip: literalStrips[reelIndex] ?? []}));
         } else {
-            entries = new Array(reelCount(blueprint)).fill(null).map(() => ({type: "literal", strip: []}));
+            const derivedStrips = deriveReelStripsFromBlueprint(blueprint);
+            entries = Array.from({length: reelCount(blueprint)}, (_, reelIndex) => ({type: "literal", strip: derivedStrips[reelIndex] ?? []}));
         }
         blueprint.reelStripGeneration = entries;
         Reflect.deleteProperty(blueprint, "reelStrips");

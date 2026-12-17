@@ -1,6 +1,7 @@
 import {
     describeExistingArtifactFreshness,
     findExistingArtifactBuildJob,
+    retainedArtifactBuildResult,
 } from "../../client/src/domain/existingArtifactBuild.js";
 import type {StudioFormatConversionPlan, StudioJobView} from "../../client/src/api/types.js";
 
@@ -42,7 +43,7 @@ function builtJob(provenance?: Record<string, string>): StudioJobView {
             summary: "",
             detail: {
                 target: "parWorkbook",
-                result: {status: "ok", plan: {source: {configurationProvenance: provenance}}},
+                result: {status: "ok", target: "parWorkbook", outputPath: "/project/par.xlsx", outputKind: "file", plan: {source: {configurationProvenance: provenance}}},
             },
             outputs: [{path: "/project/par.xlsx", label: "Built artifact"}],
         },
@@ -53,8 +54,21 @@ function previewPlan(provenance?: Record<string, string>): StudioFormatConversio
     return {source: {configurationProvenance: provenance}} as unknown as StudioFormatConversionPlan;
 }
 
-describe("describeExistingArtifactFreshness", () => {
-    it("marks an output stale when its retained source binding differs from the current preview", () => {
+describe("retainedArtifactBuildResult", () => {
+    it("returns the retained successful build result that follow-up actions can use", () => {
+        const result = retainedArtifactBuildResult(builtJob({inputBindingHash: "sha256:same"}));
+        expect(result?.status).toBe("ok");
+        expect(result?.target).toBe("parWorkbook");
+    });
+
+    it("never invents a result for a missing or non-successful record", () => {
+        expect(retainedArtifactBuildResult(undefined)).toBeUndefined();
+        expect(retainedArtifactBuildResult(job({result: {summary: ""}}))).toBeUndefined();
+        expect(retainedArtifactBuildResult(job({result: {summary: "", detail: {result: {status: "conflict"}}}}))).toBeUndefined();
+    });
+});
+
+describe("describeExistingArtifactFreshness", () => {    it("marks an output stale when its retained source binding differs from the current preview", () => {
         const result = describeExistingArtifactFreshness(
             builtJob({inputBindingHash: "sha256:before", configurationHash: "sha256:before"}),
             previewPlan({inputBindingHash: "sha256:after", configurationHash: "sha256:after"}),

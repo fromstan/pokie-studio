@@ -1,10 +1,12 @@
-import {Button, Group, SimpleGrid, Text, TextInput} from "@mantine/core";
+import {ActionIcon, Button, Group, SimpleGrid, Text, TextInput} from "@mantine/core";
+import {IconX} from "@tabler/icons-react";
 import {BufferedNumberInput} from "../common/BufferedNumberInput";
 import {useEffect, useRef} from "react";
 import type {ValidationIssue} from "../../api/types";
 import {fieldErrorMessage, fieldWarningMessage} from "../../domain/interpret/BlueprintSections";
 import {getPositiveDesignNumberError} from "../../domain/numericInput";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
+import {deriveGameIdFromName} from "../../domain/gameIdentity";
 import {FieldWarningText} from "../common/FieldWarningText";
 import {PageSection} from "../common/PageSection";
 
@@ -19,16 +21,14 @@ function readMaxWin(blueprint: Record<string, unknown>): number | undefined {
     return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
-type InfoField = "id" | "name" | "version" | "description" | "author";
-
-function deriveIdFromName(name: string): string {
-    const derived = name
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "");
-    return derived || "blueprint";
+function requiredInfoMessage(message: string | undefined, label: string): string | undefined {
+    if (message !== undefined && /must be a non-empty string/i.test(message)) {
+        return `Enter ${label}.`;
+    }
+    return message;
 }
+
+type InfoField = "id" | "name" | "version" | "description" | "author";
 
 // `legend` defaults to "Metadata" (the raw/non-guided editor's own, unchanged label) -- the guided
 // Design Game editor's "Game basics" section overrides it, so this component's own default behavior
@@ -41,6 +41,7 @@ export function MetadataFieldset({
     issues = [],
     gameIdConflict,
     onGameIdChanged,
+    embedded = false,
 }: {
     blueprint: Record<string, unknown>;
     mutate: BlueprintMutate;
@@ -48,6 +49,8 @@ export function MetadataFieldset({
     issues?: ValidationIssue[];
     gameIdConflict?: {suggestedGameId?: string; onUseSuggested?: () => void};
     onGameIdChanged?: () => void;
+    /** The enclosing section already owns the heading and card frame. */
+    embedded?: boolean;
 }) {
     const info = toRecordCopy(blueprint.info);
     const gameIdRef = useRef<HTMLInputElement>(null);
@@ -81,12 +84,28 @@ export function MetadataFieldset({
         if (readInfo("name") === value) return;
         const previousName = readInfo("name");
         const previousId = readInfo("id");
-        const willDeriveId = previousId.length === 0 || previousId === deriveIdFromName(previousName);
+        const willDeriveId = previousId.length === 0 || previousId === deriveGameIdFromName(previousName);
         mutate((b) => {
             const nextInfo = toRecordCopy(b.info);
             nextInfo.name = value;
             if (willDeriveId) {
-                nextInfo.id = deriveIdFromName(value);
+                nextInfo.id = deriveGameIdFromName(value);
+            }
+            b.info = nextInfo;
+        });
+        if (willDeriveId) onGameIdChanged?.();
+    };
+
+    const nameValue = readInfo("name");
+    const idValue = readInfo("id");
+    const willDeriveId = idValue.length === 0 || idValue === deriveGameIdFromName(nameValue);
+    const clearTitle = (): void => {
+        if (nameValue.length === 0) return;
+        mutate((b) => {
+            const nextInfo = toRecordCopy(b.info);
+            nextInfo.name = "";
+            if (willDeriveId) {
+                nextInfo.id = "";
             }
             b.info = nextInfo;
         });
@@ -94,19 +113,50 @@ export function MetadataFieldset({
     };
 
     return (
-        <PageSection legend={legend}>
-            <Text size="sm" c="dimmed" mb="sm">
-                Required: Game id, Game name, and Version. Description and Author are optional.
-            </Text>
+        <PageSection legend={legend} variant={embedded ? "plain" : "card"} showLegend={!embedded}>
             <SimpleGrid cols={{base: 1, sm: 2}} spacing="sm">
+                <div>
+                    <TextInput
+                        label="Game name"
+                        withAsterisk
+                        required
+                        aria-label="Game name"
+                        rightSection={(
+                            <ActionIcon
+                                type="button"
+                                variant="subtle"
+                                color="gray"
+                                size="md"
+                                aria-label="Clear the title"
+                                title="Clear the title"
+                                onClick={clearTitle}
+                                disabled={nameValue.length === 0}
+                            >
+                                <IconX size={16} stroke={1.7} aria-hidden="true" />
+                            </ActionIcon>
+                        )}
+                        rightSectionWidth={34}
+                        rightSectionPointerEvents="all"
+                        value={nameValue}
+                        // Native input must update the event-time draft before Save/Open completes,
+                        // even while focus remains here. onChange also covers change-only controls.
+                        onInput={(event) => setName(event.currentTarget.value)}
+                        onChange={(event) => setName(event.currentTarget.value)}
+                        error={requiredInfoMessage(fieldErrorMessage(issues, "info.name"), "a game name")}
+                    />
+                    <FieldWarningText message={fieldWarningMessage(issues, "info.name")} />
+                </div>
                 <div>
                     <TextInput
                         ref={gameIdRef}
                         label="Game id"
-                        value={readInfo("id")}
+                        withAsterisk
+                        required
+                        aria-label="Game id"
+                        value={idValue}
                         onInput={(event) => setInfoField("id", event.currentTarget.value)}
                         onChange={(event) => setInfoField("id", event.currentTarget.value)}
-                        error={fieldErrorMessage(issues, "info.id") ?? (gameIdConflict === undefined ? undefined : "That Game id is already taken.")}
+                        error={requiredInfoMessage(fieldErrorMessage(issues, "info.id"), "a game id") ?? (gameIdConflict === undefined ? undefined : "That Game id is already taken.")}
                     />
                     {gameIdConflict !== undefined && (
                         gameIdConflict.suggestedGameId !== undefined && gameIdConflict.onUseSuggested !== undefined ? (
@@ -126,23 +176,14 @@ export function MetadataFieldset({
                 </div>
                 <div>
                     <TextInput
-                        label="Game name"
-                        value={readInfo("name")}
-                        // Native input must update the event-time draft before Save/Open completes,
-                        // even while focus remains here. onChange also covers change-only controls.
-                        onInput={(event) => setName(event.currentTarget.value)}
-                        onChange={(event) => setName(event.currentTarget.value)}
-                        error={fieldErrorMessage(issues, "info.name")}
-                    />
-                    <FieldWarningText message={fieldWarningMessage(issues, "info.name")} />
-                </div>
-                <div>
-                    <TextInput
                         label="Version"
+                        withAsterisk
+                        required
+                        aria-label="Version"
                         value={readInfo("version")}
                         onInput={(event) => setInfoField("version", event.currentTarget.value)}
                         onChange={(event) => setInfoField("version", event.currentTarget.value)}
-                        error={fieldErrorMessage(issues, "info.version")}
+                        error={requiredInfoMessage(fieldErrorMessage(issues, "info.version"), "a version")}
                     />
                     <FieldWarningText message={fieldWarningMessage(issues, "info.version")} />
                 </div>
@@ -163,7 +204,7 @@ export function MetadataFieldset({
                 <BufferedNumberInput
                     aria-label="Max win cap"
                     label="Max win cap (× bet, optional)"
-                    description="Caps the total payout of one paid round, including free games. Leave blank for no authored cap."
+                    description="Optional per-round cap, incl. free games."
                     value={maxWin ?? ""}
                     fieldIssueKey="max-win"
                     rejectBehavior="keep"

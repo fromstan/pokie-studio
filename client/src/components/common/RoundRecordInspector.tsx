@@ -170,8 +170,9 @@ export function RoundRecordInspector({
                 </Alert>
             )}
 
-            <RoundDetailsTable artifact={artifact} />
-
+            {/* The screen and its settled totals come first: a reader who selected a round wants the
+                result before provenance. Inspection-only provenance and raw state live in the
+                disclosure at the bottom instead of pushing the grid more than a screen down. */}
             {!omitScreen && (
                 <>
                     <GameScreenView sequenceStatistics={sequenceStatistics}
@@ -184,20 +185,20 @@ export function RoundRecordInspector({
                         paytable={presentation.paytable}
                         featureCounters={presentation.featureCounters}
                         lines={presentation.lines}
-                        availableBets={presentation.availableBets}
+                        availableBets={presentation.currentBet === undefined ? undefined : [presentation.currentBet]}
                         currentBet={presentation.currentBet}
-                        availableModeIds={presentation.availableModeIds}
+                        availableModeIds={presentation.currentModeId === undefined ? undefined : [presentation.currentModeId]}
                         currentModeId={presentation.currentModeId}
                     />
 
-                    <Text size="xs" c="dimmed">Screens use the visible view. The full round-record JSON contains generated and debug data; exact replay also requires the separate audit recording.</Text>
+                    <Text size="xs" c="dimmed">Screens use the visible view. Round provenance and raw state are under the technical details below. Exact replay also requires the separate audit recording.</Text>
                 </>
             )}
 
-            {artifact.sequenceSelections && <PageSection legend="Whole-sequence selections">
+            {artifact.sequenceSelections && <PageSection legend="Whole-sequence selections" variant="plain">
                 {artifact.sequenceSelections.map(selection => <Text key={selection.reelIndex}>Reel {selection.reelIndex + 1}: {selection.variantId} ({selection.context})</Text>)}
             </PageSection>}
-            <PageSection legend={detailLegend}>
+            <PageSection legend={detailLegend} variant="plain">
                 {hasMultipleSteps && (
                     <QuickActions>
                         <Button variant="default" size="xs" disabled={stepIndex === 0} onClick={() => setStepIndex((index) => index - 1)}>
@@ -223,22 +224,13 @@ export function RoundRecordInspector({
             </PageSection>
 
             {presentation.paytable === undefined && (
-                <PageSection legend="Paytable">
+                <PageSection legend="Paytable" variant="plain">
                     <PaytableView paytable={paytable} />
                 </PageSection>
             )}
 
-            <PageSection legend="State before / after">
-                {stateBefore === undefined && stateAfter === undefined ? (
-                    <Text size="sm" c="dimmed">
-                        State snapshot unavailable for this game/session type.
-                    </Text>
-                ) : (
-                    <Text size="sm">Saved state captured for this round — see Advanced details for the full before/after state.</Text>
-                )}
-            </PageSection>
-
-            <AdvancedDisclosure detail="technical data">
+            <AdvancedDisclosure detail="provenance, state and raw record">
+                <RoundDetailsTable artifact={artifact} />
                 {(stateBefore !== undefined || stateAfter !== undefined) && (
                     <div>
                         {stateBefore !== undefined && (

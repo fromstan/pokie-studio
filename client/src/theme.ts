@@ -14,12 +14,13 @@ export const theme = createTheme({
         gray: ["#faf9f6", "#f7f5ee", "#e8e9df", "#d5d6cf", "#b9c1bc", "#869591", "#64736f", "#52636a", "#294552", "#172d3b"],
     },
     defaultRadius: "md",
+    cursorType: "pointer",
     fontFamily: "system-ui, sans-serif",
     black: "#172d3b",
     fontSizes: {xs: "0.75rem", sm: "0.875rem", md: "0.9375rem", lg: "1rem", xl: "1.125rem"},
     lineHeights: {xs: "1.5", sm: "1.55", md: "1.55", lg: "1.5", xl: "1.4"},
     headings: {
-        fontFamily: "Georgia, serif",
+        fontFamily: "system-ui, sans-serif",
         fontWeight: "600",
         sizes: {
             h1: {fontSize: "2rem", lineHeight: "1.2"},

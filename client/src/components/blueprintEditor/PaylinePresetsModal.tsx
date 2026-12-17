@@ -1,4 +1,4 @@
-import {ActionIcon, Button, Group, Modal, ScrollArea, Stack, Table, Text, TextInput} from "@mantine/core";
+import {ActionIcon, Button, Group, Modal, ScrollArea, Stack, Table, Text} from "@mantine/core";
 import {IconTrash} from "@tabler/icons-react";
 import {useEffect, useState} from "react";
 import {applyPaylineSet} from "../../domain/blueprintFormOps";
@@ -6,19 +6,18 @@ import {
     deleteCustomPaylineSet,
     listCustomPaylineSets,
     renameCustomPaylineSet,
-    saveCustomPaylineSet,
     type CustomPaylineSet,
 } from "../../domain/customPaylineSets";
 import {
-    computePaylineSetPreviewCounts,
     describePaylineSetCompatibility,
     groupPaylinePresetsByShape,
     PAYLINE_PRESETS,
     type PaylinePresetShapeGroup,
 } from "../../domain/paylinePresets";
+import {useConfirm} from "../../hooks/useConfirm";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {BufferedTextInput} from "../common/BufferedTextInput";
-import {QuickActions} from "../common/QuickActions";
+import {BoardPreview} from "./BoardPreview";
 
 function asPaylines(value: unknown): number[][] {
     return Array.isArray(value) ? value.map((line) => (Array.isArray(line) ? line.filter((cell): cell is number => typeof cell === "number") : [])) : [];
@@ -28,31 +27,12 @@ function lineCountLabel(lineCount: number): string {
     return `${lineCount} line${lineCount === 1 ? "" : "s"}`;
 }
 
-// A shaded reels×rows grid -- one cell per grid position, shaded by how many of the set's lines pass
-// through it -- so someone can tell "3 horizontals" from "classic 9" at a glance without reading every
-// line's raw row indexes.
-function PaylineMiniPreview({lines, reels, rows}: {lines: number[][]; reels: number; rows: number}) {
-    const counts = computePaylineSetPreviewCounts(lines, reels, rows);
-    const maxCount = Math.max(1, ...counts.flat());
+// A real reels×rows board with every set's line drawn on it. The previous heatmap was too faint and
+// abstract to read inside the preset table; the actual paths make each preset recognizable at a glance.
+function PaylineSetPreview({lines, reels, rows}: {lines: number[][]; reels: number; rows: number}) {
     return (
-        <div
-            role="img"
-            aria-label={`Preview: ${reels} × ${rows}, ${lineCountLabel(lines.length)}`}
-            style={{display: "grid", gridTemplateColumns: `repeat(${reels}, 12px)`, gridTemplateRows: `repeat(${rows}, 12px)`, gap: 2}}
-        >
-            {counts.flatMap((rowCounts, rowIndex) =>
-                rowCounts.map((count, reelIndex) => (
-                    <div
-                        key={`${rowIndex}-${reelIndex}`}
-                        style={{
-                            width: 12,
-                            height: 12,
-                            borderRadius: 2,
-                            backgroundColor: count === 0 ? "var(--mantine-color-gray-2)" : `rgba(34, 139, 230, ${0.3 + 0.7 * (count / maxCount)})`,
-                        }}
-                    />
-                )),
-            )}
+        <div className="studio-payline-preset-preview">
+            <BoardPreview compact reels={reels} rows={rows} paylines={lines} />
         </div>
     );
 }
@@ -64,11 +44,13 @@ function PresetShapeGroupSection({
     group,
     reels,
     rows,
+    currentLineCount,
     onApply,
 }: {
     group: PaylinePresetShapeGroup;
     reels: number;
     rows: number;
+    currentLineCount: number;
     onApply: (lines: number[][], mode: "replace" | "append") => void;
 }) {
     const compatibility = describePaylineSetCompatibility(group.reels, group.rows, reels, rows);
@@ -90,7 +72,7 @@ function PresetShapeGroupSection({
                     {group.presets.map((preset) => (
                         <Table.Tr key={preset.id}>
                             <Table.Td>
-                                <PaylineMiniPreview lines={preset.lines} reels={preset.reels} rows={preset.rows} />
+                                <PaylineSetPreview lines={preset.lines} reels={preset.reels} rows={preset.rows} />
                             </Table.Td>
                             <Table.Td>
                                 <Text size="sm">{preset.label}</Text>
@@ -99,13 +81,29 @@ function PresetShapeGroupSection({
                                 </Text>
                             </Table.Td>
                             <Table.Td>
-                                <Group gap="xs" wrap="nowrap">
-                                    <Button size="xs" variant="default" disabled={!compatibility.compatible} onClick={() => onApply(preset.lines, "replace")}>
-                                        Replace
+                                <Group gap="xs" wrap="wrap">
+                                    <Button
+                                        size="xs"
+                                        variant={currentLineCount > 0 ? "light" : "default"}
+                                        color={currentLineCount > 0 ? "red" : undefined}
+                                        disabled={!compatibility.compatible}
+                                        onClick={() => onApply(preset.lines, "replace")}
+                                        title={`Replace all ${lineCountLabel(currentLineCount)} with ${lineCountLabel(preset.lines.length)}`}
+                                    >
+                                        Replace all lines
                                     </Button>
-                                    <Button size="xs" variant="default" disabled={!compatibility.compatible} onClick={() => onApply(preset.lines, "append")}>
-                                        Append
+                                    <Button
+                                        size="xs"
+                                        variant="default"
+                                        disabled={!compatibility.compatible}
+                                        onClick={() => onApply(preset.lines, "append")}
+                                        title={`Append ${lineCountLabel(preset.lines.length)} to the current ${lineCountLabel(currentLineCount)}`}
+                                    >
+                                        Append lines
                                     </Button>
+                                    <Text size="xs" c="dimmed">
+                                        Current {currentLineCount} → {preset.lines.length}
+                                    </Text>
                                 </Group>
                             </Table.Td>
                         </Table.Tr>
@@ -134,17 +132,16 @@ export function PaylinePresetsModal({
     blueprint: Record<string, unknown>;
     mutate: BlueprintMutate;
 }) {
+    const confirm = useConfirm();
     const reels = typeof blueprint.reels === "number" ? blueprint.reels : 1;
     const rows = typeof blueprint.rows === "number" ? blueprint.rows : 1;
     const currentLines = asPaylines(blueprint.paylines);
 
-    const [customSets, setCustomSets] = useState<CustomPaylineSet[]>([]);
-    const [saveName, setSaveName] = useState("");
+    const [customPresets, setCustomPresets] = useState<CustomPaylineSet[]>([]);
 
     useEffect(() => {
         if (opened) {
-            setCustomSets(listCustomPaylineSets());
-            setSaveName("");
+            setCustomPresets(listCustomPaylineSets());
         }
     }, [opened]);
 
@@ -158,18 +155,20 @@ export function PaylinePresetsModal({
     });
 
     function applyLines(lines: number[][], mode: "replace" | "append"): void {
-        mutate((b) => applyPaylineSet(b, lines, mode));
-        onClose();
-    }
-
-    function handleSave(): void {
-        const name = saveName.trim();
-        if (name.length === 0 || currentLines.length === 0) {
+        const apply = (): void => {
+            mutate((b) => applyPaylineSet(b, lines, mode));
+            onClose();
+        };
+        if (mode === "replace" && currentLines.length > 0) {
+            confirm(
+                `Replace all ${currentLines.length} authored payline${currentLines.length === 1 ? "" : "s"} with ${lines.length} preset line${lines.length === 1 ? "" : "s"}?`,
+                apply,
+                undefined,
+                {confirmColor: "red", operation: "payline-preset-replace", title: "Replace all paylines"},
+            );
             return;
         }
-        saveCustomPaylineSet(name, reels, rows, currentLines);
-        setCustomSets(listCustomPaylineSets());
-        setSaveName("");
+        apply();
     }
 
     function handleRename(set: CustomPaylineSet, value: string): void {
@@ -178,53 +177,48 @@ export function PaylinePresetsModal({
             return;
         }
         renameCustomPaylineSet(set.id, trimmed);
-        setCustomSets(listCustomPaylineSets());
+        setCustomPresets(listCustomPaylineSets());
     }
 
     function handleDelete(set: CustomPaylineSet): void {
         deleteCustomPaylineSet(set.id);
-        setCustomSets(listCustomPaylineSets());
+        setCustomPresets(listCustomPaylineSets());
     }
 
     return (
         <Modal opened={opened} onClose={onClose} title="Apply payline preset" size="lg">
             <Stack gap="md">
-                <Text size="sm" c="dimmed">
-                    Current layout: {reels} reels × {rows} rows. Replace swaps every payline for the preset&apos;s; Append adds the preset&apos;s lines to
-                    what&apos;s already there.
-                </Text>
-
                 <ScrollArea.Autosize mah={320}>
                     <Stack gap="md">
                         {shapeGroups.map((group) => (
-                            <PresetShapeGroupSection key={`${group.reels}x${group.rows}`} group={group} reels={reels} rows={rows} onApply={applyLines} />
+                            <PresetShapeGroupSection key={`${group.reels}x${group.rows}`} group={group} reels={reels} rows={rows} currentLineCount={currentLines.length} onApply={applyLines} />
                         ))}
                     </Stack>
                 </ScrollArea.Autosize>
 
                 <Stack gap="xs">
-                    <Text fw={500} size="sm">
-                        Custom sets
+                    <Text component="h3" fw={500} size="sm" m={0}>
+                        Custom presets
                     </Text>
-                    {customSets.length === 0 && (
+                    {customPresets.length === 0 && (
                         <Text size="xs" c="dimmed">
-                            No saved custom sets yet -- build paylines above, then save them below to reuse later.
+                            No saved custom presets yet. Use Save as preset in the Paylines section to create one.
                         </Text>
                     )}
-                    {customSets.length > 0 && (
+                    {customPresets.length > 0 && (
                         <Table.ScrollContainer minWidth={480}>
                             <Table verticalSpacing="xs">
                                 <Table.Tbody>
-                                    {customSets.map((set) => {
+                                    {customPresets.map((set) => {
                                         const compatibility = describePaylineSetCompatibility(set.reels, set.rows, reels, rows);
                                         return (
-                                            <Table.Tr key={set.id}>
+                                            <Table.Tr key={set.id} data-pokie-custom-preset-name={set.name}>
                                                 <Table.Td>
-                                                    <PaylineMiniPreview lines={set.lines} reels={set.reels} rows={set.rows} />
+                                                    <PaylineSetPreview lines={set.lines} reels={set.reels} rows={set.rows} />
                                                 </Table.Td>
                                                 <Table.Td style={{minWidth: 180}}>
                                                     <BufferedTextInput
-                                                        aria-label={`Custom set "${set.name}" name`}
+                                                        aria-label={`Custom preset "${set.name}" name`}
                                                         value={set.name}
                                                         onCommit={(value) => handleRename(set, value)}
                                                     />
@@ -238,24 +232,30 @@ export function PaylinePresetsModal({
                                                     )}
                                                 </Table.Td>
                                                 <Table.Td>
-                                                    <Group gap="xs" wrap="nowrap">
+                                                    <Group gap="xs" wrap="wrap" justify="flex-end">
                                                         <Button
                                                             size="xs"
-                                                            variant="default"
+                                                            variant={currentLines.length > 0 ? "light" : "default"}
+                                                            color={currentLines.length > 0 ? "red" : undefined}
                                                             disabled={!compatibility.compatible}
                                                             onClick={() => applyLines(set.lines, "replace")}
+                                                            title={`Replace all ${lineCountLabel(currentLines.length)} with ${lineCountLabel(set.lines.length)}`}
                                                         >
-                                                            Replace
+                                                            Replace all lines
                                                         </Button>
                                                         <Button
                                                             size="xs"
                                                             variant="default"
                                                             disabled={!compatibility.compatible}
                                                             onClick={() => applyLines(set.lines, "append")}
+                                                            title={`Append ${lineCountLabel(set.lines.length)} to the current ${lineCountLabel(currentLines.length)}`}
                                                         >
-                                                            Append
+                                                            Append lines
                                                         </Button>
-                                                        <ActionIcon variant="subtle" color="red" aria-label={`Delete custom set "${set.name}"`} onClick={() => handleDelete(set)}>
+                                                        <Text size="xs" c="dimmed">
+                                                            Current {currentLines.length} → {set.lines.length}
+                                                        </Text>
+                                                        <ActionIcon variant="subtle" color="red" aria-label={`Delete custom preset "${set.name}"`} onClick={() => handleDelete(set)}>
                                                             <IconTrash size={16} />
                                                         </ActionIcon>
                                                     </Group>
@@ -267,17 +267,6 @@ export function PaylinePresetsModal({
                             </Table>
                         </Table.ScrollContainer>
                     )}
-                    <QuickActions>
-                        <TextInput
-                            placeholder="Name this layout"
-                            aria-label="New custom set name"
-                            value={saveName}
-                            onChange={(event) => setSaveName(event.currentTarget.value)}
-                        />
-                        <Button variant="default" disabled={saveName.trim().length === 0 || currentLines.length === 0} onClick={handleSave}>
-                            Save current paylines as custom set
-                        </Button>
-                    </QuickActions>
                 </Stack>
 
                 <Group justify="flex-end">

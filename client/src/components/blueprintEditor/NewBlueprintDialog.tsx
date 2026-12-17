@@ -1,4 +1,5 @@
 import {Alert, Button, Group, Modal, SegmentedControl, Stack, Table, Text, TextInput} from "@mantine/core";
+import {IconFolderOpen, IconPlayCard, IconSparkles, IconSquare} from "@tabler/icons-react";
 import {useEffect, useRef, useState} from "react";
 import {generateRandomBlueprint} from "../../api/apiClient";
 import type {StudioBlueprintRandomView} from "../../api/types";
@@ -33,6 +34,7 @@ type Step = "confirmDirty" | "choose" | "random" | "load";
 // of the one-way "Use this blueprint" commit that actually replaces the editor's draft.
 export function NewBlueprintDialog({
     opened,
+    initialStep = "choose",
     onClose,
     isDirty,
     blueprintPath,
@@ -46,6 +48,8 @@ export function NewBlueprintDialog({
     onUseRandomBlueprint,
 }: {
     opened: boolean;
+    /** Open on the generated-template form directly when the caller's action says "Generate template". */
+    initialStep?: "choose" | "random";
     onClose: () => void;
     isDirty: boolean;
     blueprintPath?: string;
@@ -80,7 +84,7 @@ export function NewBlueprintDialog({
 
     useEffect(() => {
         if (opened) {
-            setStep(isDirtyRef.current ? "confirmDirty" : "choose");
+            setStep(isDirtyRef.current ? "confirmDirty" : initialStep);
             setSavingToProceed(false);
             setSaveAsPath("");
             setLoadPath("");
@@ -92,7 +96,7 @@ export function NewBlueprintDialog({
         // Only re-seeds this dialog's own steps/forms the moment it actually opens -- `isDirty` moving
         // afterward (a Save this same dialog just triggered) must not re-run this and clobber the step
         // the save-success effect below is about to advance to.
-    }, [opened]);
+    }, [initialStep, opened]);
 
     // Mantine's modal autofocus runs after this component's effects. Each step has a useful first
     // control instead: cancelling preserves a dirty draft, the starter is the recommended first-use
@@ -206,7 +210,7 @@ export function NewBlueprintDialog({
                             <Button ref={cancelRef} data-autofocus variant="default" onClick={onClose}>
                                 Cancel
                             </Button>
-                            <Button variant="default" color="red" onClick={() => setStep("choose")}>
+                            <Button variant="default" color="red" onClick={() => setStep(initialStep)}>
                                 Discard
                             </Button>
                             <Button
@@ -227,6 +231,7 @@ export function NewBlueprintDialog({
                             <Button
                                 ref={choiceRef}
                                 data-autofocus
+                                leftSection={<IconPlayCard size={16} stroke={1.7} aria-hidden="true" />}
                                 onClick={() => {
                                     onChooseRecommended();
                                     onClose();
@@ -237,6 +242,7 @@ export function NewBlueprintDialog({
                             <Text size="xs" c="dimmed">A ready-to-edit slot game with a working layout, symbols, reels, prizes, and bets.</Text>
                             <Button
                                 variant="default"
+                                leftSection={<IconSquare size={16} stroke={1.7} aria-hidden="true" />}
                                 onClick={() => {
                                     onChooseBlank();
                                     onClose();
@@ -245,16 +251,15 @@ export function NewBlueprintDialog({
                                 Start with a blank game
                             </Button>
                             <Text size="xs" c="dimmed">Build every part yourself, beginning with an empty game design.</Text>
-                            <Button variant="default" aria-label="Generate a structural template" onClick={() => setStep("random")}>
+                            <Button variant="default" leftSection={<IconSparkles size={16} stroke={1.7} aria-hidden="true" />} aria-label="Generate a structural template" onClick={() => setStep("random")}>
                                 Generate a structural template
                             </Button>
                             <Text size="xs" c="dimmed">
-                                Create an editable sample layout and paytable automatically. It is a structural starting point, not a
-                                themed game idea or a tuned RTP — use Simulation to explore it. You can regenerate it until you like the
-                                direction. Optimize math needs manual reel strips; author manual reel strips in Game design → Reels first
-                                if you want to tune them exactly.
+                                Create an editable sample layout and paytable automatically. Use Simulation and exact math
+                                to explore it, and regenerate it until you like the direction. Optimize math works best with
+                                manual reel strips; author them in Game design → Reels if you want to tune them exactly.
                             </Text>
-                            <Button variant="default" onClick={() => setStep("load")}>
+                            <Button variant="default" leftSection={<IconFolderOpen size={16} stroke={1.7} aria-hidden="true" />} onClick={() => setStep("load")}>
                                 Open a saved game design
                             </Button>
                             <Text size="xs" c="dimmed">Continue from a game design file you saved earlier.</Text>
@@ -314,8 +319,8 @@ export function NewBlueprintDialog({
                                             </Table.Tbody>
                                         </Table>
                                         <Text size="xs" mt="xs">
-                                            This is an editable structural draft, not a finished game. The generated name is a placeholder; no
-                                            artwork, theme or sound is included. RTP is not tuned yet: review the paytable and use Simulation to explore
+                                            This is an editable draft. The generated name is a placeholder; no artwork, theme or sound is
+                                            included. Review the generated paytable and reels with exact math and Simulation to explore
                                             it. Optimize math needs manual reel strips; author manual reel strips in Game design → Reels first if you
                                             want to tune them exactly.
                                         </Text>

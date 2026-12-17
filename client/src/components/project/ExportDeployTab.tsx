@@ -1,6 +1,7 @@
 import {PackageExtractionDiagnostics} from "./PackageExtractionDiagnostics";
-import {useCallback, useEffect, useId, useRef, useState} from "react";
-import {Alert, Anchor, Badge, Button, Group, List, Text, TextInput} from "@mantine/core";
+import {IconBinary, IconBraces, IconBrandTypescript, IconCertificate, IconDatabase, IconFileSpreadsheet, IconPackageExport, IconWorld} from "@tabler/icons-react";
+import {useCallback, useEffect, useId, useRef, useState, type ReactNode} from "react";
+import {Alert, Anchor, Badge, Button, Group, List, Menu, Text, TextInput} from "@mantine/core";
 import {
     activateArtifactBuild,
     cancelArtifactBuild,
@@ -41,7 +42,7 @@ import type {
 } from "../../api/types";
 
 import {useStudioApi} from "../../context/StudioApiProvider";
-import {describeExistingArtifactFreshness, findExistingArtifactBuildJob} from "../../domain/existingArtifactBuild";
+import {describeExistingArtifactFreshness, findExistingArtifactBuildJob, retainedArtifactBuildResult} from "../../domain/existingArtifactBuild";
 import {
     describeArtifactBuildTargetCards,
     describeExportDeployTargetCards,
@@ -366,6 +367,26 @@ function toArtifactPreviewRunView(view: StudioOutputPreviewView): ArtifactPrevie
         : {status: "error", message: view.message, plan: view.plan};
 }
 
+function outputCardIcon(card: ExportDeployTargetCard): ReactNode {
+    const iconProps = {size: 18, stroke: 1.7, "aria-hidden": true} as const;
+    if (card.kind === "remoteDeployment") return <IconWorld {...iconProps} />;
+    if (card.kind === "outcomeLibrary") return <IconDatabase {...iconProps} />;
+    switch (card.artifactTarget) {
+        case "blueprint":
+            return <IconBraces {...iconProps} />;
+        case "parWorkbook":
+            return <IconFileSpreadsheet {...iconProps} />;
+        case "tsPackage":
+            return <IconBrandTypescript {...iconProps} />;
+        case "wasm":
+            return <IconBinary {...iconProps} />;
+        case "outcomeLibrary":
+            return <IconDatabase {...iconProps} />;
+        default:
+            return <IconPackageExport {...iconProps} />;
+    }
+}
+
 function TargetCard({
     card,
     initiallyOpened,
@@ -460,9 +481,24 @@ function TargetCard({
         };
     }, [conflictDestination, card.kind, card.artifactTarget, fetchImpl]);
     const existingDownloadJobId = existingBuildJob?.id;
+    const existingBuildResult = retainedArtifactBuildResult(existingBuildJob);
     const existingOutputFreshness = artifactPreview.status === "conflict" && existingBuildJobLookup === "done"
         ? describeExistingArtifactFreshness(existingBuildJob, artifactPreview.result.plan)
         : undefined;
+    const userChoseDestination = artifactDestination.trim().length > 0;
+    // A default destination that already holds this design's own build is a success, not an error.
+    // Return visits discover it through the retained job, so the calm Built state survives a tab change.
+    const builtOutputCurrent = artifactPreview.status === "conflict"
+        && existingOutputFreshness?.status === "current"
+        && existingDownloadJobId !== undefined
+        && existingBuildResult !== undefined;
+    const builtOutputStale = artifactPreview.status === "conflict" && existingOutputFreshness?.status === "stale";
+    const showConflictFieldError = artifactPreview.status === "conflict"
+        && userChoseDestination
+        && !builtOutputCurrent
+        && !builtOutputStale;
+    const builtOutputKind = existingBuildResult?.outputKind
+        ?? (artifactPreview.status === "conflict" ? artifactPreview.result.destinationKind : undefined);
     // Keep editable fields and terminal receipts mounted across disclosure changes.
     // Recovered work opens its owning form; disclosure never submits or cancels it.
     let hasOperation = false;
@@ -484,7 +520,7 @@ function TargetCard({
         else if (artifactBuildRun.status === "error") summaryStatus = "Needs attention";
         else if (artifactBuildRun.status === "cancelled") summaryStatus = "Cancelled";
         else if (artifactPreview.status === "ok") summaryStatus = "Ready";
-        else if (artifactPreview.status === "conflict") summaryStatus = existingOutputFreshness?.status === "stale" ? "Out of date" : "Existing output";
+        else if (artifactPreview.status === "conflict") summaryStatus = builtOutputCurrent ? "Built" : builtOutputStale ? "Out of date" : "Existing output";
         else if (artifactPreview.status === "loading") summaryStatus = "Checking";
         else summaryStatus = "Needs attention";
     } else if (isActiveTarget) {
@@ -511,6 +547,7 @@ function TargetCard({
     let artifactBuildDisabledReason = "Fix the displayed build check issue before building this output.";
     if (artifactBuildRun.status === "running") artifactBuildDisabledReason = "This output is already building. Wait for it to finish or cancel it before starting another build.";
     else if (artifactPreview.status === "loading") artifactBuildDisabledReason = "Waiting for the build destination check to finish.";
+    else if (artifactPreview.status === "conflict" && builtOutputCurrent) artifactBuildDisabledReason = "Choose a new-copy path to build another copy. The current output stays available above.";
     else if (artifactPreview.status === "conflict") artifactBuildDisabledReason = "Choose a different destination before building; Studio will not overwrite existing files.";
     else if (artifactPreview.status === "unsupported") artifactBuildDisabledReason = "This project cannot build this output until the displayed requirement is available.";
     const outcomeLibraryPending = outcomeLibraryRun.status === "starting" || outcomeLibraryRun.status === "running";
@@ -536,10 +573,10 @@ function TargetCard({
         ["likely duration", operationalEstimates.likelyDuration],
     ].filter(([, value]) => value !== "unknown" && !String(value).startsWith("unknown"));
     let artifactBuildLabel: string;
-    if (artifactPreview.status === "loading") {
-        artifactBuildLabel = "Checking…";
-    } else if (artifactBuildRun.status === "running") {
+    if (artifactBuildRun.status === "running") {
         artifactBuildLabel = "Building…";
+    } else if (artifactBuildRun.status === "ok") {
+        artifactBuildLabel = card.artifactTarget === "parWorkbook" ? "Rebuild PAR sheet" : "Rebuild";
     } else if (card.artifactTarget === "blueprint" && artifactPreview.status === "ok" && artifactPreview.result.plan?.packageExtraction) {
         artifactBuildLabel = "Save game design";
     } else if (card.artifactTarget === "parWorkbook") {
@@ -548,12 +585,18 @@ function TargetCard({
         artifactBuildLabel = "Build";
     }
     let destinationStatusText = "Choose a different destination";
-    let destinationStatusColor: "blue" | "teal" | "red" = "red";
+    let destinationStatusColor: "blue" | "teal" | "red" | "yellow" = "red";
     if (artifactBuildRun.status === "running") {
         destinationStatusText = "Building this output…";
         destinationStatusColor = "blue";
+    } else if (artifactBuildRun.status === "ok" || builtOutputCurrent) {
+        destinationStatusText = "Current build";
+        destinationStatusColor = "teal";
+    } else if (builtOutputStale) {
+        destinationStatusText = "Output is out of date";
+        destinationStatusColor = "yellow";
     } else if (artifactPreview.status === "ok") {
-        destinationStatusText = "Ready to build";
+        destinationStatusText = "Destination checked";
         destinationStatusColor = "teal";
     }
 
@@ -564,19 +607,10 @@ function TargetCard({
             data-pokie-lifecycle-form={lifecycleForm}
             data-pokie-outcome-table-card={card.kind === "outcomeLibrary" ? "true" : undefined}
         >
-            <Group justify="space-between" align="center" wrap="wrap" gap="xs">
-                <Group gap="xs" wrap="wrap">
+            <Group className="studio-output-choice-title" justify="space-between" align="center" wrap="nowrap" gap="xs">
+                <Group gap={8} wrap="nowrap" align="center">
+                    <span className="studio-output-icon" aria-hidden="true">{outputCardIcon(card)}</span>
                     <Text fw={600}>{card.label}</Text>
-                    <Badge size="sm" color={card.locality === "local" ? "blue" : "grape"} variant="light">
-                        {card.locality === "local" ? "This computer" : "Remote"}
-                    </Badge>
-                    {card.artifactTarget === "parWorkbook" && (
-                        <Badge size="sm" color="green" variant="light">Math review</Badge>
-                    )}
-                    {(card.artifactTarget === "tsPackage" || card.artifactTarget === "wasm") && (
-                        <Badge size="sm" color="gray" variant="light">Technical</Badge>
-                    )}
-                    <Text className="studio-output-status" data-status={summaryStatus} size="xs" c="dimmed">{summaryStatus}</Text>
                 </Group>
                 <Button
                     id={`export-configure-${card.id}`}
@@ -591,6 +625,18 @@ function TargetCard({
                 >
                     {opened ? "Hide options" : "Configure"}
                 </Button>
+            </Group>
+            <Group className="studio-output-choice-meta" gap="xs" wrap="wrap" mt={4}>
+                <Badge size="sm" color={card.locality === "local" ? "blue" : "grape"} variant="light">
+                    {card.locality === "local" ? "This computer" : "Remote"}
+                </Badge>
+                {card.artifactTarget === "parWorkbook" && (
+                    <Badge size="sm" color="green" variant="light">Math review</Badge>
+                )}
+                {(card.artifactTarget === "tsPackage" || card.artifactTarget === "wasm") && (
+                    <Badge size="sm" color="gray" variant="light">Technical</Badge>
+                )}
+                <Text className="studio-output-status" data-status={summaryStatus} size="xs" c="dimmed">{summaryStatus}</Text>
             </Group>
             {!card.supported && (
                 <>
@@ -716,7 +762,7 @@ function TargetCard({
                                 </Text>
                             )}
                             {outcomeLibraryPreflight.status === "ok" && outcomeLibraryPreflight.result.requiresBounded && outcomeLibraryGenerationOptions.generation !== "sampled" && outcomeLibraryGenerationOptions.generation !== "capped" && (
-                                <Text size="sm" c="orange">Choose sampled or exact-until-cap coverage with a sample size and seed, or raise the exact limit before generating.</Text>
+                                <Text size="sm" className="studio-text-warning">Choose sampled or exact-until-cap coverage with a sample size and seed, or raise the exact limit before generating.</Text>
                             )}
                         </div>
                         <Button
@@ -847,7 +893,7 @@ function TargetCard({
                                         <Button size="xs" variant="default" onClick={() => onOpenFolder(outcomeLibraryRun.result.resolvedBundleDir)}>Open output folder</Button>
                                         <Button size="xs" variant="default" onClick={() => onRevealOutput(outcomeLibraryRun.result.resolvedBundleDir)}>Reveal output</Button>
                                     </>}
-                                    {outcomeLibraryRun.result.warnings.map((warning) => <Text size="xs" c="orange" key={`${warning.code}:${warning.message}`}>{warning.message}</Text>)}
+                                    {outcomeLibraryRun.result.warnings.map((warning) => <Text size="xs" className="studio-text-warning" key={`${warning.code}:${warning.message}`}>{warning.message}</Text>)}
                                     <AdvancedDisclosure label="Inspect completed library">
                                         <Text size="xs">Hash: {outcomeLibraryRun.result.mode.hash}. Library: {outcomeLibraryRun.result.mode.libraryId}. Total weight: {outcomeLibraryRun.result.mode.totalWeight.toLocaleString()}.</Text>
                                         <Text size="xs">Coverage: {outcomeLibraryRun.result.generator.strategy}; raw work {String(outcomeLibraryRun.result.generator.sampledRawCount)} / {String(outcomeLibraryRun.result.generator.totalOutcomeSpaceSize)}.</Text>
@@ -859,7 +905,7 @@ function TargetCard({
                         )}
                         {outcomeLibraryRun.status === "cancelled" && (
                             <>
-                                <Text size="sm" c="orange" mt="sm">
+                                <Text size="sm" className="studio-text-warning" mt="sm">
                                     Generation was cancelled at {outcomeLibraryRun.result.processedRawIndex} / {outcomeLibraryRun.result.progressTotal}. No incomplete library was published. {outcomeLibraryRun.result.checkpoint === undefined
                                         ? "Bounded coverage has no exact checkpoint; retry the same request to start a fresh deterministic sample."
                                         : "The exact checkpoint is saved safely; resume while the displayed source and configuration remain unchanged."}
@@ -893,19 +939,14 @@ function TargetCard({
                                     "data-pokie-lifecycle-field": "artifact-build-destination",
                                 }} : undefined}
                                 value={artifactDestination}
-                                error={artifactPreview.status === "conflict" ? "Choose a new or empty destination; existing files will not be overwritten." : undefined}
+                                error={showConflictFieldError ? "Choose a new or empty destination; existing files will not be overwritten." : undefined}
                                 onChange={(event) => onArtifactDestinationChange(card.artifactTarget!, event.currentTarget.value)}
                                 onPathSelected={(destination) => onArtifactDestinationChange(card.artifactTarget!, destination)}
                             />
                         </fieldset>
-                        {artifactPreview.status === "loading" && (
-                            <Text size="sm" c="dimmed" mt={4}>
-                                Checking destination…
-                            </Text>
-                        )}
                         {(artifactPreview.status === "ok" || artifactPreview.status === "conflict") && (
                             <div style={{marginTop: "0.5rem"}}>
-                                <Text size="sm" fw={600} c={destinationStatusColor}>
+                                <Text size="sm" fw={600} c={destinationStatusColor === "teal" ? undefined : destinationStatusColor} className={destinationStatusColor === "teal" ? "studio-text-success" : undefined}>
                                     {destinationStatusText}
                                 </Text>
                                 <Text size="sm" style={{overflowWrap: "anywhere"}}>Saves to: {artifactPreview.result.destination}</Text>
@@ -938,8 +979,8 @@ function TargetCard({
                                 </AdvancedDisclosure>
                                 {"stakePreflight" in artifactPreview.result && artifactPreview.result.stakePreflight !== undefined && (
                                     <>
-                                        {artifactPreview.result.stakePreflight.complexityWarning !== undefined && <Text size="sm" c="orange">{artifactPreview.result.stakePreflight.complexityWarning}</Text>}
-                                        {artifactPreview.result.stakePreflight.warnings.map((warning, index) => <Text key={index} size="sm" c="orange">{warning}</Text>)}
+                                        {artifactPreview.result.stakePreflight.complexityWarning !== undefined && <Text size="sm" className="studio-text-warning">{artifactPreview.result.stakePreflight.complexityWarning}</Text>}
+                                        {artifactPreview.result.stakePreflight.warnings.map((warning, index) => <Text key={index} size="sm" className="studio-text-warning">{warning}</Text>)}
                                     </>
                                 )}
                                 {card.artifactTarget === "blueprint" && artifactPreview.result.plan?.packageExtraction && (
@@ -948,83 +989,146 @@ function TargetCard({
                                 {artifactPreview.result.plan?.packageExtraction && artifactPreview.result.plan.source.configurationProvenance?.inputBindingHash && <Text size="sm">Source link: {artifactPreview.result.plan.source.configurationProvenance.inputBindingHash}</Text>}
                                 <PackageExtractionDiagnostics extraction={artifactPreview.result.plan?.packageExtraction} />
                                 <ParConversionDiagnostics report={artifactPreview.result.plan?.parConversion} />
-                                {artifactPreview.result.plan?.preflight.losses.map((loss, index) => <Text key={index} size="sm" c="orange">Data boundary: {loss}</Text>)}
-                                {artifactPreview.result.plan?.steps.filter((step) => step.kind === "importParWorkbook").flatMap((step) => step.losses ?? []).map((loss, index) => <Text key={index} size="sm" c="orange">PAR import boundary: {loss}</Text>)}
+                                {artifactPreview.result.plan?.preflight.losses.map((loss, index) => <Text key={index} size="sm" className="studio-text-warning">Data boundary: {loss}</Text>)}
+                                {artifactPreview.result.plan?.steps.filter((step) => step.kind === "importParWorkbook").flatMap((step) => step.losses ?? []).map((loss, index) => <Text key={index} size="sm" className="studio-text-warning">PAR import boundary: {loss}</Text>)}
                                 {artifactPreview.status === "conflict" && (
-                                    <div>
+                                    <div data-pokie-artifact-conflict={builtOutputCurrent ? "current" : builtOutputStale ? "stale" : "unknown"}>
                                         {existingBuildJobLookup === "loading" && (
                                             <Text size="sm" c="dimmed" mb="sm">Checking the existing file&apos;s build record…</Text>
                                         )}
-                                        {existingDownloadJobId !== undefined && existingOutputFreshness?.status === "stale" && (
-                                            <Alert color="yellow" variant="light" title="This output is from an earlier design" mb="sm">
-                                                <Text size="sm">{existingOutputFreshness.reason}</Text>
+                                        {builtOutputCurrent && (
+                                            <div className="studio-operation-result" role="status" data-pokie-built-current="true">
+                                                <Text size="sm" fw={600}>Built · current</Text>
                                                 <Text size="sm" mt={4}>
-                                                    Downloading the old copy is still allowed, but do not use its RTP for the current design. Build a current copy to compare the new math.
+                                                    This output matches the current saved design. Download serves that exact copy.
                                                 </Text>
-                                            </Alert>
-                                        )}
-                                        {existingDownloadJobId !== undefined && existingOutputFreshness?.status === "unknown" && (
-                                            <Alert color="gray" variant="light" title="Studio cannot verify this file's design version" mb="sm">
-                                                <Text size="sm">{existingOutputFreshness.reason}</Text>
-                                                <Text size="sm" mt={4}>Build a current copy before sending this file for math review.</Text>
-                                            </Alert>
-                                        )}
-                                        {existingBuildJobLookup === "done" && existingDownloadJobId === undefined && (
-                                            <Alert
-                                                color="gray"
-                                                variant="light"
-                                                title={artifactPreview.result.destinationKind === "file" ? "Existing file, no build record" : "Existing output, no build record"}
-                                                mb="sm"
-                                            >
-                                                <Text size="sm">
-                                                    {artifactPreview.result.destinationKind === "file"
-                                                        ? "This destination already contains a file, but Studio could not find its build record. Choose a new destination to build a current copy without touching the existing file."
-                                                        : "This folder already contains files, but Studio could not find their build record. Choose a new or empty folder to build a current copy without touching the existing files."}
+                                                <QuickActions>
+                                                    {builtOutputKind === "file" && existingDownloadJobId !== undefined && (
+                                                        <Button
+                                                            component="a"
+                                                            href={buildArtifactBuildDownloadUrl(existingDownloadJobId)}
+                                                            download
+                                                            variant="filled"
+                                                            size="sm"
+                                                        >
+                                                            Download {card.label}
+                                                        </Button>
+                                                    )}
+                                                    {existingBuildResult !== undefined && (
+                                                        <Button
+                                                            variant={builtOutputKind === "file" ? "default" : "filled"}
+                                                            size="sm"
+                                                            onClick={() => onOpenAsProject(existingBuildResult)}
+                                                        >
+                                                            Open as Project
+                                                        </Button>
+                                                    )}
+                                                    {existingBuildResult !== undefined && (
+                                                        <Button size="sm" variant="default" onClick={() => onAddToProjects(existingBuildResult.outputPath)}>
+                                                            Add to Projects
+                                                        </Button>
+                                                    )}
+                                                    <Button size="sm" variant="default" onClick={() => onCopyPath(artifactPreview.result.destination)}>
+                                                        Copy path
+                                                    </Button>
+                                                    {!outputActionsUnavailable && (
+                                                        <Button
+                                                            size="sm"
+                                                            variant="default"
+                                                            onClick={() => artifactPreview.result.destinationKind === "directory"
+                                                                ? onOpenFolder(artifactPreview.result.destination)
+                                                                : onRevealOutput(artifactPreview.result.destination)}
+                                                        >
+                                                            {artifactPreview.result.destinationKind === "directory" ? "Open output folder" : "Reveal file"}
+                                                        </Button>
+                                                    )}
+                                                </QuickActions>
+                                                <Text size="xs" c="dimmed">
+                                                    To build another copy, put a new file name or empty folder in the destination field above.
                                                 </Text>
+                                            </div>
+                                        )}
+                                        {builtOutputStale && (
+                                            <Alert color="yellow" variant="light" title="Output is out of date" mb="sm">
+                                                <Text size="sm">{existingOutputFreshness?.reason ?? "This file was built from an earlier saved design."}</Text>
+                                                <Text size="sm" mt={4}>
+                                                    The existing copy can still be downloaded. Build a copy to compare it with the current design.
+                                                </Text>
+                                                <QuickActions>
+                                                    <Button size="xs" variant="default" onClick={() => onArtifactDestinationChange(card.artifactTarget!, versionedDestination(artifactPreview.result.destination, artifactPreview.result.destinationKind))}>
+                                                        Choose new-copy path
+                                                    </Button>
+                                                    {builtOutputKind === "file" && existingDownloadJobId !== undefined && (
+                                                        <Anchor size="xs" href={buildArtifactBuildDownloadUrl(existingDownloadJobId)} download>
+                                                            Download old {card.label}
+                                                        </Anchor>
+                                                    )}
+                                                    <Button size="xs" variant="default" onClick={() => onCopyPath(artifactPreview.result.destination)}>
+                                                        Copy path
+                                                    </Button>
+                                                </QuickActions>
                                             </Alert>
                                         )}
-                                        <ErrorState
-                                            message={artifactPreview.result.destinationKind === "file"
-                                                ? "An output already exists at this destination. Choose a new destination; Build will not overwrite it."
-                                                : "This folder already contains files. Choose a new or empty folder; Build will not overwrite them."}
-                                        />
+                                        {!builtOutputCurrent && !builtOutputStale && existingBuildJobLookup === "done" && (
+                                            <>
+                                                {existingDownloadJobId !== undefined && existingOutputFreshness?.status === "unknown" ? (
+                                                    <Alert color="yellow" variant="light" title="Studio cannot verify this file's design version" mb="sm">
+                                                        <Text size="sm">{existingOutputFreshness?.reason ?? "Studio cannot confirm which saved design produced this file."}</Text>
+                                                        <Text size="sm" mt={4}>Build a current copy before sending this file for math review.</Text>
+                                                    </Alert>
+                                                ) : (
+                                                    <Alert
+                                                        color="gray"
+                                                        variant="light"
+                                                        title={artifactPreview.result.destinationKind === "file" ? "Existing file" : "Existing output"}
+                                                        mb="sm"
+                                                    >
+                                                        <Text size="sm">
+                                                            {artifactPreview.result.destinationKind === "file"
+                                                                ? "This destination already contains a file. Choose a new destination to build a copy without touching the existing file."
+                                                                : "This folder already contains files. Choose a new or empty folder to build a copy without touching the existing files."}
+                                                        </Text>
+                                                    </Alert>
+                                                )}
+                                                {showConflictFieldError && (
+                                                    <ErrorState
+                                                        message={artifactPreview.result.destinationKind === "file"
+                                                            ? "An output already exists at this destination. Choose a new destination; Build will not overwrite it."
+                                                            : "This folder already contains files. Choose a new or empty folder; Build will not overwrite them."}
+                                                    />
+                                                )}
+                                                <QuickActions>
+                                                    <Button size="xs" variant="default" title="Keep the existing output and choose a new timestamped destination. Build writes the copy." onClick={() => onArtifactDestinationChange(card.artifactTarget!, versionedDestination(artifactPreview.result.destination, artifactPreview.result.destinationKind))}>
+                                                        Choose new-copy path
+                                                    </Button>
+                                                    <Button size="xs" variant="default" onClick={() => onCopyPath(artifactPreview.result.destination)}>
+                                                        Copy path
+                                                    </Button>
+                                                    {builtOutputKind === "file" && existingDownloadJobId !== undefined && (
+                                                        <Anchor size="xs" href={buildArtifactBuildDownloadUrl(existingDownloadJobId)} download>
+                                                            Download existing {card.label}
+                                                        </Anchor>
+                                                    )}
+                                                    {!outputActionsUnavailable && (
+                                                        <Button
+                                                            size="xs"
+                                                            variant="default"
+                                                            onClick={() => artifactPreview.result.destinationKind === "directory"
+                                                                ? onOpenFolder(artifactPreview.result.destination)
+                                                                : onRevealOutput(artifactPreview.result.destination)}
+                                                        >
+                                                            {artifactPreview.result.destinationKind === "directory" ? "Open output folder" : "Reveal file"}
+                                                        </Button>
+                                                    )}
+                                                </QuickActions>
+                                            </>
+                                        )}
                                         <Text className="studio-technical-text" size="sm" mt={4}>
-                                            Existing output: {artifactPreview.result.destination}
+                                            {builtOutputCurrent ? "Built output" : "Existing output"}: {artifactPreview.result.destination}
                                         </Text>
-                                        <QuickActions>
-                                            <Button size="xs" variant="default" title="Keep the existing output and choose a new timestamped destination. Build writes the copy." onClick={() => onArtifactDestinationChange(card.artifactTarget!, versionedDestination(artifactPreview.result.destination, artifactPreview.result.destinationKind))}>
-                                                {existingDownloadJobId !== undefined && existingOutputFreshness?.status === "current" ? "Choose new-copy path" : "Choose current-copy path"}
-                                            </Button>
-                                            <Button size="xs" variant="default" onClick={() => onCopyPath(artifactPreview.result.destination)}>
-                                                Copy path
-                                            </Button>
-                                            {existingDownloadJobId !== undefined && artifactPreview.result.destinationKind === "file" && (
-                                                <Anchor size="xs" href={buildArtifactBuildDownloadUrl(existingDownloadJobId)} download>
-                                                    {existingOutputFreshness?.status === "stale" ? `Download old ${card.label}` : `Download ${card.label}`}
-                                                </Anchor>
-                                            )}
-                                            {!outputActionsUnavailable && (
-                                                <Button
-                                                    size="xs"
-                                                    variant="default"
-                                                    onClick={() => artifactPreview.result.destinationKind === "directory"
-                                                        ? onOpenFolder(artifactPreview.result.destination)
-                                                        : onRevealOutput(artifactPreview.result.destination)}
-                                                >
-                                                    {artifactPreview.result.destinationKind === "directory" ? "Open output folder" : "Reveal file"}
-                                                </Button>
-                                            )}
-                                        </QuickActions>
-                                        {versionedConflictDestination !== undefined && (
+                                        {versionedConflictDestination !== undefined && !builtOutputCurrent && (
                                             <Text size="xs" c="dimmed" mt={4}>
-                                                New-copy destination: <span className="studio-technical-text">{versionedConflictDestination}</span>. Choose Build to write it; nothing is written by changing the path alone.
-                                            </Text>
-                                        )}
-                                        {existingDownloadJobId !== undefined && (
-                                            <Text size="xs" c="dimmed" mt={4}>
-                                                {existingOutputFreshness?.status === "current"
-                                                    ? "This file matches the current saved design. Download serves that exact copy."
-                                                    : "Download serves the existing copy. The current design is not rebuilt until you choose Build current copy."}
+                                                New-copy destination: <span className="studio-technical-text">{versionedConflictDestination}</span>. Nothing is written by changing the path alone.
                                             </Text>
                                         )}
                                     </div>
@@ -1051,8 +1155,10 @@ function TargetCard({
                             data-pokie-lifecycle="operation"
                             data-pokie-transaction-state="editable-submission"
                             data-pokie-lifecycle-operation={card.artifactTarget === "parWorkbook" ? "artifact-build" : `artifact-build-${card.artifactTarget}`}
-                            size="xs"
+                            size="sm"
                             mt="sm"
+                            leftSection={outputCardIcon(card)}
+                            variant={artifactBuildRun.status === "ok" || builtOutputCurrent ? "default" : "filled"}
                             onClick={() => onBuildArtifact(card.artifactTarget!)}
                             loading={artifactBuildRun.status === "running"}
                             disabled={!canBuildArtifact}
@@ -1060,6 +1166,11 @@ function TargetCard({
                         >
                             {artifactBuildLabel}
                         </Button>
+                        {!canBuildArtifact && !builtOutputCurrent && (
+                            <Text size="xs" c="dimmed" mt={4} data-pokie-build-disabled-reason="true">
+                                {artifactBuildDisabledReason}
+                            </Text>
+                        )}
                         {artifactBuildRun.status === "running" && (
                             <Button size="xs" mt="sm" ml="xs" color="red" variant="light" disabled={artifactBuildRun.cancellationRequested} onClick={() => onCancelArtifactBuild(card.artifactTarget!)}>
                                 Cancel
@@ -1154,26 +1265,28 @@ function TargetCard({
                                 )}
                                 <QuickActions>
                                     {artifactBuildRun.result.outputKind === "file" && (
-                                        <Anchor
-                                            size="xs"
+                                        <Button
+                                            component="a"
                                             href={buildArtifactBuildDownloadUrl(artifactBuildRun.jobId)}
                                             download
+                                            variant="filled"
+                                            size="sm"
                                         >
                                             Download {card.label}
-                                        </Anchor>
+                                        </Button>
                                     )}
                                     <Button
                                         data-pokie-lifecycle-artifact="artifact-build-output"
                                         data-pokie-lifecycle-artifact-target={artifactBuildRun.result.target}
                                         data-pokie-lifecycle-artifact-output={artifactBuildRun.result.outputPath}
-                                        size="xs"
-                                        variant="default"
+                                        size="sm"
+                                        variant={artifactBuildRun.result.outputKind === "file" ? "default" : "filled"}
                                         onClick={() => onOpenAsProject(artifactBuildRun.result)}
                                     >
                                         Open as Project
                                     </Button>
                                     <Button
-                                        size="xs"
+                                        size="sm"
                                         variant="default"
                                         onClick={() => onAddToProjects(artifactBuildRun.result.outputPath)}
                                         disabled={addedToProjects}
@@ -1183,14 +1296,14 @@ function TargetCard({
                                     </Button>
                                     {outputActionsUnavailable ? (
                                         <>
-                                            <Button size="xs" variant="default" onClick={() => onCopyPath(artifactBuildRun.result.outputPath)}>
+                                            <Button size="sm" variant="default" onClick={() => onCopyPath(artifactBuildRun.result.outputPath)}>
                                                 Copy path
                                             </Button>
                                             <Text size="xs" c="dimmed">Use Copy path to open the output in your file manager; Open as Project imports it into Studio.</Text>
                                         </>
                                     ) : (
                                         <Button
-                                            size="xs"
+                                            size="sm"
                                             variant="default"
                                             onClick={() =>
                                                 artifactBuildRun.result.outputKind === "directory"
@@ -1202,6 +1315,11 @@ function TargetCard({
                                         </Button>
                                     )}
                                 </QuickActions>
+                                <Text size="xs" c="dimmed" mt={4}>
+                                    <strong>Open as Project</strong> opens this output in Studio now.{" "}
+                                    <strong>Add to Projects</strong> keeps it in Your projects without leaving this
+                                    page.
+                                </Text>
                             </div>
                         )}
                     </>
@@ -2174,14 +2292,24 @@ export function ExportDeployTab({capabilities: _capabilities, deployment, recove
                 shows what it needs and what happens next; details about the underlying integration are
                 available when you need them.
             </Text>
-            <QuickActions>
-                <Button variant="default" size="xs" onClick={refreshArtifactTargets} disabled={artifactTargetsView.status === "pending"}>
-                    {artifactTargetsView.status === "failed" ? "Retry output discovery" : "Refresh output formats"}
-                </Button>
-                <Button variant="default" size="xs" onClick={deployment.refreshTargets}>
-                    Refresh registered targets
-                </Button>
-            </QuickActions>
+            <Group gap="xs" mb="sm" wrap="wrap" align="center">
+                <Text size="xs" c="dimmed">Output maintenance:</Text>
+                <Menu position="bottom-start" withinPortal>
+                    <Menu.Target>
+                        <Button variant="default" size="xs" aria-label="Output maintenance tools">
+                            Refresh outputs and targets
+                        </Button>
+                    </Menu.Target>
+                    <Menu.Dropdown>
+                        <Menu.Item onClick={refreshArtifactTargets} disabled={artifactTargetsView.status === "pending"}>
+                            {artifactTargetsView.status === "failed" ? "Retry output discovery" : "Refresh output formats"}
+                        </Menu.Item>
+                        <Menu.Item onClick={deployment.refreshTargets}>
+                            Refresh registered targets
+                        </Menu.Item>
+                    </Menu.Dropdown>
+                </Menu>
+            </Group>
             {deployment.targetsView.status === "loading" && <LoadingState label="Loading registered deployment targets…" />}
             {deployment.targetsError && <ErrorState message={describeProjectActionError("The deployment targets list", deployment.targetsError)} />}
             {openFolderError && <ErrorState message={openFolderError} />}
@@ -2282,6 +2410,7 @@ export function ExportDeployTab({capabilities: _capabilities, deployment, recove
                                     {primaryCards.map((card) => renderTargetCard(card))}
                                     {technicalCards.length > 0 && (
                                         <CollapsiblePageSection
+                                            variant="plain"
                                             legend="Technical outputs"
                                             summary={`TypeScript game package, Stake Engine export and portably compiled WASM (${technicalCards.length}) — not needed for a math review.`}
                                         >
@@ -2308,7 +2437,7 @@ export function ExportDeployTab({capabilities: _capabilities, deployment, recove
                     );
                 })
             )}
-            <PageSection legend="Certification and audit">
+            <PageSection legend="Certification and audit" icon={<IconCertificate size={18} stroke={1.7} />}>
                 <div data-pokie-certification-help="true">
                     <Text size="sm" c="dimmed">
                         Certification is separate from exact math: build a runnable game package first. PAR is a

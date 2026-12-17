@@ -20,6 +20,7 @@ export function BlueprintLoadSaveControls({
     initialSavePath,
     advancedOptionsOpened,
     saveBlockedReason,
+    showNewAction = true,
 }: {
     onNew: () => void;
     onLoad: (path: string) => void;
@@ -32,11 +33,13 @@ export function BlueprintLoadSaveControls({
     initialSavePath: string;
     // When omitted, Load/Save are always shown (BlueprintEditorPage's own non-guided mode). When
     // provided, Load/Save fields are only shown while `advancedOptionsOpened` is true -- the guided flow
-    // tucks them behind its own "Show advanced options" disclosure, since Build works directly off the
+    // tucks them behind its own "developer tools" disclosure, since Build works directly off the
     // in-memory blueprint and never strictly needs an explicit Load-by-path/Save.
     advancedOptionsOpened?: boolean;
     /** A draft-level field error that has not reached the Blueprint yet must not be bypassed by Save. */
     saveBlockedReason?: string;
+    /** Hide the duplicate launcher while the starting-point panel already owns that decision. */
+    showNewAction?: boolean;
 }) {
     const [loadPath, setLoadPath] = useState(initialLoadPath);
     const [savePath, setSavePath] = useState(initialSavePath);
@@ -78,18 +81,20 @@ export function BlueprintLoadSaveControls({
                 Save
             </Button>
             <Text size="xs" c="dimmed" style={{flexBasis: "100%"}}>
-                These are file tools for a game design JSON copy. Create game design stores the managed project under your POKIE Projects folder.
+                Raw .json copy tools. The Create action stores the managed project in Projects.
             </Text>
         </QuickActions>
     );
 
     return (
         <div>
-            <QuickActions>
-                <Button variant="default" onClick={onNew}>
-                    Choose a different start
-                </Button>
-            </QuickActions>
+            {showNewAction && (
+                <QuickActions>
+                    <Button variant="default" onClick={onNew}>
+                        Choose a different start
+                    </Button>
+                </QuickActions>
+            )}
             {advancedOptionsOpened === undefined ? loadSaveFields : <Collapse expanded={advancedOptionsOpened}>{loadSaveFields}</Collapse>}
 
             {(loadView.status === "error" || loadView.status === "load-error") && (

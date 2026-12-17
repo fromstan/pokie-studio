@@ -1,6 +1,5 @@
-import {Alert, Button, NumberInput, Select, Text} from "@mantine/core";
+import {Alert, Button, NumberInput, SegmentedControl, Text} from "@mantine/core";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
-import {PageSection} from "../common/PageSection";
 
 type WinModelType = "lines" | "ways" | "clusters";
 
@@ -36,12 +35,18 @@ export function isLineWinModel(blueprint: Record<string, unknown>): boolean {
     return readWinModel(blueprint).type === "lines";
 }
 
+const WIN_MODEL_DESCRIPTIONS: Record<WinModelType, string> = {
+    lines: "Wins follow authored lines.",
+    ways: "Adjacent reels match left to right.",
+    clusters: "Connected matching groups win.",
+};
+
 /**
- * The one field the Layout section was missing: which win evaluator this design actually uses.
- * Ways and cluster models deliberately ignore paylines, so an authored line set is kept (switching
- * back to Lines should not lose it) but called out with an explicit way to remove it.
+ * Board-level win evaluation controls, inside the Layout section. Lines keeps the authored line table;
+ * Ways and cluster models ignore it. The authored paylines are deliberately not deleted when switching
+ * models, so an author can switch back without retyping the line set.
  */
-export function WinModelFieldset({blueprint, mutate}: {blueprint: Record<string, unknown>; mutate: BlueprintMutate}) {
+export function WinModelControls({blueprint, mutate}: {blueprint: Record<string, unknown>; mutate: BlueprintMutate}) {
     const winModel = readWinModel(blueprint);
     const setType = (type: WinModelType): void => mutate((draft) => {
         if (type === "clusters") {
@@ -49,30 +54,33 @@ export function WinModelFieldset({blueprint, mutate}: {blueprint: Record<string,
             return;
         }
         draft.winModel = {type};
+        // Returning to Lines after removing the dormant line table must start empty, not let the
+        // engine's built-in defaults masquerade as authored paylines.
+        if (type === "lines" && !Array.isArray(draft.paylines)) draft.paylines = [];
     });
 
     return (
-        <PageSection legend="Win model">
-            <Text size="sm" c="dimmed" mb="sm">
-                Lines pays along fixed paylines. Ways pays matching symbols on adjacent reels. Clusters pays connected groups of matching symbols anywhere on the screen.
-            </Text>
-            <Select
-                label="Win model"
-                data={[
-                    {value: "lines", label: "Lines — fixed paylines"},
-                    {value: "ways", label: "Ways — adjacent reels"},
-                    {value: "clusters", label: "Clusters — connected groups"},
-                ]}
+        <div className="studio-win-model" data-pokie-win-model="true">
+            <Text component="h3" className="studio-layout-subheading">Win model</Text>
+            <SegmentedControl
                 value={winModel.type}
-                allowDeselect={false}
+                fullWidth
+                aria-label="Win model"
+                data={[
+                    {value: "lines", label: "Lines"},
+                    {value: "ways", label: "Ways"},
+                    {value: "clusters", label: "Clusters"},
+                ]}
                 onChange={(value) => {
                     if (value === "lines" || value === "ways" || value === "clusters") setType(value);
                 }}
             />
+            <Text size="sm" c="dimmed" mt="xs">
+                {WIN_MODEL_DESCRIPTIONS[winModel.type]}
+            </Text>
             {winModel.type === "clusters" && (
                 <NumberInput
                     label="Minimum cluster size"
-                    description="The smallest connected group that pays. The engine default is 5."
                     min={2}
                     max={1024}
                     step={1}
@@ -84,28 +92,20 @@ export function WinModelFieldset({blueprint, mutate}: {blueprint: Record<string,
                         });
                     }}
                     mt="sm"
+                    className="studio-win-model-cluster"
                 />
             )}
-            {winModel.type !== "lines" && hasPaylines(blueprint) && hasPaytable(blueprint) && (
+            {winModel.type !== "lines" && hasPaylines(blueprint) && (
                 <Alert
                     color="yellow"
                     variant="light"
-                    title="Structural demo until you retune the paytable"
+                    title="Paylines are not used by this win model"
                     mt="sm"
-                    data-pokie-win-model-demo-warning="true"
+                    data-pokie-win-model-paylines-warning="true"
                 >
                     <Text size="sm">
-                        This design still has the line-game paytable. {winModel.type === "ways" ? "Ways" : "Clusters"} can
-                        pay that same symbol value on many more combinations, so exact total RTP can jump far above the
-                        line-game number. Preview exact math, then retune the paytable or reels before treating this as
-                        a balanced game.
-                    </Text>
-                </Alert>
-            )}
-            {winModel.type !== "lines" && hasPaylines(blueprint) && (
-                <Alert color="yellow" variant="light" title="Paylines are not used by this win model" mt="sm">
-                    <Text size="sm">
-                        The existing paylines are kept so you can switch back to Lines, but {winModel.type} wins ignore them.
+                        {winModel.type} wins ignore lines. They stay here until you remove them.
+                        {hasPaytable(blueprint) ? " RTP may change; check Summary." : ""}
                     </Text>
                     <Button
                         variant="default"
@@ -119,6 +119,17 @@ export function WinModelFieldset({blueprint, mutate}: {blueprint: Record<string,
                     </Button>
                 </Alert>
             )}
-        </PageSection>
+            {winModel.type !== "lines" && !hasPaylines(blueprint) && hasPaytable(blueprint) && (
+                <Alert
+                    color="yellow"
+                    variant="light"
+                    title="RTP may change"
+                    mt="sm"
+                    data-pokie-win-model-rtp-warning="true"
+                >
+                    <Text size="sm">This model can pay more combinations. Check Summary before saving.</Text>
+                </Alert>
+            )}
+        </div>
     );
 }

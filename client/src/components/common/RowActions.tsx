@@ -14,7 +14,7 @@ export type RowActionsProps = {
 
 export function RowActions({idPrefix, itemLabel, onDuplicate, onRemove, onMoveUp, onMoveDown}: RowActionsProps) {
     return (
-        <Group gap={4} wrap="nowrap">
+        <Group gap={2} wrap="wrap" className="studio-row-actions">
             {onMoveUp && (
                 <ActionIcon variant="subtle" aria-label={`Move ${itemLabel} up`} onClick={onMoveUp}>
                     <IconArrowUp size={16} />
