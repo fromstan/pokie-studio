@@ -11,7 +11,7 @@ import {
     type PaytableView as PaytableViewData,
     type PlayerRoundElements,
 } from "@fromstan/pokie-core/client/player";
-import {useActiveSymbolArtwork} from "./SymbolPresentation";
+import {useActiveSymbolArtwork, type SymbolArtwork} from "./SymbolPresentation";
 
 // The one place Studio's round-inspection surfaces (Play, Replay -- recorded/recreated/simulation-
 // sampled rounds, Session Spin -- an Outcome Source draw) actually mount src/client/player's
@@ -47,6 +47,7 @@ export function CanonicalPlayerView({
     credits,
     totalWin,
     payoutMultiplier,
+    artwork,
     afterGrid,
 }: {
     reelsSymbols: string[][];
@@ -67,6 +68,8 @@ export function CanonicalPlayerView({
     credits?: number;
     totalWin?: number;
     payoutMultiplier?: number;
+    /** Optional in-memory Blueprint artwork map; omitted callers resolve the active project artwork. */
+    artwork?: SymbolArtwork;
     /** Rendered inside the player card immediately after the grid and its round totals. */
     afterGrid?: ReactNode;
 }) {
@@ -88,7 +91,8 @@ export function CanonicalPlayerView({
     // paid-round total above it reads as a contradiction when the last free spin paid nothing.
     const stepScoped = (logicalRound?.subrounds.length ?? 0) > 1;
     const displayedCoverage = logicalRound?.currentStep?.visibleRowCoverage ?? visibleRowCoverage;
-    const artwork = useActiveSymbolArtwork();
+    const activeArtwork = useActiveSymbolArtwork(artwork === undefined);
+    const artworkMap = artwork ?? activeArtwork;
     const playerRootRef = useRef<HTMLDivElement>(null);
     const [afterGridSlot, setAfterGridSlot] = useState<HTMLDivElement | null>(null);
     const afterGridSlotRef = useRef<HTMLDivElement | null>(null);
@@ -145,12 +149,12 @@ export function CanonicalPlayerView({
                 currentModeId,
                 onSelectMode,
                 artworkUrlForSymbol: (symbolId) => {
-                    const reference = artwork[symbolId];
+                    const reference = artworkMap[symbolId];
                     return reference === undefined ? undefined : `/api/project/symbol-artwork?path=${encodeURIComponent(reference)}`;
                 },
             },
         );
-    }, [artwork, availableBets, availableModeIds, credits, currentBet, currentModeId, featureCounters, lines, onSelectBet, onSelectMode, paytable, displayedMultiplier, displayedScreen, displayedWin, displayedCoverage, displayedWins, logicalRound?.currentStep, logicalRound?.subrounds.length, logicalRound?.totalWin, stepScoped, afterGrid !== undefined]);
+    }, [artworkMap, availableBets, availableModeIds, credits, currentBet, currentModeId, featureCounters, lines, onSelectBet, onSelectMode, paytable, displayedMultiplier, displayedScreen, displayedWin, displayedCoverage, displayedWins, logicalRound?.currentStep, logicalRound?.subrounds.length, logicalRound?.totalWin, stepScoped, afterGrid !== undefined]);
 
     return <><div className="pokie-player-card" ref={playerRootRef} />{afterGridSlot !== null && afterGrid !== undefined ? createPortal(afterGrid, afterGridSlot) : null}{sequenceSelections?.length || sequenceStatistics?.length ? <section aria-label="Reel sequence selections">
         <h4>Reel sequences</h4>

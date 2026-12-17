@@ -17,10 +17,11 @@ describe("guided design sections", () => {
             "bets",
             "mechanics",
             "review",
+            "preview",
         ]);
     });
 
-    it("gives the read-only review step the whole design's status", () => {
+    it("gives the read-only review and preview steps the whole design's status", () => {
         expect(describeSectionStatus("review", {
             status: "invalid",
             errors: [
@@ -34,6 +35,11 @@ describe("guided design sections", () => {
             warnings: [{code: "blueprint-winmodel-paylines-ignored", severity: "warning", message: "paylines"}],
         })).toEqual({tone: "warning", errorCount: 0, warningCount: 1});
         expect(describeSectionStatus("review", {status: "loading"})).toEqual({tone: "neutral", errorCount: 0, warningCount: 0});
+        expect(describeSectionStatus("preview", {
+            status: "invalid",
+            errors: [{code: "blueprint-info-name", severity: "error", message: "name"}],
+            warnings: [],
+        })).toEqual({tone: "error", errorCount: 1, warningCount: 0});
     });
 
     it("merges immediate required-field prompts without duplicating the settled server issue", () => {

@@ -3,6 +3,7 @@ import type {ReactNode} from "react";
 import type {RoundRecordWin} from "../../api/types";
 import type {FeatureCounter, LineDefinitionView, PaytableView} from "@fromstan/pokie-core/client/player";
 import {CanonicalPlayerView} from "./CanonicalPlayerView";
+import type {SymbolArtwork} from "./SymbolPresentation";
 
 // The shared "screen, with whatever won on it highlighted" presentation every round-inspection surface
 // (Play, Replay -- recorded/recreated/simulation-sampled rounds, Session Spin -- an Outcome Source draw)
@@ -33,6 +34,7 @@ export function GameScreenView({
     availableModeIds,
     currentModeId,
     onSelectMode,
+    artwork,
     afterGrid,
 }: {
     screen: string[][];
@@ -53,6 +55,7 @@ export function GameScreenView({
     availableModeIds?: string[];
     currentModeId?: string;
     onSelectMode?: (modeId: string) => void;
+    artwork?: SymbolArtwork;
     afterGrid?: ReactNode;
 }) {
     return (
@@ -75,6 +78,7 @@ export function GameScreenView({
             availableModeIds={availableModeIds}
             currentModeId={currentModeId}
             onSelectMode={onSelectMode}
+            artwork={artwork}
             afterGrid={afterGrid}
         />
     );

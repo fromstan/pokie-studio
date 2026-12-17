@@ -939,6 +939,39 @@ test("Summary groups the design into visual cards with a board, paylines and ree
     expect(sectionBorders.flat().every((width) => width === "0px")).toBe(true);
 });
 
+test("Preview plays the current draft and restarts with a fresh balance", async ({page}) => {
+    test.setTimeout(180_000);
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Preview/}).click();
+
+    await expect(page.locator('[data-pokie-preview-player="true"]')).toBeVisible({timeout: 120_000});
+    await expect(page.locator(".studio-preview-player .player-cell")).toHaveCount(15);
+    const credits = page.locator(".studio-preview-player .player-round-total").first().locator("dd");
+    await expect(credits).toHaveText("1000.00");
+
+    await page.locator('[data-pokie-preview-spin="true"]').click();
+    await expect(credits).toHaveText("999.00", {timeout: 30_000});
+    await expect(page.locator(".studio-preview-player .player-bet-option")).toHaveCount(3);
+
+    await page.getByRole("button", {name: "Restart preview"}).click();
+    await expect(page.locator('[data-pokie-preview-player="true"]')).toBeVisible({timeout: 120_000});
+    await expect(page.locator(".studio-preview-player .player-round-total").first().locator("dd")).toHaveText("1000.00", {timeout: 120_000});
+});
+
+test("Preview asks for a complete design before it unlocks play", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
+    await page.getByRole("tab", {name: /^Preview/}).click();
+    const blocked = page.locator("[data-pokie-preview-blocked]");
+    await expect(blocked).toBeVisible();
+    const openSummary = blocked.getByRole("button", {name: "Open Summary"});
+    await expect(openSummary).toBeVisible({timeout: 30_000});
+    await expect(blocked).toContainText("Finish the design first");
+    await openSummary.click();
+    await expect(page.getByRole("tab", {name: /^Summary/})).toHaveAttribute("aria-selected", "true");
+});
+
 test("Reels starts clean and whole sequences begin from the current strips without an error wall", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();

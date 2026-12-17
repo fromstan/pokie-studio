@@ -1,7 +1,7 @@
 import {Alert, Anchor, Badge, Button, Collapse, Drawer, Group, Menu, SegmentedControl, Tabs, Text, Title} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {useDisclosure} from "@mantine/hooks";
-import {IconArrowLeft, IconChecklist, IconCopy, IconCopyPlus, IconDeviceFloppy, IconSettings, IconSparkles} from "@tabler/icons-react";
+import {IconArrowLeft, IconChecklist, IconCopy, IconCopyPlus, IconDeviceFloppy, IconPlayerPlay, IconSettings, IconSparkles} from "@tabler/icons-react";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {useLocation, useNavigate} from "react-router-dom";
 import {checkBlueprintSource, loadBlueprint, previewBlueprintMath, saveBlueprint, saveManagedBlueprint, validateBlueprint} from "../../api/apiClient";
@@ -53,6 +53,7 @@ import {BlueprintJsonPanel} from "./BlueprintJsonPanel";
 import {BlueprintLoadSaveControls} from "./BlueprintLoadSaveControls";
 import {BlueprintValidationPanel} from "./BlueprintValidationPanel";
 import {BlueprintMathPreviewPanel, type BlueprintMathPreviewStatus} from "./BlueprintMathPreviewPanel";
+import {DraftPreviewPanel} from "./DraftPreviewPanel";
 import {GameModelPreviewPanel} from "./GameModelPreviewPanel";
 import {ReadinessChecklist} from "./ReadinessChecklist";
 import {StartingPointPanel} from "./StartingPointPanel";
@@ -2020,6 +2021,54 @@ export function BlueprintEditorPage({
         </div>
     );
 
+    const previewErrors = displayValidationView.status === "invalid" ? displayValidationView.errors.length : 0;
+    let previewBlockReason: string | undefined;
+    if (hasFieldIssues) {
+        previewBlockReason = "Fix the highlighted field values.";
+    } else if (sequenceDraftDirty) {
+        previewBlockReason = "Apply or cancel whole-sequence edits first.";
+    } else if (paytableBalancePending) {
+        previewBlockReason = "Wait for the paytable scale to finish.";
+    } else if (lineModelWithoutPaylines) {
+        previewBlockReason = "Add at least one payline in Layout.";
+    } else if (symbolsEmpty) {
+        previewBlockReason = "Add at least one symbol.";
+    } else if (paytableEmpty) {
+        previewBlockReason = "Add at least one payout.";
+    } else if (previewErrors > 0) {
+        previewBlockReason = `${previewErrors} error${previewErrors === 1 ? "" : "s"} to fix.`;
+    } else if (displayValidationView.status === "error" || displayValidationView.status === "inconclusive") {
+        previewBlockReason = "The design check couldn't complete. Run validation again.";
+    } else if (isFreshBlank) {
+        previewBlockReason = "Choose a starting point or add symbols and payouts.";
+    }
+    const previewReady = displayValidationView.status === "ok" && previewBlockReason === undefined;
+    const previewChecking = !previewReady && previewBlockReason === undefined
+        && (displayValidationView.status === "idle" || displayValidationView.status === "loading" || displayValidationView.status === "stale" || validationView.status === "loading");
+    const previewContent = (
+        <div className="studio-preview" data-pokie-preview="true">
+            <header className="studio-preview-header">
+                <Group gap="xs" align="center">
+                    <span className="studio-preview-title-icon" aria-hidden="true">
+                        <IconPlayerPlay size={22} stroke={1.7} />
+                    </span>
+                    <Title order={2} className="studio-preview-title">Preview</Title>
+                </Group>
+                <Text size="sm" c="dimmed">
+                    Play the current design.
+                </Text>
+            </header>
+            <DraftPreviewPanel
+                blueprint={blueprint}
+                active={activeDesignSection === "preview" && isVisible}
+                ready={previewReady}
+                checking={previewChecking}
+                blockReason={previewBlockReason}
+                onOpenSummary={() => setActiveDesignSection("review")}
+            />
+        </div>
+    );
+
     const formModeContent = guided ? (
         <SectionedFormEditor
             key={editor.formGeneration}
@@ -2037,6 +2086,7 @@ export function BlueprintEditorPage({
             onSectionChange={setActiveDesignSection}
             onFreeGamesAdded={() => setFreeGamesBalanceOffer(true)}
             reviewContent={reviewContent}
+            previewContent={previewContent}
             layoutErrorMessage={validationRevealed && lineModelWithoutPaylines ? "At least one payline is required." : undefined}
             validationRevealed={validationRevealed}
             localIssues={requiredIssues}

@@ -1151,6 +1151,38 @@ export async function spinPlaySession(fetchImpl: FetchLike, sessionId: string, b
     return readPlaySpinResult(response);
 }
 
+// Design Game's Preview step: play the in-memory draft through the same native Studio Play runtime,
+// without saving it or replacing the project Play session.
+export async function createDraftPreviewPlaySession(fetchImpl: FetchLike, blueprint: unknown, seed?: string | number, startingCredits?: number): Promise<PlaySessionResult> {
+    const requestBody: Record<string, unknown> = {blueprint};
+    if (seed !== undefined) requestBody.seed = seed;
+    if (startingCredits !== undefined) requestBody.startingCredits = startingCredits;
+    const response = await fetchImpl("/api/home/blueprints/preview-play/session", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(requestBody),
+    });
+    if (!response.ok) {
+        throw new Error(await extractErrorMessage(response, "Failed to start the preview"));
+    }
+    const body = (await response.json()) as {status: "ok"; session: StudioRuntimeSessionView} | {status: "failed"; error: string};
+    if (body.status === "ok") {
+        return {status: "ok", session: body.session};
+    }
+    return {status: "error", message: body.error};
+}
+
+export async function spinDraftPreviewPlaySession(fetchImpl: FetchLike, sessionId: string, bet?: number, mode?: string, intent: Omit<SessionCommand, "kind" | "bet" | "mode"> & {requestId?: string} = {}): Promise<PlaySpinResult> {
+    const body: Record<string, unknown> = {...intent};
+    if (bet !== undefined) body.bet = bet;
+    if (mode !== undefined) body.mode = mode;
+    const response = await fetchImpl(`/api/home/blueprints/preview-play/sessions/${encodeURIComponent(sessionId)}/spin`, {
+        method: "POST",
+        ...(Object.keys(body).length > 0 ? {headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {}),
+    });
+    return readPlaySpinResult(response);
+}
+
 // PlayTab's "Find any win" scenario control -- POST .../find-any-win with the Play tab's own currently
 // selected bet/mode. Returns the exact same PlaySpinResult shape spinPlaySession does (see
 // StudioPlayService.findAnyWin()'s own doc comment: it's the same authoritative spin() path underneath,

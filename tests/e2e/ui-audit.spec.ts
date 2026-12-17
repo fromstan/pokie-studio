@@ -780,7 +780,7 @@ test("the wide design workspace keeps a vertical step rail and one content edge"
     expect(layout.panelLeft).toBeGreaterThan(layout.tabRight);
     expect(layout.panelWidth).toBeGreaterThan(800);
     expect(Math.abs(layout.barLeft - layout.panelLeft)).toBeLessThanOrEqual(1);
-    expect(layout.distinctRows).toBe(8);
+    expect(layout.distinctRows).toBe(9);
     expect(layout.scrollWidth).toBe(layout.clientWidth);
 });
 

@@ -5819,3 +5819,406 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
         grid-template-columns: 56px minmax(0, 1fr) auto;
     }
 }
+
+/* Preview step: one calm cabinet around the canonical POKIE player. */
+.studio-page .studio-preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-md);
+    width: 100%;
+    max-width: 72rem;
+}
+
+.studio-preview-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--mantine-spacing-sm);
+}
+
+.studio-preview-title {
+    margin: 0;
+}
+
+.studio-preview-title-icon {
+    display: inline-flex;
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+.studio-preview-stage {
+    display: flex;
+    flex-direction: column;
+}
+
+.studio-page .studio-preview-player,
+.studio-page .studio-preview-pending,
+.studio-page .studio-preview-blocker {
+    width: 100%;
+    padding: clamp(18px, 2.6vw, 30px);
+    border: 0;
+    border-radius: 24px;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+    box-shadow:
+        0 1px 2px light-dark(rgba(37, 28, 18, 0.05), rgba(0, 0, 0, 0.22)),
+        0 8px 24px light-dark(rgba(37, 28, 18, 0.05), rgba(0, 0, 0, 0.16));
+}
+
+.studio-page .studio-preview-blocker,
+.studio-page .studio-preview-pending {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 22rem;
+    text-align: center;
+}
+
+.studio-preview-blocker-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 16px;
+    background: light-dark(var(--mantine-color-copper-0), #2b211c);
+    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+.studio-preview-pending--error .studio-preview-blocker-icon {
+    background: light-dark(var(--mantine-color-orange-0), #2d2218);
+    color: light-dark(var(--mantine-color-orange-7), var(--mantine-color-orange-4));
+}
+
+/* The native player owns its DOM; this layer gives it the same calm cabinet language as Studio. */
+.studio-page .studio-preview-player .pokie-player-card {
+    --player-cell-size: clamp(2.6rem, 5vw, 4.25rem);
+    width: 100%;
+    max-width: none;
+    margin: 0;
+}
+
+.studio-preview-player .player-round-overview {
+    gap: clamp(14px, 2vw, 24px);
+    margin-bottom: 18px;
+}
+
+.studio-preview-player .pokie-player-grid-scroll {
+    flex: 1 1 28rem;
+    padding: clamp(16px, 3vw, 32px);
+    border: 0;
+    border-radius: 18px;
+    background:
+        radial-gradient(circle at 18% 12%, light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.04)), transparent 55%),
+        light-dark(#f4efe3, var(--mantine-color-dark-7));
+}
+
+.studio-preview-player .player-grid {
+    margin-inline: auto;
+    border-collapse: separate;
+    border-spacing: 6px;
+}
+
+.studio-preview-player .player-cell {
+    min-width: var(--player-cell-size);
+    height: var(--player-cell-size);
+    border: 0;
+    border-radius: 12px;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+    box-shadow: inset 0 0 0 1px light-dark(#e4ddcf, var(--mantine-color-dark-4));
+    font-size: clamp(1rem, 2vw, 1.3rem);
+    font-weight: 800;
+    color: var(--mantine-color-text);
+}
+
+.studio-preview-player .player-cell[data-winning="true"] {
+    box-shadow: inset 0 0 0 3px light-dark(var(--mantine-color-teal-5), var(--mantine-color-teal-4));
+}
+
+.studio-preview-player .player-round-totals {
+    flex: 0 1 13rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    margin: 0;
+}
+
+.studio-preview-player .player-round-total {
+    padding: 13px 15px;
+    border: 0;
+    border-radius: 14px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+}
+
+.studio-preview-player .player-round-total dt {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--mantine-color-dimmed);
+}
+
+.studio-preview-player .player-round-total dd {
+    margin-top: 2px;
+    font-size: 1.55rem;
+    font-weight: 800;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
+
+.studio-preview-player .player-bet-info,
+.studio-preview-player .player-mode-info {
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.studio-preview-player .player-bet-current,
+.studio-preview-player .player-mode-current {
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: light-dark(#f4f0e5, var(--mantine-color-dark-7));
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 700;
+}
+
+.studio-preview-player .player-bet-options,
+.studio-preview-player .player-mode-options {
+    gap: 6px;
+}
+
+.studio-preview-player .player-bet-option,
+.studio-preview-player .player-mode-option {
+    min-height: 34px;
+    padding: 4px 12px;
+    border: 1px solid light-dark(#ddd6c8, var(--mantine-color-dark-4));
+    border-radius: 999px;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+    color: var(--mantine-color-text);
+    font: inherit;
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.studio-preview-player .player-bet-option:hover:not(:disabled),
+.studio-preview-player .player-mode-option:hover:not(:disabled) {
+    border-color: light-dark(var(--mantine-color-copper-3), var(--mantine-color-copper-6));
+    background: light-dark(var(--mantine-color-copper-0), #2b211c);
+}
+
+.studio-preview-player .player-bet-option-selected,
+.studio-preview-player .player-mode-option-selected {
+    border-color: light-dark(var(--mantine-color-copper-3), var(--mantine-color-copper-6));
+    background: light-dark(var(--mantine-color-copper-0), #2b211c);
+    color: light-dark(var(--mantine-color-copper-8), var(--mantine-color-copper-2));
+}
+
+.studio-preview-player .player-bet-option:disabled,
+.studio-preview-player .player-mode-option:disabled {
+    opacity: 1;
+    cursor: default;
+}
+
+.studio-preview-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0 20px;
+}
+
+.studio-preview-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.studio-preview-actions [data-pokie-preview-spin="true"] {
+    min-width: 9.5rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+}
+
+.studio-preview-message {
+    max-width: 36rem;
+    text-align: center;
+}
+
+.studio-preview-player .player-symbol-legend,
+.studio-preview-player .player-wins,
+.studio-preview-player .player-lines-details,
+.studio-preview-player .player-paytable-details {
+    padding: 14px 16px;
+    border: 0;
+    border-radius: 16px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+}
+
+.studio-preview-player .player-symbol-legend,
+.studio-preview-player .player-wins {
+    margin-bottom: 12px;
+}
+
+.studio-preview-player .player-symbol-legend h2,
+.studio-preview-player .player-wins h2 {
+    margin: 0 0 8px;
+    color: var(--mantine-color-dimmed);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.studio-preview-player .player-wins-help {
+    display: none;
+}
+
+.studio-preview-player .player-symbol-legend {
+    display: none;
+}
+
+/* Canonical player stylesheet targets every button inside `.pokie-player`; keep Studio's control
+   buttons on Mantine's shape and colour contract. */
+.studio-page .studio-preview-player .pokie-player .studio-preview-controls button {
+    border-radius: 999px;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.studio-page .studio-preview-player .pokie-player .studio-preview-controls button[data-pokie-preview-spin="true"] {
+    border: 0;
+    background: var(--mantine-primary-color-filled);
+    color: var(--mantine-primary-color-contrast);
+}
+
+.studio-page .studio-preview-player .pokie-player .studio-preview-controls button[data-pokie-preview-spin="true"]:hover:not(:disabled) {
+    background: var(--mantine-primary-color-filled-hover);
+}
+
+.studio-page .studio-preview-player .pokie-player .studio-preview-controls button[data-pokie-preview-finish="true"],
+.studio-page .studio-preview-player .pokie-player .studio-preview-controls button[data-pokie-preview-restart="true"] {
+    border: 1px solid light-dark(var(--mantine-color-default-border), var(--mantine-color-dark-3));
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+    color: var(--mantine-color-text);
+}
+
+.studio-page .studio-preview-player .pokie-player .studio-preview-controls button[data-pokie-preview-finish="true"]:hover:not(:disabled),
+.studio-page .studio-preview-player .pokie-player .studio-preview-controls button[data-pokie-preview-restart="true"]:hover:not(:disabled) {
+    background: light-dark(var(--mantine-color-copper-0), #2b211c);
+}
+
+.studio-preview-player .player-symbol-legend-items,
+.studio-preview-player .player-wins-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.studio-preview-player .player-symbol-legend-item {
+    padding: 5px 10px;
+    border: 1px solid light-dark(#e3dccb, var(--mantine-color-dark-4));
+    border-radius: 10px;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+}
+
+.studio-preview-player .player-symbol-legend-pays {
+    color: var(--mantine-color-dimmed);
+    font-size: 0.72rem;
+}
+
+.studio-preview-player .player-highlight-item {
+    padding: 0;
+}
+
+.studio-preview-player .player-highlight-button,
+.studio-preview-player .player-lines-details summary,
+.studio-preview-player .player-paytable-details summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 4px 11px;
+    border: 1px solid light-dark(#ddd6c8, var(--mantine-color-dark-4));
+    border-radius: 999px;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+    color: var(--mantine-color-text);
+    font: inherit;
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.studio-preview-player .player-lines-details,
+.studio-preview-player .player-paytable-details {
+    margin-bottom: 8px;
+}
+
+.studio-preview-player .player-lines-details summary,
+.studio-preview-player .player-paytable-details summary {
+    border: 0;
+    background: transparent;
+    padding-inline: 0;
+    justify-content: space-between;
+    width: 100%;
+    list-style: none;
+}
+
+.studio-preview-player .player-lines-details summary::-webkit-details-marker,
+.studio-preview-player .player-paytable-details summary::-webkit-details-marker {
+    display: none;
+}
+
+.studio-preview-player .player-lines-details summary::after,
+.studio-preview-player .player-paytable-details summary::after {
+    content: "+";
+    color: var(--mantine-color-dimmed);
+    font-weight: 800;
+}
+
+.studio-preview-player .player-lines-details[open] summary::after,
+.studio-preview-player .player-paytable-details[open] summary::after {
+    content: "−";
+}
+
+.studio-preview-player .player-lines-list,
+.studio-preview-player .player-paytable-scroll {
+    padding-top: 10px;
+}
+
+.studio-preview-player .player-features:not([hidden]) {
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: light-dark(var(--mantine-color-teal-0), #1d2a23);
+}
+
+@media (max-width: 56em) {
+    .studio-preview-player .player-round-overview {
+        flex-direction: column;
+    }
+
+    .studio-preview-player .pokie-player-grid-scroll {
+        flex: 0 0 auto;
+    }
+
+    .studio-preview-player .player-round-totals {
+        flex: 0 0 auto;
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .studio-preview-player .player-round-total {
+        flex: 1 1 8rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .studio-preview-player *,
+    .studio-preview-player *::before,
+    .studio-preview-player *::after {
+        transition: none !important;
+        animation: none !important;
+    }
+}

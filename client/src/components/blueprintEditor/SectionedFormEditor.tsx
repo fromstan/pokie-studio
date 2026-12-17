@@ -3,7 +3,7 @@ import {BetModesEditor} from "./BetModesEditor";
 import {Alert, Anchor, Button, Group, List, Stack, Tabs, Text} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {useMediaQuery} from "@mantine/hooks";
-import {IconCards, IconChecklist, IconCoins, IconCurrencyDollar, IconInfoCircle, IconLayoutGrid, IconRecycle, IconSettings} from "@tabler/icons-react";
+import {IconCards, IconChecklist, IconCoins, IconCurrencyDollar, IconInfoCircle, IconLayoutGrid, IconPlayerPlay, IconRecycle, IconSettings} from "@tabler/icons-react";
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import type {ValidationIssue} from "../../api/types";
 import {
@@ -115,7 +115,7 @@ function reviewProblemGroups(
         return created;
     };
     for (const section of BLUEPRINT_SECTIONS) {
-        if (section.id === "review") continue;
+        if (section.id === "review" || section.id === "preview") continue;
         const sectionGroup = group(section.id, section.label);
         for (const issue of errors.bySection[section.id]) {
             sectionGroup.errors.push({key: `${issue.code}-${issue.path ?? ""}-${issue.message}`, code: issue.code, message: friendlyReviewMessage(issue.code, issue.message)});
@@ -149,6 +149,7 @@ const SECTION_ICONS: Record<BlueprintSectionId, ReactNode> = {
     bets: <IconCurrencyDollar size={16} stroke={1.7} aria-hidden="true" />,
     mechanics: <IconSettings size={16} stroke={1.7} aria-hidden="true" />,
     review: <IconChecklist size={16} stroke={1.7} aria-hidden="true" />,
+    preview: <IconPlayerPlay size={16} stroke={1.7} aria-hidden="true" />,
 };
 
 // The guided Design Game editor's field groups, reorganized into seven editable sections plus a
@@ -183,6 +184,7 @@ export function SectionedFormEditor({
     onSectionChange,
     onFreeGamesAdded,
     reviewContent,
+    previewContent,
     layoutErrorMessage,
     validationRevealed,
     localIssues = [],
@@ -206,6 +208,8 @@ export function SectionedFormEditor({
     onFreeGamesAdded?: () => void;
     /** The read-only model and exact-math checks, shown as the final Summary step. */
     reviewContent?: ReactNode;
+    /** Design Game's playable draft Preview step. */
+    previewContent?: ReactNode;
     /** A page-level Layout requirement that is not a server validation issue, e.g. required paylines. */
     layoutErrorMessage?: string;
     /** Server validation is quiet until the first Save click. Local field issues remain visible. */
@@ -266,6 +270,7 @@ export function SectionedFormEditor({
     const betsTabRef = useRef<HTMLButtonElement>(null);
     const mechanicsTabRef = useRef<HTMLButtonElement>(null);
     const reviewTabRef = useRef<HTMLButtonElement>(null);
+    const previewTabRef = useRef<HTMLButtonElement>(null);
     const tabRefs = useMemo<Record<BlueprintSectionId, typeof basicsTabRef>>(() => ({
         basics: basicsTabRef,
         layout: layoutTabRef,
@@ -275,6 +280,7 @@ export function SectionedFormEditor({
         bets: betsTabRef,
         mechanics: mechanicsTabRef,
         review: reviewTabRef,
+        preview: previewTabRef,
     }), []);
 
     // Only the local prompts that the canonical result does not already contain. Keeping this set
@@ -311,7 +317,7 @@ export function SectionedFormEditor({
                 : section.id === "layout" && layoutErrorMessage !== undefined
                     ? {tone: "error", errorCount: 1, warningCount: 0}
                     : describeSectionStatus(section.id, validationView);
-            const localForSection = section.id === "review" ? reviewLocalIssues : localBySection[section.id];
+            const localForSection = section.id === "review" || section.id === "preview" ? reviewLocalIssues : localBySection[section.id];
             return [section.id, withSectionIssues(base, localForSection)];
         })) as Record<BlueprintSectionId, SectionStatus>;
     }, [layoutErrorMessage, localOnlyIssues, requiredPaylineIssue, validationRevealed, validationView]);
@@ -321,7 +327,7 @@ export function SectionedFormEditor({
     // revalidation after an edit would pull focus into a summary tab.
     const firstCompletedErrorSectionId = useMemo(
         () => BLUEPRINT_SECTIONS.find((section) =>
-            section.id !== "layout" && section.id !== "review" && statusById[section.id].tone === "error")?.id,
+            section.id !== "layout" && section.id !== "review" && section.id !== "preview" && statusById[section.id].tone === "error")?.id,
         [statusById],
     );
 
@@ -443,7 +449,7 @@ export function SectionedFormEditor({
             >
                 <Tabs.List className="studio-design-section-tabs" aria-label="Game design sections">
                     {BLUEPRINT_SECTIONS.map((section) => {
-                        const fieldErrorCount = section.id === "review"
+                        const fieldErrorCount = section.id === "review" || section.id === "preview"
                             ? Object.keys(fieldIssues ?? {}).length
                             : fieldErrorCounts[section.id] ?? 0;
                         const status = withFieldErrors(statusById[section.id], fieldErrorCount);
@@ -650,6 +656,10 @@ export function SectionedFormEditor({
                         )}
                         {reviewContent}
                     </>}
+                </Tabs.Panel>
+
+                <Tabs.Panel value="preview">
+                    {visitedSections.has("preview") && previewContent}
                 </Tabs.Panel>
             </Tabs>
         </div>
