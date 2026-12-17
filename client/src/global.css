@@ -5688,9 +5688,13 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 }
 
 /* Paytable: symbol cards with a small payout ladder on the left, the add form on the right. */
+.studio-paytable-frame {
+    container-type: inline-size;
+}
+
 .studio-paytable-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--mantine-spacing-md);
     align-items: start;
 }
@@ -5711,7 +5715,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 
 .studio-paytable-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--mantine-spacing-sm);
     align-items: start;
 }
@@ -5786,6 +5790,18 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     border: 1px solid var(--mantine-color-default-border);
     border-radius: var(--mantine-radius-md);
     background: light-dark(#fff, var(--mantine-color-dark-7));
+}
+
+@container (min-width: 34rem) {
+    .studio-paytable-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container (min-width: 42rem) {
+    .studio-paytable-layout {
+        grid-template-columns: minmax(0, 1fr) 300px;
+    }
 }
 
 @media (max-width: 61.99375em) {

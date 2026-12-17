@@ -260,6 +260,7 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
 
     return (
         <PageSection legend="Paytable">
+            <div className="studio-paytable-frame">
             <div className="studio-paytable-layout">
                 <div className="studio-paytable-main">
                     <div className="studio-paytable-toolbar" data-pokie-paytable-toolbar="true">
@@ -402,6 +403,7 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
                         Each tier pays a multiplier of the bet when at least that many matching symbols land.
                     </Text>
                 </aside>
+            </div>
             </div>
 
             <Modal opened={pasteOpened} onClose={() => setPasteOpened(false)} title="Paste paytable" size="lg">
