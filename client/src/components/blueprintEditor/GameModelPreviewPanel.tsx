@@ -11,6 +11,7 @@ import {ErrorState} from "../common/ErrorState";
 import {LoadingState} from "../common/LoadingState";
 import {PageSection} from "../common/PageSection";
 import {GameModelSections} from "../project/GameModelSections";
+import {SummaryCard} from "./SummaryShared";
 import {SummaryModelView} from "./SummaryModelView";
 import {isLineWinModel} from "./WinModelControls";
 import {symbolArtworkFromBlueprint} from "../common/SymbolPresentation";
@@ -136,13 +137,13 @@ export function GameModelPreviewPanel({
                 )
             )}
             {sourcePath !== undefined && sourcePath.length > 0 && (
-                <PageSection
-                    legend="Saved source comparison"
+                <SummaryCard
+                    title="Saved source comparison"
                     icon={<IconChecklist size={17} stroke={1.7} aria-hidden="true" />}
-                    className="studio-summary-card"
+                    className="studio-summary-diff-card"
                 >
                     <MathDefinitionDiffPreview sourcePath={sourcePath} draft={blueprint} revision={revision} autoCompare />
-                </PageSection>
+                </SummaryCard>
             )}
         </>
     );

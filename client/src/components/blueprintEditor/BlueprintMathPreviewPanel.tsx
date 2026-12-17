@@ -19,6 +19,7 @@ import {ErrorState} from "../common/ErrorState";
 import {LoadingState} from "../common/LoadingState";
 import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
+import {SummaryCard} from "./SummaryShared";
 
 type PreviewState =
     | {status: "idle"}
@@ -32,13 +33,14 @@ export type BlueprintMathPreviewStatus = PreviewState["status"];
 function MathPreviewSection({embedded, children}: {embedded: boolean; children: ReactNode}) {
     return embedded
         ? (
-            <PageSection
-                legend="Exact math"
+            <SummaryCard
+                title="Exact math"
                 icon={<IconChartBar size={17} stroke={1.7} aria-hidden="true" />}
-                className="studio-summary-card"
+                span="full"
+                className="studio-summary-math-card"
             >
                 <div data-pokie-math-preview="true">{children}</div>
-            </PageSection>
+            </SummaryCard>
         )
         : <PageSection legend="Game math preview">{children}</PageSection>;
 }
