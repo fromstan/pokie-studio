@@ -656,7 +656,8 @@ test("every pick-for-me action shares the sparkle face and secondary style", asy
         await expect(button).toContainText(/Pick.* for me/);
         await expect(button.locator("svg")).toHaveCount(1);
     }
-    await expect(page.getByRole("button", {name: /^Random/})).toHaveCount(0);
+    await expect(page.getByRole("button", {name: /^Random/})).toHaveCount(1);
+    await expect(page.getByRole("button", {name: "Random stop", exact: true})).toBeVisible();
 });
 
 test("adding a payout suggests the next tier from the symbol's own progression", async ({page}) => {
