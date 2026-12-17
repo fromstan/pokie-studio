@@ -5322,3 +5322,120 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
         animation: none;
     }
 }
+
+/* Paytable: symbol cards with a small payout ladder on the left, the add form on the right. */
+.studio-paytable-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: var(--mantine-spacing-md);
+    align-items: start;
+}
+
+.studio-paytable-main,
+.studio-paytable-side {
+    min-width: 0;
+}
+
+.studio-paytable-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--mantine-spacing-xs);
+    margin-bottom: var(--mantine-spacing-sm);
+}
+
+.studio-paytable-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mantine-spacing-sm);
+    align-items: start;
+}
+
+.studio-paytable-symbol {
+    min-width: 0;
+    padding: var(--mantine-spacing-sm);
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#fff, var(--mantine-color-dark-7));
+}
+
+.studio-paytable-symbol-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.studio-paytable-symbol-token {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+    color: light-dark(var(--mantine-color-gray-9), var(--mantine-color-gray-0));
+    font-size: var(--mantine-font-size-md);
+    font-weight: 700;
+}
+
+.studio-paytable-tiers {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.studio-paytable-tier {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: start;
+}
+
+.studio-paytable-tier-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    border-radius: 8px;
+    background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.studio-paytable-tier-input {
+    min-width: 0;
+}
+
+.studio-paytable-tier .studio-row-actions {
+    padding-top: 4px;
+}
+
+.studio-paytable-add {
+    min-width: 0;
+    padding: var(--mantine-spacing-sm);
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-md);
+    background: light-dark(#fff, var(--mantine-color-dark-7));
+}
+
+@media (max-width: 61.99375em) {
+    .studio-paytable-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 48em) {
+    .studio-paytable-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-paytable-tier {
+        grid-template-columns: 56px minmax(0, 1fr) auto;
+    }
+}

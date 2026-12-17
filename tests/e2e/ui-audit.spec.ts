@@ -838,24 +838,25 @@ test("the mobile editor, projects and docs keep one compact hierarchy", async ({
         const section = [...document.querySelectorAll(".studio-section")].find((element) =>
             element.querySelector(".studio-section-heading")?.textContent === "Paytable",
         );
-        const table = section?.querySelector(".studio-paytable-editor-table");
-        const firstRow = table?.querySelector("tbody tr");
-        const firstCell = firstRow?.querySelector("td");
+        const grid = section?.querySelector(".studio-paytable-grid");
+        const side = section?.querySelector(".studio-paytable-side");
+        const firstTier = section?.querySelector(".studio-paytable-tier");
         const sectionRect = section?.getBoundingClientRect();
-        const tableRect = table?.getBoundingClientRect();
+        const gridRect = grid?.getBoundingClientRect();
+        const sideRect = side?.getBoundingClientRect();
         return {
-            headerDisplay: table?.querySelector("thead") === null || table?.querySelector("thead") === undefined ? "" : getComputedStyle(table.querySelector("thead")!).display,
-            rowDisplay: firstRow === undefined || firstRow === null ? "" : getComputedStyle(firstRow).display,
-            label: firstCell?.getAttribute("data-label") ?? "",
-            labelText: firstCell === undefined || firstCell === null ? "" : getComputedStyle(firstCell, "::before").content,
-            fits: sectionRect === undefined || tableRect === undefined ? false : tableRect.right <= sectionRect.right + 1,
+            cards: section?.querySelectorAll(".studio-paytable-symbol").length ?? 0,
+            tierCount: firstTier?.querySelector(".studio-paytable-tier-count")?.textContent?.trim() ?? "",
+            fits: sectionRect === undefined || gridRect === undefined || sideRect === undefined
+                ? false
+                : Math.max(gridRect.right, sideRect.right) <= sectionRect.right + 1,
+            stacked: sideRect !== undefined && gridRect !== undefined ? sideRect.top >= gridRect.bottom - 1 : false,
         };
     });
-    expect(editorPaytable.headerDisplay).toBe("none");
-    expect(editorPaytable.rowDisplay).toBe("block");
-    expect(editorPaytable.label).toBe("Symbol");
-    expect(editorPaytable.labelText).toContain("Symbol");
+    expect(editorPaytable.cards).toBeGreaterThanOrEqual(4);
+    expect(editorPaytable.tierCount).toContain("symbols");
     expect(editorPaytable.fits).toBe(true);
+    expect(editorPaytable.stacked).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
     await page.getByRole("tab", {name: /Mechanics/}).click();

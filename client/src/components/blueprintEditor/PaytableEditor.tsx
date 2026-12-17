@@ -1,4 +1,4 @@
-import {Alert, Button, Group, List, Modal, NumberInput, Select, Table, Text, Textarea, TextInput} from "@mantine/core";
+import {Alert, Badge, Button, Group, List, Modal, NumberInput, Select, Stack, Text, Textarea, TextInput} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {useEffect, useState} from "react";
 import {useFieldIssueReporter} from "../../context/BlueprintFieldIssuesContext";
@@ -12,6 +12,7 @@ import {suggestPaytableEntry, type PaytableSuggestion, type PaytableSuggestionRo
 import {useConfirm} from "../../hooks/useConfirm";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {PickForMeButton} from "../common/PickForMeButton";
+import {EmptyState} from "../common/EmptyState";
 import {PageSection} from "../common/PageSection";
 import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
@@ -81,6 +82,7 @@ function PayoutInput({label, value, onCommit, fieldIssueKey}: {label: string; va
                 onKeyDown={(event) => {
                     if (event.key === "Enter") event.currentTarget.blur();
                 }}
+                rightSection={<Text size="xs" c="dimmed" style={{whiteSpace: "nowrap"}}>× bet</Text>}
                 error={error}
                 description={warning}
             />
@@ -122,6 +124,13 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
     });
     const maxMatchCount = typeof blueprint.reels === "number" && blueprint.reels > 0 ? blueprint.reels : 1;
     const artwork = symbolArtworkFromBlueprint(blueprint);
+    const scatters = asStringList(blueprint.scatters);
+    const extraSymbols = [...new Set(rows.map((row) => row.symbolId).filter((symbol) => !symbols.includes(symbol)))].sort();
+    const orderedSymbols = [...symbols, ...extraSymbols];
+    const rowsBySymbol = new Map<string, PaytableRow[]>();
+    for (const row of rows) {
+        rowsBySymbol.set(row.symbolId, [...(rowsBySymbol.get(row.symbolId) ?? []), row]);
+    }
 
     const [newSymbol, setNewSymbol] = useState<string | null>(null);
     const [newMatchCount, setNewMatchCount] = useState<number | string>("");
@@ -251,120 +260,154 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
 
     return (
         <PageSection legend="Paytable">
-            <Group gap="xs" mb="sm" wrap="wrap" data-pokie-paytable-toolbar="true">
-                <PickForMeButton
-                    onClick={randomizePaytable}
-                    data-pokie-paytable-random="true"
-                    title="Fill every symbol with demo whole-number payouts."
-                />
-                <Button variant="light" color="red" onClick={deleteAllPayouts} data-pokie-paytable-delete-all="true">
-                    Delete all
-                </Button>
-                <Text size="xs" c="dimmed">Picks demo whole-number rows from the current symbols.</Text>
-            </Group>
-            <Table.ScrollContainer minWidth={0}>
-                <Table className="studio-paytable-editor-table">
-                    <Table.Thead>
-                        <Table.Tr>
-                            <Table.Th>Symbol</Table.Th>
-                            <Table.Th>Match count</Table.Th>
-                            <Table.Th>Payout (x bet)</Table.Th>
-                            <Table.Th />
-                        </Table.Tr>
-                    </Table.Thead>
-                    <Table.Tbody>
-                        {rows.map((row) => (
-                            <Table.Tr key={`${row.symbolId}-${row.matchCount}`}>
-                                <Table.Td data-label="Symbol"><SymbolPresentation symbolId={row.symbolId} artwork={artwork} /></Table.Td>
-                                <Table.Td data-label="Match count">{row.matchCount}</Table.Td>
-                                <Table.Td data-label="Payout (x bet)">
-                                    <PayoutInput
-                                        label={`${row.symbolId}, ${row.matchCount} symbols payout`}
-                                        value={row.payout}
-                                        fieldIssueKey={`paytable-${row.symbolId}-${row.matchCount}`}
-                                        onCommit={(value) => mutate((b) => setPaytablePayout(b, row.symbolId, row.matchCount, value))}
-                                    />
-                                </Table.Td>
-                                <Table.Td data-label="Actions">
-                                    <RowActions
-                                        itemLabel={`${row.symbolId}, ${row.matchCount} symbols payout`}
-                                        onDuplicate={() => mutate((b) => duplicatePaytablePayout(b, row.symbolId, row.matchCount, maxMatchCount))}
-                                        onRemove={() => mutate((b) => removePaytablePayout(b, row.symbolId, row.matchCount))}
-                                    />
-                                </Table.Td>
-                            </Table.Tr>
-                        ))}
-                    </Table.Tbody>
-                </Table>
-            </Table.ScrollContainer>
-            <QuickActions>
-                <Select
-                    aria-label="Symbol"
-                    placeholder="Symbol"
-                    data={symbols}
-                    value={newSymbol}
-                    onChange={(value) => {
-                        setNewSymbol(value);
-                        setPaytableCompleteNotice(undefined);
-                        clearAddPayoutError();
-                        applySuggestion(value);
-                    }}
-                />
-                <NumberInput
-                    aria-label="Match count"
-                    placeholder="Match count"
-                    min={2}
-                    max={maxMatchCount}
-                    clampBehavior="none"
-                    step={1}
-                    value={newMatchCount}
-                    onChange={(value) => {
-                        setNewMatchCount(value);
-                        setSuggested(undefined);
-                        setPaytableCompleteNotice(undefined);
-                        clearAddPayoutError();
-                    }}
-                />
-                <NumberInput
-                    aria-label="Payout"
-                    placeholder="Payout"
-                    min={0}
-                    value={newPayout}
-                    onChange={(value) => {
-                        setNewPayout(value);
-                        setSuggested(undefined);
-                        setPaytableCompleteNotice(undefined);
-                        clearAddPayoutError();
-                    }}
-                />
-                <Button variant="default" onClick={addPayout}>
-                    Add payout
-                </Button>
-            </QuickActions>
-            {suggested !== undefined && newSymbol !== null && (
-                <Text size="xs" c="dimmed" mt={4} data-pokie-paytable-suggestion="true">
-                    Suggested: {newSymbol} {suggested.matchCount} → {suggested.payout}× bet.
-                </Text>
-            )}
-            {paytableCompleteNotice !== undefined && (
-                <Text size="xs" c="dimmed" mt={4} data-pokie-paytable-complete="true">
-                    {paytableCompleteNotice}
-                </Text>
-            )}
-            {addPayoutError !== undefined && (
-                <Alert color="red" variant="light" mt="xs" role="alert" data-pokie-paytable-add-error="true">
-                    {addPayoutError}
-                </Alert>
-            )}
-            <QuickActions>
-                <Button variant="default" onClick={() => setPasteOpened(true)}>
-                    Paste from spreadsheet
-                </Button>
-            </QuickActions>
+            <div className="studio-paytable-layout">
+                <div className="studio-paytable-main">
+                    <div className="studio-paytable-toolbar" data-pokie-paytable-toolbar="true">
+                        <Group gap="xs" wrap="wrap" align="center">
+                            <PickForMeButton
+                                onClick={randomizePaytable}
+                                data-pokie-paytable-random="true"
+                                title="Fill every symbol with demo whole-number payouts."
+                            />
+                            <Text size="xs" c="dimmed">Demo whole-number rows.</Text>
+                            <Badge variant="light" color="gray" tt="none">
+                                {rows.length} payout{rows.length === 1 ? "" : "s"}
+                            </Badge>
+                        </Group>
+                        <Group gap="xs" wrap="wrap" align="center">
+                            <Button variant="default" onClick={() => setPasteOpened(true)}>
+                                Paste from spreadsheet
+                            </Button>
+                            <Button variant="light" color="red" onClick={deleteAllPayouts} data-pokie-paytable-delete-all="true">
+                                Delete all
+                            </Button>
+                        </Group>
+                    </div>
+
+                    {orderedSymbols.length === 0 ? (
+                        <EmptyState message="Add symbols in Symbols, then set their payouts here." />
+                    ) : (
+                        <div className="studio-paytable-grid">
+                            {orderedSymbols.map((symbolId) => {
+                                const symbolRows = rowsBySymbol.get(symbolId) ?? [];
+                                const role = wilds.includes(symbolId) ? "Wild" : scatters.includes(symbolId) ? "Scatter" : undefined;
+                                return (
+                                    <section className="studio-paytable-symbol" key={symbolId} aria-label={`${symbolId} payouts`}>
+                                        <header className="studio-paytable-symbol-head">
+                                            <span className="studio-paytable-symbol-token">
+                                                <SymbolPresentation symbolId={symbolId} artwork={artwork} size={24} label="none" />
+                                            </span>
+                                            {role !== undefined && (
+                                                <Badge size="xs" variant="light" color={role === "Wild" ? "grape" : "orange"}>
+                                                    {role}
+                                                </Badge>
+                                            )}
+                                        </header>
+                                        {symbolRows.length === 0 ? (
+                                            <Text size="xs" c="dimmed">No payouts yet.</Text>
+                                        ) : (
+                                            <div className="studio-paytable-tiers">
+                                                {symbolRows.map((row) => (
+                                                    <div className="studio-paytable-tier" key={`${row.symbolId}-${row.matchCount}`}>
+                                                        <span className="studio-paytable-tier-count" title={`${row.matchCount} matching symbols`}>
+                                                            {row.matchCount} symbols
+                                                        </span>
+                                                        <div className="studio-paytable-tier-input">
+                                                            <PayoutInput
+                                                                label={`${row.symbolId}, ${row.matchCount} symbols payout`}
+                                                                value={row.payout}
+                                                                fieldIssueKey={`paytable-${row.symbolId}-${row.matchCount}`}
+                                                                onCommit={(value) => mutate((b) => setPaytablePayout(b, row.symbolId, row.matchCount, value))}
+                                                            />
+                                                        </div>
+                                                        <RowActions
+                                                            itemLabel={`${row.symbolId}, ${row.matchCount} symbols payout`}
+                                                            onDuplicate={() => mutate((b) => duplicatePaytablePayout(b, row.symbolId, row.matchCount, maxMatchCount))}
+                                                            onRemove={() => mutate((b) => removePaytablePayout(b, row.symbolId, row.matchCount))}
+                                                        />
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </section>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+
+                <aside className="studio-paytable-side">
+                    <section className="studio-paytable-add" aria-label="Add payout">
+                        <Text fw={600} size="sm">Add a payout</Text>
+                        <Stack gap="xs" mt="xs">
+                            <Select
+                                label="Symbol"
+                                placeholder="Symbol"
+                                data={symbols}
+                                value={newSymbol}
+                                onChange={(value) => {
+                                    setNewSymbol(value);
+                                    setPaytableCompleteNotice(undefined);
+                                    clearAddPayoutError();
+                                    applySuggestion(value);
+                                }}
+                            />
+                            <NumberInput
+                                label="Match count"
+                                min={2}
+                                max={maxMatchCount}
+                                clampBehavior="none"
+                                step={1}
+                                value={newMatchCount}
+                                onChange={(value) => {
+                                    setNewMatchCount(value);
+                                    setSuggested(undefined);
+                                    setPaytableCompleteNotice(undefined);
+                                    clearAddPayoutError();
+                                }}
+                            />
+                            <NumberInput
+                                label="Payout"
+                                min={0}
+                                rightSection={<Text size="xs" c="dimmed" style={{whiteSpace: "nowrap"}}>× bet</Text>}
+                                value={newPayout}
+                                onChange={(value) => {
+                                    setNewPayout(value);
+                                    setSuggested(undefined);
+                                    setPaytableCompleteNotice(undefined);
+                                    clearAddPayoutError();
+                                }}
+                            />
+                            <Button variant="default" onClick={addPayout} fullWidth>
+                                Add payout
+                            </Button>
+                        </Stack>
+                        {suggested !== undefined && newSymbol !== null && (
+                            <Text size="xs" c="dimmed" mt={6} data-pokie-paytable-suggestion="true">
+                                Suggested: {newSymbol} {suggested.matchCount} → {suggested.payout}× bet.
+                            </Text>
+                        )}
+                        {paytableCompleteNotice !== undefined && (
+                            <Text size="xs" c="dimmed" mt={6} data-pokie-paytable-complete="true">
+                                {paytableCompleteNotice}
+                            </Text>
+                        )}
+                        {addPayoutError !== undefined && (
+                            <Alert color="red" variant="light" mt="xs" p="xs" role="alert" data-pokie-paytable-add-error="true">
+                                <Text size="xs">{addPayoutError}</Text>
+                            </Alert>
+                        )}
+                    </section>
+                    <Text size="xs" c="dimmed" mt="xs">
+                        Each tier pays a multiplier of the bet when at least that many matching symbols land.
+                    </Text>
+                </aside>
+            </div>
+
             <Modal opened={pasteOpened} onClose={() => setPasteOpened(false)} title="Paste paytable" size="lg">
                 <Text size="sm" c="dimmed" mb="sm">
                     Copy three columns from a spreadsheet: symbol, match count, payout. Comma- or tab-separated
-                    text is accepted; a header row is optional. This replaces the current paytable when applied.
+                    text works; a header row is optional. Applying replaces the current paytable.
                 </Text>
                 <Textarea
                     aria-label="Paytable spreadsheet paste"
