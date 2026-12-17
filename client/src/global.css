@@ -5891,6 +5891,49 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     color: light-dark(var(--mantine-color-orange-7), var(--mantine-color-orange-4));
 }
 
+.studio-preview-issue-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: min(100%, 34rem);
+    margin: 2px 0;
+    padding: 0;
+    list-style: none;
+    text-align: left;
+}
+
+.studio-preview-issue-list li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 8px 11px;
+    border-radius: 10px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+    font-size: var(--mantine-font-size-sm);
+    line-height: 1.45;
+}
+
+.studio-preview-issue-section {
+    flex: none;
+    padding: 1px 8px;
+    border: 0;
+    border-radius: 999px;
+    background: light-dark(var(--mantine-color-copper-0), #2b211c);
+    color: light-dark(var(--mantine-color-copper-7), var(--mantine-color-copper-3));
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+button.studio-preview-issue-section {
+    cursor: pointer;
+}
+
+.studio-preview-issue-section:hover {
+    background: light-dark(var(--mantine-color-copper-1), #3a2a20);
+}
+
 /* The native player owns its DOM; this layer gives it the same calm cabinet language as Studio. */
 .studio-page .studio-preview-player .pokie-player-card {
     --player-cell-size: clamp(2.6rem, 5vw, 4.25rem);

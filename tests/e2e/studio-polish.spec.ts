@@ -968,6 +968,11 @@ test("Preview asks for a complete design before it unlocks play", async ({page})
     const openSummary = blocked.getByRole("button", {name: "Open Summary"});
     await expect(openSummary).toBeVisible({timeout: 30_000});
     await expect(blocked).toContainText("Finish the design first");
+    const issues = blocked.locator('[data-pokie-preview-issues="true"] li');
+    await expect(issues.first()).toBeVisible();
+    await expect(blocked).toContainText("Add at least one symbol.");
+    await expect(blocked).toContainText("Add at least one payout.");
+    await expect(blocked.locator(".studio-preview-issue-section").first()).toBeVisible();
     await openSummary.click();
     await expect(page.getByRole("tab", {name: /^Summary/})).toHaveAttribute("aria-selected", "true");
 });

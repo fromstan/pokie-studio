@@ -93,7 +93,7 @@ const FRIENDLY_REVIEW_MESSAGES: Record<string, string> = {
     "blueprint-availablebets-invalid": "Add at least one valid bet.",
 };
 
-function friendlyReviewMessage(code: string, message: string): string {
+export function friendlyReviewMessage(code: string, message: string): string {
     return FRIENDLY_REVIEW_MESSAGES[code] ?? message;
 }
 

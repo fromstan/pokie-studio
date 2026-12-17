@@ -11,13 +11,27 @@ import {
 } from "@fromstan/pokie-core/client/player";
 import {describeRoundRecord} from "../../domain/interpret/Replay";
 import {describeRuntimeSessionScreen} from "../../domain/interpret/Runtime";
+import {BLUEPRINT_SECTIONS, type BlueprintSectionId} from "../../domain/interpret/BlueprintSections";
 import {useDraftPreviewSession} from "../../hooks/useDraftPreviewSession";
 import {GameScreenView} from "../common/GameScreenView";
 import {LoadingState} from "../common/LoadingState";
 import {describeRoundPresentation} from "../common/roundPresentation";
 import {symbolArtworkFromBlueprint} from "../common/SymbolPresentation";
 
-function Blocker({checking, blockReason, onOpenSummary}: {checking: boolean; blockReason?: string; onOpenSummary?: () => void}) {
+function Blocker({
+    checking,
+    blockReason,
+    blockingIssues,
+    onOpenSummary,
+    onOpenSection,
+}: {
+    checking: boolean;
+    blockReason?: string;
+    blockingIssues: Array<{section?: BlueprintSectionId; message: string}>;
+    onOpenSummary?: () => void;
+    onOpenSection?: (section: BlueprintSectionId) => void;
+}) {
+    const issues = blockingIssues;
     return (
         <section className="studio-preview-blocker" data-pokie-preview-blocked="true">
             {checking ? (
@@ -26,7 +40,31 @@ function Blocker({checking, blockReason, onOpenSummary}: {checking: boolean; blo
                 <>
                     <span className="studio-preview-blocker-icon" aria-hidden="true"><IconPlayerPlay size={24} stroke={1.7} /></span>
                     <Text fw={700}>Finish the design first</Text>
-                    {blockReason !== undefined && <Text size="sm" c="dimmed">{blockReason}</Text>}
+                    {issues.length > 0 ? (
+                        <ul className="studio-preview-issue-list" data-pokie-preview-issues="true">
+                            {issues.map((issue, index) => {
+                                const label = issue.section === undefined
+                                    ? undefined
+                                    : BLUEPRINT_SECTIONS.find((section) => section.id === issue.section)?.label;
+                                return (
+                                    <li key={`${issue.section ?? "other"}-${index}`}>
+                                        {label !== undefined && issue.section !== undefined && onOpenSection !== undefined ? (
+                                            <button
+                                                type="button"
+                                                className="studio-preview-issue-section"
+                                                onClick={() => onOpenSection(issue.section as BlueprintSectionId)}
+                                            >
+                                                {label}
+                                            </button>
+                                        ) : label !== undefined ? (
+                                            <span className="studio-preview-issue-section">{label}</span>
+                                        ) : null}
+                                        <span>{issue.message}</span>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    ) : blockReason !== undefined && <Text size="sm" c="dimmed">{blockReason}</Text>}
                     {onOpenSummary !== undefined && (
                         <Button size="sm" variant="default" onClick={onOpenSummary}>Open Summary</Button>
                     )}
@@ -42,14 +80,18 @@ export function DraftPreviewPanel({
     ready,
     checking = false,
     blockReason,
+    blockingIssues = [],
     onOpenSummary,
+    onOpenSection,
 }: {
     blueprint: Record<string, unknown>;
     active: boolean;
     ready: boolean;
     checking?: boolean;
     blockReason?: string;
+    blockingIssues?: Array<{section?: BlueprintSectionId; message: string}>;
     onOpenSummary?: () => void;
+    onOpenSection?: (section: BlueprintSectionId) => void;
 }) {
     const {phase, session, sessionId, message, busy, spin, restart} = useDraftPreviewSession({blueprint, active, ready});
     const [selectedBet, setSelectedBet] = useState<number>();
@@ -96,7 +138,15 @@ export function DraftPreviewPanel({
     }, [availableModes, primaryMode, sessionId]);
 
     if (!ready) {
-        return <Blocker checking={checking} blockReason={blockReason} onOpenSummary={onOpenSummary} />;
+        return (
+            <Blocker
+                checking={checking}
+                blockReason={blockReason}
+                blockingIssues={blockingIssues}
+                onOpenSummary={onOpenSummary}
+                onOpenSection={onOpenSection}
+            />
+        );
     }
 
     const bet = selectedBet ?? primaryBet ?? availableBets[0];

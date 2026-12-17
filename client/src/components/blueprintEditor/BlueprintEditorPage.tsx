@@ -11,7 +11,12 @@ import {BlueprintFieldIssuesProvider} from "../../context/BlueprintFieldIssuesCo
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {clearPersistedBlueprintDraft, loadPersistedBlueprintDraft, savePersistedBlueprintDraft} from "../../domain/blueprintDraftStorage";
 import {createBlankBlueprint, createRecommendedBlueprint} from "../../domain/blueprintEditorState";
-import {BLUEPRINT_SECTIONS, sectionForFieldIssueKey, type BlueprintSectionId} from "../../domain/interpret/BlueprintSections";
+import {
+    BLUEPRINT_SECTIONS,
+    classifyIssuesBySection,
+    sectionForFieldIssueKey,
+    type BlueprintSectionId,
+} from "../../domain/interpret/BlueprintSections";
 import {hasEmptyPaytable, requireAuthoredPaytable} from "../../domain/interpret/BlueprintValidationPolicy";
 import {errorMessage} from "../../domain/errorMessage";
 import {balanceMetricsFromView, type PaytableBalanceNotice, type PaytableBalanceScope} from "../../domain/paytableBalance";
@@ -65,7 +70,7 @@ import {PaylinesEditor} from "./PaylinesEditor";
 import {PaytableEditor} from "./PaytableEditor";
 import {ReelGenerationModeSelector} from "./ReelGenerationModeSelector";
 import {SaveAsNewProjectModal} from "./SaveAsNewProjectModal";
-import {SectionedFormEditor} from "./SectionedFormEditor";
+import {SectionedFormEditor, friendlyReviewMessage} from "./SectionedFormEditor";
 import {SymbolsTable} from "./SymbolsTable";
 import {isLineWinModel} from "./WinModelControls";
 
@@ -2021,6 +2026,31 @@ export function BlueprintEditorPage({
         </div>
     );
 
+    const previewBlockingIssues: Array<{section?: BlueprintSectionId; message: string}> = [];
+    const seenPreviewIssues = new Set<string>();
+    const addPreviewIssue = (message: string, section?: BlueprintSectionId): void => {
+        const key = `${section ?? "other"}\u0000${message}`;
+        if (seenPreviewIssues.has(key)) return;
+        seenPreviewIssues.add(key);
+        previewBlockingIssues.push({message, ...(section === undefined ? {} : {section})});
+    };
+    for (const entry of fieldIssueEntries) addPreviewIssue(entry.message, entry.section);
+    if (sequenceDraftDirty) addPreviewIssue("Apply or cancel whole-sequence edits first.", "reels");
+    if (paytableBalancePending) addPreviewIssue("Wait for the paytable scale to finish.", "paytable");
+    if (displayValidationView.status === "invalid") {
+        const classified = classifyIssuesBySection(displayValidationView.errors);
+        for (const section of BLUEPRINT_SECTIONS) {
+            if (section.id === "review" || section.id === "preview") continue;
+            for (const issue of classified.bySection[section.id]) {
+                addPreviewIssue(friendlyReviewMessage(issue.code, issue.message), section.id);
+            }
+        }
+        for (const issue of classified.unclassified) addPreviewIssue(friendlyReviewMessage(issue.code, issue.message));
+    }
+    if (lineModelWithoutPaylines) addPreviewIssue("Add at least one payline.", "layout");
+    if (symbolsEmpty) addPreviewIssue("Add at least one symbol.", "symbols");
+    if (paytableEmpty) addPreviewIssue("Add at least one payout.", "paytable");
+    if (isFreshBlank && previewBlockingIssues.length === 0) addPreviewIssue("Choose a starting point or add symbols and payouts.");
     const previewErrors = displayValidationView.status === "invalid" ? displayValidationView.errors.length : 0;
     let previewBlockReason: string | undefined;
     if (hasFieldIssues) {
@@ -2064,7 +2094,9 @@ export function BlueprintEditorPage({
                 ready={previewReady}
                 checking={previewChecking}
                 blockReason={previewBlockReason}
+                blockingIssues={previewBlockingIssues}
                 onOpenSummary={() => setActiveDesignSection("review")}
+                onOpenSection={(section) => setActiveDesignSection(section)}
             />
         </div>
     );
