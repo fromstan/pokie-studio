@@ -1423,10 +1423,11 @@ test("Bet modes explain their fields", async ({page}) => {
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Bets/}).click();
     await page.getByRole("button", {name: "Add bet mode"}).click();
-    await page.getByText("What each column means", {exact: true}).click();
-    await expect(page.getByText(/short unique name used by the game code/)).toBeVisible();
-    await expect(page.getByText(/how many times the base bet this mode costs/)).toBeVisible();
-    await expect(page.getByText(/Required for a Buy feature mode/)).toBeVisible();
+    const help = page.locator(".studio-bet-modes-help");
+    await help.getByText("What each field means", {exact: true}).click();
+    await expect(help.getByText(/short unique name used by the game code/i)).toBeVisible();
+    await expect(help.getByText(/how many times the base bet this mode costs/i)).toBeVisible();
+    await expect(help.getByText(/Required for a Buy feature mode/)).toBeVisible();
 });
 
 test("Save and tune RTP opens Overview with Optimize math in view", async ({page}) => {

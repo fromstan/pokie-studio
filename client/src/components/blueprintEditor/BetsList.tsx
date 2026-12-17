@@ -1,4 +1,4 @@
-import {Button, Group, List, Text, TextInput} from "@mantine/core";
+import {Button, Group, Text, TextInput} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {useEffect, useRef, useState} from "react";
 import {addBet, duplicateBetAt, moveBetAt, removeBetAt, setBetAt} from "../../domain/blueprintFormOps";
@@ -64,36 +64,44 @@ export function BetsList({blueprint, mutate}: {blueprint: Record<string, unknown
 
     return (
         <PageSection legend="Available bets">
-            <Group gap="xs" mb="xs" wrap="wrap" data-pokie-bets-toolbar="true">
-                <PickForMeButton
-                    onClick={randomizeBets}
-                    data-pokie-bets-random="true"
-                    title="Replace the bet ladder with a demo set."
-                />
+            <div className="studio-bets-toolbar" data-pokie-bets-toolbar="true">
+                <Group gap="xs" wrap="wrap" align="center">
+                    <PickForMeButton
+                        onClick={randomizeBets}
+                        data-pokie-bets-random="true"
+                        title="Replace the bet ladder with a demo set."
+                    />
+                    <Text size="xs" c="dimmed">
+                        These are the ordinary bet levels. Pick for me replaces the ladder.
+                    </Text>
+                </Group>
                 <Button variant="light" color="red" onClick={deleteAllBets} disabled={bets.length === 0} data-pokie-bets-delete-all="true">
                     Delete all
                 </Button>
-                <Text size="xs" c="dimmed">Pick for me replaces the ladder; Add suggests the next level.</Text>
-            </Group>
-            <Text size="xs" c="dimmed" mb="xs">
-                These are the ordinary bet levels.
-            </Text>
-            <List listStyleType="none" spacing={4} className="studio-bets-grid">
-                {bets.map((bet, index) => (
-                    <List.Item key={index}>
-                        <Group gap="xs" className="studio-bet-row">
-                            <BufferedNumberInput
-                                aria-label={`Bet ${index + 1}`}
-                                value={bet}
-                                fieldIssueKey={`bet-${index}`}
-                                rejectBehavior="keep"
-                                validate={(value) => getPositiveDesignNumberError(value, "bet amount")}
-                                onCommit={(value) => {
-                                    const invalid = getPositiveDesignNumberError(value, "bet amount");
-                                    if (invalid !== undefined) return invalid;
-                                    mutate((b) => setBetAt(b, index, value));
-                                }}
-                            />
+            </div>
+            {bets.length === 0 ? (
+                <div className="studio-bets-empty">
+                    <Text size="sm" c="dimmed">No bet levels yet. Add one below or use Pick for me.</Text>
+                </div>
+            ) : (
+                <div className="studio-bets-grid" role="list">
+                    {bets.map((bet, index) => (
+                        <div className="studio-bet-item" role="listitem" key={index}>
+                            <span className="studio-bet-order" aria-hidden="true">{index + 1}</span>
+                            <div className="studio-bet-value">
+                                <BufferedNumberInput
+                                    aria-label={`Bet ${index + 1}`}
+                                    value={bet}
+                                    fieldIssueKey={`bet-${index}`}
+                                    rejectBehavior="keep"
+                                    validate={(value) => getPositiveDesignNumberError(value, "bet amount")}
+                                    onCommit={(value) => {
+                                        const invalid = getPositiveDesignNumberError(value, "bet amount");
+                                        if (invalid !== undefined) return invalid;
+                                        mutate((b) => setBetAt(b, index, value));
+                                    }}
+                                />
+                            </div>
                             <RowActions
                                 itemLabel={`bet ${index + 1}`}
                                 onDuplicate={() => mutate((b) => duplicateBetAt(b, index))}
@@ -101,15 +109,16 @@ export function BetsList({blueprint, mutate}: {blueprint: Record<string, unknown
                                 onMoveUp={index > 0 ? () => mutate((b) => moveBetAt(b, index, index - 1)) : undefined}
                                 onMoveDown={index < bets.length - 1 ? () => mutate((b) => moveBetAt(b, index, index + 1)) : undefined}
                             />
-                        </Group>
-                    </List.Item>
-                ))}
-            </List>
-            <div className="studio-bet-add-row">
-                <Text size="xs" fw={700} c="dimmed" tt="uppercase" mb={6} className="studio-reel-tool-label">
-                    Add bet
-                </Text>
-                <Group align="flex-end" gap="xs" wrap="wrap">
+                        </div>
+                    ))}
+                </div>
+            )}
+            <div className="studio-bet-add-panel">
+                <div>
+                    <Text size="sm" fw={600}>Add a bet</Text>
+                    <Text size="xs" c="dimmed">Suggests the next level.</Text>
+                </div>
+                <Group align="flex-start" gap="xs" wrap="wrap">
                     <TextInput
                         placeholder="Bet amount"
                         aria-label="New bet amount"
