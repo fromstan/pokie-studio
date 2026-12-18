@@ -964,9 +964,19 @@ test("Preview plays the current draft and restarts with a fresh balance", async 
     await expect(page.locator(".studio-preview-player .player-bet-option")).toHaveCount(3);
 
     await page.locator('[data-pokie-preview-scenarios="true"]').click();
-    await expect(page.getByRole("menuitem", {name: "Any win", exact: true})).toBeVisible();
-    await expect(page.getByRole("menuitem", {name: "A × 3", exact: true})).toBeVisible();
-    await page.getByRole("menuitem", {name: "Any win", exact: true}).click();
+    const scenariosPanel = page.locator('[data-pokie-preview-scenarios-panel="true"]');
+    await expect(scenariosPanel).toBeVisible();
+    await expect(scenariosPanel.getByRole("button", {name: "Any win", exact: true})).toBeVisible();
+    await expect(scenariosPanel.getByRole("button", {name: "A × 3", exact: true})).toBeVisible();
+    const panelFits = await page.evaluate(() => {
+        const panel = document.querySelector('[data-pokie-preview-scenarios-panel="true"]');
+        const box = panel?.getBoundingClientRect();
+        const card = document.querySelector(".studio-preview-card")?.getBoundingClientRect();
+        return box !== undefined && card !== undefined && box.left >= card.left && box.right <= card.right + 1;
+    });
+    expect(panelFits).toBe(true);
+    await scenariosPanel.getByRole("button", {name: "Any win", exact: true}).click();
+    await expect(scenariosPanel).toHaveCount(0);
     await expect(page.locator('[data-pokie-preview-scenarios="true"]')).toBeEnabled({timeout: 60_000});
     await expect(page.locator('[data-pokie-preview-status="true"]')).toHaveText("", {timeout: 30_000});
     expect(normalizeBox(await spin.boundingBox())).toEqual(spinBefore);

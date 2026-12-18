@@ -1,4 +1,4 @@
-import {Button, Menu} from "@mantine/core";
+import {Button} from "@mantine/core";
 import {IconChevronDown} from "@tabler/icons-react";
 
 export type PreviewScenarioKind = "any-win" | "symbol-win" | "free-games" | "free-games-win";
@@ -29,60 +29,108 @@ export function readPreviewSymbolScenarios(blueprint: Record<string, unknown>): 
     return scenarios;
 }
 
-export function PreviewScenarios({
+export function PreviewScenariosButton({
+    open,
+    disabled,
+    loading,
+    onToggle,
+}: {
+    open: boolean;
+    disabled: boolean;
+    loading: boolean;
+    onToggle: () => void;
+}) {
+    return (
+        <Button
+            variant="default"
+            size="lg"
+            radius="xl"
+            className="studio-preview-scenario-trigger"
+            rightSection={(
+                <span className="studio-preview-scenario-chevron" data-open={open ? "true" : "false"} aria-hidden="true">
+                    <IconChevronDown size={16} stroke={1.8} />
+                </span>
+            )}
+            loading={loading}
+            disabled={disabled}
+            aria-expanded={open}
+            aria-controls="studio-preview-scenarios-panel"
+            data-pokie-preview-scenarios="true"
+            onClick={onToggle}
+        >
+            Scenarios
+        </Button>
+    );
+}
+
+export function PreviewScenariosPanel({
     hasFreeGames,
     symbolScenarios,
     disabled,
-    loading,
     onRun,
 }: {
     hasFreeGames: boolean;
     symbolScenarios: readonly PreviewSymbolScenario[];
     disabled: boolean;
-    loading: boolean;
     onRun: (kind: PreviewScenarioKind, symbol?: PreviewSymbolScenario) => void;
 }) {
     return (
-        <Menu shadow="md" width={230} position="bottom-start" withinPortal>
-            <Menu.Target>
-                <Button
-                    variant="default"
-                    size="lg"
-                    radius="xl"
-                    rightSection={<IconChevronDown size={16} stroke={1.8} aria-hidden="true" />}
-                    loading={loading}
-                    disabled={disabled}
-                    data-pokie-preview-scenarios="true"
-                    className="studio-preview-scenario-trigger"
-                >
-                    Scenarios
-                </Button>
-            </Menu.Target>
-            <Menu.Dropdown className="studio-preview-scenarios-menu">
-                <Menu.Label>Find a round</Menu.Label>
-                <Menu.Item onClick={() => onRun("any-win")} data-pokie-preview-scenario="any-win">Any win</Menu.Item>
-                {hasFreeGames && (
-                    <>
-                        <Menu.Item onClick={() => onRun("free-games")} data-pokie-preview-scenario="free-games">Free games</Menu.Item>
-                        <Menu.Item onClick={() => onRun("free-games-win")} data-pokie-preview-scenario="free-games-win">Winning free games</Menu.Item>
-                    </>
-                )}
-                {symbolScenarios.length > 0 && (
-                    <>
-                        <Menu.Divider />
-                        <Menu.Label>Symbol wins</Menu.Label>
+        <section className="studio-preview-scenarios-panel" id="studio-preview-scenarios-panel" aria-label="Scenarios" data-pokie-preview-scenarios-panel="true">
+            <div className="studio-preview-scenarios-group">
+                <span className="studio-preview-scenarios-label">Find a round</span>
+                <div className="studio-preview-scenarios-items">
+                    <button
+                        type="button"
+                        className="studio-preview-scenario-chip"
+                        disabled={disabled}
+                        onClick={() => onRun("any-win")}
+                        data-pokie-preview-scenario="any-win"
+                    >
+                        Any win
+                    </button>
+                    {hasFreeGames && (
+                        <>
+                            <button
+                                type="button"
+                                className="studio-preview-scenario-chip"
+                                disabled={disabled}
+                                onClick={() => onRun("free-games")}
+                                data-pokie-preview-scenario="free-games"
+                            >
+                                Free games
+                            </button>
+                            <button
+                                type="button"
+                                className="studio-preview-scenario-chip"
+                                disabled={disabled}
+                                onClick={() => onRun("free-games-win")}
+                                data-pokie-preview-scenario="free-games-win"
+                            >
+                                Winning free games
+                            </button>
+                        </>
+                    )}
+                </div>
+            </div>
+            {symbolScenarios.length > 0 && (
+                <div className="studio-preview-scenarios-group">
+                    <span className="studio-preview-scenarios-label">Symbol wins</span>
+                    <div className="studio-preview-scenarios-items studio-preview-scenarios-items--symbols">
                         {symbolScenarios.map((scenario) => (
-                            <Menu.Item
+                            <button
                                 key={`${scenario.symbolId}-${scenario.matchCount}`}
+                                type="button"
+                                className="studio-preview-scenario-chip"
+                                disabled={disabled}
                                 onClick={() => onRun("symbol-win", scenario)}
                                 data-pokie-preview-scenario={`symbol:${scenario.symbolId}:${scenario.matchCount}`}
                             >
                                 {scenario.symbolId} × {scenario.matchCount}
-                            </Menu.Item>
+                            </button>
                         ))}
-                    </>
-                )}
-            </Menu.Dropdown>
-        </Menu>
+                    </div>
+                </div>
+            )}
+        </section>
     );
 }

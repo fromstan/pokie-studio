@@ -5826,7 +5826,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     flex-direction: column;
     gap: var(--mantine-spacing-md);
     width: 100%;
-    max-width: 72rem;
+    max-width: 52rem;
 }
 
 .studio-preview-header {
@@ -5857,30 +5857,22 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     flex-direction: column;
 }
 
-.studio-preview-shell {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 17rem;
-    gap: 16px;
-    align-items: start;
-    width: 100%;
-}
-
-.studio-page .studio-preview-cabinet,
-.studio-page .studio-preview-pending,
-.studio-page .studio-preview-blocker {
+.studio-page .studio-preview .studio-preview-player,
+.studio-page .studio-preview .studio-preview-pending,
+.studio-page .studio-preview .studio-preview-blocker {
     width: 100%;
     min-width: 0;
-    padding: 20px;
+    padding: 22px;
     border: 0;
-    border-radius: 24px;
+    border-radius: 26px;
     background: light-dark(#fffdf8, var(--mantine-color-dark-6));
     box-shadow:
         0 1px 2px light-dark(rgba(37, 28, 18, 0.05), rgba(0, 0, 0, 0.22)),
-        0 8px 24px light-dark(rgba(37, 28, 18, 0.05), rgba(0, 0, 0, 0.16));
+        0 10px 28px light-dark(rgba(37, 28, 18, 0.06), rgba(0, 0, 0, 0.18));
 }
 
-.studio-page .studio-preview-blocker,
-.studio-page .studio-preview-pending {
+.studio-page .studio-preview .studio-preview-blocker,
+.studio-page .studio-preview .studio-preview-pending {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -5889,22 +5881,6 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     min-height: 22rem;
     padding: clamp(18px, 2.6vw, 30px);
     text-align: center;
-}
-
-.studio-preview-blocker-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 52px;
-    height: 52px;
-    border-radius: 16px;
-    background: light-dark(var(--mantine-color-copper-0), #2b211c);
-    color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
-}
-
-.studio-preview-pending--error .studio-preview-blocker-icon {
-    background: light-dark(var(--mantine-color-orange-0), #2d2218);
-    color: light-dark(var(--mantine-color-orange-7), var(--mantine-color-orange-4));
 }
 
 .studio-preview-issue-list {
@@ -5945,9 +5921,9 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 button.studio-preview-issue-section { cursor: pointer; }
 .studio-preview-issue-section:hover { background: light-dark(var(--mantine-color-copper-1), #3a2a20); }
 
-/* Native player inside the cabinet. */
+/* Native player inside the single showcase card. */
 .studio-page .studio-preview-player .pokie-player-card {
-    --player-cell-size: clamp(2.3rem, 3.8vw, 3.35rem);
+    --player-cell-size: clamp(2.6rem, 4.5vw, 4rem);
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -5956,7 +5932,7 @@ button.studio-preview-issue-section { cursor: pointer; }
     margin: 0;
 }
 
-.studio-page .studio-preview-player .pokie-player {
+.studio-preview-player .pokie-player {
     color: var(--mantine-color-text);
 }
 
@@ -5964,9 +5940,10 @@ button.studio-preview-issue-section { cursor: pointer; }
 .studio-page .studio-preview-player .pokie-player .player-mode-info { order: 2; }
 .studio-page .studio-preview-player .pokie-player .player-features { order: 3; }
 .studio-page .studio-preview-player .pokie-player .player-round-overview { order: 4; }
-.studio-page .studio-preview-player .pokie-player .player-wins { order: 5; }
-.studio-page .studio-preview-player .pokie-player .player-lines-details { order: 6; }
-.studio-page .studio-preview-player .pokie-player .player-paytable-details { order: 7; }
+.studio-page .studio-preview-player .pokie-player .studio-player-outcome-slot { order: 5; }
+.studio-page .studio-preview-player .pokie-player .player-wins { order: 6; }
+.studio-page .studio-preview-player .pokie-player .player-lines-details { order: 7; }
+.studio-page .studio-preview-player .pokie-player .player-paytable-details { order: 8; }
 
 .studio-page .studio-preview-player .pokie-player .player-bet-info,
 .studio-page .studio-preview-player .pokie-player .player-mode-info {
@@ -5974,7 +5951,7 @@ button.studio-preview-issue-section { cursor: pointer; }
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    min-height: 2.25rem;
+    min-height: 2.15rem;
     margin: 0;
 }
 
@@ -6036,8 +6013,8 @@ button.studio-preview-issue-section { cursor: pointer; }
     align-items: center;
     justify-content: flex-start;
     gap: 6px;
-    min-height: 2rem;
-    max-height: 2rem;
+    min-height: 1.9rem;
+    max-height: 1.9rem;
     margin: 0;
     overflow: hidden;
 }
@@ -6064,105 +6041,194 @@ button.studio-preview-issue-section { cursor: pointer; }
     line-height: 1.5;
 }
 
-.studio-page .studio-preview-player .pokie-player .player-features dt { font-weight: 500; }
-.studio-page .studio-preview-player .pokie-player .player-features dd { font-weight: 800; margin-inline-start: -2px; }
+.studio-preview-player .player-features dt { font-weight: 500; }
+.studio-preview-player .player-features dd { font-weight: 800; margin-inline-start: -2px; }
 
 .studio-page .studio-preview-player .pokie-player .player-round-overview {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 13.5rem;
-    gap: 14px;
-    align-items: stretch;
+    display: block;
     margin: 0;
+}
+
+.studio-page .studio-preview-player .pokie-player .player-round-totals {
+    display: none !important;
 }
 
 .studio-page .studio-preview-player .pokie-player .pokie-player-grid-scroll {
     display: flex;
     align-items: center;
     justify-content: center;
+    width: 100%;
     min-width: 0;
-    min-height: 18rem;
+    min-height: 18.5rem;
     box-sizing: border-box;
-    padding: 18px 14px;
+    padding: 24px 16px;
     overflow-x: auto;
     border: 0;
-    border-radius: 18px;
+    border-radius: 20px;
     background:
-        radial-gradient(circle at 20% 10%, rgba(255, 255, 255, 0.14), transparent 55%),
+        radial-gradient(circle at 22% 12%, rgba(227, 141, 102, 0.20), transparent 48%),
+        radial-gradient(circle at 80% 88%, rgba(53, 185, 138, 0.10), transparent 52%),
         linear-gradient(155deg, #1d3947 0%, #122833 100%);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
-.studio-page .studio-preview-player .pokie-player .player-grid {
+.studio-preview-player .player-grid {
     margin: 0 auto;
     border-collapse: separate;
-    border-spacing: 5px;
+    border-spacing: 6px;
 }
 
-.studio-page .studio-preview-player .pokie-player .player-reel { padding: 0; }
+.studio-preview-player .player-reel { padding: 0; }
 
-.studio-page .studio-preview-player .pokie-player .player-cell {
+.studio-preview-player .player-cell {
     min-width: var(--player-cell-size);
     height: var(--player-cell-size);
     border: 0;
-    border-radius: 11px;
+    border-radius: 13px;
     background: #fffdf8;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
     color: #172d3b;
-    font-size: clamp(0.95rem, 1.7vw, 1.15rem);
+    font-size: clamp(1rem, 1.9vw, 1.35rem);
     font-weight: 800;
 }
 
-.studio-page .studio-preview-player .pokie-player .player-cell[data-winning="true"] {
+.studio-preview-player .player-cell[data-winning="true"] {
     box-shadow: inset 0 0 0 3px #35b98a;
 }
 
-.studio-page .studio-preview-player .pokie-player .player-round-totals {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    block-size: 18rem;
-    margin: 0;
-    min-width: 0;
+/* Response region after the reels: HUD strip, fixed action row, status line. */
+.studio-preview-response {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
 }
 
-.studio-page .studio-preview-player .pokie-player .player-round-total {
+.studio-preview-hud {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: stretch;
+    min-height: 4rem;
+    border-radius: 15px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+}
+
+.studio-preview-metric {
     display: flex;
     flex-direction: column;
     justify-content: center;
     gap: 2px;
     min-width: 0;
-    min-height: 0;
-    padding: 10px 12px;
-    border: 0;
-    border-radius: 14px;
-    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+    padding: 9px 16px;
 }
 
-.studio-page .studio-preview-player .pokie-player .player-round-total[hidden] { display: none; }
-
-.studio-page .studio-preview-player .pokie-player .player-round-total:first-child {
-    background: light-dark(var(--mantine-color-copper-0), #2b211c);
-    box-shadow: inset 3px 0 0 light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+.studio-preview-metric + .studio-preview-metric {
+    border-inline-start: 1px solid light-dark(#e8e1d2, var(--mantine-color-dark-5));
 }
 
-.studio-page .studio-preview-player .pokie-player .player-round-total dt {
+.studio-preview-metric-label {
     color: var(--mantine-color-dimmed);
     font-size: 0.62rem;
     font-weight: 700;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
     line-height: 1.25;
     text-transform: uppercase;
 }
 
-.studio-page .studio-preview-player .pokie-player .player-round-total dd {
-    margin-top: 2px;
-    font-size: clamp(0.95rem, 1.45vw, 1.12rem);
+.studio-preview-metric-value {
+    color: var(--mantine-color-text);
+    font-size: clamp(1rem, 1.6vw, 1.22rem);
     font-weight: 800;
     line-height: 1.15;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
     white-space: nowrap;
+}
+
+.studio-preview-metric-unit {
+    margin-left: 2px;
+    color: var(--mantine-color-dimmed);
+    font-size: 0.8em;
+    font-weight: 700;
+}
+
+.studio-preview-actions {
+    display: grid;
+    grid-template-columns: 9.5rem 10rem 9.5rem 8.5rem;
+    grid-template-areas: "spin scenarios finish restart";
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 3.1rem;
+}
+
+.studio-preview-actions [data-pokie-preview-spin="true"] { grid-area: spin; }
+.studio-preview-actions .studio-preview-scenario-trigger { grid-area: scenarios; }
+.studio-preview-actions [data-pokie-preview-finish="true"] { grid-area: finish; }
+.studio-preview-actions [data-pokie-preview-restart="true"] { grid-area: restart; }
+
+/* Canonical player CSS styles every button inside `.pokie-player`; keep the action row Mantine. */
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button {
+    border-radius: 999px;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-spin="true"] {
+    border: 0;
+    padding-inline: 1rem;
+    background: linear-gradient(135deg, #c75a34 0%, #a43f1d 100%);
+    color: #fffdf8;
+    font-weight: 800;
+    box-shadow: 0 4px 14px rgba(164, 63, 29, 0.25);
+}
+
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-spin="true"]:hover:not(:disabled) {
+    background: linear-gradient(135deg, #d26940 0%, #b14824 100%);
+}
+
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-scenarios="true"],
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-finish="true"],
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-restart="true"] {
+    border: 1px solid light-dark(#ddd6c8, var(--mantine-color-dark-4));
+    padding-inline: 0.9rem;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+    color: var(--mantine-color-text);
+    font-weight: 700;
+}
+
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-scenarios="true"]:hover:not(:disabled),
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-finish="true"]:hover:not(:disabled),
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-restart="true"]:hover:not(:disabled) {
+    border-color: light-dark(var(--mantine-color-copper-3), var(--mantine-color-copper-6));
+    background: light-dark(var(--mantine-color-copper-0), #2b211c);
+}
+
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+}
+
+.studio-preview-status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    block-size: 1.35rem;
+    overflow: hidden;
+}
+
+.studio-preview-message.mantine-Text-root {
+    margin: 0;
+    max-width: 100%;
+    color: light-dark(var(--mantine-color-orange-8), var(--mantine-color-orange-4));
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.studio-preview-scenarios-menu {
+    max-height: 22rem;
+    overflow-y: auto;
 }
 
 .studio-page .studio-preview-player .pokie-player .player-symbol-legend { display: none; }
@@ -6171,13 +6237,13 @@ button.studio-preview-issue-section { cursor: pointer; }
     display: flex !important;
     flex-direction: column;
     gap: 6px;
-    block-size: 4.75rem;
-    max-height: 4.75rem;
+    block-size: 4.5rem;
+    max-height: 4.5rem;
     margin: 0;
-    padding: 10px 14px;
+    padding: 9px 14px;
     overflow: hidden;
     border: 0;
-    border-radius: 16px;
+    border-radius: 15px;
     background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
 }
 
@@ -6196,7 +6262,7 @@ button.studio-preview-issue-section { cursor: pointer; }
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    min-height: 2rem;
+    min-height: 1.9rem;
     overflow: hidden;
 }
 
@@ -6206,12 +6272,12 @@ button.studio-preview-issue-section { cursor: pointer; }
     font-size: var(--mantine-font-size-xs);
 }
 
-.studio-page .studio-preview-player .pokie-player .player-highlight-item { padding: 0; }
+.studio-preview-player .player-highlight-item { padding: 0; }
 
-.studio-page .studio-preview-player .pokie-player .player-highlight-button {
+.studio-preview-player .player-highlight-button {
     display: inline-flex;
     align-items: center;
-    min-height: 28px;
+    min-height: 27px;
     padding: 4px 11px;
     border: 1px solid light-dark(#ddd6c8, var(--mantine-color-dark-4));
     border-radius: 999px;
@@ -6226,10 +6292,11 @@ button.studio-preview-issue-section { cursor: pointer; }
 .studio-page .studio-preview-player .pokie-player .player-lines-details,
 .studio-page .studio-preview-player .pokie-player .player-paytable-details {
     margin: 0;
-    padding: 8px 14px;
+    padding: 6px 2px 2px;
     border: 0;
-    border-radius: 16px;
-    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+    border-top: 1px solid light-dark(#ebe5d8, var(--mantine-color-dark-4));
+    border-radius: 0;
+    background: transparent;
 }
 
 .studio-page .studio-preview-player .pokie-player .player-lines-details summary,
@@ -6238,7 +6305,7 @@ button.studio-preview-issue-section { cursor: pointer; }
     align-items: center;
     justify-content: space-between;
     width: 100%;
-    min-height: 28px;
+    min-height: 30px;
     padding-inline: 0;
     border: 0;
     background: transparent;
@@ -6263,137 +6330,117 @@ button.studio-preview-issue-section { cursor: pointer; }
 .studio-page .studio-preview-player .pokie-player .player-paytable-details[open] summary::after { content: "−"; }
 
 .studio-page .studio-preview-player .pokie-player .player-lines-list,
-.studio-page .studio-preview-player .pokie-player .player-paytable-scroll { padding-top: 8px; }
+.studio-page .studio-preview-player .pokie-player .player-paytable-scroll { padding-top: 6px; }
 
-/* Dark control deck beside the cabinet: all controls have fixed full-width slots. */
-.studio-preview-deck {
+.studio-preview-scenario-chevron {
+    display: inline-flex;
+    transition: transform 140ms ease;
+}
+
+.studio-preview-scenario-chevron[data-open="true"] {
+    transform: rotate(180deg);
+}
+
+.studio-preview-scenarios-panel {
     display: flex;
     flex-direction: column;
     gap: 10px;
     min-width: 0;
-    padding: 18px;
-    border-radius: 24px;
-    background: linear-gradient(165deg, #1d3947 0%, #132733 100%);
-    box-shadow:
-        0 1px 2px rgba(10, 20, 26, 0.12),
-        0 10px 28px rgba(10, 20, 26, 0.16);
-    color: #fdfbf5;
+    padding: 12px 14px;
+    border-radius: 15px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
 }
 
-.studio-preview-control-stack {
+.studio-preview-scenarios-group {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 7px;
+    min-width: 0;
 }
 
-.studio-preview-deck .studio-preview-control-stack .mantine-Button-root {
-    width: 100%;
-}
-
-.studio-preview-deck .studio-preview-spin.mantine-Button-root {
-    min-height: 3.25rem;
-    border: 0;
-    background: linear-gradient(135deg, #d26a42 0%, #b64a24 100%);
-    color: #fffdf8;
-    font-size: var(--mantine-font-size-md);
-    font-weight: 800;
-    box-shadow: 0 4px 14px rgba(182, 74, 36, 0.28);
-}
-
-.studio-preview-deck .studio-preview-spin.mantine-Button-root:hover:not(:disabled) {
-    background: linear-gradient(135deg, #dc7950 0%, #c2552d 100%);
-}
-
-.studio-preview-deck .studio-preview-finish.mantine-Button-root,
-.studio-preview-deck .studio-preview-control-stack .studio-preview-scenario-trigger.mantine-Button-root {
-    min-height: 2.75rem;
-    border: 1px solid rgba(255, 250, 243, 0.16);
-    background: rgba(255, 250, 243, 0.08);
-    color: #fdfbf5;
+.studio-preview-scenarios-label {
+    color: var(--mantine-color-dimmed);
+    font-size: 0.62rem;
     font-weight: 700;
+    letter-spacing: 0.07em;
+    line-height: 1.25;
+    text-transform: uppercase;
 }
 
-.studio-preview-deck .studio-preview-finish.mantine-Button-root:hover:not(:disabled),
-.studio-preview-deck .studio-preview-control-stack .studio-preview-scenario-trigger.mantine-Button-root:hover:not(:disabled) {
-    border-color: rgba(255, 250, 243, 0.28);
-    background: rgba(255, 250, 243, 0.14);
-}
-
-.studio-preview-deck .studio-preview-control-stack button[data-pokie-preview-scenarios="true"] {
-    border-color: rgba(255, 250, 243, 0.16) !important;
-    background: rgba(255, 250, 243, 0.08) !important;
-    color: #fdfbf5 !important;
-    font-weight: 700;
-}
-
-.studio-preview-deck .studio-preview-control-stack button[data-pokie-preview-scenarios="true"]:hover:not(:disabled) {
-    border-color: rgba(255, 250, 243, 0.28) !important;
-    background: rgba(255, 250, 243, 0.14) !important;
-}
-
-.studio-preview-deck .studio-preview-restart.mantine-Button-root {
-    min-height: 2.25rem;
-    color: rgba(255, 250, 243, 0.72);
-    font-weight: 600;
-}
-
-.studio-preview-deck .studio-preview-restart.mantine-Button-root:hover:not(:disabled) {
-    background: rgba(255, 250, 243, 0.1);
-    color: #fdfbf5;
-}
-
-.studio-preview-deck .mantine-Button-root:disabled {
-    cursor: not-allowed;
-    opacity: 0.38;
-}
-
-.studio-preview-status {
+.studio-preview-scenarios-items {
     display: flex;
-    align-items: flex-start;
-    min-height: 2.25rem;
-    padding-top: 2px;
+    flex-wrap: wrap;
+    gap: 6px;
 }
 
-.studio-preview-deck .studio-preview-status .mantine-Text-root {
-    color: rgba(255, 250, 243, 0.86);
-    line-height: 1.4;
+.studio-page .studio-preview-player .pokie-player .studio-preview-scenarios-panel .studio-preview-scenario-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 31px;
+    padding: 4px 12px;
+    border: 1px solid light-dark(#ddd6c8, var(--mantine-color-dark-4));
+    border-radius: 999px;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+    color: var(--mantine-color-text);
+    font: inherit;
+    font-size: 0.76rem;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+    cursor: pointer;
 }
 
-.studio-preview-deck .studio-preview-note.mantine-Text-root {
-    margin-top: auto;
-    padding-top: 8px;
-    border-top: 1px solid rgba(255, 250, 243, 0.12);
-    color: rgba(255, 250, 243, 0.52);
-    line-height: 1.4;
+.studio-page .studio-preview-player .pokie-player .studio-preview-scenarios-panel .studio-preview-scenario-chip:hover:not(:disabled) {
+    border-color: light-dark(var(--mantine-color-copper-3), var(--mantine-color-copper-6));
+    background: light-dark(var(--mantine-color-copper-0), #2b211c);
 }
 
-.studio-preview-scenarios-menu {
-    max-height: 22rem;
-    overflow-y: auto;
+.studio-page .studio-preview-player .pokie-player .studio-preview-scenarios-panel .studio-preview-scenario-chip:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
 }
 
-@media (max-width: 56em) {
-    .studio-preview-shell {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .studio-page .studio-preview-player .pokie-player .player-round-overview {
-        grid-template-columns: minmax(0, 1fr);
+@media (max-width: 46em) {
+    .studio-page .studio-preview .studio-preview-player,
+    .studio-page .studio-preview .studio-preview-pending,
+    .studio-page .studio-preview .studio-preview-blocker {
+        padding: 16px;
+        border-radius: 22px;
     }
 
     .studio-page .studio-preview-player .pokie-player .pokie-player-grid-scroll {
         min-height: 0;
-        padding: 14px 10px;
+        padding: 16px 10px;
     }
 
-    .studio-page .studio-preview-player .pokie-player .player-round-totals {
-        block-size: 9.5rem;
+    .studio-preview-hud {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .studio-preview-metric:nth-child(3) {
+        border-inline-start: 0;
+    }
+
+    .studio-preview-metric:nth-child(n + 3) {
+        border-top: 1px solid light-dark(#e8e1d2, var(--mantine-color-dark-5));
+    }
+
+    .studio-preview-actions {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas:
+            "spin scenarios"
+            "finish restart";
     }
 }
 
 @media (max-width: 30em) {
-    .studio-page .studio-preview-player .pokie-player .player-cell {
-        --player-cell-size: 2.2rem;
+    .studio-preview-player .player-cell {
+        --player-cell-size: 2.15rem;
+    }
+
+    .studio-preview-metric {
+        padding: 8px 11px;
     }
 }
 
@@ -6401,7 +6448,6 @@ button.studio-preview-issue-section { cursor: pointer; }
     .studio-preview-player *,
     .studio-preview-player *::before,
     .studio-preview-player *::after,
-    .studio-preview-deck *,
     .studio-preview-scenarios-menu * {
         transition: none !important;
         animation: none !important;

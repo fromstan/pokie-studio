@@ -18,7 +18,7 @@ import {GameScreenView} from "../common/GameScreenView";
 import {LoadingState} from "../common/LoadingState";
 import {describeRoundPresentation} from "../common/roundPresentation";
 import {symbolArtworkFromBlueprint} from "../common/SymbolPresentation";
-import {PreviewScenarios, readPreviewSymbolScenarios} from "./PreviewScenarios";
+import {PreviewScenariosButton, PreviewScenariosPanel, readPreviewSymbolScenarios} from "./PreviewScenarios";
 
 function Blocker({
     checking,
@@ -76,6 +76,11 @@ function Blocker({
     );
 }
 
+function formatMetric(value: number | undefined): string {
+    if (value === undefined || !Number.isFinite(value)) return "—";
+    return value.toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
+
 export function DraftPreviewPanel({
     blueprint,
     active,
@@ -98,6 +103,7 @@ export function DraftPreviewPanel({
     const {phase, session, sessionId, message, busy, activity, spin, runScenario, restart} = useDraftPreviewSession({blueprint, active, ready});
     const [selectedBet, setSelectedBet] = useState<number>();
     const [selectedMode, setSelectedMode] = useState<string>();
+    const [scenariosOpen, setScenariosOpen] = useState(false);
     const raw = session as Record<string, unknown> | undefined;
     const presentation = useMemo(
         () => session === undefined ? undefined : describeRoundPresentation(
@@ -190,95 +196,127 @@ export function DraftPreviewPanel({
                 </div>
             )}
             {phase === "ready" && session !== undefined && (
-                <div className="studio-preview-shell">
-                    <div className="studio-preview-player studio-preview-cabinet" data-pokie-preview-player="true">
-                        <GameScreenView
-                            key={sessionId ?? "preview"}
-                            logicalRound={session.logicalRound}
-                            sequenceSelections={session.sequenceSelections}
-                            sequenceStatistics={session.sequenceStatistics}
-                            screen={screen}
-                            visibleRowCoverage={visibleRowCoverage}
-                            wins={artifact?.wins}
-                            credits={session.credits}
-                            totalWin={totalWin}
-                            payoutMultiplier={payoutMultiplier}
-                            paytable={presentation?.paytable ?? derivePaytableView(raw?.paytable)}
-                            featureCounters={presentation?.featureCounters ?? deriveFeatureCounters(raw ?? {})}
-                            lines={presentation?.lines ?? deriveLineDefinitions(raw?.linesDefinitions)}
-                            availableBets={availableBets}
-                            currentBet={bet}
-                            onSelectBet={setSelectedBet}
-                            availableModeIds={availableModes}
-                            currentModeId={mode}
-                            onSelectMode={setSelectedMode}
-                            artwork={artwork}
-                        />
-                    </div>
-                    <aside className="studio-preview-deck" aria-label="Preview controls">
-                        <div className="studio-preview-control-stack">
-                            <Button
-                                variant="filled"
-                                size="lg"
-                                radius="xl"
-                                className="studio-preview-spin"
-                                leftSection={pending ? <IconFlag size={18} stroke={1.8} aria-hidden="true" /> : <IconArrowsShuffle size={18} stroke={1.8} aria-hidden="true" />}
-                                loading={activity === "spin"}
-                                disabled={busy}
-                                onClick={() => spin(false, {bet, mode})}
-                                data-pokie-preview-spin="true"
-                            >
-                                {pending ? "Continue" : "Spin"}
-                            </Button>
-                            <PreviewScenarios
-                                hasFreeGames={hasFreeGames}
-                                symbolScenarios={symbolScenarios}
-                                disabled={busy || pending}
-                                loading={activity === "scenario"}
-                                onRun={(kind, symbol) => {
-                                    if (kind === "symbol-win" && symbol !== undefined) {
-                                        runScenario("symbol-win", {bet, mode, symbolId: symbol.symbolId, matchCount: symbol.matchCount});
-                                    } else if (kind !== "symbol-win") {
-                                        runScenario(kind, {bet, mode});
-                                    }
-                                }}
-                            />
-                            <Button
-                                variant="default"
-                                size="md"
-                                radius="xl"
-                                className="studio-preview-finish"
-                                disabled={!pending || busy}
-                                onClick={() => spin(true, {bet, mode})}
-                                data-pokie-preview-finish="true"
-                            >
-                                Finish round
-                            </Button>
-                            <Button
-                                variant="subtle"
-                                size="md"
-                                radius="xl"
-                                className="studio-preview-restart"
-                                aria-label="Restart preview"
-                                leftSection={<IconRefresh size={17} stroke={1.7} aria-hidden="true" />}
-                                data-pokie-preview-restart="true"
-                                disabled={busy}
-                                onClick={() => {
-                                    setSelectedBet(undefined);
-                                    setSelectedMode(undefined);
-                                    restart();
-                                }}
-                            >
-                                Restart
-                            </Button>
-                        </div>
-                        <div className="studio-preview-status" role="status" aria-live="polite" data-pokie-preview-status="true">
-                            {statusText !== undefined && (
-                                <Text size="xs" c="dimmed" role="alert" className="studio-preview-message">{statusText}</Text>
-                            )}
-                        </div>
-                        <Text size="xs" c="dimmed" className="studio-preview-note">Preview only · nothing is saved.</Text>
-                    </aside>
+                <div className="studio-preview-player studio-preview-card" data-pokie-preview-player="true">
+                    <GameScreenView
+                        key={sessionId ?? "preview"}
+                        logicalRound={session.logicalRound}
+                        sequenceSelections={session.sequenceSelections}
+                        sequenceStatistics={session.sequenceStatistics}
+                        screen={screen}
+                        visibleRowCoverage={visibleRowCoverage}
+                        wins={artifact?.wins}
+                        credits={session.credits}
+                        totalWin={totalWin}
+                        payoutMultiplier={payoutMultiplier}
+                        paytable={presentation?.paytable ?? derivePaytableView(raw?.paytable)}
+                        featureCounters={presentation?.featureCounters ?? deriveFeatureCounters(raw ?? {})}
+                        lines={presentation?.lines ?? deriveLineDefinitions(raw?.linesDefinitions)}
+                        availableBets={availableBets}
+                        currentBet={bet}
+                        onSelectBet={setSelectedBet}
+                        availableModeIds={availableModes}
+                        currentModeId={mode}
+                        onSelectMode={setSelectedMode}
+                        artwork={artwork}
+                        afterGrid={(
+                            <div className="studio-preview-response">
+                                <div className="studio-preview-hud" data-pokie-preview-hud="true">
+                                    <div className="studio-preview-metric">
+                                        <span className="studio-preview-metric-label">Credits</span>
+                                        <span className="studio-preview-metric-value" data-pokie-preview-credits="true">{formatMetric(session.credits)}</span>
+                                    </div>
+                                    <div className="studio-preview-metric">
+                                        <span className="studio-preview-metric-label">Win</span>
+                                        <span className="studio-preview-metric-value">{formatMetric(totalWin)}</span>
+                                    </div>
+                                    <div className="studio-preview-metric">
+                                        <span className="studio-preview-metric-label">Multiplier</span>
+                                        <span className="studio-preview-metric-value">{formatMetric(payoutMultiplier)}<span className="studio-preview-metric-unit">×</span></span>
+                                    </div>
+                                    <div className="studio-preview-metric">
+                                        <span className="studio-preview-metric-label">Bet</span>
+                                        <span className="studio-preview-metric-value">{bet === undefined ? "—" : formatMetric(bet)}</span>
+                                    </div>
+                                </div>
+                                <div className="studio-preview-actions">
+                                    <Button
+                                        variant="filled"
+                                        size="lg"
+                                        radius="xl"
+                                        className="studio-preview-spin"
+                                        leftSection={pending ? <IconFlag size={18} stroke={1.8} aria-hidden="true" /> : <IconArrowsShuffle size={18} stroke={1.8} aria-hidden="true" />}
+                                        loading={activity === "spin"}
+                                        disabled={busy}
+                                        onClick={() => {
+                                            setScenariosOpen(false);
+                                            spin(false, {bet, mode});
+                                        }}
+                                        data-pokie-preview-spin="true"
+                                    >
+                                        {pending ? "Continue" : "Spin"}
+                                    </Button>
+                                    <PreviewScenariosButton
+                                        open={scenariosOpen}
+                                        disabled={busy || pending}
+                                        loading={activity === "scenario"}
+                                        onToggle={() => setScenariosOpen((open) => !open)}
+                                    />
+                                    <Button
+                                        variant="default"
+                                        size="lg"
+                                        radius="xl"
+                                        className="studio-preview-finish"
+                                        disabled={!pending || busy}
+                                        onClick={() => {
+                                            setScenariosOpen(false);
+                                            spin(true, {bet, mode});
+                                        }}
+                                        data-pokie-preview-finish="true"
+                                    >
+                                        Finish round
+                                    </Button>
+                                    <Button
+                                        variant="default"
+                                        size="lg"
+                                        radius="xl"
+                                        className="studio-preview-restart"
+                                        aria-label="Restart preview"
+                                        leftSection={<IconRefresh size={17} stroke={1.7} aria-hidden="true" />}
+                                        data-pokie-preview-restart="true"
+                                        disabled={busy}
+                                        onClick={() => {
+                                            setScenariosOpen(false);
+                                            setSelectedBet(undefined);
+                                            setSelectedMode(undefined);
+                                            restart();
+                                        }}
+                                    >
+                                        Restart
+                                    </Button>
+                                </div>
+                                <div className="studio-preview-status" role="status" aria-live="polite" data-pokie-preview-status="true">
+                                    {statusText !== undefined && (
+                                        <Text size="xs" role="alert" className="studio-preview-message">{statusText}</Text>
+                                    )}
+                                </div>
+                                {scenariosOpen && (
+                                    <PreviewScenariosPanel
+                                        hasFreeGames={hasFreeGames}
+                                        symbolScenarios={symbolScenarios}
+                                        disabled={busy || pending}
+                                        onRun={(kind, symbol) => {
+                                            setScenariosOpen(false);
+                                            if (kind === "symbol-win" && symbol !== undefined) {
+                                                runScenario("symbol-win", {bet, mode, symbolId: symbol.symbolId, matchCount: symbol.matchCount});
+                                            } else if (kind !== "symbol-win") {
+                                                runScenario(kind, {bet, mode});
+                                            }
+                                        }}
+                                    />
+                                )}
+                            </div>
+                        )}
+                    />
                 </div>
             )}
         </div>
