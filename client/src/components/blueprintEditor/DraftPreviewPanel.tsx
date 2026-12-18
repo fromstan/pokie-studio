@@ -150,7 +150,11 @@ export function DraftPreviewPanel({
     }
 
     const bet = selectedBet ?? primaryBet ?? availableBets[0];
-    const mode = selectedMode ?? primaryMode ?? availableModes[0];
+    const mode = selectedMode !== undefined && availableModes.includes(selectedMode)
+        ? selectedMode
+        : primaryMode !== undefined && availableModes.includes(primaryMode)
+            ? primaryMode
+            : availableModes[0];
     const artwork = symbolArtworkFromBlueprint(blueprint);
     const pending = session?.logicalRound?.status === "pending";
     const screen = session === undefined ? [] : describeRuntimeSessionScreen(session) ?? artifact?.screen ?? [];
