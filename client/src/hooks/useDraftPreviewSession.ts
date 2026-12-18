@@ -1,6 +1,14 @@
 import type {SessionCommand} from "@fromstan/pokie-core";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {createDraftPreviewPlaySession, spinDraftPreviewPlaySession} from "../api/apiClient";
+import {
+    createDraftPreviewPlaySession,
+    findAnyWinDraftPreviewPlaySession,
+    findFreeGamesDraftPreviewPlaySession,
+    findSymbolWinDraftPreviewPlaySession,
+    findWinningFreeGamesDraftPreviewPlaySession,
+    spinDraftPreviewPlaySession,
+    type PlaySpinResult,
+} from "../api/apiClient";
 import type {StudioRuntimeSessionView} from "../api/types";
 import {useStudioApi} from "../context/StudioApiProvider";
 import {errorMessage} from "../domain/errorMessage";
@@ -32,10 +40,12 @@ export function useDraftPreviewSession({
     const [sessionId, setSessionId] = useState<string | undefined>(undefined);
     const [message, setMessage] = useState<string | undefined>(undefined);
     const [busy, setBusy] = useState(false);
+    const [activity, setActivity] = useState<"spin" | "scenario" | undefined>(undefined);
 
     const setBusyState = useCallback((next: boolean) => {
         busyRef.current = next;
         setBusy(next);
+        if (!next) setActivity(undefined);
     }, []);
 
     const clearSession = useCallback(() => {
@@ -104,6 +114,39 @@ export function useDraftPreviewSession({
         startSession(blueprintKey);
     }, [blueprintKey, startSession]);
 
+    const applyResult = useCallback((result: PlaySpinResult) => {
+        if (result.status === "ok") {
+            sessionRef.current = result.session;
+            sessionIdRef.current = result.session.sessionId;
+            setSession(result.session);
+            setSessionId(result.session.sessionId);
+            setPhase("ready");
+            return;
+        }
+        if (result.status === "blocked" || result.status === "error") {
+            if (result.session !== undefined) {
+                sessionRef.current = result.session;
+                sessionIdRef.current = result.session.sessionId;
+                setSession(result.session);
+            }
+            setMessage(result.message);
+            return;
+        }
+        if (result.status === "not-found") {
+            sessionRef.current = undefined;
+            sessionIdRef.current = undefined;
+            setSession(undefined);
+            setSessionId(undefined);
+            setPhase("error");
+            setMessage("This preview session expired. Start it again.");
+            return;
+        }
+        if (result.status === "no-active-project") {
+            setPhase("error");
+            setMessage("Open a design before previewing it.");
+        }
+    }, []);
+
     const spin = useCallback((finish = false, selection: {bet?: number; mode?: string} = {}) => {
         const current = sessionRef.current;
         const sid = sessionIdRef.current;
@@ -121,6 +164,7 @@ export function useDraftPreviewSession({
         }
         const requestGeneration = ++requestIdRef.current;
         setBusyState(true);
+        setActivity("spin");
         setMessage(undefined);
         spinDraftPreviewPlaySession(
             fetchImpl,
@@ -131,36 +175,7 @@ export function useDraftPreviewSession({
         )
             .then((result) => {
                 if (requestGeneration !== requestIdRef.current) return;
-                if (result.status === "ok") {
-                    sessionRef.current = result.session;
-                    sessionIdRef.current = result.session.sessionId;
-                    setSession(result.session);
-                    setSessionId(result.session.sessionId);
-                    setPhase("ready");
-                    return;
-                }
-                if (result.status === "blocked" || result.status === "error") {
-                    if (result.session !== undefined) {
-                        sessionRef.current = result.session;
-                        sessionIdRef.current = result.session.sessionId;
-                        setSession(result.session);
-                    }
-                    setMessage(result.message);
-                    return;
-                }
-                if (result.status === "not-found") {
-                    sessionRef.current = undefined;
-                    sessionIdRef.current = undefined;
-                    setSession(undefined);
-                    setSessionId(undefined);
-                    setPhase("error");
-                    setMessage("This preview session expired. Start it again.");
-                    return;
-                }
-                if (result.status === "no-active-project") {
-                    setPhase("error");
-                    setMessage("Open a design before previewing it.");
-                }
+                applyResult(result);
             })
             .catch((error: unknown) => {
                 if (requestGeneration === requestIdRef.current) setMessage(errorMessage(error));
@@ -168,9 +183,40 @@ export function useDraftPreviewSession({
             .finally(() => {
                 if (requestGeneration === requestIdRef.current) setBusyState(false);
             });
-    }, [fetchImpl, setBusyState]);
+    }, [applyResult, fetchImpl, setBusyState]);
+
+    const runScenario = useCallback((
+        kind: "any-win" | "symbol-win" | "free-games" | "free-games-win",
+        selection: {bet?: number; mode?: string; symbolId?: string; matchCount?: number} = {},
+    ) => {
+        const current = sessionRef.current;
+        const sid = sessionIdRef.current;
+        if (current === undefined || sid === undefined || busyRef.current || current.logicalRound?.status === "pending") return;
+        const requestGeneration = ++requestIdRef.current;
+        setBusyState(true);
+        setActivity("scenario");
+        setMessage(undefined);
+        const action = kind === "symbol-win"
+            ? findSymbolWinDraftPreviewPlaySession(fetchImpl, sid, selection.symbolId ?? "", selection.bet, selection.mode, selection.matchCount)
+            : kind === "free-games"
+                ? findFreeGamesDraftPreviewPlaySession(fetchImpl, sid, selection.bet, selection.mode)
+                : kind === "free-games-win"
+                    ? findWinningFreeGamesDraftPreviewPlaySession(fetchImpl, sid, selection.bet, selection.mode)
+                    : findAnyWinDraftPreviewPlaySession(fetchImpl, sid, selection.bet, selection.mode);
+        action
+            .then((result) => {
+                if (requestGeneration !== requestIdRef.current) return;
+                applyResult(result);
+            })
+            .catch((error: unknown) => {
+                if (requestGeneration === requestIdRef.current) setMessage(errorMessage(error));
+            })
+            .finally(() => {
+                if (requestGeneration === requestIdRef.current) setBusyState(false);
+            });
+    }, [applyResult, fetchImpl, setBusyState]);
 
     const clearMessage = useCallback(() => setMessage(undefined), []);
 
-    return {phase, session, sessionId, message, busy, spin, restart, clearMessage};
+    return {phase, session, sessionId, message, busy, activity, spin, runScenario, restart, clearMessage};
 }

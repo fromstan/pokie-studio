@@ -9,14 +9,16 @@ import {
     deriveLineDefinitions,
     derivePaytableView,
 } from "@fromstan/pokie-core/client/player";
+import {readFreeGames} from "../../domain/blueprintFormOps";
+import {BLUEPRINT_SECTIONS, type BlueprintSectionId} from "../../domain/interpret/BlueprintSections";
 import {describeRoundRecord} from "../../domain/interpret/Replay";
 import {describeRuntimeSessionScreen} from "../../domain/interpret/Runtime";
-import {BLUEPRINT_SECTIONS, type BlueprintSectionId} from "../../domain/interpret/BlueprintSections";
 import {useDraftPreviewSession} from "../../hooks/useDraftPreviewSession";
 import {GameScreenView} from "../common/GameScreenView";
 import {LoadingState} from "../common/LoadingState";
 import {describeRoundPresentation} from "../common/roundPresentation";
 import {symbolArtworkFromBlueprint} from "../common/SymbolPresentation";
+import {PreviewScenarios, readPreviewSymbolScenarios} from "./PreviewScenarios";
 
 function Blocker({
     checking,
@@ -93,7 +95,7 @@ export function DraftPreviewPanel({
     onOpenSummary?: () => void;
     onOpenSection?: (section: BlueprintSectionId) => void;
 }) {
-    const {phase, session, sessionId, message, busy, spin, restart} = useDraftPreviewSession({blueprint, active, ready});
+    const {phase, session, sessionId, message, busy, activity, spin, runScenario, restart} = useDraftPreviewSession({blueprint, active, ready});
     const [selectedBet, setSelectedBet] = useState<number>();
     const [selectedMode, setSelectedMode] = useState<string>();
     const raw = session as Record<string, unknown> | undefined;
@@ -137,6 +139,9 @@ export function DraftPreviewPanel({
                 : availableModes[0]);
     }, [availableModes, primaryMode, sessionId]);
 
+    const symbolScenarios = useMemo(() => readPreviewSymbolScenarios(blueprint), [blueprint]);
+    const hasFreeGames = useMemo(() => readFreeGames(blueprint) !== undefined, [blueprint]);
+
     if (!ready) {
         return (
             <Blocker
@@ -160,9 +165,14 @@ export function DraftPreviewPanel({
     const screen = session === undefined ? [] : describeRuntimeSessionScreen(session) ?? artifact?.screen ?? [];
     const visibleRowCoverage = session?.logicalRound?.currentStep?.visibleRowCoverage
         ?? (Array.isArray(raw?.visibleRowCoverage) ? raw.visibleRowCoverage as number[] : undefined);
-    const totalWin = session?.logicalRound?.currentStep?.totalWin ?? (typeof session?.win === "number" ? session.win : undefined);
+    const totalWin = session?.logicalRound?.currentStep?.totalWin
+        ?? (typeof session?.win === "number" ? session.win : typeof raw?.totalWin === "number" ? raw.totalWin : 0);
     const payoutMultiplier = session !== undefined && typeof session.bet === "number" && session.bet !== 0
-        && typeof totalWin === "number" ? totalWin / session.bet : undefined;
+        ? totalWin / session.bet
+        : 0;
+    const statusText = activity === "scenario"
+        ? "Searching scenarios…"
+        : message;
 
     return (
         <div className="studio-preview-stage" data-pokie-preview-state={phase}>
@@ -203,35 +213,51 @@ export function DraftPreviewPanel({
                         onSelectMode={setSelectedMode}
                         artwork={artwork}
                         afterGrid={(
-                            <div className="studio-preview-controls">
+                            <div className="studio-preview-dock">
                                 <div className="studio-preview-actions">
                                     <Button
+                                        variant="filled"
                                         size="lg"
                                         radius="xl"
+                                        className="studio-preview-spin"
                                         leftSection={pending ? <IconFlag size={18} stroke={1.8} aria-hidden="true" /> : <IconArrowsShuffle size={18} stroke={1.8} aria-hidden="true" />}
-                                        loading={busy}
+                                        loading={activity === "spin"}
+                                        disabled={busy}
                                         onClick={() => spin(false, {bet, mode})}
                                         data-pokie-preview-spin="true"
                                     >
                                         {pending ? "Continue" : "Spin"}
                                     </Button>
-                                    {pending && (
-                                        <Button
-                                            size="lg"
-                                            radius="xl"
-                                            variant="default"
-                                            loading={busy}
-                                            onClick={() => spin(true, {bet, mode})}
-                                            data-pokie-preview-finish="true"
-                                        >
-                                            Finish round
-                                        </Button>
-                                    )}
+                                    <Button
+                                        variant="default"
+                                        size="lg"
+                                        radius="xl"
+                                        className="studio-preview-finish"
+                                        disabled={!pending || busy}
+                                        onClick={() => spin(true, {bet, mode})}
+                                        data-pokie-preview-finish="true"
+                                    >
+                                        Finish round
+                                    </Button>
+                                    <PreviewScenarios
+                                        hasFreeGames={hasFreeGames}
+                                        symbolScenarios={symbolScenarios}
+                                        disabled={busy || pending}
+                                        loading={activity === "scenario"}
+                                        onRun={(kind, symbol) => {
+                                            if (kind === "symbol-win" && symbol !== undefined) {
+                                                runScenario("symbol-win", {bet, mode, symbolId: symbol.symbolId, matchCount: symbol.matchCount});
+                                            } else if (kind !== "symbol-win") {
+                                                runScenario(kind, {bet, mode});
+                                            }
+                                        }}
+                                    />
                                     <Tooltip label="Restart preview" withArrow>
                                         <ActionIcon
                                             size="lg"
                                             radius="xl"
                                             variant="default"
+                                            className="studio-preview-restart"
                                             aria-label="Restart preview"
                                             data-pokie-preview-restart="true"
                                             disabled={busy}
@@ -245,9 +271,11 @@ export function DraftPreviewPanel({
                                         </ActionIcon>
                                     </Tooltip>
                                 </div>
-                                {message !== undefined && (
-                                    <Text size="sm" c="dimmed" role="alert" className="studio-preview-message">{message}</Text>
-                                )}
+                                <div className="studio-preview-status" role="status" aria-live="polite" data-pokie-preview-status="true">
+                                    {statusText !== undefined && (
+                                        <Text size="sm" c="dimmed" role="alert" className="studio-preview-message">{statusText}</Text>
+                                    )}
+                                </div>
                             </div>
                         )}
                     />

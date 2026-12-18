@@ -5820,7 +5820,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     }
 }
 
-/* Preview step: one calm cabinet around the canonical POKIE player. */
+/* Preview step: one calm cabinet around the canonical POKIE player with fixed, stable regions. */
 .studio-page .studio-preview {
     display: flex;
     flex-direction: column;
@@ -5926,95 +5926,46 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     line-height: 1.5;
 }
 
-button.studio-preview-issue-section {
-    cursor: pointer;
-}
+button.studio-preview-issue-section { cursor: pointer; }
+.studio-preview-issue-section:hover { background: light-dark(var(--mantine-color-copper-1), #3a2a20); }
 
-.studio-preview-issue-section:hover {
-    background: light-dark(var(--mantine-color-copper-1), #3a2a20);
-}
-
-/* The native player owns its DOM; this layer gives it the same calm cabinet language as Studio. */
+/* Native player structure: every region keeps a stable box so Spin never moves the layout. */
 .studio-page .studio-preview-player .pokie-player-card {
-    --player-cell-size: clamp(2.6rem, 5vw, 4.25rem);
+    --player-cell-size: clamp(2.75rem, 5.2vw, 4.35rem);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
     width: 100%;
     max-width: none;
     margin: 0;
 }
 
-.studio-preview-player .player-round-overview {
-    gap: clamp(14px, 2vw, 24px);
-    margin-bottom: 18px;
-}
+/* Stable reading order: selectors, feature strip, board + totals, action dock, wins, details. */
+.studio-preview-player .player-bet-info { order: 1; }
+.studio-preview-player .player-mode-info { order: 2; }
+.studio-preview-player .player-features { order: 3; }
+.studio-preview-player .player-round-overview { order: 4; }
+.studio-preview-player .studio-player-outcome-slot { order: 5; }
+.studio-preview-player .player-wins { order: 6; }
+.studio-preview-player .player-lines-details { order: 7; }
+.studio-preview-player .player-paytable-details { order: 8; }
 
-.studio-preview-player .pokie-player-grid-scroll {
-    flex: 1 1 28rem;
-    padding: clamp(16px, 3vw, 32px);
-    border: 0;
-    border-radius: 18px;
-    background:
-        radial-gradient(circle at 18% 12%, light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.04)), transparent 55%),
-        light-dark(#f4efe3, var(--mantine-color-dark-7));
-}
-
-.studio-preview-player .player-grid {
-    margin-inline: auto;
-    border-collapse: separate;
-    border-spacing: 6px;
-}
-
-.studio-preview-player .player-cell {
-    min-width: var(--player-cell-size);
-    height: var(--player-cell-size);
-    border: 0;
-    border-radius: 12px;
-    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
-    box-shadow: inset 0 0 0 1px light-dark(#e4ddcf, var(--mantine-color-dark-4));
-    font-size: clamp(1rem, 2vw, 1.3rem);
-    font-weight: 800;
+.studio-preview-player .pokie-player {
     color: var(--mantine-color-text);
-}
-
-.studio-preview-player .player-cell[data-winning="true"] {
-    box-shadow: inset 0 0 0 3px light-dark(var(--mantine-color-teal-5), var(--mantine-color-teal-4));
-}
-
-.studio-preview-player .player-round-totals {
-    flex: 0 1 13rem;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 10px;
-    margin: 0;
-}
-
-.studio-preview-player .player-round-total {
-    padding: 13px 15px;
-    border: 0;
-    border-radius: 14px;
-    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
-}
-
-.studio-preview-player .player-round-total dt {
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--mantine-color-dimmed);
-}
-
-.studio-preview-player .player-round-total dd {
-    margin-top: 2px;
-    font-size: 1.55rem;
-    font-weight: 800;
-    line-height: 1.15;
-    font-variant-numeric: tabular-nums;
 }
 
 .studio-preview-player .player-bet-info,
 .studio-preview-player .player-mode-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
-    margin-bottom: 14px;
+    min-height: 2.25rem;
+    margin: 0;
+}
+
+.studio-preview-player .player-mode-info:empty {
+    display: none;
 }
 
 .studio-preview-player .player-bet-current,
@@ -6028,6 +5979,8 @@ button.studio-preview-issue-section {
 
 .studio-preview-player .player-bet-options,
 .studio-preview-player .player-mode-options {
+    display: inline-flex;
+    flex-wrap: wrap;
     gap: 6px;
 }
 
@@ -6064,51 +6017,249 @@ button.studio-preview-issue-section {
     cursor: default;
 }
 
-.studio-preview-controls {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    margin: 6px 0 20px;
+.studio-preview-player .player-round-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 21rem);
+    gap: clamp(14px, 2vw, 22px);
+    align-items: stretch;
+    margin: 0;
 }
 
-.studio-preview-actions {
+.studio-preview-player .pokie-player-grid-scroll {
     display: flex;
     align-items: center;
     justify-content: center;
-    flex-wrap: wrap;
-    gap: 8px;
+    min-width: 0;
+    min-height: 21rem;
+    box-sizing: border-box;
+    padding: clamp(18px, 3vw, 34px);
+    overflow-x: auto;
+    border: 0;
+    border-radius: 20px;
+    background:
+        radial-gradient(circle at 18% 12%, light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.04)), transparent 55%),
+        light-dark(#f4efe3, var(--mantine-color-dark-7));
 }
 
-.studio-preview-actions [data-pokie-preview-spin="true"] {
-    min-width: 9.5rem;
+.studio-preview-player .player-grid {
+    margin: 0 auto;
+    border-collapse: separate;
+    border-spacing: 6px;
+}
+
+.studio-preview-player .player-reel { padding: 0; }
+
+.studio-preview-player .player-cell {
+    min-width: var(--player-cell-size);
+    height: var(--player-cell-size);
+    border: 0;
+    border-radius: 13px;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+    box-shadow: inset 0 0 0 1px light-dark(#e4ddcf, var(--mantine-color-dark-4));
+    color: var(--mantine-color-text);
+    font-size: clamp(1rem, 2vw, 1.3rem);
     font-weight: 800;
-    letter-spacing: 0.01em;
 }
 
-.studio-preview-message {
-    max-width: 36rem;
-    text-align: center;
+.studio-preview-player .player-cell[data-winning="true"] {
+    box-shadow: inset 0 0 0 3px light-dark(var(--mantine-color-teal-5), var(--mantine-color-teal-4));
 }
 
-.studio-preview-player .player-symbol-legend,
-.studio-preview-player .player-wins,
-.studio-preview-player .player-lines-details,
-.studio-preview-player .player-paytable-details {
-    padding: 14px 16px;
+.studio-preview-player .player-round-totals {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    block-size: 21rem;
+    margin: 0;
+    min-width: 0;
+}
+
+.studio-preview-player .player-round-total {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 0;
+    padding: 12px 14px;
     border: 0;
     border-radius: 16px;
     background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
 }
 
-.studio-preview-player .player-symbol-legend,
-.studio-preview-player .player-wins {
-    margin-bottom: 12px;
+.studio-preview-player .player-round-total[hidden] {
+    display: none;
 }
 
-.studio-preview-player .player-symbol-legend h2,
+.studio-preview-player .player-round-total:first-child {
+    background: light-dark(var(--mantine-color-copper-0), #2b211c);
+    box-shadow: inset 3px 0 0 light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
+}
+
+.studio-preview-player .player-round-total dt {
+    color: var(--mantine-color-dimmed);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    line-height: 1.25;
+    text-transform: uppercase;
+}
+
+.studio-preview-player .player-round-total dd {
+    margin-top: 2px;
+    font-size: clamp(1.15rem, 2vw, 1.5rem);
+    font-weight: 800;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.studio-preview-player .studio-player-outcome-slot {
+    display: block;
+}
+
+.studio-preview-dock {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 5rem;
+}
+
+.studio-preview-actions {
+    display: grid;
+    grid-template-columns: 10rem 10rem 11rem 2.75rem;
+    grid-template-areas: "spin finish scenarios restart";
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 3rem;
+}
+
+.studio-preview-spin { grid-area: spin; }
+.studio-preview-finish { grid-area: finish; }
+.studio-preview-scenario-trigger { grid-area: scenarios; }
+.studio-preview-restart { grid-area: restart; }
+
+/* Canonical player CSS targets every button inside `.pokie-player`; keep Studio controls on Mantine. */
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button {
+    border-radius: 999px;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-spin="true"],
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-finish="true"],
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-scenarios="true"] {
+    padding-inline: 1rem;
+}
+
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-spin="true"] {
+    border: 0;
+    background: var(--mantine-primary-color-filled);
+    color: var(--mantine-primary-color-contrast);
+    font-weight: 800;
+}
+
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-spin="true"]:hover:not(:disabled) {
+    background: var(--mantine-primary-color-filled-hover);
+}
+
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-finish="true"],
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-scenarios="true"],
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-restart="true"] {
+    border: 1px solid light-dark(var(--mantine-color-default-border), var(--mantine-color-dark-3));
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+    color: var(--mantine-color-text);
+    font-weight: 700;
+}
+
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-finish="true"]:hover:not(:disabled),
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-scenarios="true"]:hover:not(:disabled),
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-restart="true"]:hover:not(:disabled) {
+    background: light-dark(var(--mantine-color-copper-0), #2b211c);
+}
+
+.studio-page .studio-preview-player .pokie-player .studio-preview-actions button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.studio-preview-scenarios-menu {
+    max-height: 22rem;
+    overflow-y: auto;
+}
+
+.studio-preview-status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    block-size: 1.5rem;
+    overflow: hidden;
+}
+
+.studio-preview-message {
+    margin: 0;
+    text-align: center;
+    line-height: 1.35;
+}
+
+.studio-preview-player .player-symbol-legend { display: none; }
+
+.studio-preview-player .player-features {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    min-height: 2.25rem;
+    max-height: 2.25rem;
+    margin: 0;
+    padding-inline: 2px;
+    overflow: hidden;
+}
+
+.studio-preview-player .player-features dt,
+.studio-preview-player .player-features dd {
+    margin: 0;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: light-dark(var(--mantine-color-teal-0), #1d2a23);
+    color: var(--mantine-color-text);
+    font-size: 0.74rem;
+    line-height: 1.5;
+}
+
+.studio-preview-player .player-features[hidden]::before {
+    content: "Base game";
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+    color: var(--mantine-color-dimmed);
+    font-size: 0.74rem;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.studio-preview-player .player-features dt { font-weight: 500; }
+.studio-preview-player .player-features dd { font-weight: 800; margin-inline-start: -2px; }
+
+.studio-preview-player .player-wins {
+    display: flex !important;
+    flex-direction: column;
+    gap: 6px;
+    block-size: 5.25rem;
+    max-height: 5.25rem;
+    margin: 0;
+    padding: 10px 14px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 16px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+}
+
 .studio-preview-player .player-wins h2 {
-    margin: 0 0 8px;
+    margin: 0;
     color: var(--mantine-color-dimmed);
     font-size: 0.68rem;
     font-weight: 700;
@@ -6120,93 +6271,58 @@ button.studio-preview-issue-section {
     display: none;
 }
 
-.studio-preview-player .player-symbol-legend {
-    display: none;
-}
-
-/* Canonical player stylesheet targets every button inside `.pokie-player`; keep Studio's control
-   buttons on Mantine's shape and colour contract. */
-.studio-page .studio-preview-player .pokie-player .studio-preview-controls button {
-    border-radius: 999px;
-    font-family: inherit;
-    cursor: pointer;
-}
-
-.studio-page .studio-preview-player .pokie-player .studio-preview-controls button[data-pokie-preview-spin="true"] {
-    border: 0;
-    background: var(--mantine-primary-color-filled);
-    color: var(--mantine-primary-color-contrast);
-}
-
-.studio-page .studio-preview-player .pokie-player .studio-preview-controls button[data-pokie-preview-spin="true"]:hover:not(:disabled) {
-    background: var(--mantine-primary-color-filled-hover);
-}
-
-.studio-page .studio-preview-player .pokie-player .studio-preview-controls button[data-pokie-preview-finish="true"],
-.studio-page .studio-preview-player .pokie-player .studio-preview-controls button[data-pokie-preview-restart="true"] {
-    border: 1px solid light-dark(var(--mantine-color-default-border), var(--mantine-color-dark-3));
-    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
-    color: var(--mantine-color-text);
-}
-
-.studio-page .studio-preview-player .pokie-player .studio-preview-controls button[data-pokie-preview-finish="true"]:hover:not(:disabled),
-.studio-page .studio-preview-player .pokie-player .studio-preview-controls button[data-pokie-preview-restart="true"]:hover:not(:disabled) {
-    background: light-dark(var(--mantine-color-copper-0), #2b211c);
-}
-
-.studio-preview-player .player-symbol-legend-items,
 .studio-preview-player .player-wins-list {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+    min-height: 2rem;
+    overflow: hidden;
 }
 
-.studio-preview-player .player-symbol-legend-item {
-    padding: 5px 10px;
-    border: 1px solid light-dark(#e3dccb, var(--mantine-color-dark-4));
-    border-radius: 10px;
-    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
-}
-
-.studio-preview-player .player-symbol-legend-pays {
+.studio-preview-player .player-wins[hidden] .player-wins-list::after {
+    content: "No win on this spin.";
     color: var(--mantine-color-dimmed);
-    font-size: 0.72rem;
+    font-size: var(--mantine-font-size-xs);
 }
 
-.studio-preview-player .player-highlight-item {
-    padding: 0;
-}
+.studio-preview-player .player-highlight-item { padding: 0; }
 
 .studio-preview-player .player-highlight-button,
 .studio-preview-player .player-lines-details summary,
 .studio-preview-player .player-paytable-details summary {
     display: inline-flex;
     align-items: center;
-    min-height: 32px;
+    min-height: 30px;
     padding: 4px 11px;
     border: 1px solid light-dark(#ddd6c8, var(--mantine-color-dark-4));
     border-radius: 999px;
     background: light-dark(#fffdf8, var(--mantine-color-dark-6));
     color: var(--mantine-color-text);
     font: inherit;
-    font-size: var(--mantine-font-size-sm);
+    font-size: var(--mantine-font-size-xs);
     font-weight: 700;
     cursor: pointer;
 }
 
 .studio-preview-player .player-lines-details,
 .studio-preview-player .player-paytable-details {
-    margin-bottom: 8px;
+    margin: 0;
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 16px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
 }
 
 .studio-preview-player .player-lines-details summary,
 .studio-preview-player .player-paytable-details summary {
+    width: 100%;
+    min-height: 28px;
+    padding-inline: 0;
     border: 0;
     background: transparent;
-    padding-inline: 0;
     justify-content: space-between;
-    width: 100%;
     list-style: none;
+    font-size: var(--mantine-font-size-sm);
 }
 
 .studio-preview-player .player-lines-details summary::-webkit-details-marker,
@@ -6228,39 +6344,39 @@ button.studio-preview-issue-section {
 
 .studio-preview-player .player-lines-list,
 .studio-preview-player .player-paytable-scroll {
-    padding-top: 10px;
+    padding-top: 8px;
 }
 
-.studio-preview-player .player-features:not([hidden]) {
-    padding: 10px 14px;
-    border-radius: 14px;
-    background: light-dark(var(--mantine-color-teal-0), #1d2a23);
-}
+.studio-preview-player .player-symbol-legend-pays { color: var(--mantine-color-dimmed); }
 
 @media (max-width: 56em) {
     .studio-preview-player .player-round-overview {
-        flex-direction: column;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .studio-preview-player .pokie-player-grid-scroll {
-        flex: 0 0 auto;
+        min-height: 0;
     }
 
     .studio-preview-player .player-round-totals {
-        flex: 0 0 auto;
-        flex-direction: row;
-        flex-wrap: wrap;
+        block-size: 10.5rem;
     }
 
-    .studio-preview-player .player-round-total {
-        flex: 1 1 8rem;
+    .studio-preview-actions {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas:
+            "spin scenarios"
+            "finish restart";
     }
+
+    .studio-preview-restart { justify-self: end; }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .studio-preview-player *,
     .studio-preview-player *::before,
-    .studio-preview-player *::after {
+    .studio-preview-player *::after,
+    .studio-preview-scenarios-menu * {
         transition: none !important;
         animation: none !important;
     }

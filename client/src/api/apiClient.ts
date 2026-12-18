@@ -1241,6 +1241,31 @@ export async function findWinningFreeGamesPlaySession(fetchImpl: FetchLike, sess
     return readPlaySpinResult(response);
 }
 
+export function findAnyWinDraftPreviewPlaySession(fetchImpl: FetchLike, sessionId: string, bet?: number, mode?: string): Promise<PlaySpinResult> {
+    return runDraftPreviewScenario(fetchImpl, sessionId, "find-any-win", {bet, mode});
+}
+
+export function findSymbolWinDraftPreviewPlaySession(fetchImpl: FetchLike, sessionId: string, symbolId: string, bet?: number, mode?: string, matchCount?: number): Promise<PlaySpinResult> {
+    return runDraftPreviewScenario(fetchImpl, sessionId, "find-symbol-win", {symbolId, bet, mode, matchCount});
+}
+
+export function findFreeGamesDraftPreviewPlaySession(fetchImpl: FetchLike, sessionId: string, bet?: number, mode?: string): Promise<PlaySpinResult> {
+    return runDraftPreviewScenario(fetchImpl, sessionId, "find-free-games", {bet, mode});
+}
+
+export function findWinningFreeGamesDraftPreviewPlaySession(fetchImpl: FetchLike, sessionId: string, bet?: number, mode?: string): Promise<PlaySpinResult> {
+    return runDraftPreviewScenario(fetchImpl, sessionId, "find-free-games-win", {bet, mode});
+}
+
+async function runDraftPreviewScenario(fetchImpl: FetchLike, sessionId: string, action: string, payload: Record<string, unknown>): Promise<PlaySpinResult> {
+    const body = Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== undefined));
+    const response = await fetchImpl(`/api/home/blueprints/preview-play/sessions/${encodeURIComponent(sessionId)}/${action}`, {
+        method: "POST",
+        ...(Object.keys(body).length > 0 ? {headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {}),
+    });
+    return readPlaySpinResult(response);
+}
+
 async function readPlaySpinResult(response: {status: number; ok: boolean; json(): Promise<unknown>}): Promise<PlaySpinResult> {
     // Machine-readable session failures take precedence over the legacy HTTP-only project guard.
     // They preserve the settled view and never request a replacement session.

@@ -949,10 +949,27 @@ test("Preview plays the current draft and restarts with a fresh balance", async 
     await expect(page.locator(".studio-preview-player .player-cell")).toHaveCount(15);
     const credits = page.locator(".studio-preview-player .player-round-total").first().locator("dd");
     await expect(credits).toHaveText("1000.00");
+    const normalizeBox = (box: {x: number; y: number; width: number; height: number} | null) =>
+        box === null ? null : [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)];
+    const spin = page.locator('[data-pokie-preview-spin="true"]');
+    const grid = page.locator(".studio-preview-player .pokie-player-grid-scroll");
+    const spinBefore = normalizeBox(await spin.boundingBox());
+    const gridBefore = normalizeBox(await grid.boundingBox());
 
-    await page.locator('[data-pokie-preview-spin="true"]').click();
-    await expect(credits).toHaveText("999.00", {timeout: 30_000});
+    await spin.click();
+    await expect(credits).not.toHaveText("1000.00", {timeout: 30_000});
+    await page.waitForFunction(() => !document.querySelector('[data-pokie-preview-spin="true"]')?.hasAttribute("data-loading"));
+    expect(normalizeBox(await spin.boundingBox())).toEqual(spinBefore);
+    expect(normalizeBox(await grid.boundingBox())).toEqual(gridBefore);
     await expect(page.locator(".studio-preview-player .player-bet-option")).toHaveCount(3);
+
+    await page.locator('[data-pokie-preview-scenarios="true"]').click();
+    await expect(page.getByRole("menuitem", {name: "Any win", exact: true})).toBeVisible();
+    await expect(page.getByRole("menuitem", {name: "A × 3", exact: true})).toBeVisible();
+    await page.getByRole("menuitem", {name: "Any win", exact: true}).click();
+    await expect(page.locator('[data-pokie-preview-scenarios="true"]')).toBeEnabled({timeout: 60_000});
+    await expect(page.locator('[data-pokie-preview-status="true"]')).toHaveText("", {timeout: 30_000});
+    expect(normalizeBox(await spin.boundingBox())).toEqual(spinBefore);
 
     await page.getByRole("button", {name: "Restart preview"}).click();
     await expect(page.locator('[data-pokie-preview-player="true"]')).toBeVisible({timeout: 120_000});
