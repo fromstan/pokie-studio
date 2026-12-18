@@ -1,4 +1,4 @@
-import {ActionIcon, Button, Text, Tooltip} from "@mantine/core";
+import {Button, Text} from "@mantine/core";
 import {IconAlertTriangle, IconArrowsShuffle, IconFlag, IconPlayerPlay, IconRefresh} from "@tabler/icons-react";
 import {useEffect, useMemo, useState} from "react";
 import {
@@ -190,95 +190,95 @@ export function DraftPreviewPanel({
                 </div>
             )}
             {phase === "ready" && session !== undefined && (
-                <div className="studio-preview-player" data-pokie-preview-player="true">
-                    <GameScreenView
-                        key={sessionId ?? "preview"}
-                        logicalRound={session.logicalRound}
-                        sequenceSelections={session.sequenceSelections}
-                        sequenceStatistics={session.sequenceStatistics}
-                        screen={screen}
-                        visibleRowCoverage={visibleRowCoverage}
-                        wins={artifact?.wins}
-                        credits={session.credits}
-                        totalWin={totalWin}
-                        payoutMultiplier={payoutMultiplier}
-                        paytable={presentation?.paytable ?? derivePaytableView(raw?.paytable)}
-                        featureCounters={presentation?.featureCounters ?? deriveFeatureCounters(raw ?? {})}
-                        lines={presentation?.lines ?? deriveLineDefinitions(raw?.linesDefinitions)}
-                        availableBets={availableBets}
-                        currentBet={bet}
-                        onSelectBet={setSelectedBet}
-                        availableModeIds={availableModes}
-                        currentModeId={mode}
-                        onSelectMode={setSelectedMode}
-                        artwork={artwork}
-                        afterGrid={(
-                            <div className="studio-preview-dock">
-                                <div className="studio-preview-actions">
-                                    <Button
-                                        variant="filled"
-                                        size="lg"
-                                        radius="xl"
-                                        className="studio-preview-spin"
-                                        leftSection={pending ? <IconFlag size={18} stroke={1.8} aria-hidden="true" /> : <IconArrowsShuffle size={18} stroke={1.8} aria-hidden="true" />}
-                                        loading={activity === "spin"}
-                                        disabled={busy}
-                                        onClick={() => spin(false, {bet, mode})}
-                                        data-pokie-preview-spin="true"
-                                    >
-                                        {pending ? "Continue" : "Spin"}
-                                    </Button>
-                                    <Button
-                                        variant="default"
-                                        size="lg"
-                                        radius="xl"
-                                        className="studio-preview-finish"
-                                        disabled={!pending || busy}
-                                        onClick={() => spin(true, {bet, mode})}
-                                        data-pokie-preview-finish="true"
-                                    >
-                                        Finish round
-                                    </Button>
-                                    <PreviewScenarios
-                                        hasFreeGames={hasFreeGames}
-                                        symbolScenarios={symbolScenarios}
-                                        disabled={busy || pending}
-                                        loading={activity === "scenario"}
-                                        onRun={(kind, symbol) => {
-                                            if (kind === "symbol-win" && symbol !== undefined) {
-                                                runScenario("symbol-win", {bet, mode, symbolId: symbol.symbolId, matchCount: symbol.matchCount});
-                                            } else if (kind !== "symbol-win") {
-                                                runScenario(kind, {bet, mode});
-                                            }
-                                        }}
-                                    />
-                                    <Tooltip label="Restart preview" withArrow>
-                                        <ActionIcon
-                                            size="lg"
-                                            radius="xl"
-                                            variant="default"
-                                            className="studio-preview-restart"
-                                            aria-label="Restart preview"
-                                            data-pokie-preview-restart="true"
-                                            disabled={busy}
-                                            onClick={() => {
-                                                setSelectedBet(undefined);
-                                                setSelectedMode(undefined);
-                                                restart();
-                                            }}
-                                        >
-                                            <IconRefresh size={18} stroke={1.7} aria-hidden="true" />
-                                        </ActionIcon>
-                                    </Tooltip>
-                                </div>
-                                <div className="studio-preview-status" role="status" aria-live="polite" data-pokie-preview-status="true">
-                                    {statusText !== undefined && (
-                                        <Text size="sm" c="dimmed" role="alert" className="studio-preview-message">{statusText}</Text>
-                                    )}
-                                </div>
-                            </div>
-                        )}
-                    />
+                <div className="studio-preview-shell">
+                    <div className="studio-preview-player studio-preview-cabinet" data-pokie-preview-player="true">
+                        <GameScreenView
+                            key={sessionId ?? "preview"}
+                            logicalRound={session.logicalRound}
+                            sequenceSelections={session.sequenceSelections}
+                            sequenceStatistics={session.sequenceStatistics}
+                            screen={screen}
+                            visibleRowCoverage={visibleRowCoverage}
+                            wins={artifact?.wins}
+                            credits={session.credits}
+                            totalWin={totalWin}
+                            payoutMultiplier={payoutMultiplier}
+                            paytable={presentation?.paytable ?? derivePaytableView(raw?.paytable)}
+                            featureCounters={presentation?.featureCounters ?? deriveFeatureCounters(raw ?? {})}
+                            lines={presentation?.lines ?? deriveLineDefinitions(raw?.linesDefinitions)}
+                            availableBets={availableBets}
+                            currentBet={bet}
+                            onSelectBet={setSelectedBet}
+                            availableModeIds={availableModes}
+                            currentModeId={mode}
+                            onSelectMode={setSelectedMode}
+                            artwork={artwork}
+                        />
+                    </div>
+                    <aside className="studio-preview-deck" aria-label="Preview controls">
+                        <div className="studio-preview-control-stack">
+                            <Button
+                                variant="filled"
+                                size="lg"
+                                radius="xl"
+                                className="studio-preview-spin"
+                                leftSection={pending ? <IconFlag size={18} stroke={1.8} aria-hidden="true" /> : <IconArrowsShuffle size={18} stroke={1.8} aria-hidden="true" />}
+                                loading={activity === "spin"}
+                                disabled={busy}
+                                onClick={() => spin(false, {bet, mode})}
+                                data-pokie-preview-spin="true"
+                            >
+                                {pending ? "Continue" : "Spin"}
+                            </Button>
+                            <PreviewScenarios
+                                hasFreeGames={hasFreeGames}
+                                symbolScenarios={symbolScenarios}
+                                disabled={busy || pending}
+                                loading={activity === "scenario"}
+                                onRun={(kind, symbol) => {
+                                    if (kind === "symbol-win" && symbol !== undefined) {
+                                        runScenario("symbol-win", {bet, mode, symbolId: symbol.symbolId, matchCount: symbol.matchCount});
+                                    } else if (kind !== "symbol-win") {
+                                        runScenario(kind, {bet, mode});
+                                    }
+                                }}
+                            />
+                            <Button
+                                variant="default"
+                                size="md"
+                                radius="xl"
+                                className="studio-preview-finish"
+                                disabled={!pending || busy}
+                                onClick={() => spin(true, {bet, mode})}
+                                data-pokie-preview-finish="true"
+                            >
+                                Finish round
+                            </Button>
+                            <Button
+                                variant="subtle"
+                                size="md"
+                                radius="xl"
+                                className="studio-preview-restart"
+                                aria-label="Restart preview"
+                                leftSection={<IconRefresh size={17} stroke={1.7} aria-hidden="true" />}
+                                data-pokie-preview-restart="true"
+                                disabled={busy}
+                                onClick={() => {
+                                    setSelectedBet(undefined);
+                                    setSelectedMode(undefined);
+                                    restart();
+                                }}
+                            >
+                                Restart
+                            </Button>
+                        </div>
+                        <div className="studio-preview-status" role="status" aria-live="polite" data-pokie-preview-status="true">
+                            {statusText !== undefined && (
+                                <Text size="xs" c="dimmed" role="alert" className="studio-preview-message">{statusText}</Text>
+                            )}
+                        </div>
+                        <Text size="xs" c="dimmed" className="studio-preview-note">Preview only · nothing is saved.</Text>
+                    </aside>
                 </div>
             )}
         </div>

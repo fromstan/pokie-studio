@@ -5820,7 +5820,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     }
 }
 
-/* Preview step: one calm cabinet around the canonical POKIE player with fixed, stable regions. */
+/* Preview step: a light game cabinet paired with a dark control deck. */
 .studio-page .studio-preview {
     display: flex;
     flex-direction: column;
@@ -5831,7 +5831,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 
 .studio-preview-header {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
     gap: var(--mantine-spacing-sm);
@@ -5843,6 +5843,12 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 
 .studio-preview-title-icon {
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    background: light-dark(var(--mantine-color-copper-0), #2b211c);
     color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
 }
 
@@ -5851,11 +5857,20 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     flex-direction: column;
 }
 
-.studio-page .studio-preview-player,
+.studio-preview-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    gap: 16px;
+    align-items: start;
+    width: 100%;
+}
+
+.studio-page .studio-preview-cabinet,
 .studio-page .studio-preview-pending,
 .studio-page .studio-preview-blocker {
     width: 100%;
-    padding: clamp(18px, 2.6vw, 30px);
+    min-width: 0;
+    padding: 20px;
     border: 0;
     border-radius: 24px;
     background: light-dark(#fffdf8, var(--mantine-color-dark-6));
@@ -5872,6 +5887,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     justify-content: center;
     gap: 10px;
     min-height: 22rem;
+    padding: clamp(18px, 2.6vw, 30px);
     text-align: center;
 }
 
@@ -5929,9 +5945,9 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 button.studio-preview-issue-section { cursor: pointer; }
 .studio-preview-issue-section:hover { background: light-dark(var(--mantine-color-copper-1), #3a2a20); }
 
-/* Native player structure: every region keeps a stable box so Spin never moves the layout. */
+/* Native player inside the cabinet. */
 .studio-page .studio-preview-player .pokie-player-card {
-    --player-cell-size: clamp(2.75rem, 5.2vw, 4.35rem);
+    --player-cell-size: clamp(2.3rem, 3.8vw, 3.35rem);
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -5940,22 +5956,20 @@ button.studio-preview-issue-section { cursor: pointer; }
     margin: 0;
 }
 
-/* Stable reading order: selectors, feature strip, board + totals, action dock, wins, details. */
-.studio-preview-player .player-bet-info { order: 1; }
-.studio-preview-player .player-mode-info { order: 2; }
-.studio-preview-player .player-features { order: 3; }
-.studio-preview-player .player-round-overview { order: 4; }
-.studio-preview-player .studio-player-outcome-slot { order: 5; }
-.studio-preview-player .player-wins { order: 6; }
-.studio-preview-player .player-lines-details { order: 7; }
-.studio-preview-player .player-paytable-details { order: 8; }
-
-.studio-preview-player .pokie-player {
+.studio-page .studio-preview-player .pokie-player {
     color: var(--mantine-color-text);
 }
 
-.studio-preview-player .player-bet-info,
-.studio-preview-player .player-mode-info {
+.studio-page .studio-preview-player .pokie-player .player-bet-info { order: 1; }
+.studio-page .studio-preview-player .pokie-player .player-mode-info { order: 2; }
+.studio-page .studio-preview-player .pokie-player .player-features { order: 3; }
+.studio-page .studio-preview-player .pokie-player .player-round-overview { order: 4; }
+.studio-page .studio-preview-player .pokie-player .player-wins { order: 5; }
+.studio-page .studio-preview-player .pokie-player .player-lines-details { order: 6; }
+.studio-page .studio-preview-player .pokie-player .player-paytable-details { order: 7; }
+
+.studio-page .studio-preview-player .pokie-player .player-bet-info,
+.studio-page .studio-preview-player .pokie-player .player-mode-info {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -5964,30 +5978,29 @@ button.studio-preview-issue-section { cursor: pointer; }
     margin: 0;
 }
 
-.studio-preview-player .player-mode-info:empty {
-    display: none;
-}
+.studio-page .studio-preview-player .pokie-player .player-mode-info:empty { display: none; }
 
-.studio-preview-player .player-bet-current,
-.studio-preview-player .player-mode-current {
+.studio-page .studio-preview-player .pokie-player .player-bet-current,
+.studio-page .studio-preview-player .pokie-player .player-mode-current {
     padding: 4px 11px;
     border-radius: 999px;
     background: light-dark(#f4f0e5, var(--mantine-color-dark-7));
-    font-size: var(--mantine-font-size-sm);
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
     font-weight: 700;
 }
 
-.studio-preview-player .player-bet-options,
-.studio-preview-player .player-mode-options {
+.studio-page .studio-preview-player .pokie-player .player-bet-options,
+.studio-page .studio-preview-player .pokie-player .player-mode-options {
     display: inline-flex;
     flex-wrap: wrap;
     gap: 6px;
 }
 
-.studio-preview-player .player-bet-option,
-.studio-preview-player .player-mode-option {
+.studio-page .studio-preview-player .pokie-player .player-bet-option,
+.studio-page .studio-preview-player .pokie-player .player-mode-option {
     min-height: 34px;
-    padding: 4px 12px;
+    padding: 4px 13px;
     border: 1px solid light-dark(#ddd6c8, var(--mantine-color-dark-4));
     border-radius: 999px;
     background: light-dark(#fffdf8, var(--mantine-color-dark-6));
@@ -5998,258 +6011,168 @@ button.studio-preview-issue-section { cursor: pointer; }
     cursor: pointer;
 }
 
-.studio-preview-player .player-bet-option:hover:not(:disabled),
-.studio-preview-player .player-mode-option:hover:not(:disabled) {
+.studio-page .studio-preview-player .pokie-player .player-bet-option:hover:not(:disabled),
+.studio-page .studio-preview-player .pokie-player .player-mode-option:hover:not(:disabled) {
     border-color: light-dark(var(--mantine-color-copper-3), var(--mantine-color-copper-6));
     background: light-dark(var(--mantine-color-copper-0), #2b211c);
 }
 
-.studio-preview-player .player-bet-option-selected,
-.studio-preview-player .player-mode-option-selected {
+.studio-page .studio-preview-player .pokie-player .player-bet-option-selected,
+.studio-page .studio-preview-player .pokie-player .player-mode-option-selected {
     border-color: light-dark(var(--mantine-color-copper-3), var(--mantine-color-copper-6));
     background: light-dark(var(--mantine-color-copper-0), #2b211c);
     color: light-dark(var(--mantine-color-copper-8), var(--mantine-color-copper-2));
 }
 
-.studio-preview-player .player-bet-option:disabled,
-.studio-preview-player .player-mode-option:disabled {
+.studio-page .studio-preview-player .pokie-player .player-bet-option:disabled,
+.studio-page .studio-preview-player .pokie-player .player-mode-option:disabled {
     opacity: 1;
     cursor: default;
 }
 
-.studio-preview-player .player-round-overview {
+.studio-page .studio-preview-player .pokie-player .player-features {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    min-height: 2rem;
+    max-height: 2rem;
+    margin: 0;
+    overflow: hidden;
+}
+
+.studio-page .studio-preview-player .pokie-player .player-features[hidden]::before {
+    content: "Base game";
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+    color: var(--mantine-color-dimmed);
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.studio-page .studio-preview-player .pokie-player .player-features dt,
+.studio-page .studio-preview-player .pokie-player .player-features dd {
+    margin: 0;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: light-dark(var(--mantine-color-teal-0), #1d2a23);
+    color: var(--mantine-color-text);
+    font-size: 0.72rem;
+    line-height: 1.5;
+}
+
+.studio-page .studio-preview-player .pokie-player .player-features dt { font-weight: 500; }
+.studio-page .studio-preview-player .pokie-player .player-features dd { font-weight: 800; margin-inline-start: -2px; }
+
+.studio-page .studio-preview-player .pokie-player .player-round-overview {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(15rem, 21rem);
-    gap: clamp(14px, 2vw, 22px);
+    grid-template-columns: minmax(0, 1fr) 13.5rem;
+    gap: 14px;
     align-items: stretch;
     margin: 0;
 }
 
-.studio-preview-player .pokie-player-grid-scroll {
+.studio-page .studio-preview-player .pokie-player .pokie-player-grid-scroll {
     display: flex;
     align-items: center;
     justify-content: center;
     min-width: 0;
-    min-height: 21rem;
+    min-height: 18rem;
     box-sizing: border-box;
-    padding: clamp(18px, 3vw, 34px);
+    padding: 18px 14px;
     overflow-x: auto;
     border: 0;
-    border-radius: 20px;
+    border-radius: 18px;
     background:
-        radial-gradient(circle at 18% 12%, light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.04)), transparent 55%),
-        light-dark(#f4efe3, var(--mantine-color-dark-7));
+        radial-gradient(circle at 20% 10%, rgba(255, 255, 255, 0.14), transparent 55%),
+        linear-gradient(155deg, #1d3947 0%, #122833 100%);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
-.studio-preview-player .player-grid {
+.studio-page .studio-preview-player .pokie-player .player-grid {
     margin: 0 auto;
     border-collapse: separate;
-    border-spacing: 6px;
+    border-spacing: 5px;
 }
 
-.studio-preview-player .player-reel { padding: 0; }
+.studio-page .studio-preview-player .pokie-player .player-reel { padding: 0; }
 
-.studio-preview-player .player-cell {
+.studio-page .studio-preview-player .pokie-player .player-cell {
     min-width: var(--player-cell-size);
     height: var(--player-cell-size);
     border: 0;
-    border-radius: 13px;
-    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
-    box-shadow: inset 0 0 0 1px light-dark(#e4ddcf, var(--mantine-color-dark-4));
-    color: var(--mantine-color-text);
-    font-size: clamp(1rem, 2vw, 1.3rem);
+    border-radius: 11px;
+    background: #fffdf8;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+    color: #172d3b;
+    font-size: clamp(0.95rem, 1.7vw, 1.15rem);
     font-weight: 800;
 }
 
-.studio-preview-player .player-cell[data-winning="true"] {
-    box-shadow: inset 0 0 0 3px light-dark(var(--mantine-color-teal-5), var(--mantine-color-teal-4));
+.studio-page .studio-preview-player .pokie-player .player-cell[data-winning="true"] {
+    box-shadow: inset 0 0 0 3px #35b98a;
 }
 
-.studio-preview-player .player-round-totals {
+.studio-page .studio-preview-player .pokie-player .player-round-totals {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    block-size: 21rem;
+    gap: 8px;
+    block-size: 18rem;
     margin: 0;
     min-width: 0;
 }
 
-.studio-preview-player .player-round-total {
+.studio-page .studio-preview-player .pokie-player .player-round-total {
     display: flex;
     flex-direction: column;
     justify-content: center;
     gap: 2px;
     min-width: 0;
     min-height: 0;
-    padding: 12px 14px;
+    padding: 10px 12px;
     border: 0;
-    border-radius: 16px;
+    border-radius: 14px;
     background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
 }
 
-.studio-preview-player .player-round-total[hidden] {
-    display: none;
-}
+.studio-page .studio-preview-player .pokie-player .player-round-total[hidden] { display: none; }
 
-.studio-preview-player .player-round-total:first-child {
+.studio-page .studio-preview-player .pokie-player .player-round-total:first-child {
     background: light-dark(var(--mantine-color-copper-0), #2b211c);
     box-shadow: inset 3px 0 0 light-dark(var(--mantine-color-copper-5), var(--mantine-color-copper-4));
 }
 
-.studio-preview-player .player-round-total dt {
+.studio-page .studio-preview-player .pokie-player .player-round-total dt {
     color: var(--mantine-color-dimmed);
-    font-size: 0.68rem;
+    font-size: 0.62rem;
     font-weight: 700;
     letter-spacing: 0.05em;
     line-height: 1.25;
     text-transform: uppercase;
 }
 
-.studio-preview-player .player-round-total dd {
+.studio-page .studio-preview-player .pokie-player .player-round-total dd {
     margin-top: 2px;
-    font-size: clamp(1.15rem, 2vw, 1.5rem);
+    font-size: clamp(0.95rem, 1.45vw, 1.12rem);
     font-weight: 800;
     line-height: 1.15;
     font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
 }
 
-.studio-preview-player .studio-player-outcome-slot {
-    display: block;
-}
+.studio-page .studio-preview-player .pokie-player .player-symbol-legend { display: none; }
 
-.studio-preview-dock {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-height: 5rem;
-}
-
-.studio-preview-actions {
-    display: grid;
-    grid-template-columns: 10rem 10rem 11rem 2.75rem;
-    grid-template-areas: "spin finish scenarios restart";
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 3rem;
-}
-
-.studio-preview-spin { grid-area: spin; }
-.studio-preview-finish { grid-area: finish; }
-.studio-preview-scenario-trigger { grid-area: scenarios; }
-.studio-preview-restart { grid-area: restart; }
-
-/* Canonical player CSS targets every button inside `.pokie-player`; keep Studio controls on Mantine. */
-.studio-page .studio-preview-player .pokie-player .studio-preview-actions button {
-    border-radius: 999px;
-    font-family: inherit;
-    cursor: pointer;
-}
-
-.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-spin="true"],
-.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-finish="true"],
-.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-scenarios="true"] {
-    padding-inline: 1rem;
-}
-
-.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-spin="true"] {
-    border: 0;
-    background: var(--mantine-primary-color-filled);
-    color: var(--mantine-primary-color-contrast);
-    font-weight: 800;
-}
-
-.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-spin="true"]:hover:not(:disabled) {
-    background: var(--mantine-primary-color-filled-hover);
-}
-
-.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-finish="true"],
-.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-scenarios="true"],
-.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-restart="true"] {
-    border: 1px solid light-dark(var(--mantine-color-default-border), var(--mantine-color-dark-3));
-    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
-    color: var(--mantine-color-text);
-    font-weight: 700;
-}
-
-.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-finish="true"]:hover:not(:disabled),
-.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-scenarios="true"]:hover:not(:disabled),
-.studio-page .studio-preview-player .pokie-player .studio-preview-actions button[data-pokie-preview-restart="true"]:hover:not(:disabled) {
-    background: light-dark(var(--mantine-color-copper-0), #2b211c);
-}
-
-.studio-page .studio-preview-player .pokie-player .studio-preview-actions button:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-}
-
-.studio-preview-scenarios-menu {
-    max-height: 22rem;
-    overflow-y: auto;
-}
-
-.studio-preview-status {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    block-size: 1.5rem;
-    overflow: hidden;
-}
-
-.studio-preview-message {
-    margin: 0;
-    text-align: center;
-    line-height: 1.35;
-}
-
-.studio-preview-player .player-symbol-legend { display: none; }
-
-.studio-preview-player .player-features {
-    display: flex !important;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 6px;
-    min-height: 2.25rem;
-    max-height: 2.25rem;
-    margin: 0;
-    padding-inline: 2px;
-    overflow: hidden;
-}
-
-.studio-preview-player .player-features dt,
-.studio-preview-player .player-features dd {
-    margin: 0;
-    padding: 3px 10px;
-    border-radius: 999px;
-    background: light-dark(var(--mantine-color-teal-0), #1d2a23);
-    color: var(--mantine-color-text);
-    font-size: 0.74rem;
-    line-height: 1.5;
-}
-
-.studio-preview-player .player-features[hidden]::before {
-    content: "Base game";
-    padding: 3px 10px;
-    border-radius: 999px;
-    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
-    color: var(--mantine-color-dimmed);
-    font-size: 0.74rem;
-    font-weight: 600;
-    line-height: 1.5;
-}
-
-.studio-preview-player .player-features dt { font-weight: 500; }
-.studio-preview-player .player-features dd { font-weight: 800; margin-inline-start: -2px; }
-
-.studio-preview-player .player-wins {
+.studio-page .studio-preview-player .pokie-player .player-wins {
     display: flex !important;
     flex-direction: column;
     gap: 6px;
-    block-size: 5.25rem;
-    max-height: 5.25rem;
+    block-size: 4.75rem;
+    max-height: 4.75rem;
     margin: 0;
     padding: 10px 14px;
     overflow: hidden;
@@ -6258,20 +6181,18 @@ button.studio-preview-issue-section { cursor: pointer; }
     background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
 }
 
-.studio-preview-player .player-wins h2 {
+.studio-page .studio-preview-player .pokie-player .player-wins h2 {
     margin: 0;
     color: var(--mantine-color-dimmed);
-    font-size: 0.68rem;
+    font-size: 0.64rem;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
 
-.studio-preview-player .player-wins-help {
-    display: none;
-}
+.studio-page .studio-preview-player .pokie-player .player-wins-help { display: none; }
 
-.studio-preview-player .player-wins-list {
+.studio-page .studio-preview-player .pokie-player .player-wins-list {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
@@ -6279,20 +6200,18 @@ button.studio-preview-issue-section { cursor: pointer; }
     overflow: hidden;
 }
 
-.studio-preview-player .player-wins[hidden] .player-wins-list::after {
+.studio-page .studio-preview-player .pokie-player .player-wins[hidden] .player-wins-list::after {
     content: "No win on this spin.";
     color: var(--mantine-color-dimmed);
     font-size: var(--mantine-font-size-xs);
 }
 
-.studio-preview-player .player-highlight-item { padding: 0; }
+.studio-page .studio-preview-player .pokie-player .player-highlight-item { padding: 0; }
 
-.studio-preview-player .player-highlight-button,
-.studio-preview-player .player-lines-details summary,
-.studio-preview-player .player-paytable-details summary {
+.studio-page .studio-preview-player .pokie-player .player-highlight-button {
     display: inline-flex;
     align-items: center;
-    min-height: 30px;
+    min-height: 28px;
     padding: 4px 11px;
     border: 1px solid light-dark(#ddd6c8, var(--mantine-color-dark-4));
     border-radius: 999px;
@@ -6304,8 +6223,8 @@ button.studio-preview-issue-section { cursor: pointer; }
     cursor: pointer;
 }
 
-.studio-preview-player .player-lines-details,
-.studio-preview-player .player-paytable-details {
+.studio-page .studio-preview-player .pokie-player .player-lines-details,
+.studio-page .studio-preview-player .pokie-player .player-paytable-details {
     margin: 0;
     padding: 8px 14px;
     border: 0;
@@ -6313,69 +6232,176 @@ button.studio-preview-issue-section { cursor: pointer; }
     background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
 }
 
-.studio-preview-player .player-lines-details summary,
-.studio-preview-player .player-paytable-details summary {
+.studio-page .studio-preview-player .pokie-player .player-lines-details summary,
+.studio-page .studio-preview-player .pokie-player .player-paytable-details summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     width: 100%;
     min-height: 28px;
     padding-inline: 0;
     border: 0;
     background: transparent;
-    justify-content: space-between;
-    list-style: none;
+    color: var(--mantine-color-text);
     font-size: var(--mantine-font-size-sm);
+    font-weight: 700;
+    list-style: none;
+    cursor: pointer;
 }
 
-.studio-preview-player .player-lines-details summary::-webkit-details-marker,
-.studio-preview-player .player-paytable-details summary::-webkit-details-marker {
-    display: none;
-}
+.studio-page .studio-preview-player .pokie-player .player-lines-details summary::-webkit-details-marker,
+.studio-page .studio-preview-player .pokie-player .player-paytable-details summary::-webkit-details-marker { display: none; }
 
-.studio-preview-player .player-lines-details summary::after,
-.studio-preview-player .player-paytable-details summary::after {
+.studio-page .studio-preview-player .pokie-player .player-lines-details summary::after,
+.studio-page .studio-preview-player .pokie-player .player-paytable-details summary::after {
     content: "+";
     color: var(--mantine-color-dimmed);
     font-weight: 800;
 }
 
-.studio-preview-player .player-lines-details[open] summary::after,
-.studio-preview-player .player-paytable-details[open] summary::after {
-    content: "−";
+.studio-page .studio-preview-player .pokie-player .player-lines-details[open] summary::after,
+.studio-page .studio-preview-player .pokie-player .player-paytable-details[open] summary::after { content: "−"; }
+
+.studio-page .studio-preview-player .pokie-player .player-lines-list,
+.studio-page .studio-preview-player .pokie-player .player-paytable-scroll { padding-top: 8px; }
+
+/* Dark control deck beside the cabinet: all controls have fixed full-width slots. */
+.studio-preview-deck {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 18px;
+    border-radius: 24px;
+    background: linear-gradient(165deg, #1d3947 0%, #132733 100%);
+    box-shadow:
+        0 1px 2px rgba(10, 20, 26, 0.12),
+        0 10px 28px rgba(10, 20, 26, 0.16);
+    color: #fdfbf5;
 }
 
-.studio-preview-player .player-lines-list,
-.studio-preview-player .player-paytable-scroll {
+.studio-preview-control-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.studio-preview-deck .studio-preview-control-stack .mantine-Button-root {
+    width: 100%;
+}
+
+.studio-preview-deck .studio-preview-spin.mantine-Button-root {
+    min-height: 3.25rem;
+    border: 0;
+    background: linear-gradient(135deg, #d26a42 0%, #b64a24 100%);
+    color: #fffdf8;
+    font-size: var(--mantine-font-size-md);
+    font-weight: 800;
+    box-shadow: 0 4px 14px rgba(182, 74, 36, 0.28);
+}
+
+.studio-preview-deck .studio-preview-spin.mantine-Button-root:hover:not(:disabled) {
+    background: linear-gradient(135deg, #dc7950 0%, #c2552d 100%);
+}
+
+.studio-preview-deck .studio-preview-finish.mantine-Button-root,
+.studio-preview-deck .studio-preview-control-stack .studio-preview-scenario-trigger.mantine-Button-root {
+    min-height: 2.75rem;
+    border: 1px solid rgba(255, 250, 243, 0.16);
+    background: rgba(255, 250, 243, 0.08);
+    color: #fdfbf5;
+    font-weight: 700;
+}
+
+.studio-preview-deck .studio-preview-finish.mantine-Button-root:hover:not(:disabled),
+.studio-preview-deck .studio-preview-control-stack .studio-preview-scenario-trigger.mantine-Button-root:hover:not(:disabled) {
+    border-color: rgba(255, 250, 243, 0.28);
+    background: rgba(255, 250, 243, 0.14);
+}
+
+.studio-preview-deck .studio-preview-control-stack button[data-pokie-preview-scenarios="true"] {
+    border-color: rgba(255, 250, 243, 0.16) !important;
+    background: rgba(255, 250, 243, 0.08) !important;
+    color: #fdfbf5 !important;
+    font-weight: 700;
+}
+
+.studio-preview-deck .studio-preview-control-stack button[data-pokie-preview-scenarios="true"]:hover:not(:disabled) {
+    border-color: rgba(255, 250, 243, 0.28) !important;
+    background: rgba(255, 250, 243, 0.14) !important;
+}
+
+.studio-preview-deck .studio-preview-restart.mantine-Button-root {
+    min-height: 2.25rem;
+    color: rgba(255, 250, 243, 0.72);
+    font-weight: 600;
+}
+
+.studio-preview-deck .studio-preview-restart.mantine-Button-root:hover:not(:disabled) {
+    background: rgba(255, 250, 243, 0.1);
+    color: #fdfbf5;
+}
+
+.studio-preview-deck .mantine-Button-root:disabled {
+    cursor: not-allowed;
+    opacity: 0.38;
+}
+
+.studio-preview-status {
+    display: flex;
+    align-items: flex-start;
+    min-height: 2.25rem;
+    padding-top: 2px;
+}
+
+.studio-preview-deck .studio-preview-status .mantine-Text-root {
+    color: rgba(255, 250, 243, 0.86);
+    line-height: 1.4;
+}
+
+.studio-preview-deck .studio-preview-note.mantine-Text-root {
+    margin-top: auto;
     padding-top: 8px;
+    border-top: 1px solid rgba(255, 250, 243, 0.12);
+    color: rgba(255, 250, 243, 0.52);
+    line-height: 1.4;
 }
 
-.studio-preview-player .player-symbol-legend-pays { color: var(--mantine-color-dimmed); }
+.studio-preview-scenarios-menu {
+    max-height: 22rem;
+    overflow-y: auto;
+}
 
 @media (max-width: 56em) {
-    .studio-preview-player .player-round-overview {
+    .studio-preview-shell {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .studio-preview-player .pokie-player-grid-scroll {
+    .studio-page .studio-preview-player .pokie-player .player-round-overview {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-page .studio-preview-player .pokie-player .pokie-player-grid-scroll {
         min-height: 0;
+        padding: 14px 10px;
     }
 
-    .studio-preview-player .player-round-totals {
-        block-size: 10.5rem;
+    .studio-page .studio-preview-player .pokie-player .player-round-totals {
+        block-size: 9.5rem;
     }
+}
 
-    .studio-preview-actions {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        grid-template-areas:
-            "spin scenarios"
-            "finish restart";
+@media (max-width: 30em) {
+    .studio-page .studio-preview-player .pokie-player .player-cell {
+        --player-cell-size: 2.2rem;
     }
-
-    .studio-preview-restart { justify-self: end; }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .studio-preview-player *,
     .studio-preview-player *::before,
     .studio-preview-player *::after,
+    .studio-preview-deck *,
     .studio-preview-scenarios-menu * {
         transition: none !important;
         animation: none !important;
