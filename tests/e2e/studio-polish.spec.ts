@@ -947,6 +947,7 @@ test("Preview plays the current draft and restarts with a fresh balance", async 
 
     await expect(page.locator('[data-pokie-preview-player="true"]')).toBeVisible({timeout: 120_000});
     await expect(page.locator(".studio-preview-player .player-cell")).toHaveCount(15);
+    await expect(page.locator('[data-pokie-preview-finish="true"]')).toHaveCount(0);
     const credits = page.locator(".studio-preview-player .player-round-total").first().locator("dd");
     await expect(credits).toHaveText("1000.00");
     const normalizeBox = (box: {x: number; y: number; width: number; height: number} | null) =>

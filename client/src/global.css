@@ -6179,12 +6179,17 @@ button.studio-preview-issue-section { cursor: pointer; }
 
 .studio-preview-actions {
     display: grid;
-    grid-template-columns: 9.5rem 10rem 9.5rem 8.5rem;
-    grid-template-areas: "spin scenarios finish restart";
+    grid-template-columns: 9.5rem 10rem 8.5rem;
+    grid-template-areas: "spin scenarios restart";
     align-items: center;
     justify-content: center;
     gap: 8px;
     min-height: 3.1rem;
+}
+
+.studio-preview-actions--pending {
+    grid-template-columns: 9.5rem 10rem 9.5rem 8.5rem;
+    grid-template-areas: "spin scenarios finish restart";
 }
 
 .studio-preview-actions [data-pokie-preview-spin="true"] { grid-area: spin; }
@@ -6454,6 +6459,12 @@ button.studio-preview-issue-section { cursor: pointer; }
 
     .studio-preview-actions {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas:
+            "spin scenarios"
+            "restart restart";
+    }
+
+    .studio-preview-actions--pending {
         grid-template-areas:
             "spin scenarios"
             "finish restart";

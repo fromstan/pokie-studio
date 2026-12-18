@@ -238,7 +238,7 @@ export function DraftPreviewPanel({
                                         <span className="studio-preview-metric-value">{bet === undefined ? "—" : formatMetric(bet)}</span>
                                     </div>
                                 </div>
-                                <div className="studio-preview-actions">
+                                <div className={`studio-preview-actions${pending ? " studio-preview-actions--pending" : ""}`}>
                                     <Button
                                         variant="filled"
                                         size="lg"
@@ -261,20 +261,22 @@ export function DraftPreviewPanel({
                                         loading={activity === "scenario"}
                                         onToggle={() => setScenariosOpen((open) => !open)}
                                     />
-                                    <Button
-                                        variant="default"
-                                        size="lg"
-                                        radius="xl"
-                                        className="studio-preview-finish"
-                                        disabled={!pending || busy}
-                                        onClick={() => {
-                                            setScenariosOpen(false);
-                                            spin(true, {bet, mode});
-                                        }}
-                                        data-pokie-preview-finish="true"
-                                    >
-                                        Finish round
-                                    </Button>
+                                    {pending && (
+                                        <Button
+                                            variant="default"
+                                            size="lg"
+                                            radius="xl"
+                                            className="studio-preview-finish"
+                                            disabled={busy}
+                                            onClick={() => {
+                                                setScenariosOpen(false);
+                                                spin(true, {bet, mode});
+                                            }}
+                                            data-pokie-preview-finish="true"
+                                        >
+                                            Finish round
+                                        </Button>
+                                    )}
                                     <Button
                                         variant="default"
                                         size="lg"
