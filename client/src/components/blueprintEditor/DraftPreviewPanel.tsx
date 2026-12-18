@@ -245,8 +245,8 @@ export function DraftPreviewPanel({
                                         radius="xl"
                                         className="studio-preview-spin"
                                         leftSection={pending ? <IconFlag size={18} stroke={1.8} aria-hidden="true" /> : <IconArrowsShuffle size={18} stroke={1.8} aria-hidden="true" />}
-                                        loading={activity === "spin"}
                                         disabled={busy}
+                                        aria-busy={activity === "spin" || undefined}
                                         onClick={() => {
                                             setScenariosOpen(false);
                                             spin(false, {bet, mode});

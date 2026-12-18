@@ -961,6 +961,8 @@ test("Preview plays the current draft and restarts with a fresh balance", async 
     await page.waitForFunction(() => !document.querySelector('[data-pokie-preview-spin="true"]')?.hasAttribute("data-loading"));
     expect(normalizeBox(await spin.boundingBox())).toEqual(spinBefore);
     expect(normalizeBox(await grid.boundingBox())).toEqual(gridBefore);
+    await expect(page.locator(".studio-preview-player .player-cell").first()).toHaveCSS("animation-name", "none");
+    await expect(page.locator(".studio-preview-player .player-cell").first()).toHaveCSS("transition-duration", "0s");
     await expect(page.locator(".studio-preview-player .player-bet-option")).toHaveCount(3);
 
     await page.locator('[data-pokie-preview-scenarios="true"]').click();
@@ -980,6 +982,20 @@ test("Preview plays the current draft and restarts with a fresh balance", async 
     await expect(page.locator('[data-pokie-preview-scenarios="true"]')).toBeEnabled({timeout: 60_000});
     await expect(page.locator('[data-pokie-preview-status="true"]')).toHaveText("", {timeout: 30_000});
     expect(normalizeBox(await spin.boundingBox())).toEqual(spinBefore);
+
+    const winningBadge = page.locator(".player-wins-list .player-highlight-button").first();
+    await expect(winningBadge).toBeVisible();
+    await winningBadge.click();
+    await expect(winningBadge).toHaveAttribute("data-studio-selected", "true");
+    await expect(page.locator(".player-cell[data-studio-trace]").first()).toBeVisible();
+    await winningBadge.click();
+    await expect(page.locator(".player-cell[data-studio-trace]")).toHaveCount(0);
+
+    await page.locator(".player-lines-details summary").click();
+    const lineBadge = page.locator(".player-lines-list .player-highlight-button").first();
+    await lineBadge.click();
+    await expect(lineBadge).toHaveAttribute("data-studio-selected", "true");
+    await expect(page.locator(".player-cell[data-studio-trace]")).toHaveCount(5);
 
     await page.getByRole("button", {name: "Restart preview"}).click();
     await expect(page.locator('[data-pokie-preview-player="true"]')).toBeVisible({timeout: 120_000});

@@ -100,6 +100,8 @@ export function CanonicalPlayerView({
     // reset native <details> state (Paylines/Paytable) while the user is reading it, so mount the
     // skeleton once per root and let renderPlayerRound update the existing elements in place.
     const playerElementsRef = useRef<{root: HTMLDivElement; elements: PlayerRoundElements} | null>(null);
+    const pinnedHighlightRef = useRef<{target: "win" | "line"; index: number} | undefined>(undefined);
+    const playerScreenIdentityRef = useRef<string | undefined>(undefined);
 
     useLayoutEffect(() => {
         const root = playerRootRef.current;
@@ -107,6 +109,17 @@ export function CanonicalPlayerView({
             return;
         }
         const highlights = deriveWinHighlightsFromRoundRecordWins(displayedWins ?? [], displayedScreen.length);
+        const screenIdentity = [
+            logicalRound?.roundId ?? "",
+            logicalRound?.currentStep?.index ?? "",
+            credits ?? "",
+            displayedWin ?? "",
+            displayedScreen.map((reel) => reel.join(",")).join(";"),
+        ].join("|");
+        if (playerScreenIdentityRef.current !== screenIdentity) {
+            playerScreenIdentityRef.current = screenIdentity;
+            pinnedHighlightRef.current = undefined;
+        }
         let mounted = playerElementsRef.current;
         if (mounted === null || mounted.root !== root) {
             mounted = {root, elements: createPlayerRoundElements(root)};
@@ -154,6 +167,86 @@ export function CanonicalPlayerView({
                 },
             },
         );
+        const clearTrace = (): void => {
+            for (const cell of root.querySelectorAll<HTMLElement>(".player-cell")) {
+                delete cell.dataset.studioTrace;
+            }
+            for (const button of root.querySelectorAll<HTMLElement>(".player-highlight-button")) {
+                delete button.dataset.studioSelected;
+                button.removeAttribute("aria-pressed");
+            }
+        };
+        const cellFor = (reelIndex: number, rowIndex: number): HTMLElement | null =>
+            elements.gridContainer.querySelector<HTMLElement>(`[data-cell="${rowIndex}:${reelIndex}"]`);
+        const paintPinned = (): void => {
+            clearTrace();
+            const pinned = pinnedHighlightRef.current;
+            if (pinned === undefined) return;
+            if (pinned.target === "win") {
+                const highlight = highlights[pinned.index];
+                if (highlight === undefined) {
+                    pinnedHighlightRef.current = undefined;
+                    return;
+                }
+                if (highlight.kind === "line" && highlight.paylinePositions !== undefined) {
+                    const winning = new Set(highlight.positions.map(([reelIndex, rowIndex]) => `${rowIndex}:${reelIndex}`));
+                    for (const [reelIndex, rowIndex] of highlight.paylinePositions) {
+                        const cell = cellFor(reelIndex, rowIndex);
+                        if (cell !== null) cell.dataset.studioTrace = winning.has(`${rowIndex}:${reelIndex}`) ? "win" : "path";
+                    }
+                } else {
+                    for (const [reelIndex, rowIndex] of highlight.positions) {
+                        const cell = cellFor(reelIndex, rowIndex);
+                        if (cell !== null) cell.dataset.studioTrace = "win";
+                    }
+                }
+                const button = elements.winsList.querySelectorAll<HTMLElement>(".player-highlight-button")[pinned.index];
+                if (button !== undefined) {
+                    button.dataset.studioSelected = "true";
+                    button.setAttribute("aria-pressed", "true");
+                }
+                return;
+            }
+            const line = lines?.[pinned.index];
+            if (line === undefined) {
+                pinnedHighlightRef.current = undefined;
+                return;
+            }
+            line.definition.forEach((rowIndex, reelIndex) => {
+                const cell = cellFor(reelIndex, rowIndex);
+                if (cell !== null) cell.dataset.studioTrace = "path";
+            });
+            const button = elements.linesList.querySelectorAll<HTMLElement>(".player-highlight-button")[pinned.index];
+            if (button !== undefined) {
+                button.dataset.studioSelected = "true";
+                button.setAttribute("aria-pressed", "true");
+            }
+        };
+        paintPinned();
+        const handleClick = (event: MouseEvent): void => {
+            const target = event.target;
+            if (!(target instanceof Element)) return;
+            const button = target.closest<HTMLElement>(".player-highlight-button");
+            if (button === null || !root.contains(button)) return;
+            const groups = [
+                {target: "win" as const, list: elements.winsList},
+                {target: "line" as const, list: elements.linesList},
+            ];
+            for (const group of groups) {
+                if (!group.list.contains(button)) continue;
+                const buttons = Array.from(group.list.querySelectorAll<HTMLElement>(".player-highlight-button"));
+                const index = buttons.indexOf(button);
+                if (index < 0) continue;
+                const current = pinnedHighlightRef.current;
+                pinnedHighlightRef.current = current?.target === group.target && current.index === index
+                    ? undefined
+                    : {target: group.target, index};
+                paintPinned();
+                return;
+            }
+        };
+        root.addEventListener("click", handleClick);
+        return () => root.removeEventListener("click", handleClick);
     }, [artworkMap, availableBets, availableModeIds, credits, currentBet, currentModeId, featureCounters, lines, onSelectBet, onSelectMode, paytable, displayedMultiplier, displayedScreen, displayedWin, displayedCoverage, displayedWins, logicalRound?.currentStep, logicalRound?.subrounds.length, logicalRound?.totalWin, stepScoped, afterGrid !== undefined]);
 
     return <><div className="pokie-player-card" ref={playerRootRef} />{afterGridSlot !== null && afterGrid !== undefined ? createPortal(afterGrid, afterGridSlot) : null}{sequenceSelections?.length || sequenceStatistics?.length ? <section aria-label="Reel sequence selections">
