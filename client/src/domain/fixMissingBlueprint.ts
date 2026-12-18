@@ -1,6 +1,7 @@
 import {asStringList} from "./asStringList";
 import {deriveGameIdFromName} from "./gameIdentity";
 import {randomBets, randomGameBasics, randomPaylines, randomPaytableRows, randomSymbolConfiguration} from "./gameRandomizer";
+import {clusterGridBounds} from "./clusterPaytable";
 
 export type FixableBlueprintSection = "basics" | "layout" | "symbols" | "reels" | "paytable" | "bets";
 export const FIXABLE_BLUEPRINT_SECTIONS: readonly FixableBlueprintSection[] = ["basics", "layout", "symbols", "reels", "paytable", "bets"];
@@ -281,7 +282,7 @@ function fixPaytable(blueprint: Record<string, unknown>): boolean {
     const current = isRecord(blueprint.paytable) ? blueprint.paytable : {};
     const {reels, rows} = gridDimensions(blueprint);
     const maxForGeneration = isRecord(blueprint.winModel) && blueprint.winModel.type === "clusters" ? reels * rows : reels;
-    const generated = randomPaytableRows(symbols, wilds, scatters, maxForGeneration);
+    const generated = randomPaytableRows(symbols, wilds, scatters, maxForGeneration, undefined, clusterGridBounds(blueprint)?.minimum);
     const next: Record<string, unknown> = {};
     for (const [symbol, entry] of Object.entries(current)) {
         if (!symbols.includes(symbol) || wildSet.has(symbol)) {

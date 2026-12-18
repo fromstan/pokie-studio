@@ -4,6 +4,7 @@ import {useEffect, useState} from "react";
 import {useFieldIssueReporter} from "../../context/BlueprintFieldIssuesContext";
 import {asStringList} from "../../domain/asStringList";
 import {duplicatePaytablePayout, removePaytablePayout, replacePaytableRows, setPaytablePayout} from "../../domain/blueprintFormOps";
+import {isClusterWinModel, clusterGridBounds, maxPaytableMatchCount} from "../../domain/clusterPaytable";
 import {parsePayoutInput} from "../../domain/paytableInput";
 import {parsePaytablePaste} from "../../domain/paytablePaste";
 import {parseNumericDraft} from "../../domain/numericInput";
@@ -122,7 +123,8 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
         }
         return left.symbolId.localeCompare(right.symbolId) || left.matchCount - right.matchCount;
     });
-    const maxMatchCount = typeof blueprint.reels === "number" && blueprint.reels > 0 ? blueprint.reels : 1;
+    const maxMatchCount = maxPaytableMatchCount(blueprint);
+    const clusters = isClusterWinModel(blueprint);
     const artwork = symbolArtworkFromBlueprint(blueprint);
     const scatters = asStringList(blueprint.scatters);
     const extraSymbols = [...new Set(rows.map((row) => row.symbolId).filter((symbol) => !symbols.includes(symbol)))].sort();
@@ -140,7 +142,7 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
     const [addPayoutError, setAddPayoutError] = useState<string>();
     const [pasteOpened, setPasteOpened] = useState(false);
     const [pasteText, setPasteText] = useState("");
-    const paste = parsePaytablePaste(pasteText, symbols, maxMatchCount);
+    const paste = parsePaytablePaste(pasteText, symbols, maxMatchCount, clusters ? "grid cells" : "reels");
 
     const clearAddPayoutError = (): void => setAddPayoutError(undefined);
     const resetAddRow = (): void => {
@@ -161,7 +163,7 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
             });
             return;
         }
-        const nextRows = randomPaytableRows(symbols, wilds, asStringList(blueprint.scatters), maxMatchCount, rows);
+        const nextRows = randomPaytableRows(symbols, wilds, asStringList(blueprint.scatters), maxMatchCount, rows, clusterGridBounds(blueprint)?.minimum);
         mutate((draft) => replacePaytableRows(draft, nextRows));
         resetAddRow();
         notifications.show({
@@ -400,7 +402,9 @@ export function PaytableEditor({blueprint, mutate}: {blueprint: Record<string, u
                         )}
                     </section>
                     <Text size="xs" c="dimmed" mt="xs">
-                        Each tier pays a multiplier of the bet when at least that many matching symbols land.
+                        {clusters
+                            ? "Each tier pays a multiplier of the bet for a connected group of exactly that many matching symbols."
+                            : "Each tier pays a multiplier of the bet when at least that many matching symbols land."}
                     </Text>
                 </aside>
             </div>

@@ -274,6 +274,12 @@ test("Layout exposes the lines, ways and clusters win model", async ({page}) => 
     await winModel.getByText("Clusters", {exact: true}).click();
     await expect(page.getByRole("radio", {name: "Clusters"})).toBeChecked();
     await expect(page.getByLabel("Minimum cluster size")).toBeVisible();
+    await expect(page.locator('[data-pokie-win-model-cluster-paytable-warning="true"]')).toBeVisible();
+    await page.locator('[data-pokie-extend-cluster-paytable="true"]').click();
+    await expect(page.locator('[data-pokie-win-model-cluster-paytable-warning="true"]')).toHaveCount(0);
+    await page.getByRole("tab", {name: /Paytable/}).click();
+    await expect(page.getByRole("textbox", {name: "A, 15 symbols payout"})).toBeVisible();
+    await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveCount(0);
 });
 
 test("layout counts use steppers and redraw the board preview", async ({page}) => {
@@ -746,12 +752,26 @@ test("the starter can open directly in ways or clusters mode", async ({page}) =>
     await page.goto("/#/home/design");
     await expect(page.getByRole("button", {name: "Select Classic Slot"})).toBeVisible();
     await page.getByRole("button", {name: "Select Clusters Slot", exact: true}).click();
-    await expect(page.locator('[data-pokie-starter-mode-notice="clusters"]')).toContainText("layout applied");
-    await expect(page.locator('[data-pokie-starter-mode-notice="clusters"]')).toContainText("paytable and reel weights are unchanged");
-    await expect(page.locator('[data-pokie-starter-mode-notice="clusters"]')).toBeInViewport();
+    const notice = page.locator('[data-pokie-starter-mode-notice="clusters"]');
+    await expect(notice).toContainText("layout applied");
+    await expect(notice).toContainText("paytable was extended to connected groups from 5 to 15 symbols");
+    await expect(notice).not.toContainText("paytable and reel weights are unchanged");
+    await expect(notice).toBeInViewport();
+    await expect(page.locator('[data-pokie-balance-standard-shape="true"]')).toBeVisible();
     await page.getByRole("tab", {name: /Layout/}).click();
     await expect(page.getByRole("radio", {name: "Clusters"})).toBeChecked();
     await expect(page.getByLabel("Minimum cluster size")).toBeVisible();
+    await page.getByRole("tab", {name: /Paytable/}).click();
+    await expect(page.getByRole("textbox", {name: "A, 5 symbols payout"})).toHaveValue("19.2");
+    await expect(page.getByRole("textbox", {name: "A, 6 symbols payout"})).toHaveValue("28.8");
+    await expect(page.getByRole("textbox", {name: "A, 15 symbols payout"})).toBeVisible();
+    await expect(page.getByRole("textbox", {name: "A, 3 symbols payout"})).toHaveCount(0);
+
+    const back = page.getByRole("button", {name: "Back to starts"}).first();
+    await back.click();
+    await page.getByRole("dialog").getByRole("button", {name: "Confirm", exact: true}).click();
+    await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
+    await expect(page.locator("[data-pokie-starter-mode-notice]")).toHaveCount(0);
 });
 
 test("Glossary opens the bundled local documentation inside Studio", async ({page}) => {

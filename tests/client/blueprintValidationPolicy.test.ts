@@ -1,4 +1,5 @@
 import {
+    applyBlueprintValidationPolicy,
     hasEmptyPaytable,
     requireAuthoredPaytable,
 } from "../../client/src/domain/interpret/BlueprintValidationPolicy.js";
@@ -37,5 +38,22 @@ describe("Studio paytable validation policy", () => {
         expect(requireAuthoredPaytable({status: "loading"}, {paytable: {}})).toEqual({status: "loading"});
         expect(hasEmptyPaytable({paytable: {}})).toBe(true);
         expect(hasEmptyPaytable({paytable: {A: {"3": 1}}})).toBe(false);
+    });
+
+    it("adds Studio cluster paytable coverage warnings without changing the canonical view", () => {
+        const blueprint = {
+            reels: 5,
+            rows: 3,
+            symbols: ["A"],
+            winModel: {type: "clusters", minimumClusterSize: 5},
+            paytable: {A: {"3": 1, "4": 2, "5": 4}},
+        };
+        const view = {status: "ok" as const, warnings: []};
+        const checked = applyBlueprintValidationPolicy(view, blueprint);
+        expect(checked.status).toBe("ok");
+        expect(checked.warnings).toHaveLength(1);
+        expect(checked.warnings[0]!.code).toBe("blueprint-paytable-cluster-coverage");
+        expect(view.warnings).toEqual([]);
+        expect(applyBlueprintValidationPolicy(view, {reels: 5, rows: 3, paytable: {A: {"3": 1}}})).toBe(view);
     });
 });

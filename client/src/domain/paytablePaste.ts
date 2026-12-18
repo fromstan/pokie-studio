@@ -24,7 +24,7 @@ function parsePositiveInteger(text: string): number | undefined {
  * symbols because silently dropping a row from a paytable is much worse than making the author
  * fix the paste before replacing the table.
  */
-export function parsePaytablePaste(text: string, symbols: readonly string[], maxMatchCount: number): ParsedPaytablePaste {
+export function parsePaytablePaste(text: string, symbols: readonly string[], maxMatchCount: number, maxMatchUnit = "reels"): ParsedPaytablePaste {
     const knownSymbols = new Set(symbols);
     const rows: PaytableRow[] = [];
     const errors: string[] = [];
@@ -54,7 +54,7 @@ export function parsePaytablePaste(text: string, symbols: readonly string[], max
             return;
         }
         if (matchCount > maxMatchCount) {
-            errors.push(`Line ${index + 1}: match count ${matchCount} exceeds the ${maxMatchCount} reels in this layout.`);
+            errors.push(`Line ${index + 1}: match count ${matchCount} exceeds the ${maxMatchCount} ${maxMatchUnit} in this layout.`);
             return;
         }
         if (payoutText.length === 0 || !Number.isFinite(payout) || payout < 0) {

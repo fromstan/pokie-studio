@@ -162,18 +162,20 @@ export function randomPaytableRows(
     scatters: readonly string[],
     maxMatchCount: number,
     previous?: readonly RandomPaytableRow[],
+    minimumMatchCount = 3,
 ): RandomPaytableRow[] {
     const max = Math.floor(maxMatchCount);
     if (!Number.isFinite(max) || max < 2) return [];
     const eligible = symbols.filter((symbol) => symbol.length > 0 && !wilds.includes(symbol));
     if (eligible.length === 0) return [];
+    const minimumRegular = Number.isFinite(minimumMatchCount) ? Math.max(2, Math.floor(minimumMatchCount)) : 3;
     const previousKey = previous === undefined ? undefined : paytableKey(previous);
     let fallback: RandomPaytableRow[] = [];
     for (let attempt = 0; attempt < 30; attempt += 1) {
         const highBase = pick([6, 8, 10, 12]);
         const rows: RandomPaytableRow[] = [];
         eligible.forEach((symbol, index) => {
-            const start = Math.min(scatters.includes(symbol) ? 2 : 3, max);
+            const start = Math.min(scatters.includes(symbol) ? 2 : minimumRegular, max);
             let payout = Math.max(1, Math.round(highBase / Math.pow(2, Math.min(index, 4)) * randomBetween(0.85, 1.15)));
             rows.push({symbolId: symbol, matchCount: start, payout});
             for (let matchCount = start + 1; matchCount <= max; matchCount += 1) {

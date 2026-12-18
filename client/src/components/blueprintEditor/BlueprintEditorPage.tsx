@@ -17,7 +17,8 @@ import {
     sectionForFieldIssueKey,
     type BlueprintSectionId,
 } from "../../domain/interpret/BlueprintSections";
-import {hasEmptyPaytable, requireAuthoredPaytable} from "../../domain/interpret/BlueprintValidationPolicy";
+import {hasEmptyPaytable, applyBlueprintValidationPolicy} from "../../domain/interpret/BlueprintValidationPolicy";
+import {clusterGridBounds, extendClusterPaytable} from "../../domain/clusterPaytable";
 import {errorMessage} from "../../domain/errorMessage";
 import {balanceMetricsFromView, type PaytableBalanceNotice, type PaytableBalanceScope} from "../../domain/paytableBalance";
 import {
@@ -357,6 +358,12 @@ export function BlueprintEditorPage({
     // started editing. They are a launcher, not a permanent banner on top of every later screen.
     const [startingPointDismissed, setStartingPointDismissed] = useState(false);
     const [starterModeNotice, setStarterModeNotice] = useState<StarterModeNotice | undefined>(undefined);
+    useEffect(() => {
+        // A wholesale draft replacement (Blank, Random, Load, restore, Undo, Back to starts) is no
+        // longer the layout the starter notice described. Ways/Clusters use a direct mutate and keep
+        // their own formGeneration, so their notice stays until dismissed or replaced.
+        setStarterModeNotice(undefined);
+    }, [editor.formGeneration]);
     const [freeGamesBalanceOffer, setFreeGamesBalanceOffer] = useState(false);
     const [shapeBalanceNotice, setShapeBalanceNotice] = useState<ShapeBalanceNotice>({status: "idle"});
     const [saveAsNewProjectOpen, setSaveAsNewProjectOpen] = useState(false);
@@ -1097,6 +1104,7 @@ export function BlueprintEditorPage({
     const resetToStartChoices = (): void => {
         closeDeveloperToolsDrawer();
         setValidationRevealed(false);
+        setStarterModeNotice(undefined);
         suppressDraftAutosaveRef.current = true;
         clearPersistedBlueprintDraft();
         setPersistedDraft(undefined);
@@ -1730,7 +1738,7 @@ export function BlueprintEditorPage({
     // Studio does not consider such a game ready to save, so its display view promotes that warning
     // to an error while the canonical server result stays available for source/validation bookkeeping.
     const displayValidationView = useMemo(
-        () => requireAuthoredPaytable(validationView, blueprint),
+        () => applyBlueprintValidationPolicy(validationView, blueprint),
         [blueprint, validationView],
     );
     // Save must not look like it only found one problem because the server response has not arrived
@@ -2280,6 +2288,7 @@ export function BlueprintEditorPage({
                                     mutateBlueprint((draft) => {
                                         Reflect.deleteProperty(draft, "paylines");
                                         draft.winModel = {type: "clusters", minimumClusterSize: 5};
+                                        extendClusterPaytable(draft);
                                     });
                                     scrollDesignTop();
                                 }}
@@ -2289,28 +2298,28 @@ export function BlueprintEditorPage({
                             />
                         </div>
                     )}
-                    {starterModeNotice !== undefined && (
+                    {!showStartingPoint && starterModeNotice !== undefined && (
                         <Alert color="yellow" variant="light" title={`${starterModeTitle(starterModeNotice)} layout applied`} mb="md" data-pokie-starter-mode-notice={starterModeNotice}>
-                            {`The win model is now ${starterModeTitle(starterModeNotice)}. The paytable and reel weights are unchanged, so exact RTP will differ. Open Summary to see the current exact result.`}
-                            {starterModeNotice === "ways" && (
-                                <Group gap="xs" mt="xs" align="center" wrap="wrap">
-                                    <Button
-                                        size="sm"
-                                        variant="filled"
-                                        loading={shapeBalanceNotice.status === "loading"}
-                                        onClick={() => {
-                                            handleBalancePaytable().catch(() => undefined);
-                                        }}
-                                        data-pokie-balance-standard-shape="true"
-                                    >
-                                        Scale to 96%
-                                    </Button>
-                                    <Text size="xs" c="dimmed">
-                                        Scales every paytable payout to the 96% target and applies the result to the draft.
-                                        Summary reruns exact math after scaling. Save stays disabled until the calculation finishes.
-                                    </Text>
-                                </Group>
-                            )}
+                            {starterModeNotice === "clusters"
+                                ? `The win model is now Clusters. The paytable was extended to connected groups from ${clusterGridBounds(blueprint)?.minimum ?? 5} to ${clusterGridBounds(blueprint)?.maximum ?? "the whole grid"} symbols. Reel weights are unchanged, so exact RTP will differ. Open Summary to see the current exact result.`
+                                : `The win model is now ${starterModeTitle(starterModeNotice)}. The paytable and reel weights are unchanged, so exact RTP will differ. Open Summary to see the current exact result.`}
+                            <Group gap="xs" mt="xs" align="center" wrap="wrap">
+                                <Button
+                                    size="sm"
+                                    variant="filled"
+                                    loading={shapeBalanceNotice.status === "loading"}
+                                    onClick={() => {
+                                        handleBalancePaytable().catch(() => undefined);
+                                    }}
+                                    data-pokie-balance-standard-shape="true"
+                                >
+                                    Scale to 96%
+                                </Button>
+                                <Text size="xs" c="dimmed">
+                                    Scales every paytable payout to the 96% target and applies the result to the draft.
+                                    Summary reruns exact math after scaling. Save stays disabled until the calculation finishes.
+                                </Text>
+                            </Group>
                             <Text size="xs" mt={4}>
                                 <Anchor component="button" type="button" onClick={() => setStarterModeNotice(undefined)}>Dismiss</Anchor>
                             </Text>

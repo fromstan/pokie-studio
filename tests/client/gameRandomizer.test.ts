@@ -138,4 +138,12 @@ describe("game randomizer", () => {
         const rows = randomPaytableRows(["S"], [], ["S"], 5);
         expect(rows.map((row) => row.matchCount)).toEqual([2, 3, 4, 5]);
     });
+
+    it("can start regular cluster payouts at the minimum cluster size", () => {
+        const rows = randomPaytableRows(["A", "S"], [], ["S"], 15, undefined, 5);
+        expect(rows.filter((row) => row.symbolId === "A").map((row) => row.matchCount))
+            .toEqual([5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+        expect(rows.filter((row) => row.symbolId === "S").map((row) => row.matchCount))
+            .toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+    });
 });

@@ -37,4 +37,10 @@ describe("paytable paste parser", () => {
             {symbolId: "K", matchCount: 4, payout: 12},
         ]);
     });
+
+    it("names the cluster grid-cell limit in over-limit errors", () => {
+        const parsed = parsePaytablePaste("A,16,5", ["A"], 15, "grid cells");
+        expect(parsed.status).toBe("error");
+        expect(parsed.errors.join("\n")).toMatch(/exceeds the 15 grid cells/);
+    });
 });

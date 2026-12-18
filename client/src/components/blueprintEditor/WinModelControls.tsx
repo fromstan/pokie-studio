@@ -1,4 +1,5 @@
 import {Alert, Button, NumberInput, SegmentedControl, Text} from "@mantine/core";
+import {clusterGridBounds, clusterPaytableIssues, extendClusterPaytable} from "../../domain/clusterPaytable";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 
 type WinModelType = "lines" | "ways" | "clusters";
@@ -48,6 +49,8 @@ const WIN_MODEL_DESCRIPTIONS: Record<WinModelType, string> = {
  */
 export function WinModelControls({blueprint, mutate}: {blueprint: Record<string, unknown>; mutate: BlueprintMutate}) {
     const winModel = readWinModel(blueprint);
+    const clusterBounds = winModel.type === "clusters" ? clusterGridBounds(blueprint) : undefined;
+    const clusterIssues = winModel.type === "clusters" ? clusterPaytableIssues(blueprint) : [];
     const setType = (type: WinModelType): void => mutate((draft) => {
         if (type === "clusters") {
             draft.winModel = {type, minimumClusterSize: winModel.minimumClusterSize ?? 5};
@@ -119,7 +122,32 @@ export function WinModelControls({blueprint, mutate}: {blueprint: Record<string,
                     </Button>
                 </Alert>
             )}
-            {winModel.type !== "lines" && !hasPaylines(blueprint) && hasPaytable(blueprint) && (
+            {winModel.type === "clusters" && clusterIssues.length > 0 && (
+                <Alert
+                    color="yellow"
+                    variant="light"
+                    title="Cluster paytable needs attention"
+                    mt="sm"
+                    data-pokie-win-model-cluster-paytable-warning="true"
+                >
+                    <Text size="sm">
+                        Cluster wins pay for connected groups from {clusterBounds?.minimum ?? 5} to {clusterBounds?.maximum ?? "the whole grid"} cells.
+                        The current paytable has line-style rows or gaps, so some groups would pay zero.
+                    </Text>
+                    <Button
+                        variant="default"
+                        size="xs"
+                        mt="xs"
+                        data-pokie-extend-cluster-paytable="true"
+                        onClick={() => mutate((draft) => {
+                            extendClusterPaytable(draft);
+                        })}
+                    >
+                        Extend cluster paytable
+                    </Button>
+                </Alert>
+            )}
+            {winModel.type !== "lines" && !(winModel.type === "clusters" && clusterIssues.length > 0) && !hasPaylines(blueprint) && hasPaytable(blueprint) && (
                 <Alert
                     color="yellow"
                     variant="light"

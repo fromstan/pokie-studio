@@ -1,4 +1,5 @@
 import {PAYLINE_PRESETS} from "./paylinePresets";
+import {extendClusterPaytable} from "./clusterPaytable";
 import {
     repeatSelectedReelStrips,
     resizePaylinesToReelCount,
@@ -54,4 +55,5 @@ export function applyStandardBlueprintTemplate(blueprint: Record<string, unknown
     blueprint.winModel = id === "ways-6x5"
         ? {type: "ways"}
         : {type: "clusters", minimumClusterSize: 5};
+    if (id === "clusters-6x5") extendClusterPaytable(blueprint);
 }

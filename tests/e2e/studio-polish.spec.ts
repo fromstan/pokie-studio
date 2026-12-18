@@ -153,6 +153,21 @@ test("the balanced 243-ways demo scales the paytable to about 96% RTP", async ({
     expect(Number(await a3.inputValue())).toBeLessThan(2);
 });
 
+test("the balanced clusters demo scales the converted paytable to about 96% RTP", async ({page}) => {
+    test.setTimeout(120_000);
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: /Select Clusters Slot/}).click();
+    await page.getByRole("button", {name: "Scale to 96%"}).click();
+    const result = page.locator('[data-pokie-balanced-shape-result="true"]');
+    await expect(result).toBeVisible({timeout: 60_000});
+    await expect(result).toContainText(/9[5-6]\.\d{4}%/);
+    await page.getByRole("tab", {name: /Paytable/}).click();
+    const a5 = page.getByRole("textbox", {name: "A, 5 symbols payout"});
+    expect(Number(await a5.inputValue())).toBeGreaterThan(0);
+    expect(Number(await a5.inputValue())).not.toBe(19.2);
+    await expect(page.getByRole("textbox", {name: "A, 15 symbols payout"})).toBeVisible();
+});
+
 test("a large optimization search is disclosed before running", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");
