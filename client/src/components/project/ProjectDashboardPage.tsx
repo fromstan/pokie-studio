@@ -1356,6 +1356,14 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     // describeUnsupportedTabMessage's diagnostic instead, below, rather than ever invoking that tab's
     // own hooks/fetches.
     const activeTabSupported = activeTabDescriptor === undefined || isTabSupported(activeTabDescriptor, header);
+    // Game design is the default landing tab for an opened project. A resolved outcome source has no
+    // editable/renderable game model at all, so it falls back to its own Overview instead of showing an
+    // unsupported-tab diagnostic on every open.
+    useEffect(() => {
+        if (activeTab === "gameModel" && header.status === "outcome-source") {
+            navigate(`/project/${encodeURIComponent(header.projectRoot)}/overview`, {replace: true});
+        }
+    }, [activeTab, header, navigate]);
     // Build/Export owns one task-oriented Outcome Library workflow, including
     // its operation-specific retained result and recovery actions. The common
     // durable projection remains visible on every other tab, and on this tab
