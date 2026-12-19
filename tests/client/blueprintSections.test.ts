@@ -9,6 +9,7 @@ import {
 describe("guided design sections", () => {
     it("exposes mechanics as its own section instead of folding features into bets", () => {
         expect(BLUEPRINT_SECTIONS.map((section) => section.id)).toEqual([
+            "review",
             "basics",
             "layout",
             "symbols",
@@ -16,9 +17,9 @@ describe("guided design sections", () => {
             "paytable",
             "bets",
             "mechanics",
-            "review",
             "preview",
         ]);
+        expect(BLUEPRINT_SECTIONS[0]?.label).toBe("Overview");
     });
 
     it("gives the read-only review and preview steps the whole design's status", () => {

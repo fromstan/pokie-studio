@@ -108,7 +108,7 @@ export function WinModelControls({blueprint, mutate}: {blueprint: Record<string,
                 >
                     <Text size="sm">
                         {winModel.type} wins ignore lines. They stay here until you remove them.
-                        {hasPaytable(blueprint) ? " RTP may change; check Summary." : ""}
+                        {hasPaytable(blueprint) ? " RTP may change; check Overview." : ""}
                     </Text>
                     <Button
                         variant="default"
@@ -155,7 +155,7 @@ export function WinModelControls({blueprint, mutate}: {blueprint: Record<string,
                     mt="sm"
                     data-pokie-win-model-rtp-warning="true"
                 >
-                    <Text size="sm">This model can pay more combinations. Check Summary before saving.</Text>
+                    <Text size="sm">This model can pay more combinations. Check Overview before saving.</Text>
                 </Alert>
             )}
         </div>

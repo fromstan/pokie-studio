@@ -13,7 +13,7 @@ import {
 import type {ReactNode} from "react";
 import type {GameModelMechanics, GameModelProjection} from "../../api/types";
 import {ErrorState} from "../common/ErrorState";
-import {SummaryCard, SummaryUnavailable, formatSummaryNumber} from "./SummaryShared";
+import {SummaryCard, SummaryUnavailable, formatSummaryNumber, type SummaryEditProps} from "./SummaryShared";
 
 function Chip({children}: {children: ReactNode}) {
     return <span className="studio-summary-data-chip">{children}</span>;
@@ -35,17 +35,17 @@ function MechanicTile({title, icon, children}: {title: string; icon: ReactNode; 
  * Mechanics panel as a small gallery: each feature is one compact tile with its own icon and only
  * the numbers that define it. No prose tables, no raw JSON dumps for rules or outcomes.
  */
-export function SummaryMechanicsPanel({section}: {section: GameModelProjection["mechanics"]}) {
+export function SummaryMechanicsPanel({section, onEdit, editId}: {section: GameModelProjection["mechanics"]} & SummaryEditProps) {
     if (section.status === "invalid") {
         return (
-            <SummaryCard title="Mechanics" icon={<IconSettings size={17} stroke={1.7} aria-hidden="true" />} span="half">
+            <SummaryCard title="Mechanics" icon={<IconSettings size={17} stroke={1.7} aria-hidden="true" />} span="half" onEdit={onEdit} editId={editId}>
                 <ErrorState message="Fix these rules, then preview again." detail={section.reason} />
             </SummaryCard>
         );
     }
     if (section.status === "unavailable") {
         return (
-            <SummaryCard title="Mechanics" icon={<IconSettings size={17} stroke={1.7} aria-hidden="true" />} span="half">
+            <SummaryCard title="Mechanics" icon={<IconSettings size={17} stroke={1.7} aria-hidden="true" />} span="half" onEdit={onEdit} editId={editId}>
                 <SummaryUnavailable reason={section.reason} />
             </SummaryCard>
         );
@@ -58,6 +58,8 @@ export function SummaryMechanicsPanel({section}: {section: GameModelProjection["
             title="Mechanics"
             icon={<IconSettings size={17} stroke={1.7} aria-hidden="true" />}
             span="half"
+            onEdit={onEdit}
+            editId={editId}
             badges={<Badge variant="light" color={count === 0 ? "gray" : "copper"}>{count === 0 ? "Base game" : count}</Badge>}
         >
             {count === 0 ? (

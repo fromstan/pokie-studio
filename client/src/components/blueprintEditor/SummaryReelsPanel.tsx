@@ -12,7 +12,7 @@ import {AdvancedDisclosure} from "../common/AdvancedDisclosure";
 import {EmptyState} from "../common/EmptyState";
 import {SymbolPresentation, type SymbolArtwork} from "../common/SymbolPresentation";
 import {AnalysisTable} from "./ReelStripGenerationEditor";
-import {SummaryCard, SummaryUnavailable} from "./SummaryShared";
+import {SummaryCard, SummaryUnavailable, type SummaryEditProps} from "./SummaryShared";
 
 function isResolvedReel(reel: GameModelReel): reel is Extract<GameModelReel, {positions: unknown}> {
     return "positions" in reel;
@@ -62,12 +62,14 @@ export function SummaryReelsPanel({
     symbols,
     artwork,
     sampleControls,
+    onEdit,
+    editId,
 }: {
     section: GameModelProjection["reels"];
     symbols: GameModelSymbol[];
     artwork?: SymbolArtwork;
     sampleControls?: {onNewSample: () => void; loading: boolean};
-}) {
+} & SummaryEditProps) {
     const [stop, setStop] = useState(0);
     const [spin, setSpin] = useState<{key: number; direction: "up" | "down"}>({key: 0, direction: "up"});
     const moveStop = (delta: number): void => {
@@ -92,6 +94,8 @@ export function SummaryReelsPanel({
             title="Reels"
             icon={<IconRecycle size={17} stroke={1.7} aria-hidden="true" />}
             className="studio-summary-reels"
+            onEdit={onEdit}
+            editId={editId}
             badges={data === undefined ? undefined : (
                 <>
                     <Badge variant="light" tt="none">{describeReelMode(data.generationMode)}</Badge>

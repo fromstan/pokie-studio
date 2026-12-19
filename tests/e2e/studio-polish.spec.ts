@@ -14,10 +14,10 @@ async function openDeveloperTools(page: Page) {
 }
 
 async function openMathTools(page: Page, waitForExactMath = true) {
-    // The guided creation page keeps the checks in the final Summary step and runs both previews as
+    // The guided creation page keeps the checks in the final Overview step and runs both previews as
     // soon as that step is selected. The saved project's Game design tab still uses its own
-    // disclosure and explicit Preview action, so fall back to that when no Summary tab exists.
-    const reviewTab = page.locator(".studio-design-tabs").getByRole("tab", {name: /Summary/});
+    // disclosure and explicit Preview action, so fall back to that when no Overview tab exists.
+    const reviewTab = page.locator(".studio-design-tabs").getByRole("tab", {name: /Overview/});
     if (await reviewTab.count() > 0) {
         if (await reviewTab.getAttribute("aria-selected") !== "true") await reviewTab.click();
         await page.locator("[data-pokie-math-preview]").waitFor({state: "visible", timeout: 60_000});
@@ -929,10 +929,10 @@ test("reordering bet modes moves their displayed values with them", async ({page
     await expect.poll(() => values("label")).toEqual(["Beta", "Alpha"]);
 });
 
-test("Summary groups the design into visual cards with a board, paylines and reels", async ({page}) => {
+test("Overview groups the design into visual cards with a board, paylines and reels", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
-    await page.getByRole("tab", {name: /^Summary/}).click();
+    await page.getByRole("tab", {name: /^Overview/}).click();
 
     const board = page.locator("[data-pokie-summary-board] [data-pokie-board-preview]");
     await expect(board).toBeVisible();
@@ -952,6 +952,32 @@ test("Summary groups the design into visual cards with a board, paylines and ree
         return [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth];
     }));
     expect(sectionBorders.flat().every((width) => width === "0px")).toBe(true);
+});
+
+test("Overview cards open the editor for their own section", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Overview/}).click();
+    await expect(page.locator("[data-pokie-summary-edit]")).toHaveCount(8);
+    await page.locator('.studio-summary-card[aria-label="Layout"]').getByRole("button", {name: "Edit Layout"}).click();
+    await expect(page.getByRole("tab", {name: /^Layout/})).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("tab", {name: /^Overview/}).click();
+    await page.locator('.studio-summary-card[aria-label="Mechanics"]').getByRole("button", {name: "Edit Mechanics"}).click();
+    await expect(page.getByRole("tab", {name: /^Mechanics/})).toHaveAttribute("aria-selected", "true");
+});
+
+test("Randomize all fills every section and stays unseeded", async ({page}) => {
+    test.setTimeout(60_000);
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select start from scratch"}).click();
+    await page.getByLabel("Game name").fill("Before randomize");
+    const randomize = page.locator('[data-pokie-randomize-all="true"]');
+    await expect(randomize).toBeVisible();
+    await randomize.click();
+    await page.getByRole("dialog").getByRole("button", {name: "Confirm", exact: true}).click();
+    await expect(page.getByText("Game filled randomly", {exact: true})).toBeVisible({timeout: 30_000});
+    await expect(page.getByLabel("Game name")).not.toHaveValue("Before randomize");
+    await expect(page.getByRole("tab", {name: /^Overview/})).toBeVisible();
 });
 
 test("Preview plays the current draft and restarts with a fresh balance", async ({page}) => {
@@ -1024,7 +1050,7 @@ test("Preview asks for a complete design before it unlocks play", async ({page})
     await page.getByRole("tab", {name: /^Preview/}).click();
     const blocked = page.locator("[data-pokie-preview-blocked]");
     await expect(blocked).toBeVisible();
-    const openSummary = blocked.getByRole("button", {name: "Open Summary"});
+    const openSummary = blocked.getByRole("button", {name: "Open Overview"});
     await expect(openSummary).toBeVisible({timeout: 30_000});
     await expect(blocked).toContainText("Finish the design first");
     const issues = blocked.locator('[data-pokie-preview-issues="true"] li');
@@ -1033,7 +1059,7 @@ test("Preview asks for a complete design before it unlocks play", async ({page})
     await expect(blocked).toContainText("Add at least one payout.");
     await expect(blocked.locator(".studio-preview-issue-section").first()).toBeVisible();
     await openSummary.click();
-    await expect(page.getByRole("tab", {name: /^Summary/})).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", {name: /^Overview/})).toHaveAttribute("aria-selected", "true");
 });
 
 test("Reels starts clean and whole sequences begin from the current strips without an error wall", async ({page}) => {

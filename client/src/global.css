@@ -3341,7 +3341,18 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     align-items: center;
     flex-wrap: wrap;
     gap: 6px;
+}
+
+.studio-summary-card-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
     margin-left: auto;
+}
+
+.studio-summary-card-edit {
+    flex: none;
 }
 
 .studio-summary-card-body {

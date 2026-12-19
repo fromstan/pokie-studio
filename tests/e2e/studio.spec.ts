@@ -20,10 +20,10 @@ async function chooseDifferentStart(page: Page) {
 }
 
 async function openMathTools(page: Page, waitForExactMath = true) {
-    // The guided creation page keeps the checks in the final Summary step and runs both previews as
+    // The guided creation page keeps the checks in the final Overview step and runs both previews as
     // soon as that step is selected. The saved project's Game design tab still uses its own
-    // disclosure and explicit Preview action, so fall back to that when no Summary tab exists.
-    const reviewTab = page.locator(".studio-design-tabs").getByRole("tab", {name: /Summary/});
+    // disclosure and explicit Preview action, so fall back to that when no Overview tab exists.
+    const reviewTab = page.locator(".studio-design-tabs").getByRole("tab", {name: /Overview/});
     if (await reviewTab.count() > 0) {
         if (await reviewTab.getAttribute("aria-selected") !== "true") await reviewTab.click();
         await page.locator("[data-pokie-math-preview]").waitFor({state: "visible", timeout: 60_000});
@@ -135,11 +135,11 @@ test("the starting-point launcher keeps every start option visible", async ({pag
     await expect(launcher).toBeVisible();
     const box = await launcher.boundingBox();
     expect(box).not.toBeNull();
-    // All five new-game options are visible at once: two ways to begin fresh and three ready-made
-    // slot structures. Importing a PAR sheet or opening an existing project lives on Projects, not on
-    // this new-game launcher.
+    // All four new-game options are visible at once: one blank start and three ready-made slot
+    // structures. Importing a PAR sheet or opening an existing project lives on Projects, not on this
+    // new-game launcher.
     const options = page.locator(".studio-start-option");
-    await expect(options).toHaveCount(5);
+    await expect(options).toHaveCount(4);
     const lastOption = await options.last().boundingBox();
     const viewport = page.viewportSize();
     expect(lastOption).not.toBeNull();
@@ -147,13 +147,13 @@ test("the starting-point launcher keeps every start option visible", async ({pag
     expect(lastOption!.y + lastOption!.height).toBeLessThanOrEqual(viewport!.height);
     await expect(page.getByRole("button", {name: "Select Classic Slot"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select start from scratch"})).toBeVisible();
-    await expect(page.getByRole("button", {name: "Select random game"})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Select random game"})).toHaveCount(0);
     await expect(page.getByRole("button", {name: "Select Ways Slot"})).toBeVisible();
     await expect(page.getByRole("button", {name: "Select Clusters Slot", exact: true})).toBeVisible();
     await expect(page.getByText("Start fresh", {exact: true})).toBeVisible();
     await expect(page.getByText("Ready-made slots", {exact: true})).toBeVisible();
     await expect(options.nth(0)).toContainText("Start from scratch");
-    await expect(options.nth(1)).toContainText("Random game");
+    await expect(options.nth(1)).toContainText("Classic Slot");
 });
 
 test("the guided landing offers the starting paths before the full form", async ({page}) => {
@@ -216,15 +216,13 @@ test("a blank design can randomize its basics or clear the title", async ({page}
     await expect(version).toHaveValue("2.0.0");
 });
 
-test("the starting point offers blank and generated starts directly", async ({page}) => {
+test("the starting point opens blank and ready-made starts directly", async ({page}) => {
     await page.goto("/#/home/design");
     await expect(page.getByRole("button", {name: "Select start from scratch"})).toBeVisible();
-    await page.getByRole("button", {name: "Select random game"}).click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText("Start a new game", {exact: true})).toBeVisible();
-    await expect(dialog.getByRole("button", {name: "Generate", exact: true})).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Select random game"})).toHaveCount(0);
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await expect(page.getByRole("tab", {name: /Overview/})).toHaveAttribute("aria-selected", "false");
+    await page.getByRole("button", {name: "Back to starts"}).first().click();
     await page.getByRole("button", {name: "Select start from scratch"}).click();
     await expect(page.getByRole("tab", {name: /Game basics/})).toBeVisible();
 });
@@ -435,12 +433,12 @@ test("Create lights every empty required section before validation settles", asy
     await expect(page.getByRole("tab", {name: /^Symbols/})).toHaveAttribute("aria-selected", "true");
 });
 
-test("the Summary tab explains the issues behind its badge", async ({page}) => {
+test("the Overview tab explains the issues behind its badge", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select start from scratch"}).click();
     await page.locator("#blueprint-create-game").click();
 
-    const review = page.getByRole("tab", {name: /^Summary/});
+    const review = page.getByRole("tab", {name: /^Overview/});
     await expect(review).toContainText("3 errors");
     await review.click();
     const issues = page.locator("[data-pokie-review-issues]");
@@ -527,7 +525,7 @@ test("Fix missing fills every empty section from the save action bar", async ({p
     }
 });
 
-test("Summary Fix actions fill an empty paytable and missing paylines", async ({page}) => {
+test("Overview Fix actions fill an empty paytable and missing paylines", async ({page}) => {
     test.setTimeout(180_000);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-review-autofix-"));
     const file = path.join(dir, "review-autofix.blueprint.json");
@@ -550,7 +548,7 @@ test("Summary Fix actions fill an empty paytable and missing paylines", async ({
 
         await expect(page.locator("#blueprint-paytable-required")).toBeVisible();
         await expect(page.locator("#blueprint-paylines-required")).toBeVisible();
-        await page.getByRole("tab", {name: /^Summary/}).click();
+        await page.getByRole("tab", {name: /^Overview/}).click();
         const review = page.locator("[data-pokie-review-issues]");
         await expect(review).toBeVisible();
         await expect(review.locator('[data-pokie-review-fix-group="paytable"]')).toBeVisible();
@@ -2228,11 +2226,11 @@ test("browser Back protects a dirty start-card design until the author leaves", 
     await expect(page.getByRole("tab", {name: /Game basics/})).toHaveCount(0);
 });
 
-test("the Summary step shows the model and exact math immediately", async ({page}) => {
+test("the Overview step shows the model and exact math immediately", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     const basics = page.getByRole("tab", {name: /Game basics/});
-    const summary = page.getByRole("tab", {name: /Summary/});
+    const summary = page.getByRole("tab", {name: /Overview/});
     await expect(basics).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("button", {name: /Show model|Preview exact math/})).toHaveCount(0);
     await summary.click();
@@ -2261,21 +2259,6 @@ test("Edit full design offers a clear return to its project", async ({page}) => 
     await expect(page.getByRole("button", {name: "Return to project"})).toBeVisible();
     await back.click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 60_000});
-});
-
-test("a generated structural template is previewed before it replaces the draft", async ({page}) => {
-    await page.goto("/#/home/design");
-    await expect(page.getByText(/Keep the terminal window that started it open/)).toBeVisible();
-    await page.getByRole("button", {name: "Select Classic Slot"}).click();
-    await chooseDifferentStart(page);
-    await expect(page.getByText("Choose a starting point", {exact: true})).toBeVisible();
-    await page.getByRole("button", {name: "Select random game", exact: true}).click();
-    const dialog = page.getByRole("dialog", {name: "Start a new game"});
-    await dialog.getByRole("button", {name: "Generate", exact: true}).click();
-    await expect(dialog.getByText(/Generated “/)).toBeVisible({timeout: 60_000});
-    await expect(dialog.getByText("Board", {exact: true})).toBeVisible();
-    await expect(dialog.getByText("Features", {exact: true})).toBeVisible();
-    await expect(dialog.getByText(/Review the generated paytable and reels/)).toBeVisible();
 });
 
 test("an interrupted project opening appears under Needs attention, not Active jobs", async ({page}) => {

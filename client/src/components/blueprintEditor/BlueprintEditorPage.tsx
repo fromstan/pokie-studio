@@ -4,7 +4,7 @@ import {useDisclosure} from "@mantine/hooks";
 import {IconArrowLeft, IconChecklist, IconCopy, IconCopyPlus, IconDeviceFloppy, IconPlayerPlay, IconSettings, IconSparkles} from "@tabler/icons-react";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {useLocation, useNavigate} from "react-router-dom";
-import {checkBlueprintSource, loadBlueprint, previewBlueprintMath, saveBlueprint, saveManagedBlueprint, validateBlueprint} from "../../api/apiClient";
+import {checkBlueprintSource, generateRandomBlueprint, loadBlueprint, previewBlueprintMath, saveBlueprint, saveManagedBlueprint, validateBlueprint} from "../../api/apiClient";
 import type {ParSheetConversionEvidence, StudioProjectRegistryView, ValidationIssue} from "../../api/types";
 import {useAllowNextDesignNavigation} from "../../context/DesignNavigationGuardContext";
 import {BlueprintFieldIssuesProvider} from "../../context/BlueprintFieldIssuesContext";
@@ -404,10 +404,7 @@ export function BlueprintEditorPage({
         setNewDialogInitialStep("choose");
         openNewDialogRaw();
     };
-    const openTemplateDialog = (): void => {
-        setNewDialogInitialStep("random");
-        openNewDialogRaw();
-    };
+    const [randomizeAllPending, setRandomizeAllPending] = useState(false);
     // A single-level "undo" for the New flow's own Blank/Generate random replace -- see
     // handleChooseBlank/handleUseRandomBlueprint below for where this is captured, and
     // handleUndoReplace for the restore itself. `validAtRevision` is the revision the replace itself
@@ -1095,6 +1092,37 @@ export function BlueprintEditorPage({
             : {...snapshot, validAtRevision: revisionBeforeReplace + 1});
         closeNewDialog();
         scrollDesignTop();
+    };
+
+    // One explicit top-level action for the whole model. The server generator already produces a
+    // complete playable draft across every section; no seed is requested or kept in the UI.
+    const handleRandomizeAll = (): void => {
+        if (randomizeAllPending) return;
+        const fill = (): void => {
+            setRandomizeAllPending(true);
+            generateRandomBlueprint(fetchImpl, {})
+                .then((result) => {
+                    handleUseRandomBlueprint(result.blueprint);
+                    notifications.show({
+                        color: "teal",
+                        title: "Game filled randomly",
+                        message: "Every section has a new random value. Check Overview before saving.",
+                    });
+                })
+                .catch((error: unknown) => {
+                    notifications.show({
+                        color: "red",
+                        title: "Couldn't fill the game",
+                        message: errorMessage(error),
+                    });
+                })
+                .finally(() => setRandomizeAllPending(false));
+        };
+        if (isDirty || blueprintPath !== undefined) {
+            confirm("Fill every section with random values? This replaces the current draft.", fill);
+            return;
+        }
+        fill();
     };
 
     // Discard the current draft and return to the original start screen. Dirty designs and saved
@@ -1989,7 +2017,7 @@ export function BlueprintEditorPage({
                     <span className="studio-summary-title-icon" aria-hidden="true">
                         <IconChecklist size={22} stroke={1.7} />
                     </span>
-                    <Title order={2} className="studio-summary-title">Summary</Title>
+                    <Title order={2} className="studio-summary-title">Overview</Title>
                 </Group>
                 <Text size="sm" c="dimmed">
                     Design overview and exact math.
@@ -2003,6 +2031,7 @@ export function BlueprintEditorPage({
                     blueprint={blueprint}
                     sourcePath={blueprintPath}
                     revision={editor.state.revision}
+                    onEditSection={setActiveDesignSection}
                 />
                 <BlueprintMathPreviewPanel
                     key={`mathpreview-${editor.formGeneration}`}
@@ -2240,12 +2269,27 @@ export function BlueprintEditorPage({
                             {returnTo === undefined ? "Back to starts" : (returnLabel ?? "Back")}
                         </Button>
                     )}
-                    <Group gap="sm" align="center" wrap="wrap" mb={showStartingPoint ? undefined : "md"}>
-                        <Title id="design-game-heading" order={1}>{showStartingPoint ? "Design Your Game" : gameName}</Title>
+                    <Group justify="space-between" gap="sm" align="center" wrap="wrap" mb={showStartingPoint ? undefined : "md"}>
+                        <Group gap="sm" align="center" wrap="wrap">
+                            <Title id="design-game-heading" order={1}>{showStartingPoint ? "Design Your Game" : gameName}</Title>
+                            {!showStartingPoint && (
+                                <Badge color={savingBackToSource ? "teal" : "gray"} variant="light" size="lg" tt="none">
+                                    {savingBackToSource ? "Saved design" : "Draft · not saved"}
+                                </Badge>
+                            )}
+                        </Group>
                         {!showStartingPoint && (
-                            <Badge color={savingBackToSource ? "teal" : "gray"} variant="light" size="lg" tt="none">
-                                {savingBackToSource ? "Saved design" : "Draft · not saved"}
-                            </Badge>
+                            <Button
+                                variant="default"
+                                size="sm"
+                                leftSection={<IconSparkles size={16} stroke={1.7} aria-hidden="true" />}
+                                loading={randomizeAllPending}
+                                onClick={handleRandomizeAll}
+                                data-pokie-randomize-all="true"
+                                title="Fill every section with fresh random values. This replaces the current draft."
+                            >
+                                Randomize all
+                            </Button>
                         )}
                     </Group>
                     {persistedDraft && !draftRecoveryDismissed && (
@@ -2293,7 +2337,6 @@ export function BlueprintEditorPage({
                                     scrollDesignTop();
                                 }}
                                 onStartBlank={handleChooseBlank}
-                                onGenerateTemplate={openTemplateDialog}
                                 onDeveloperTools={() => openDeveloperTools("files")}
                             />
                         </div>
@@ -2301,8 +2344,8 @@ export function BlueprintEditorPage({
                     {!showStartingPoint && starterModeNotice !== undefined && (
                         <Alert color="yellow" variant="light" title={`${starterModeTitle(starterModeNotice)} layout applied`} mb="md" data-pokie-starter-mode-notice={starterModeNotice}>
                             {starterModeNotice === "clusters"
-                                ? `The win model is now Clusters. The paytable was extended to connected groups from ${clusterGridBounds(blueprint)?.minimum ?? 5} to ${clusterGridBounds(blueprint)?.maximum ?? "the whole grid"} symbols. Reel weights are unchanged, so exact RTP will differ. Open Summary to see the current exact result.`
-                                : `The win model is now ${starterModeTitle(starterModeNotice)}. The paytable and reel weights are unchanged, so exact RTP will differ. Open Summary to see the current exact result.`}
+                                ? `The win model is now Clusters. The paytable was extended to connected groups from ${clusterGridBounds(blueprint)?.minimum ?? 5} to ${clusterGridBounds(blueprint)?.maximum ?? "the whole grid"} symbols. Reel weights are unchanged, so exact RTP will differ. Open Overview to see the current exact result.`
+                                : `The win model is now ${starterModeTitle(starterModeNotice)}. The paytable and reel weights are unchanged, so exact RTP will differ. Open Overview to see the current exact result.`}
                             <Group gap="xs" mt="xs" align="center" wrap="wrap">
                                 <Button
                                     size="sm"
@@ -2317,7 +2360,7 @@ export function BlueprintEditorPage({
                                 </Button>
                                 <Text size="xs" c="dimmed">
                                     Scales every paytable payout to the 96% target and applies the result to the draft.
-                                    Summary reruns exact math after scaling. Save stays disabled until the calculation finishes.
+                                    Overview reruns exact math after scaling. Save stays disabled until the calculation finishes.
                                 </Text>
                             </Group>
                             <Text size="xs" mt={4}>

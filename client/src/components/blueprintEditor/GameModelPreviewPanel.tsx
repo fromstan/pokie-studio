@@ -6,6 +6,7 @@ import {previewGameModel} from "../../api/apiClient";
 import type {GameModelProjection} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {errorMessage} from "../../domain/errorMessage";
+import type {BlueprintSectionId} from "../../domain/interpret/BlueprintSections";
 import {isStudioOriginError, STUDIO_ORIGIN_ERROR_HELP, STUDIO_ORIGIN_ERROR_MESSAGE} from "../../domain/studioOriginError";
 import {ErrorState} from "../common/ErrorState";
 import {LoadingState} from "../common/LoadingState";
@@ -51,13 +52,15 @@ export function GameModelPreviewPanel({
     revision,
     embedded = false,
     active = true,
+    onEditSection,
 }: {
     blueprint: unknown;
     sourcePath?: string;
     revision?: number;
     embedded?: boolean;
-    /** The Summary step is selected; hidden steps do not keep a preview request running. */
+    /** The Overview step is selected; hidden steps do not keep a preview request running. */
     active?: boolean;
+    onEditSection?: (section: BlueprintSectionId) => void;
 }) {
     const fetchImpl = useStudioApi();
     const [state, setState] = useState<PreviewState>({status: "idle"});
@@ -128,6 +131,7 @@ export function GameModelPreviewPanel({
                         projection={authoredPaylineProjection(state.projection, blueprintRecord)}
                         artwork={artwork}
                         reelsSampleControls={{onNewSample: handleNewSample, loading: false}}
+                        onEditSection={onEditSection}
                     />
                 ) : (
                     <GameModelSections

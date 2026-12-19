@@ -10,6 +10,7 @@ import type {BlueprintValidationView} from "./BlueprintEditor";
 export type BlueprintSectionId = "basics" | "layout" | "symbols" | "reels" | "paytable" | "bets" | "mechanics" | "review" | "preview";
 
 export const BLUEPRINT_SECTIONS: {id: BlueprintSectionId; label: string}[] = [
+    {id: "review", label: "Overview"},
     {id: "basics", label: "Game basics"},
     {id: "layout", label: "Layout"},
     {id: "symbols", label: "Symbols"},
@@ -17,7 +18,6 @@ export const BLUEPRINT_SECTIONS: {id: BlueprintSectionId; label: string}[] = [
     {id: "paytable", label: "Paytable"},
     {id: "bets", label: "Bets"},
     {id: "mechanics", label: "Mechanics"},
-    {id: "review", label: "Summary"},
     {id: "preview", label: "Preview"},
 ];
 

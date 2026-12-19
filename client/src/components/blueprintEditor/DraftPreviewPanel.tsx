@@ -68,7 +68,7 @@ function Blocker({
                         </ul>
                     ) : blockReason !== undefined && <Text size="sm" c="dimmed">{blockReason}</Text>}
                     {onOpenSummary !== undefined && (
-                        <Button size="sm" variant="default" onClick={onOpenSummary}>Open Summary</Button>
+                        <Button size="sm" variant="default" onClick={onOpenSummary}>Open Overview</Button>
                     )}
                 </>
             )}

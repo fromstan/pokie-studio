@@ -475,7 +475,7 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                 <Alert color="yellow" variant="light" title="Scatter pays anywhere" mt="md">
                     <Text size="sm">
                         {payingScatters.join(", ")} {payingScatters.length === 1 ? "is" : "are"} also in the paytable.
-                        Scatter wins pay anywhere, which can raise RTP sharply — check Summary.
+                        Scatter wins pay anywhere, which can raise RTP sharply — check Overview.
                     </Text>
                 </Alert>
             )}

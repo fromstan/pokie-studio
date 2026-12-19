@@ -21,7 +21,7 @@ import type {
 import {EmptyState} from "../common/EmptyState";
 import {SymbolPresentation, type SymbolArtwork} from "../common/SymbolPresentation";
 import {BoardPreview} from "./BoardPreview";
-import {SummaryCard, SummaryUnavailable, formatSummaryNumber} from "./SummaryShared";
+import {SummaryCard, SummaryUnavailable, formatSummaryNumber, type SummaryEditProps} from "./SummaryShared";
 
 function Stat({label, value, accent}: {label: string; value: string; accent?: boolean}) {
     return (
@@ -32,10 +32,10 @@ function Stat({label, value, accent}: {label: string; value: string; accent?: bo
     );
 }
 
-export function SummaryBasicsPanel({section}: {section: GameModelProjection["basics"]}) {
+export function SummaryBasicsPanel({section, onEdit, editId}: {section: GameModelProjection["basics"]} & SummaryEditProps) {
     if (section.status === "unavailable") {
         return (
-            <SummaryCard title="Game basics" icon={<IconInfoCircle size={17} stroke={1.7} aria-hidden="true" />} span="half">
+            <SummaryCard title="Game basics" icon={<IconInfoCircle size={17} stroke={1.7} aria-hidden="true" />} span="half" onEdit={onEdit} editId={editId}>
                 <SummaryUnavailable reason={section.reason} />
             </SummaryCard>
         );
@@ -46,6 +46,8 @@ export function SummaryBasicsPanel({section}: {section: GameModelProjection["bas
             title="Game basics"
             icon={<IconInfoCircle size={17} stroke={1.7} aria-hidden="true" />}
             span="half"
+            onEdit={onEdit}
+            editId={editId}
             badges={<Badge variant="light" tt="none">{basics.version === undefined ? "No version" : `v${basics.version}`}</Badge>}
         >
             <div className="studio-summary-hero">
@@ -77,7 +79,7 @@ function winModelLabel(layout: GameModelLayout): string {
         : `Clusters · ${layout.winModel.minimumClusterSize}+`;
 }
 
-export function SummaryLayoutPanel({section}: {section: GameModelProjection["layout"]}) {
+export function SummaryLayoutPanel({section, onEdit, editId}: {section: GameModelProjection["layout"]} & SummaryEditProps) {
     const [hoveredLine, setHoveredLine] = useState<number>();
     const [pinnedLine, setPinnedLine] = useState<number>();
     const activeLine = hoveredLine ?? pinnedLine;
@@ -105,6 +107,8 @@ export function SummaryLayoutPanel({section}: {section: GameModelProjection["lay
             icon={<IconLayoutGrid size={17} stroke={1.7} aria-hidden="true" />}
             span="full"
             className="studio-summary-layout"
+            onEdit={onEdit}
+            editId={editId}
             badges={data === undefined ? undefined : (
                 <>
                     <span className="studio-summary-pill">{reels} × {rows}</span>
@@ -199,13 +203,15 @@ export function SummaryLayoutPanel({section}: {section: GameModelProjection["lay
 export function SummarySymbolsPanel({
     section,
     artwork,
+    onEdit,
+    editId,
 }: {
     section: GameModelProjection["symbols"];
     artwork?: SymbolArtwork;
-}) {
+} & SummaryEditProps) {
     if (section.status === "unavailable") {
         return (
-            <SummaryCard title="Symbols" icon={<IconCards size={17} stroke={1.7} aria-hidden="true" />} span="half">
+            <SummaryCard title="Symbols" icon={<IconCards size={17} stroke={1.7} aria-hidden="true" />} span="half" onEdit={onEdit} editId={editId}>
                 <SummaryUnavailable reason={section.reason} />
             </SummaryCard>
         );
@@ -218,6 +224,8 @@ export function SummarySymbolsPanel({
             title="Symbols"
             icon={<IconCards size={17} stroke={1.7} aria-hidden="true" />}
             span="half"
+            onEdit={onEdit}
+            editId={editId}
             badges={symbols.length === 0 ? undefined : (
                 <>
                     <Badge variant="light" tt="none">{symbols.length}</Badge>
@@ -253,14 +261,16 @@ export function SummaryPaytablePanel({
     section,
     symbols,
     artwork,
+    onEdit,
+    editId,
 }: {
     section: GameModelProjection["paytable"];
     symbols: GameModelSymbol[];
     artwork?: SymbolArtwork;
-}) {
+} & SummaryEditProps) {
     if (section.status === "unavailable") {
         return (
-            <SummaryCard title="Paytable" icon={<IconCoins size={17} stroke={1.7} aria-hidden="true" />} span="half">
+            <SummaryCard title="Paytable" icon={<IconCoins size={17} stroke={1.7} aria-hidden="true" />} span="half" onEdit={onEdit} editId={editId}>
                 <SummaryUnavailable reason={section.reason} />
             </SummaryCard>
         );
@@ -268,7 +278,7 @@ export function SummaryPaytablePanel({
     const rows: GameModelPaytableRow[] = section.data;
     if (rows.length === 0) {
         return (
-            <SummaryCard title="Paytable" icon={<IconCoins size={17} stroke={1.7} aria-hidden="true" />} span="half">
+            <SummaryCard title="Paytable" icon={<IconCoins size={17} stroke={1.7} aria-hidden="true" />} span="half" onEdit={onEdit} editId={editId}>
                 <EmptyState message="No paytable entries configured." />
             </SummaryCard>
         );
@@ -286,6 +296,8 @@ export function SummaryPaytablePanel({
             title="Paytable"
             icon={<IconCoins size={17} stroke={1.7} aria-hidden="true" />}
             span="half"
+            onEdit={onEdit}
+            editId={editId}
             badges={<Badge variant="light" tt="none">× bet</Badge>}
         >
             <div className="studio-summary-paytable">
@@ -342,10 +354,10 @@ function BetModeTile({mode}: {mode: GameModelBetMode}) {
     );
 }
 
-export function SummaryBetsPanel({section}: {section: GameModelProjection["betsAndModes"]}) {
+export function SummaryBetsPanel({section, onEdit, editId}: {section: GameModelProjection["betsAndModes"]} & SummaryEditProps) {
     if (section.status === "unavailable") {
         return (
-            <SummaryCard title="Bets & modes" icon={<IconCurrencyDollar size={17} stroke={1.7} aria-hidden="true" />} span="half">
+            <SummaryCard title="Bets & modes" icon={<IconCurrencyDollar size={17} stroke={1.7} aria-hidden="true" />} span="half" onEdit={onEdit} editId={editId}>
                 <SummaryUnavailable reason={section.reason} />
             </SummaryCard>
         );
@@ -356,6 +368,8 @@ export function SummaryBetsPanel({section}: {section: GameModelProjection["betsA
             title="Bets & modes"
             icon={<IconCurrencyDollar size={17} stroke={1.7} aria-hidden="true" />}
             span="half"
+            onEdit={onEdit}
+            editId={editId}
             badges={<Badge variant="light" tt="none">{data.availableBets.length} bets</Badge>}
         >
             {data.availableBets.length === 0 ? (
@@ -378,10 +392,10 @@ export function SummaryBetsPanel({section}: {section: GameModelProjection["betsA
     );
 }
 
-export function SummaryLimitsPanel({section}: {section: GameModelProjection["limits"]}) {
+export function SummaryLimitsPanel({section, onEdit, editId}: {section: GameModelProjection["limits"]} & SummaryEditProps) {
     if (section.status === "unavailable") {
         return (
-            <SummaryCard title="Limits" icon={<IconAdjustments size={17} stroke={1.7} aria-hidden="true" />} span="half">
+            <SummaryCard title="Limits" icon={<IconAdjustments size={17} stroke={1.7} aria-hidden="true" />} span="half" onEdit={onEdit} editId={editId}>
                 <SummaryUnavailable reason={section.reason} />
             </SummaryCard>
         );
@@ -389,7 +403,7 @@ export function SummaryLimitsPanel({section}: {section: GameModelProjection["lim
     const data: GameModelLimits = section.data;
     if (data.minBet === undefined && data.maxBet === undefined) {
         return (
-            <SummaryCard title="Limits" icon={<IconAdjustments size={17} stroke={1.7} aria-hidden="true" />} span="half">
+            <SummaryCard title="Limits" icon={<IconAdjustments size={17} stroke={1.7} aria-hidden="true" />} span="half" onEdit={onEdit} editId={editId}>
                 <EmptyState message="No bet limits configured." />
             </SummaryCard>
         );
@@ -399,6 +413,8 @@ export function SummaryLimitsPanel({section}: {section: GameModelProjection["lim
             title="Limits"
             icon={<IconAdjustments size={17} stroke={1.7} aria-hidden="true" />}
             span="half"
+            onEdit={onEdit}
+            editId={editId}
             badges={<Badge variant="light" tt="none">Bet range</Badge>}
         >
             <div className="studio-summary-limit-track" aria-hidden="true">

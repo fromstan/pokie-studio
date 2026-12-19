@@ -95,7 +95,7 @@ function mathItems(status: BlueprintMathPreviewStatus, savedDesign: boolean): Ch
     } else if (status === "error") {
         exactMath = {id: "exact-math", label: "Exact math", tone: "error", detail: "The preview failed; review Math preview and retry."};
     } else {
-        exactMath = {id: "exact-math", label: "Exact math", tone: "optional", detail: "Not calculated yet. Optional — open Summary to calculate."};
+        exactMath = {id: "exact-math", label: "Exact math", tone: "optional", detail: "Not calculated yet. Optional — open Overview to calculate."};
     }
     return [
         exactMath,

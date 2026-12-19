@@ -13,9 +13,9 @@ type StartOption = {
 };
 
 /**
- * The first thing a new author sees before the full editor. The five starts are a menu of rows:
- * two ways to begin fresh and three ready-made slot structures. Every row carries a schematic, a
- * short factual summary and one Select action, so the choice stays a menu rather than a card grid.
+ * The first thing a new author sees before the full editor. The starts are a menu of rows: one
+ * way to begin fresh and three ready-made slot structures. Every row carries a schematic, a short
+ * factual summary and one Select action, so the choice stays a menu rather than a card grid.
  */
 export function StartingPointPanel({
     legend = "Choose a starting point",
@@ -23,7 +23,6 @@ export function StartingPointPanel({
     onStartWays,
     onStartClusters,
     onStartBlank,
-    onGenerateTemplate,
     onDeveloperTools,
 }: {
     legend?: string;
@@ -31,7 +30,6 @@ export function StartingPointPanel({
     onStartWays: () => void;
     onStartClusters: () => void;
     onStartBlank: () => void;
-    onGenerateTemplate: () => void;
     onDeveloperTools: () => void;
 }) {
     const groups: Array<{id: string; label: string; options: StartOption[]}> = [
@@ -45,13 +43,6 @@ export function StartingPointPanel({
                     summary: "Empty 5×3 game; you choose the rules.",
                     illustration: "blank",
                     onSelect: onStartBlank,
-                },
-                {
-                    title: "Random game",
-                    selectLabel: "Select random game",
-                    summary: "Generated 5×3 game with name and paytable.",
-                    illustration: "generated",
-                    onSelect: onGenerateTemplate,
                 },
             ],
         },
