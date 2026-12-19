@@ -71,6 +71,7 @@ import {NavTabs, type NavTabItem} from "../layout/NavTabs";
 import {CertificationTab} from "./CertificationTab";
 import {ExportDeployTab} from "./ExportDeployTab";
 import {GameModelTab} from "./GameModelTab";
+import {BlueprintEditorPage} from "../blueprintEditor/BlueprintEditorPage";
 import {OutcomeSourceOverview} from "./OutcomeSourceOverview";
 import {OptimizationPanel} from "./OptimizationPanel";
 import {OverviewTab} from "./OverviewTab";
@@ -1453,6 +1454,24 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
         || ("previousSession" in play.session && play.session.previousSession?.logicalRound?.status === "pending");
     const bypassPlayNavigationGuardRef = useRef(false);
     const bypassGameModelNavigationGuardRef = useRef(false);
+    // The full Design editor is now embedded in this project shell. Its dirty draft uses the same
+    // route-level guard as the old inline Game Model editor, so switching tabs, browser Back or any
+    // in-app navigation cannot silently discard unsaved work.
+    useNavigationBlockerConfirm(
+        ({currentLocation, nextLocation}) =>
+            !bypassGameModelNavigationGuardRef.current
+            && activeTab === "gameModel"
+            && gameModelDirty
+            && nextLocation.pathname !== currentLocation.pathname,
+        {
+            title: "Unsaved design changes",
+            children: "You have unsaved changes to this game design. Leave and discard them?",
+            labels: {confirm: "Leave", cancel: "Stay"},
+            controlIds: {confirm: "project-design-unsaved-leave", cancel: "project-design-unsaved-stay"},
+            operation: "project-design-navigation",
+        },
+        () => setGameModelDirty(false),
+    );
     // This page-level guard covers browser Back/Forward and any in-app navigate() that did not go
     // through the explicit Close/Your-projects confirmations below. Those explicit paths set the
     // bypass immediately before their own navigation, so the user is never prompted twice. If the
@@ -1645,6 +1664,10 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
         }} onRecover={commonJobs.recover} onRecoveryAction={handleJobRecoveryAction} onOpenOutput={job.operation === "project-open-materialization" ? reopenJobProject : openJobOutput} onRevealOutput={job.operation === "project-open-materialization" && jobOutputActionsUnavailableReason !== undefined ? undefined : revealJobOutput} onInspectOutput={inspectJobOutput} onDismiss={dismissCommonJob} outputActionsUnavailableReason={job.operation === "project-open-materialization" ? undefined : jobOutputActionsUnavailableReason} key={job.id} />;
     };
 
+    const embeddedProjectDesign = activeTab === "gameModel"
+        && header.status === "loaded"
+        && headerCapabilities.includes(BLUEPRINT_BUILD_CAPABILITY);
+
     if (header.status === "empty") {
         return (
             <AppShellLayout navbar={<NavTabs items={visibleProjectTabs(header)} active={activeTab} onSelect={setActiveTab} />}>
@@ -1667,8 +1690,8 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
             onHomeClick={returnToProjects}
         >
             <div className="studio-page">
-                <Title id="project-dashboard-heading" order={1}>{describeProjectName(header)}</Title>
-                {header.status === "loaded" && (
+                {!embeddedProjectDesign && <Title id="project-dashboard-heading" order={1}>{describeProjectName(header)}</Title>}
+                {!embeddedProjectDesign && header.status === "loaded" && (
                     <Text size="sm" c="dimmed">
                         {header.id} · v{header.version} ·{" "}
                         <Anchor component={Link} to="/docs/glossary">
@@ -1676,7 +1699,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                         </Anchor>
                     </Text>
                 )}
-                {projectKey !== undefined && (
+                {!embeddedProjectDesign && projectKey !== undefined && (
                     <AdvancedDisclosure label="project location">
                         <Text className="studio-technical-text" size="sm">Project path: {projectKey}</Text>
                         <Button variant="default" size="xs" mt="xs" onClick={copyProjectPath}>
@@ -1802,22 +1825,25 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                                 setOptimizerSourceChange(previous => previous?.projectRoot === header.projectRoot && previous.sourceRevision === sourceRevision ? previous : {projectRoot: header.projectRoot, sourceRevision});
                             }} onApplied={handleOptimizationApplied} />}
                             {activeTab === "gameModel" && (
-                                // GameModelTab owns all of its own fetch state locally (no page-level hook),
-                                // so a genuine project switch needs a full remount, not just a re-render of a
-                                // still-mounted instance holding the previous project's own projection.
-                                // `editable` is exactly BLUEPRINT_BUILD_CAPABILITY -- a saved Blueprint
-                                // Project Studio can load/save in place (see buildProjectGameModel's own doc
-                                // comment); a materialized tsPackage never carries that capability, so it
-                                // never offers Edit here.
-                                <GameModelTab
-                                    key={projectKey ?? "no-project"}
-                                    editable={headerCapabilities.includes(BLUEPRINT_BUILD_CAPABILITY)}
-                                    projectRoot={projectKey}
-                                    onDirtyChange={setGameModelDirty}
-                                    onBlueprintSaved={handleBlueprintSaved}
-                                    projectActionGuardRef={projectActionGuardRef}
-                                    navigationGuardBypassRef={bypassGameModelNavigationGuardRef}
-                                />
+                                header.status === "loaded" && headerCapabilities.includes(BLUEPRINT_BUILD_CAPABILITY)
+                                    ? <BlueprintEditorPage
+                                        key={`design-${projectKey ?? "no-project"}`}
+                                        guided
+                                        embedded
+                                        initialPath={projectKey}
+                                        isVisible={activeTab === "gameModel"}
+                                        onDirtyChange={setGameModelDirty}
+                                        onProjectSaved={() => handleBlueprintSaved()}
+                                    />
+                                    : <GameModelTab
+                                        key={projectKey ?? "no-project"}
+                                        editable={false}
+                                        projectRoot={projectKey}
+                                        onDirtyChange={setGameModelDirty}
+                                        onBlueprintSaved={handleBlueprintSaved}
+                                        projectActionGuardRef={projectActionGuardRef}
+                                        navigationGuardBypassRef={bypassGameModelNavigationGuardRef}
+                                    />
                             )}
                             {activeTab === "play" && (
                                 <PlayTab

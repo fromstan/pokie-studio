@@ -789,7 +789,6 @@ test("the mobile editor, projects and docs keep one compact hierarchy", async ({
     await page.setViewportSize({width: 390, height: 844});
     await createStarterProject(page, "audit-mobile-hierarchy");
     await openProjectTab(page, "Game design");
-    await page.getByRole("button", {name: "Edit full design", exact: true}).click();
     await page.locator("#blueprint-create-game").waitFor({timeout: 60_000});
 
     const savePanel = await page.evaluate(() => {

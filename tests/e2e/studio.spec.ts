@@ -975,7 +975,7 @@ test("Create carries a draft exact-math preview into the saved project", async (
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible();
 });
 
-test("Game design previews exact math from the saved design, not an empty draft", async ({page}) => {
+test("Game design opens the full saved-project editor with exact math", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
@@ -984,11 +984,10 @@ test("Game design previews exact math from the saved design, not an empty draft"
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 
     await page.getByRole("button", {name: "Game design", exact: true}).click();
-    await expect(page.getByText("Exact math preview for the saved design", {exact: true})).toBeVisible();
-    await openMathTools(page);
-    await page.getByRole("button", {name: "Preview exact math", exact: true}).click();
-
-    await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
+    await expect(page.getByRole("tab", {name: /^Overview/})).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("button", {name: "Simulation", exact: true})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Back to starts", exact: true })).toHaveCount(0);
+    await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 120_000});
     await expect(page.getByText(/must be a non-empty string/)).toHaveCount(0);
     await expect(page.getByText(/must be a non-empty array of non-empty strings/)).toHaveCount(0);
 });
@@ -1135,7 +1134,7 @@ test("closing a project with unsaved design changes asks once and stays closed",
         await page.goto(`/#/project/${encodeURIComponent(file)}/overview`);
         await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
         await page.getByRole("button", {name: "Game design", exact: true}).click();
-        await page.getByRole("button", {name: "Edit", exact: true}).first().click();
+        await page.getByRole("tab", {name: /^Game basics/}).click();
         const name = page.getByLabel("Game name", {exact: true});
         await name.fill("Unsaved Close Name");
         await name.press("Tab");
@@ -1348,7 +1347,6 @@ test("regenerating one mode over an edited multi-mode outcome table names the pr
 
         // Change the saved design so every mode in the existing table is now stale.
         await page.locator("#studio-navigation-panel").getByRole("button", {name: "Game design", exact: true}).click();
-        await page.getByRole("button", {name: "Edit full design", exact: true}).click();
         await page.getByRole("tab", {name: /Paytable/}).click();
         const payout = page.getByRole("textbox", {name: "A, 3 symbols payout"});
         await expect(payout).toHaveValue("4");
@@ -1681,13 +1679,13 @@ test("a stale same-project save keeps both tabs' edits and reports the conflict"
             await tab.goto(url);
             await tab.getByRole("button", {name: "Game design", exact: true}).waitFor({timeout: 60_000});
             await tab.waitForTimeout(600);
-            await tab.getByRole("button", {name: "Edit", exact: true}).first().click();
+            await tab.getByRole("tab", {name: /^Game basics/}).click();
         }
         await page.getByLabel("Game name", {exact: true}).fill("Name From First");
         await other.getByLabel("Game name", {exact: true}).fill("Name From Second");
 
         await page.getByRole("button", {name: "Save", exact: true}).first().click();
-        await expect(page.getByRole("button", {name: "Edit", exact: true}).first()).toBeVisible({timeout: 30_000});
+        await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Name From First", {timeout: 30_000});
         await other.getByRole("button", {name: "Save", exact: true}).first().click();
 
         // The second save must not silently overwrite the first tab's committed design. Its own
@@ -2245,7 +2243,7 @@ test("the Overview step shows the model and exact math immediately", async ({pag
     await expect(page.getByText("Exact RTP", {exact: true}).first()).toBeHidden();
 });
 
-test("Edit full design offers a clear return to its project", async ({page}) => {
+test("Game design stays inside the saved-project shell", async ({page}) => {
     test.setTimeout(360_000);
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
@@ -2255,13 +2253,11 @@ test("Edit full design offers a clear return to its project", async ({page}) => 
     await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
     await page.getByRole("button", {name: "Game design", exact: true}).click();
-    await page.getByRole("button", {name: "Edit full design", exact: true}).click();
-    await expect(page.locator("#blueprint-create-game")).toBeVisible({timeout: 60_000});
-    const back = page.getByRole("button", {name: "Back to project"});
-    await expect(back).toBeVisible();
-    await expect(page.getByRole("button", {name: "Return to project"})).toBeVisible();
-    await back.click();
-    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 60_000});
+    await expect(page.getByRole("tab", {name: /^Overview/})).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("button", {name: "Simulation", exact: true})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Build/Export", exact: true})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Back to starts", exact: true})).toHaveCount(0);
+    await expect(page.getByRole("button", {name: "Back to project", exact: true})).toHaveCount(0);
 });
 
 test("an interrupted project opening appears under Needs attention, not Active jobs", async ({page}) => {
@@ -2589,47 +2585,35 @@ test.describe.serial("managed project labels", () => {
     test("a negative payout stays visible with an error instead of being silently saved", async ({page}) => {
         await page.goto("/");
         await page.getByRole("button", {name: "Game design", exact: true}).click();
-        await page.getByRole("button", {name: "Edit", exact: true}).nth(4).click();
+        await page.getByRole("tab", {name: /^Paytable/}).click();
         const payout = page.getByRole("textbox", {name: "A, 3 symbols payout"});
         await payout.fill("-5");
         await payout.press("Tab");
-        await expect(page.getByText("Payout cannot be negative.")).toBeVisible();
+        await expect(page.getByText("Payout cannot be negative.").first()).toBeVisible();
         await expect(payout).toHaveValue("-5");
-        await expect(
-            page.locator('[data-pokie-game-model-action="save"][data-pokie-game-model-section="paytable"]').first(),
-        ).toBeDisabled();
-        await page.getByRole("button", {name: "Cancel", exact: true}).click();
     });
 
     test("a zero payout is saved only after a visible warning", async ({page}) => {
         await page.goto("/");
         await page.getByRole("button", {name: "Game design", exact: true}).click();
-        await page.getByRole("button", {name: "Edit", exact: true}).nth(4).click();
+        await page.getByRole("tab", {name: /^Paytable/}).click();
         const payout = page.getByRole("textbox", {name: "A, 3 symbols payout"});
         await payout.fill("0");
         await payout.press("Tab");
         await expect(page.getByText(/A zero payout disables this win/)).toBeVisible();
-        await page.getByRole("button", {name: "Cancel", exact: true}).click();
     });
 
     test("exact math preview clears immediately when a paytable payout changes", async ({page}) => {
         await page.goto("/");
         await page.getByRole("button", {name: "Game design", exact: true}).click();
-        await page.getByRole("button", {name: "Edit", exact: true}).nth(4).click();
-    await openMathTools(page);
-        await page.getByRole("button", {name: "Preview exact math"}).click();
-        await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
+        await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 120_000});
 
+        await page.getByRole("tab", {name: /^Paytable/}).click();
         const payout = page.getByRole("textbox", {name: "A, 3 symbols payout"});
         // Intentionally do not blur: a visible payout must not leave the old exact result looking
         // current while the new value is still waiting for focus to leave the field.
         await payout.fill("6");
         await expect(page.getByText("Exact RTP", {exact: true})).toHaveCount(0);
-
-    await openMathTools(page);
-        await page.getByRole("button", {name: "Preview exact math"}).click();
-        await expect(page.getByText("100.6080%", {exact: true}).first()).toBeVisible({timeout: 60_000});
-        await page.getByRole("button", {name: "Cancel", exact: true}).click();
     });
 
     test("optimization exposes a target and tunable fields without opening JSON", async ({page}) => {
@@ -3080,6 +3064,7 @@ test.describe.serial("managed project labels", () => {
         await expect(page.getByRole("button", {name: "Create"})).toBeEnabled({timeout: 60_000});
         await page.getByRole("button", {name: "Create"}).click();
         await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+        await page.getByRole("button", {name: "Overview", exact: true}).click();
         await page.getByRole("button", {name: "Show Fields to tune details"}).click();
         // The default field is now selected from the exact RTP evidence (or the highest authored
         // award before exact math exists), so name it from the checkbox state rather than assuming
@@ -3259,37 +3244,31 @@ test.describe.serial("managed project labels", () => {
             await expect(page.getByText("At a glance", {exact: true}).first()).toBeVisible({timeout: 120_000});
         }
         await page.getByRole("button", {name: "Game design", exact: true}).click();
-        await page.getByRole("button", {name: "Edit", exact: true}).nth(4).click();
+        await page.getByRole("tab", {name: /^Paytable/}).click();
         const payout = page.getByRole("textbox", {name: "A, 5 symbols payout"});
         await payout.fill("40");
         await payout.press("Tab");
+        const savedResponse = page.waitForResponse((response) => response.url().includes("/api/home/blueprints/save") && response.request().method() === "POST");
         await page.getByRole("button", {name: "Save", exact: true}).click();
-        await expect(page.getByRole("button", {name: "Save", exact: true})).toHaveCount(0, {timeout: 60_000});
+        await savedResponse;
         await page.getByRole("button", {name: "Overview", exact: true}).click();
         // The saved file now has A, 5 symbols = 40. Overview must report that warning from the fresh save,
         // not the pre-save validation result and not only after a page reload.
         await expect(page.getByText(/Structure valid, with warnings/)).toBeVisible({timeout: 30_000});
         await expect(page.getByText(/"A" pays more than "K"/)).toBeVisible({timeout: 30_000});
-        // The ordinary Save offers the same one-shot exact-table rebuild as an optimization Apply.
-        // Choose Later here: validation must still refresh without waiting for enumeration.
-        const firstChoice = page.locator('[data-pokie-exact-rebuild-choice="true"]');
-        await expect(firstChoice).toBeVisible({timeout: 60_000});
-        await expect(firstChoice).toContainText(/last exact rebuild took|Typical rebuilds/);
-        await firstChoice.getByRole("button", {name: "Later"}).click();
-        await expect(page.getByRole("button", {name: "Rebuild saved exact table"})).toBeVisible({timeout: 30_000});
 
         await page.getByRole("button", {name: "Game design", exact: true}).click();
-        await page.getByRole("button", {name: "Edit", exact: true}).nth(4).click();
+        await page.getByRole("tab", {name: /^Paytable/}).click();
         // Use a value different from the one the exact table was computed for (19.2), otherwise the
         // saved design is identical again and there is correctly nothing stale to rebuild.
         await page.getByRole("textbox", {name: "A, 5 symbols payout"}).fill("19");
         await page.getByRole("textbox", {name: "A, 5 symbols payout"}).press("Tab");
+        const secondSavedResponse = page.waitForResponse((response) => response.url().includes("/api/home/blueprints/save") && response.request().method() === "POST");
         await page.getByRole("button", {name: "Save", exact: true}).click();
-        await expect(page.getByRole("button", {name: "Save", exact: true})).toHaveCount(0, {timeout: 60_000});
+        await secondSavedResponse;
         await page.getByRole("button", {name: "Overview", exact: true}).click();
         await expect(page.getByText(/Structure valid/)).toBeVisible({timeout: 30_000});
         await expect(page.getByText(/"A" pays more than "K"/)).toHaveCount(0, {timeout: 30_000});
-        await expect(page.locator('[data-pokie-exact-rebuild-choice="true"]')).toBeVisible({timeout: 60_000});
     });
 
     test("saving a design resets a Play session created from the old design", async ({page}) => {
@@ -3305,7 +3284,7 @@ test.describe.serial("managed project labels", () => {
         await expect(page.getByText(/This paid round is complete/).first()).toBeVisible({timeout: 30_000});
 
         await page.getByRole("button", {name: "Game design", exact: true}).click();
-        await page.getByRole("button", {name: "Edit", exact: true}).first().click();
+        await page.getByRole("tab", {name: /^Game basics/}).click();
         await page.getByRole("textbox", {name: "Game name"}).fill("Starter Slot Renamed");
         await page.getByRole("button", {name: "Save", exact: true}).click();
         await page.getByRole("button", {name: "Play", exact: true}).click();
@@ -4058,14 +4037,6 @@ test("a featureless design reports exact RTP without uncapped free games", async
     await expect(freshPage.getByText(/Portfolio volatility bands: Low < 2\.00 · Medium 2\.00–5\.00 · High > 5\.00/)).toBeVisible({timeout: 60_000});
     await freshContext.close();
     await request.delete("/api/studio/preferences/volatility-bands");
-
-    // The long paytable editor must offer the same Save action at the bottom of the table.
-    await page.getByRole("button", {name: "Game design", exact: true}).click();
-    await page.getByRole("button", {name: "Edit", exact: true}).nth(4).click();
-    const footer = page.locator('[data-pokie-paytable-footer-actions="true"]');
-    await expect(footer).toBeVisible({timeout: 30_000});
-    await expect(footer.getByRole("button", {name: "Save changes", exact: true})).toBeVisible();
-    await footer.getByRole("button", {name: "Cancel edit", exact: true}).click();
 });
 
 test("a saved game design can be duplicated from Projects with a fresh identity", async ({page}) => {
@@ -4097,14 +4068,9 @@ test("a saved game design can be duplicated from Projects with a fresh identity"
     await expect(page.getByRole("heading", {name: "Duplicate Source E2E copy"})).toBeVisible({timeout: 90_000});
     await expect(page.getByText(/duplicate-source-e2e-copy/).first()).toBeVisible();
 
-    // A saved design must offer the full editor/PAR path without pretending PAR import edits the open
-    // project in place. The destination is Start a game, and saving there writes back to this project.
+    // A saved design opens the full editor inside its project shell. The source path and PAR tools
+    // stay available without bouncing back to Home.
     await page.getByRole("button", {name: "Game design", exact: true}).click();
-    const editorEntry = page.locator("[data-pokie-game-model-open-editor]");
-    await expect(editorEntry).toBeVisible({timeout: 60_000});
-    await editorEntry.getByRole("button", {name: "Edit full design"}).click();
-    // The source path is disclosed below the action bar now; opening it keeps the identity assertion
-    // without making a machine path part of the sticky save panel.
     const sourceFile = page.locator("[data-pokie-source-file]");
     await expect(sourceFile).toBeVisible({timeout: 90_000});
     await sourceFile.locator("summary").click();

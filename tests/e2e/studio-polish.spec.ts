@@ -128,7 +128,6 @@ test("the primary save waits for a running paytable scale", async ({page}) => {
     await create.click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
     await page.getByRole("button", {name: "Game design", exact: true}).click();
-    await page.getByRole("button", {name: "Edit full design"}).click();
     // The Design page mounts with its own starter before initialPath's saved source finishes loading.
     // Assert the loaded source identity first so this check always inspects the saved project's paytable.
     const sourceFile = page.locator("[data-pokie-source-file]");
@@ -345,7 +344,6 @@ test("a saved structural ways design can be scaled to about 96% from the full ed
     await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
     await page.getByRole("button", {name: "Game design", exact: true}).click();
-    await page.getByRole("button", {name: "Edit full design", exact: true}).click();
     await expect(page.getByRole("button", {name: "Save", exact: true})).toBeVisible();
     await openMathTools(page, false);
     await page.getByRole("button", {name: "Scale paytable to 96% RTP"}).click();
@@ -378,7 +376,6 @@ test("a free-games design can be scaled to a whole-round target and saved as a s
     await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
     await page.getByRole("button", {name: "Game design", exact: true}).click();
-    await page.getByRole("button", {name: "Edit full design", exact: true}).click();
     await page.waitForTimeout(1500);
     await page.getByRole("tab", {name: /Mechanics/}).click();
     await page.getByRole("button", {name: "Set up scatter + free games"}).click();
@@ -388,7 +385,6 @@ test("a free-games design can be scaled to a whole-round target and saved as a s
     await page.getByRole("button", {name: "Save"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
     await page.getByRole("button", {name: "Game design", exact: true}).click();
-    await page.getByRole("button", {name: "Edit full design", exact: true}).click();
     await expect(page.getByRole("button", {name: "Save", exact: true})).toBeVisible({timeout: 60_000});
     await openMathTools(page, false);
     await expect(page.getByRole("combobox", {name: "Paytable scale RTP scope"})).toHaveValue(/Whole paid round/, {timeout: 60_000});
@@ -1321,7 +1317,6 @@ test("a generated reel keeps counts and weights tables independent when switchin
         await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 
         await page.getByRole("button", {name: "Game design", exact: true}).click();
-        await page.getByRole("button", {name: "Edit full design", exact: true}).click();
         await page.getByRole("tab", {name: /Reels/}).click();
         await page.getByRole("button", {name: "Select reel 1"}).click();
         await expect(page.getByRole("radio", {name: "Generated"})).toBeChecked();
@@ -1555,7 +1550,6 @@ test("an external source edit is surfaced before the guided Save can silently do
         await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 
         await page.getByRole("button", {name: "Game design", exact: true}).click();
-        await page.getByRole("button", {name: "Edit full design", exact: true}).click();
         await expect(page.getByRole("button", {name: "Save", exact: true})).toBeVisible({timeout: 60_000});
 
         const changed = JSON.parse(fs.readFileSync(projectPath, "utf8")) as {info: {name: string}};

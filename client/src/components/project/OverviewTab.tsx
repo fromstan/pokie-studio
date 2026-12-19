@@ -174,7 +174,7 @@ export function OverviewTab({
             {playable && header.type === "wasm" && (
                 <NextStepCallout
                     title="Start by playing a round"
-                    description={`Spin a real round. ${editable ? "Edit the saved layout, symbols, reels, paytable and bets in Game design." : "Game design is read-only for this package; open the original game design to change it."} Exact math enumerates; Simulation samples.`}
+                    description={`Spin a real round. ${editable ? "Open Game design to edit the saved layout, symbols, reels, paytable and bets." : "Game design is read-only for this package; open the original game design to change it."} Exact math enumerates; Simulation samples.`}
                     actionLabel="Open Play"
                     onAction={onOpenPlay}
                 />

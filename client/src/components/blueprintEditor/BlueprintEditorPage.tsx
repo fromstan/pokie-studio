@@ -178,6 +178,8 @@ export function BlueprintEditorPage({
     onManagedProjectSaved,
     onParImportSettled,
     isVisible = true,
+    embedded = false,
+    onProjectSaved,
 }: {
     guided?: boolean;
     initialPath?: string;
@@ -198,6 +200,10 @@ export function BlueprintEditorPage({
     /** Home refreshes its job observation after a PAR import reaches a terminal response. */
     onParImportSettled?: () => void;
     isVisible?: boolean;
+    /** Render inside the saved-project workspace: no new-game starts, and Save stays in place. */
+    embedded?: boolean;
+    /** Called after a successful embedded save so the project shell can invalidate stale results. */
+    onProjectSaved?: (path: string) => void;
 } = {}) {
     const designRegion = useRef<HTMLDivElement>(null);
     useDesignFocusVisibility(designRegion, guided && isVisible);
@@ -212,19 +218,21 @@ export function BlueprintEditorPage({
     // Design Game opens on a real, immediately playable Recommended Project. The raw editor remains
     // intentionally blank when used outside this guided entry point.
     const editor = useBlueprintEditor(guided ? createRecommendedBlueprint() : undefined);
-    const [activeDesignSection, setActiveDesignSection] = useState<BlueprintSectionId>("basics");
+    const [activeDesignSection, setActiveDesignSection] = useState<BlueprintSectionId>(embedded ? "review" : "basics");
     // A wholesale replacement normally returns to Basics. Blank and "Create a random game" ask for
-    // Overview instead, so the author lands on the complete picture before editing fields.
+    // Overview instead, so the author lands on the complete picture before editing fields. An embedded
+    // saved-project editor also opens on its Overview.
     const nextDesignSectionRef = useRef<BlueprintSectionId | undefined>(undefined);
     useEffect(() => {
         // A wholesale replacement starts a fresh editing lifetime: return to the requested section
-        // (Overview for a new blank/random game, Basics otherwise) and discard every local numeric draft.
-        const nextSection = nextDesignSectionRef.current ?? "basics";
+        // (Overview for a new blank/random game or an embedded saved project, Basics otherwise) and
+        // discard every local numeric draft.
+        const nextSection = nextDesignSectionRef.current ?? (embedded ? "review" : "basics");
         nextDesignSectionRef.current = undefined;
         setActiveDesignSection(nextSection);
         fieldIssuesRef.current = {};
         setFieldIssues({});
-    }, [editor.formGeneration]);
+    }, [editor.formGeneration, embedded]);
     const [mode, setMode] = useState<BlueprintMode>("form");
     const [blueprintPath, setBlueprintPath] = useState<string>();
     const [recoveredDestination, setRecoveredDestination] = useState<string>();
@@ -1554,6 +1562,14 @@ export function BlueprintEditorPage({
                         setManagedSaveView({status: "idle"});
                         return;
                     }
+                    if (embedded) {
+                        clearPersistedBlueprintDraft();
+                        setManagedSaveView({status: "idle"});
+                        setWorkspaceOpenPending(false);
+                        setWorkspaceOpenError(undefined);
+                        onProjectSaved?.(view.path);
+                        return;
+                    }
                     const workspaceOpenRequestId = ++workspaceOpenRequestIdRef.current;
                     setWorkspaceOpenPending(true);
                     openWithConfirmation(view.path)
@@ -1581,7 +1597,8 @@ export function BlueprintEditorPage({
                                 ...(mathPreviewStatus === "ok" ? {exactMathAfterOpen: true} : {}),
                                 ...(tuneRtp ? {focusOptimize: true} : {}),
                             };
-                            navigate(`/project/${encodeURIComponent(context.projectRoot)}/overview`, {
+                            const destination = tuneRtp ? "overview" : "gameModel";
+                            navigate(`/project/${encodeURIComponent(context.projectRoot)}/${destination}`, {
                                 flushSync: true,
                                 ...(Object.keys(overviewState).length > 0 ? {state: overviewState} : {}),
                             });
@@ -1917,6 +1934,7 @@ export function BlueprintEditorPage({
     }
 
     const showStartingPoint = guided &&
+        !embedded &&
         !startingPointDismissed &&
         blueprintPath === undefined &&
         !isDirty &&
@@ -2278,7 +2296,7 @@ export function BlueprintEditorPage({
         <div ref={designRegion} className="studio-design-editor">
             {guided && (
                 <>
-                    {!showStartingPoint && (
+                    {!showStartingPoint && !embedded && (
                         <Button
                             className="studio-back-to-starts"
                             variant="subtle"
@@ -2610,7 +2628,7 @@ export function BlueprintEditorPage({
                     </div>
                     )}
 
-                    {!showStartingPoint && (
+                    {!showStartingPoint && !embedded && (
                         <div className="studio-action-bar-footer" data-pokie-design-return>
                             <Anchor
                                 component="button"
