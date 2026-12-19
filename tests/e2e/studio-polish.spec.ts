@@ -966,18 +966,19 @@ test("Overview cards open the editor for their own section", async ({page}) => {
     await expect(page.getByRole("tab", {name: /^Mechanics/})).toHaveAttribute("aria-selected", "true");
 });
 
-test("Randomize all fills every section and stays unseeded", async ({page}) => {
+test("Create a random game works on a blank draft and asks before replacing a filled one", async ({page}) => {
     test.setTimeout(60_000);
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select start from scratch"}).click();
-    await page.getByLabel("Game name").fill("Before randomize");
-    const randomize = page.locator('[data-pokie-randomize-all="true"]');
-    await expect(randomize).toBeVisible();
-    await randomize.click();
-    await page.getByRole("dialog").getByRole("button", {name: "Confirm", exact: true}).click();
-    await expect(page.getByText("Game filled randomly", {exact: true})).toBeVisible({timeout: 30_000});
-    await expect(page.getByLabel("Game name")).not.toHaveValue("Before randomize");
-    await expect(page.getByRole("tab", {name: /^Overview/})).toBeVisible();
+    await expect(page.getByRole("tab", {name: /^Overview/})).toHaveAttribute("aria-selected", "true");
+    const createRandom = page.locator('[data-pokie-create-random-game="true"]');
+    await expect(createRandom).toHaveText(/Create a random game/);
+    await createRandom.click();
+    await expect(page.getByText("Random game created", {exact: true})).toBeVisible({timeout: 30_000});
+    await expect(createRandom).toBeEnabled({timeout: 30_000});
+    await expect(page.getByRole("tab", {name: /^Overview/})).toHaveAttribute("aria-selected", "true");
+    await createRandom.click();
+    await expect(page.getByRole("dialog")).toContainText("Create a random game? Every section in this draft will be overwritten.");
 });
 
 test("Preview plays the current draft and restarts with a fresh balance", async ({page}) => {

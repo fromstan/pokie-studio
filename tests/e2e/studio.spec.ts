@@ -166,6 +166,7 @@ test("the guided landing offers the starting paths before the full form", async 
 test("Game name comes first and auto-fills Game id until the id is edited", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select start from scratch"}).click();
+    await page.getByRole("tab", {name: /Game basics/}).click();
     const gameName = page.getByLabel("Game name");
     const gameId = page.getByLabel("Game id");
     await gameName.fill("Lucky Star");
@@ -180,6 +181,7 @@ test("Game name comes first and auto-fills Game id until the id is edited", asyn
 test("a blank design can randomize its basics or clear the title", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select start from scratch"}).click();
+    await page.getByRole("tab", {name: /Game basics/}).click();
     const gameName = page.getByLabel("Game name");
     const gameId = page.getByLabel("Game id");
     await expect(gameName).not.toHaveValue("");
@@ -224,7 +226,7 @@ test("the starting point opens blank and ready-made starts directly", async ({pa
     await expect(page.getByRole("tab", {name: /Overview/})).toHaveAttribute("aria-selected", "false");
     await page.getByRole("button", {name: "Back to starts"}).first().click();
     await page.getByRole("button", {name: "Select start from scratch"}).click();
-    await expect(page.getByRole("tab", {name: /Game basics/})).toBeVisible();
+    await expect(page.getByRole("tab", {name: /^Overview/})).toHaveAttribute("aria-selected", "true");
 });
 
 test("Create lives at the bottom of the design page", async ({page}) => {
@@ -2212,6 +2214,7 @@ test("browser Back from a start-card design returns to the start choices", async
 test("browser Back protects a dirty start-card design until the author leaves", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select start from scratch", exact: true}).click();
+    await page.getByRole("tab", {name: /Game basics/}).click();
     await page.getByLabel("Game id").fill("browser-back-dirty");
     await page.locator("[data-pokie-unsaved-indicator]").waitFor();
     await page.goBack();

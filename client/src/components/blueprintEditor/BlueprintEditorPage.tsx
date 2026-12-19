@@ -213,10 +213,15 @@ export function BlueprintEditorPage({
     // intentionally blank when used outside this guided entry point.
     const editor = useBlueprintEditor(guided ? createRecommendedBlueprint() : undefined);
     const [activeDesignSection, setActiveDesignSection] = useState<BlueprintSectionId>("basics");
+    // A wholesale replacement normally returns to Basics. Blank and "Create a random game" ask for
+    // Overview instead, so the author lands on the complete picture before editing fields.
+    const nextDesignSectionRef = useRef<BlueprintSectionId | undefined>(undefined);
     useEffect(() => {
-        // A wholesale replacement starts a fresh editing lifetime: return to the first section and
-        // discard every local numeric draft along with the old blueprint.
-        setActiveDesignSection("basics");
+        // A wholesale replacement starts a fresh editing lifetime: return to the requested section
+        // (Overview for a new blank/random game, Basics otherwise) and discard every local numeric draft.
+        const nextSection = nextDesignSectionRef.current ?? "basics";
+        nextDesignSectionRef.current = undefined;
+        setActiveDesignSection(nextSection);
         fieldIssuesRef.current = {};
         setFieldIssues({});
     }, [editor.formGeneration]);
@@ -404,7 +409,7 @@ export function BlueprintEditorPage({
         setNewDialogInitialStep("choose");
         openNewDialogRaw();
     };
-    const [randomizeAllPending, setRandomizeAllPending] = useState(false);
+    const [createRandomGamePending, setCreateRandomGamePending] = useState(false);
     // A single-level "undo" for the New flow's own Blank/Generate random replace -- see
     // handleChooseBlank/handleUseRandomBlueprint below for where this is captured, and
     // handleUndoReplace for the restore itself. `validAtRevision` is the revision the replace itself
@@ -1034,6 +1039,7 @@ export function BlueprintEditorPage({
         setPendingParSheetPath(undefined);
         const revisionBeforeReplace = editor.state.revision;
         nextFormGenerationIsClean.current = true;
+        nextDesignSectionRef.current = "review";
         editor.newBlueprint(createBlankBlueprint(createRandomGameName()));
         setBlueprintPath(undefined);
         setOverwriteConfirmedForPath(undefined);
@@ -1094,32 +1100,34 @@ export function BlueprintEditorPage({
         scrollDesignTop();
     };
 
-    // One explicit top-level action for the whole model. The server generator already produces a
-    // complete playable draft across every section; no seed is requested or kept in the UI.
-    const handleRandomizeAll = (): void => {
-        if (randomizeAllPending) return;
+    // Overview's own action for a complete model. The server generator produces a playable draft
+    // across every section; no seed is requested or kept in the UI. An untouched blank draft is
+    // replaced immediately; anything authored asks before it is overwritten.
+    const handleCreateRandomGame = (): void => {
+        if (createRandomGamePending) return;
         const fill = (): void => {
-            setRandomizeAllPending(true);
+            setCreateRandomGamePending(true);
             generateRandomBlueprint(fetchImpl, {})
                 .then((result) => {
+                    nextDesignSectionRef.current = "review";
                     handleUseRandomBlueprint(result.blueprint);
                     notifications.show({
                         color: "teal",
-                        title: "Game filled randomly",
-                        message: "Every section has a new random value. Check Overview before saving.",
+                        title: "Random game created",
+                        message: "Every section has a new value. Review it here, then continue editing or save.",
                     });
                 })
                 .catch((error: unknown) => {
                     notifications.show({
                         color: "red",
-                        title: "Couldn't fill the game",
+                        title: "Couldn't create a random game",
                         message: errorMessage(error),
                     });
                 })
-                .finally(() => setRandomizeAllPending(false));
+                .finally(() => setCreateRandomGamePending(false));
         };
-        if (isDirty || blueprintPath !== undefined) {
-            confirm("Fill every section with random values? This replaces the current draft.", fill);
+        if (isDirty || blueprintPath !== undefined || !isStructurallyBlank(editor.state.blueprint)) {
+            confirm("Create a random game? Every section in this draft will be overwritten.", fill);
             return;
         }
         fill();
@@ -2013,15 +2021,28 @@ export function BlueprintEditorPage({
     const reviewContent = (
         <div className="studio-summary" data-pokie-summary="true">
             <header className="studio-summary-header">
-                <Group gap="xs" align="center">
-                    <span className="studio-summary-title-icon" aria-hidden="true">
-                        <IconChecklist size={22} stroke={1.7} />
-                    </span>
-                    <Title order={2} className="studio-summary-title">Overview</Title>
-                </Group>
-                <Text size="sm" c="dimmed">
-                    Design overview and exact math.
-                </Text>
+                <div className="studio-summary-heading">
+                    <Group gap="xs" align="center">
+                        <span className="studio-summary-title-icon" aria-hidden="true">
+                            <IconChecklist size={22} stroke={1.7} />
+                        </span>
+                        <Title order={2} className="studio-summary-title">Overview</Title>
+                    </Group>
+                    <Text size="sm" c="dimmed">
+                        Design overview and exact math.
+                    </Text>
+                </div>
+                <Button
+                    variant="default"
+                    size="sm"
+                    leftSection={<IconSparkles size={16} stroke={1.7} aria-hidden="true" />}
+                    loading={createRandomGamePending}
+                    onClick={handleCreateRandomGame}
+                    data-pokie-create-random-game="true"
+                    title="Create a whole game with random values in every section."
+                >
+                    Create a random game
+                </Button>
             </header>
             <div data-pokie-check-model-math="true" className="studio-summary-content">
                 <GameModelPreviewPanel
@@ -2269,27 +2290,12 @@ export function BlueprintEditorPage({
                             {returnTo === undefined ? "Back to starts" : (returnLabel ?? "Back")}
                         </Button>
                     )}
-                    <Group justify="space-between" gap="sm" align="center" wrap="wrap" mb={showStartingPoint ? undefined : "md"}>
-                        <Group gap="sm" align="center" wrap="wrap">
-                            <Title id="design-game-heading" order={1}>{showStartingPoint ? "Design Your Game" : gameName}</Title>
-                            {!showStartingPoint && (
-                                <Badge color={savingBackToSource ? "teal" : "gray"} variant="light" size="lg" tt="none">
-                                    {savingBackToSource ? "Saved design" : "Draft · not saved"}
-                                </Badge>
-                            )}
-                        </Group>
+                    <Group gap="sm" align="center" wrap="wrap" mb={showStartingPoint ? undefined : "md"}>
+                        <Title id="design-game-heading" order={1}>{showStartingPoint ? "Design Your Game" : gameName}</Title>
                         {!showStartingPoint && (
-                            <Button
-                                variant="default"
-                                size="sm"
-                                leftSection={<IconSparkles size={16} stroke={1.7} aria-hidden="true" />}
-                                loading={randomizeAllPending}
-                                onClick={handleRandomizeAll}
-                                data-pokie-randomize-all="true"
-                                title="Fill every section with fresh random values. This replaces the current draft."
-                            >
-                                Randomize all
-                            </Button>
+                            <Badge color={savingBackToSource ? "teal" : "gray"} variant="light" size="lg" tt="none">
+                                {savingBackToSource ? "Saved design" : "Draft · not saved"}
+                            </Badge>
                         )}
                     </Group>
                     {persistedDraft && !draftRecoveryDismissed && (
