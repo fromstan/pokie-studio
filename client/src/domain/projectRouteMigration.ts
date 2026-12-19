@@ -3,8 +3,10 @@
 export type ProjectTab =
     | "overview"
     | "gameModel"
+    | "preview"
     | "play"
     | "simulation"
+    | "optimize"
     | "replay"
     | "exportDeploy"
     | "certification"
@@ -13,8 +15,10 @@ export type ProjectTab =
 const PROJECT_TABS: readonly ProjectTab[] = [
     "overview",
     "gameModel",
+    "preview",
     "play",
     "simulation",
+    "optimize",
     "replay",
     "exportDeploy",
     "certification",

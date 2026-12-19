@@ -984,9 +984,12 @@ test("Game design opens the full saved-project editor with exact math", async ({
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 
     await page.getByRole("button", {name: "Game design", exact: true}).click();
-    await expect(page.getByRole("tab", {name: /^Overview/})).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", {name: /^Game basics/})).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("button", {name: "Preview", exact: true})).toBeVisible();
     await expect(page.getByRole("button", {name: "Simulation", exact: true})).toBeVisible();
     await expect(page.getByRole("button", {name: "Back to starts", exact: true })).toHaveCount(0);
+    await page.getByRole("button", {name: "Overview", exact: true}).click();
+    await expect(page.locator("[data-pokie-summary]")).toBeVisible({timeout: 120_000});
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 120_000});
     await expect(page.getByText(/must be a non-empty string/)).toHaveCount(0);
     await expect(page.getByText(/must be a non-empty array of non-empty strings/)).toHaveCount(0);
@@ -2243,6 +2246,26 @@ test("the Overview step shows the model and exact math immediately", async ({pag
     await expect(page.getByText("Exact RTP", {exact: true}).first()).toBeHidden();
 });
 
+test("saved blueprint exposes Overview and Preview as top-level project tabs", async ({page}) => {
+    test.setTimeout(180_000);
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByLabel("Game id").fill(`top-tabs-${Date.now()}`);
+    await page.getByLabel("Game name").fill("Top Tabs");
+    await page.getByRole("button", {name: "Create"}).click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+    await expect(page.getByRole("button", {name: "Preview", exact: true})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Optimize", exact: true})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Play", exact: true})).toHaveCount(0);
+
+    await page.getByRole("button", {name: "Overview", exact: true}).click();
+    await expect(page.locator("[data-pokie-summary]")).toBeVisible({timeout: 120_000});
+    await expect(page.getByRole("button", {name: "Create a random game", exact: true})).toBeVisible();
+
+    await page.getByRole("button", {name: "Preview", exact: true}).click();
+    await expect(page.locator('[data-pokie-preview-player="true"]')).toBeVisible({timeout: 120_000});
+});
+
 test("Game design stays inside the saved-project shell", async ({page}) => {
     test.setTimeout(360_000);
     await page.goto("/#/home/design");
@@ -2253,7 +2276,8 @@ test("Game design stays inside the saved-project shell", async ({page}) => {
     await page.getByRole("button", {name: "Create"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
     await page.getByRole("button", {name: "Game design", exact: true}).click();
-    await expect(page.getByRole("tab", {name: /^Overview/})).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", {name: /^Game basics/})).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("button", {name: "Preview", exact: true})).toBeVisible();
     await expect(page.getByRole("button", {name: "Simulation", exact: true})).toBeVisible();
     await expect(page.getByRole("button", {name: "Build/Export", exact: true})).toBeVisible();
     await expect(page.getByRole("button", {name: "Back to starts", exact: true})).toHaveCount(0);

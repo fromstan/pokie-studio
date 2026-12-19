@@ -2,7 +2,7 @@ import {WASM_EXECUTION_BOUNDARY} from "@fromstan/pokie-core/wasm";
 import {isSupersededSimulationRecovery, latestCompletedSimulationAt} from "../../domain/interpret/SimulationRecovery";
 import {Alert, Anchor, Button, Stack, Table, Text, Title} from "@mantine/core";
 import {useDocumentTitle} from "@mantine/hooks";
-import {IconAdjustments, IconCertificate, IconChartBar, IconHistory, IconLayoutDashboard, IconPackageExport, IconPlayerPlay, IconShieldCheck, IconX} from "@tabler/icons-react";
+import {IconAdjustments, IconCertificate, IconChartBar, IconEye, IconHistory, IconLayoutDashboard, IconPackageExport, IconPlayerPlay, IconShieldCheck, IconTargetArrow, IconX} from "@tabler/icons-react";
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from "react";
 import {Link, useLocation, useNavigate, useParams} from "react-router-dom";
 import {
@@ -46,6 +46,7 @@ import {describeReportsList, type ReportListView} from "../../domain/interpret/R
 import {describeRecentSpinsList, type RecentSpinsListView} from "../../domain/interpret/Runtime";
 import {describeSimulationReport, isSimulationActive} from "../../domain/interpret/Simulation";
 import {isProjectTab, legacyProjectRouteMigration, migrationSearch, type ProjectTab} from "../../domain/projectRouteMigration";
+import {BLUEPRINT_SECTIONS, type BlueprintSectionId} from "../../domain/interpret/BlueprintSections";
 import {shouldPrefetchDeployment} from "../../domain/shouldPrefetchDeployment";
 import {describeReplayActionError} from "../../domain/replayActionError";
 import {isSupersededExactOutcomeLibraryJob} from "../../domain/exactMathRecovery";
@@ -66,6 +67,7 @@ import {JobCard} from "../common/JobCard";
 import {JobObservationNotice} from "../common/JobObservationNotice";
 import {LoadingState} from "../common/LoadingState";
 import {AdvancedDisclosure} from "../common/AdvancedDisclosure";
+import {VolatilityBandsControl} from "../common/VolatilityBandsControl";
 import {AppShellLayout} from "../layout/AppShellLayout";
 import {NavTabs, type NavTabItem} from "../layout/NavTabs";
 import {CertificationTab} from "./CertificationTab";
@@ -74,6 +76,7 @@ import {GameModelTab} from "./GameModelTab";
 import {BlueprintEditorPage} from "../blueprintEditor/BlueprintEditorPage";
 import {OutcomeSourceOverview} from "./OutcomeSourceOverview";
 import {OptimizationPanel} from "./OptimizationPanel";
+import {OverviewSummary} from "./OverviewSummary";
 import {OverviewTab} from "./OverviewTab";
 import {PlayTab} from "./PlayTab";
 import {ProvablyFairTab} from "./ProvablyFairTab";
@@ -175,13 +178,21 @@ type ProjectTabDescriptor = NavTabItem<ProjectTab> & {
 const ALL_PROJECT_TABS: ProjectTabDescriptor[] = [
     {value: "overview", label: "Overview", icon: <IconLayoutDashboard size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:overview"},
     {value: "gameModel", label: "Game design", icon: <IconAdjustments size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:gameModel"},
+    {value: "preview", label: "Preview", icon: <IconEye size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:preview", requiredCapabilities: [BLUEPRINT_BUILD_CAPABILITY]},
     {value: "play", label: "Play", icon: <IconPlayerPlay size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:play", requiredCapabilities: OUTCOME_SOURCE_SAMPLE_CAPABLE_CAPABILITIES},
     {value: "simulation", label: "Simulation", icon: <IconChartBar size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:simulation", requiredCapabilities: OUTCOME_SOURCE_SAMPLE_CAPABLE_CAPABILITIES},
+    {value: "optimize", label: "Optimize", icon: <IconTargetArrow size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:optimize"},
     {value: "replay", label: "Replay", icon: <IconHistory size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:replay", requiredCapabilities: OUTCOME_SOURCE_REPLAY_CAPABLE_CAPABILITIES},
     {value: "exportDeploy", label: "Build/Export", icon: <IconPackageExport size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:exportDeploy", requiredCapabilities: BUILD_EXPORT_CAPABLE_CAPABILITIES},
     {value: "certification", label: "Certification", icon: <IconCertificate size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:certification", requiredCapabilities: CERTIFICATION_CAPABLE_CAPABILITIES},
     {value: "provablyFair", label: "Provably Fair", icon: <IconShieldCheck size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "project-tab:provablyFair", requiredCapabilities: PROVABLY_FAIR_CAPABLE_CAPABILITIES},
 ];
+
+// The full editor's own rail, without the two steps that moved into the project shell as top-level
+// Overview and Preview tabs.
+const DESIGN_EDITABLE_SECTIONS: readonly BlueprintSectionId[] = BLUEPRINT_SECTIONS
+    .filter((section) => section.id !== "review" && section.id !== "preview")
+    .map((section) => section.id);
 
 // A project-opening error can happen before this route has safely established which project is
 // active. Returning to the project list must therefore only navigate: unlike Close project, it must
@@ -257,11 +268,20 @@ export function LegacyProjectDashboardRoute() {
 // it lists. Treating "outcome-source" the same as "loaded" here is what makes a resolved "outcomeLibrary"/
 // "stakeAdapter" project reach the same capability-gated tab set every other project type does, rather
 // than a special-cased page of its own.
+function isEditableBlueprintProject(header: ProjectHeaderView): boolean {
+    return header.status === "loaded" && header.capabilities.includes(BLUEPRINT_BUILD_CAPABILITY);
+}
+
 function isTabSupported(tab: ProjectTabDescriptor, header: ProjectHeaderView): boolean {
     // An outcome library/Stake Engine export is a saved set of generated outcomes, not an editable
     // GameBlueprint. Showing Game design there rendered the same "isn't available" card seven times;
     // Build/Export is the correct place to inspect or republish that source.
     if (tab.value === "gameModel" && header.status === "outcome-source") {
+        return false;
+    }
+    // A saved Blueprint now has one design workspace with its own draft Preview, so the old real-session
+    // Play tab is redundant in that flow.
+    if (tab.value === "play" && isEditableBlueprintProject(header)) {
         return false;
     }
     if (tab.requiredCapabilities === undefined) {
@@ -1672,9 +1692,8 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
         }} onRecover={commonJobs.recover} onRecoveryAction={handleJobRecoveryAction} onOpenOutput={job.operation === "project-open-materialization" ? reopenJobProject : openJobOutput} onRevealOutput={job.operation === "project-open-materialization" && jobOutputActionsUnavailableReason !== undefined ? undefined : revealJobOutput} onInspectOutput={inspectJobOutput} onDismiss={dismissCommonJob} outputActionsUnavailableReason={job.operation === "project-open-materialization" ? undefined : jobOutputActionsUnavailableReason} key={job.id} />;
     };
 
-    const embeddedProjectDesign = activeTab === "gameModel"
-        && header.status === "loaded"
-        && headerCapabilities.includes(BLUEPRINT_BUILD_CAPABILITY);
+    const designShellTab = activeTab === "overview" || activeTab === "gameModel" || activeTab === "preview";
+    const embeddedProjectDesign = isEditableBlueprintProject(header) && designShellTab;
 
     if (header.status === "empty") {
         return (
@@ -1804,7 +1823,22 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                     )}
                     {activeTabSupported && (
                         <>
-                            {activeTab === "overview" && header.status === "loaded" && (
+                            {isEditableBlueprintProject(header) && (
+                                <div style={{display: designShellTab ? undefined : "none"}}>
+                                    <BlueprintEditorPage
+                                        key={`design-${projectKey ?? "no-project"}`}
+                                        guided
+                                        embedded
+                                        initialPath={projectKey}
+                                        isVisible={designShellTab}
+                                        onDirtyChange={setGameModelDirty}
+                                        onProjectSaved={() => handleBlueprintSaved()}
+                                        visibleDesignSections={activeTab === "overview" || activeTab === "preview" ? undefined : DESIGN_EDITABLE_SECTIONS}
+                                        onlyDesignSection={activeTab === "overview" ? "review" : activeTab === "preview" ? "preview" : undefined}
+                                    />
+                                </div>
+                            )}
+                            {activeTab === "overview" && !isEditableBlueprintProject(header) && header.status === "loaded" && (
                                 <>
                                     <OverviewTab header={header} validation={validation} onRevalidate={runValidate} onOpenPlay={() => setActiveTab("play")} onOpenSimulation={() => setActiveTab("simulation")} sourceRevision={optimizerSourceChange?.projectRoot === header.projectRoot ? optimizerSourceChange.sourceRevision : undefined} exactMathRefreshKey={exactMathRefreshKey} autoComputeExactMath={autoComputeExactMath} autoRefreshStaleExactMath={autoRefreshStaleExactMathKey} autoRebuildExactMath={autoRebuildExactMathKey} onExactMathGenerated={() => setExactMathHintKey(value => value + 1)} />
                                     {header.type === "wasm" && (
@@ -1815,43 +1849,33 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                                     )}
                                 </>
                             )}
-                            {activeTab === "overview" && header.status === "outcome-source" && (
+                            {activeTab === "overview" && !isEditableBlueprintProject(header) && header.status === "outcome-source" && (
                                 <OutcomeSourceOverview header={header} onRoundRecorded={() => {
                                     refreshRecentSpins();
                                     refreshReplayList();
                                 }} />
                             )}
-                            {activeTab === "overview" && header.status === "artifact" && (
+                            {activeTab === "overview" && !isEditableBlueprintProject(header) && header.status === "artifact" && (
                                 header.type === "wasm"
                                     ? <WasmManifestInspection projectRoot={header.projectRoot} summary={header.wasmPresentation.inspectionSummary} />
                                     : <Text>This {describeProjectType(header.type).toLowerCase()} can be republished from Build/Export.</Text>
                             )}
-                            {activeTab === "overview" && (header.status === "loaded" || header.status === "outcome-source" || header.status === "artifact") && <OptimizationPanel key={header.projectRoot} projectRoot={header.projectRoot} jobs={commonJobs} recoveryJob={recoveryJob?.operation === "optimization" ? recoveryJob : undefined} sourceChange={optimizerSourceChange?.projectRoot === header.projectRoot ? optimizerSourceChange : undefined} refreshKey={exactMathRefreshKey} exactMathRefreshKey={exactMathHintKey} onStarted={(sourceRevision) => {
+                            {activeTab === "optimize" && (header.status === "loaded" || header.status === "outcome-source" || header.status === "artifact") && <OptimizationPanel key={header.projectRoot} projectRoot={header.projectRoot} jobs={commonJobs} recoveryJob={recoveryJob?.operation === "optimization" ? recoveryJob : undefined} sourceChange={optimizerSourceChange?.projectRoot === header.projectRoot ? optimizerSourceChange : undefined} refreshKey={exactMathRefreshKey} exactMathRefreshKey={exactMathHintKey} onStarted={(sourceRevision) => {
                                 // Retry owns only the pending form handoff. Once the server
                                 // accepts its replacement, remounts must follow current work.
                                 setRecoveryJob(job => job?.operation === "optimization" ? undefined : job);
                                 setOptimizerSourceChange(previous => previous?.projectRoot === header.projectRoot && previous.sourceRevision === sourceRevision ? previous : {projectRoot: header.projectRoot, sourceRevision});
                             }} onApplied={handleOptimizationApplied} />}
-                            {activeTab === "gameModel" && (
-                                header.status === "loaded" && headerCapabilities.includes(BLUEPRINT_BUILD_CAPABILITY)
-                                    ? <BlueprintEditorPage
-                                        key={`design-${projectKey ?? "no-project"}`}
-                                        guided
-                                        embedded
-                                        initialPath={projectKey}
-                                        isVisible={activeTab === "gameModel"}
-                                        onDirtyChange={setGameModelDirty}
-                                        onProjectSaved={() => handleBlueprintSaved()}
-                                    />
-                                    : <GameModelTab
-                                        key={projectKey ?? "no-project"}
-                                        editable={false}
-                                        projectRoot={projectKey}
-                                        onDirtyChange={setGameModelDirty}
-                                        onBlueprintSaved={handleBlueprintSaved}
-                                        projectActionGuardRef={projectActionGuardRef}
-                                        navigationGuardBypassRef={bypassGameModelNavigationGuardRef}
-                                    />
+                            {activeTab === "gameModel" && !isEditableBlueprintProject(header) && (
+                                <GameModelTab
+                                    key={projectKey ?? "no-project"}
+                                    editable={false}
+                                    projectRoot={projectKey}
+                                    onDirtyChange={setGameModelDirty}
+                                    onBlueprintSaved={handleBlueprintSaved}
+                                    projectActionGuardRef={projectActionGuardRef}
+                                    navigationGuardBypassRef={bypassGameModelNavigationGuardRef}
+                                />
                             )}
                             {activeTab === "play" && (
                                 <PlayTab
@@ -1876,7 +1900,15 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                                 />
                             )}
                             {activeTab === "simulation" && (
-                                <SimulationTab
+                                <>
+                                    {header.status === "loaded" && (
+                                        <OverviewSummary
+                                            projectRoot={header.projectRoot}
+                                            refreshKey={exactMathRefreshKey}
+                                            onOpenSimulation={() => setActiveTab("simulation")}
+                                        />
+                                    )}
+                                    <SimulationTab
                                     key={projectKey ?? "no-project"}
                                     singleWorker={header.status === "loaded" && header.type === "wasm"}
                                     fixedBudget={header.status === "outcome-source"}
@@ -1929,6 +1961,10 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                                     modeDiscoveryError={simulationModesError}
                                     onDismissRecovery={dismissCommonJob}
                                 />
+                                    <div style={{marginTop: "var(--mantine-spacing-md)"}}>
+                                        <VolatilityBandsControl compact />
+                                    </div>
+                                </>
                             )}
                             {activeTab === "replay" && (
                                 <ReplayTab

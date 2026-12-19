@@ -189,6 +189,8 @@ export function SectionedFormEditor({
     validationRevealed,
     localIssues = [],
     focusRequest,
+    visibleSections,
+    onlySection,
 }: {
     blueprint: Record<string, unknown>;
     mutate: BlueprintMutate;
@@ -226,8 +228,20 @@ export function SectionedFormEditor({
      * the field or section they are working in.
      */
     focusRequest?: number;
+    /** Restrict the editable rail when Overview and Preview live in the project shell. */
+    visibleSections?: readonly BlueprintSectionId[];
+    /** Render exactly one section without its own tab rail (project-shell Overview/Preview). */
+    onlySection?: BlueprintSectionId;
 }) {
-    const [activeSection, setActiveSection] = useState<BlueprintSectionId>(initialSection ?? "basics");
+    const availableSections = useMemo(() => {
+        const allowed = visibleSections === undefined
+            ? BLUEPRINT_SECTIONS
+            : BLUEPRINT_SECTIONS.filter((section) => visibleSections.includes(section.id));
+        return onlySection === undefined
+            ? allowed
+            : allowed.filter((section) => section.id === onlySection);
+    }, [onlySection, visibleSections]);
+    const [activeSection, setActiveSection] = useState<BlueprintSectionId>(onlySection ?? initialSection ?? "basics");
     // The wide workspace gets a vertical step rail; compact widths keep the horizontal tab strip.
     const usesVerticalSteps = useMediaQuery("(min-width: 90em)");
     const fieldErrorCounts = useMemo(() => fieldIssueCountsBySection(fieldIssues ?? {}), [fieldIssues]);
@@ -236,7 +250,7 @@ export function SectionedFormEditor({
     // Mount each section on first visit and keep it from then on: startup stays small without losing an
     // in-progress local input when the user switches away and back.
     const [visitedSections, setVisitedSections] = useState<ReadonlySet<BlueprintSectionId>>(
-        () => new Set(["basics", initialSection ?? "basics"]),
+        () => new Set([onlySection ?? initialSection ?? "basics"]),
     );
     const activateSection = useCallback((section: BlueprintSectionId): void => {
         setActiveSection(section);
@@ -249,11 +263,25 @@ export function SectionedFormEditor({
     // same value, so treating every prop render as a command would fight the tab's own selection.
     const lastExternalSection = useRef(initialSection);
     useEffect(() => {
+        if (onlySection !== undefined) {
+            activateSection(onlySection);
+            return;
+        }
         if (initialSection !== undefined && initialSection !== lastExternalSection.current) {
             lastExternalSection.current = initialSection;
             activateSection(initialSection);
         }
-    }, [activateSection, initialSection]);
+    }, [activateSection, initialSection, onlySection]);
+
+    // Moving between project-shell Overview, Design and Preview can leave the previous section out of
+    // the visible set. Fall back to the first section instead of rendering an empty tab.
+    useEffect(() => {
+        if (onlySection !== undefined) return;
+        if (!availableSections.some((section) => section.id === activeSection)) {
+            const first = availableSections[0]?.id;
+            if (first !== undefined) activateSection(first);
+        }
+    }, [activateSection, activeSection, availableSections, onlySection]);
 
     // A Game-id collision is a field-level problem in Game basics, not a page-level dead end. Bring that
     // section into view as soon as the server offers a replacement id, so the author can fix it here.
@@ -447,8 +475,9 @@ export function SectionedFormEditor({
                 keepMounted
                 keepMountedMode="display-none"
             >
+                {onlySection === undefined && (
                 <Tabs.List className="studio-design-section-tabs" aria-label="Game design sections">
-                    {BLUEPRINT_SECTIONS.map((section) => {
+                    {availableSections.map((section) => {
                         const fieldErrorCount = section.id === "review" || section.id === "preview"
                             ? Object.keys(fieldIssues ?? {}).length
                             : fieldErrorCounts[section.id] ?? 0;
@@ -468,6 +497,7 @@ export function SectionedFormEditor({
                         );
                     })}
                 </Tabs.List>
+                )}
 
                 <Tabs.Panel value="basics">
                     {visitedSections.has("basics") && <>

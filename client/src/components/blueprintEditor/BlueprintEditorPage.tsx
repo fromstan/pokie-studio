@@ -180,6 +180,8 @@ export function BlueprintEditorPage({
     isVisible = true,
     embedded = false,
     onProjectSaved,
+    visibleDesignSections,
+    onlyDesignSection,
 }: {
     guided?: boolean;
     initialPath?: string;
@@ -204,6 +206,10 @@ export function BlueprintEditorPage({
     embedded?: boolean;
     /** Called after a successful embedded save so the project shell can invalidate stale results. */
     onProjectSaved?: (path: string) => void;
+    /** Restrict the section rail when the project shell owns Overview and Preview as top-level tabs. */
+    visibleDesignSections?: readonly BlueprintSectionId[];
+    /** Render one section only (project-shell Overview or Preview). */
+    onlyDesignSection?: BlueprintSectionId;
 } = {}) {
     const designRegion = useRef<HTMLDivElement>(null);
     useDesignFocusVisibility(designRegion, guided && isVisible);
@@ -223,6 +229,11 @@ export function BlueprintEditorPage({
     // Overview instead, so the author lands on the complete picture before editing fields. An embedded
     // saved-project editor also opens on its Overview.
     const nextDesignSectionRef = useRef<BlueprintSectionId | undefined>(undefined);
+    useEffect(() => {
+        if (onlyDesignSection !== undefined) {
+            setActiveDesignSection(onlyDesignSection);
+        }
+    }, [onlyDesignSection]);
     useEffect(() => {
         // A wholesale replacement starts a fresh editing lifetime: return to the requested section
         // (Overview for a new blank/random game or an embedded saved project, Basics otherwise) and
@@ -2195,6 +2206,8 @@ export function BlueprintEditorPage({
             onFreeGamesAdded={() => setFreeGamesBalanceOffer(true)}
             reviewContent={reviewContent}
             previewContent={previewContent}
+            visibleSections={visibleDesignSections}
+            onlySection={onlyDesignSection}
             layoutErrorMessage={validationRevealed && lineModelWithoutPaylines ? "At least one payline is required." : undefined}
             validationRevealed={validationRevealed}
             localIssues={requiredIssues}
