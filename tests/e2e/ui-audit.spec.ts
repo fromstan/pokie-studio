@@ -11,7 +11,7 @@ async function createStarterProject(page: Page, prefix: string): Promise<string>
     const id = `${prefix}-${Date.now()}`;
     await page.getByLabel("Game id").fill(id);
     await page.getByLabel("Game name").fill("UI Audit");
-    await page.getByRole("button", {name: "Create"}).click();
+    await page.getByRole("button", {name: "Create", exact: true}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
     return id;
 }
@@ -458,7 +458,7 @@ test("field errors own their tab and never leave a green readiness claim", async
     await expect(page.getByRole("tab", {name: "Bets 1 error"})).toBeVisible();
     await expect(page.getByText("Draft is ready to save", {exact: true})).toHaveCount(0);
     await expect(page.locator("[data-pokie-readiness-checklist]")).toContainText(/Blocked by .*Bets/);
-    const create = page.getByRole("button", {name: "Create"});
+    const create = page.getByRole("button", {name: "Create", exact: true});
     await expect(create).toBeEnabled();
     await create.click();
     await expect(page.getByRole("tab", {name: "Bets 1 error"})).toBeVisible();

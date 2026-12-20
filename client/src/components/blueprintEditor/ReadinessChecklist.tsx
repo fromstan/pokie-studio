@@ -85,17 +85,17 @@ function sectionItems(
 function mathItems(status: BlueprintMathPreviewStatus, savedDesign: boolean): ChecklistItem[] {
     let exactMath: ChecklistItem;
     if (status === "ok") {
-        exactMath = {id: "exact-math", label: "Exact math", tone: "done", detail: savedDesign
+        exactMath = {id: "exact-math", label: "Math snapshot", tone: "done", detail: savedDesign
             ? "Draft only — recompute after saving."
             : "Draft only — the saved project needs its own result."};
     } else if (status === "loading") {
-        exactMath = {id: "exact-math", label: "Exact math", tone: "checking", detail: "Calculating the current draft…"};
+        exactMath = {id: "exact-math", label: "Math snapshot", tone: "checking", detail: "Calculating the current draft…"};
     } else if (status === "unavailable") {
-        exactMath = {id: "exact-math", label: "Exact math", tone: "warning", detail: "Preview unavailable; read the message in Math preview."};
+        exactMath = {id: "exact-math", label: "Math snapshot", tone: "warning", detail: "Snapshot unavailable; read the message in Math snapshot."};
     } else if (status === "error") {
-        exactMath = {id: "exact-math", label: "Exact math", tone: "error", detail: "The preview failed; review Math preview and retry."};
+        exactMath = {id: "exact-math", label: "Math snapshot", tone: "error", detail: "The snapshot failed; review Math snapshot and retry."};
     } else {
-        exactMath = {id: "exact-math", label: "Exact math", tone: "optional", detail: "Not calculated yet. Optional — open Overview to calculate."};
+        exactMath = {id: "exact-math", label: "Math snapshot", tone: "optional", detail: "Not calculated yet. Optional — open Overview and press Calculate."};
     }
     return [
         exactMath,
@@ -217,7 +217,7 @@ export function ReadinessChecklist({
         } else {
             const exactPreview = mathPreviewStatus === "ok"
                 ? " Exact preview calculated (not certified)."
-                : " Exact math optional.";
+                : " Math snapshot optional.";
             detail = savedDesign
                 ? `Structure is valid.${exactPreview} Save updates this design.`
                 : `Structure is valid.${exactPreview}`;

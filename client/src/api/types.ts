@@ -1729,6 +1729,29 @@ export type StudioExactMathView =
     | {status: "stale"; message: string}
     | {status: "error"; message: string};
 
+export type StudioBlueprintMathSnapshotView =
+    | {
+          status: "ok";
+          kind: "exact";
+          outcomeSpaceSize: string;
+          exact: Extract<StudioBlueprintMathPreviewView, {status: "ok"}>;
+      }
+    | {
+          status: "ok";
+          kind: "sample";
+          outcomeSpaceSize: string;
+          requestedRounds: number;
+          rounds: number;
+          rtp: number;
+          hitFrequency: number;
+          volatility: number;
+          maxWin: number;
+          rtpConfidenceInterval95?: {low: number; high: number};
+          stopReason?: string;
+          note: string;
+      }
+    | {status: "unavailable"; message: string; outcomeSpaceSize?: string};
+
 // Mirrors cli/studio/blueprint/StudioBlueprintMathPreviewView.ts. Design Game's on-demand exact math
 // preview: "ok" is a complete enumeration of the draft, never a sampled estimate and never a saved file.
 export type StudioBlueprintMathPreviewView =

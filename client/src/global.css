@@ -4056,6 +4056,59 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
 }
 
+.studio-math-rtp-gauge {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+}
+
+.studio-math-rtp-gauge-head,
+.studio-math-rtp-gauge-labels {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.studio-math-rtp-gauge-labels {
+    color: var(--mantine-color-dimmed);
+    font-size: 0.68rem;
+}
+
+.studio-math-rtp-gauge-labels strong {
+    color: light-dark(var(--mantine-color-copper-7), var(--mantine-color-copper-3));
+    font-weight: 700;
+}
+
+.studio-math-rtp-gauge-track {
+    position: relative;
+    height: 8px;
+    border-radius: 999px;
+    background: light-dark(#e8e1d2, var(--mantine-color-dark-5));
+}
+
+.studio-math-rtp-gauge-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--mantine-color-copper-4), var(--mantine-color-teal-5));
+}
+
+.studio-math-rtp-gauge-target {
+    position: absolute;
+    top: -3px;
+    width: 2px;
+    height: 14px;
+    border-radius: 1px;
+    background: light-dark(var(--mantine-color-dark-7), var(--mantine-color-gray-0));
+    box-shadow: 0 0 0 2px light-dark(#fffdf8, var(--mantine-color-dark-6));
+    transform: translateX(-1px);
+}
+
 .studio-summary-metric-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

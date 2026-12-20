@@ -17,6 +17,7 @@ import type {
     StudioBlueprintCheckView,
     StudioBlueprintLoadView,
     StudioBlueprintMathPreviewView,
+    StudioBlueprintMathSnapshotView,
     StudioBlueprintRandomView,
     StudioBlueprintSaveManagedView,
     StudioBlueprintSaveView,
@@ -851,6 +852,57 @@ export async function previewBlueprintMath(
             throw new Error(await extractErrorMessage(response, "Failed to preview exact math for this game design"));
         }
         return (await response.json()) as StudioBlueprintMathPreviewView;
+    } finally {
+        stopped = true;
+        if (progressTimer !== undefined) clearInterval(progressTimer);
+    }
+}
+
+/** Overview's Math snapshot: exact where it is interactive, sampled above that safe size. */
+export async function snapshotBlueprintMath(
+    fetchImpl: FetchLike,
+    blueprint: unknown,
+    options: {sampleRounds?: number; signal?: AbortSignal; onProgress?: (processed: bigint, total: bigint) => void} = {},
+): Promise<StudioBlueprintMathSnapshotView> {
+    const requestId = globalThis.crypto?.randomUUID?.() ?? `math-snapshot-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    let stopped = false;
+    let progressTimer: ReturnType<typeof setInterval> | undefined;
+    const pollProgress = async (): Promise<void> => {
+        if (stopped || options.onProgress === undefined) return;
+        try {
+            const response = await fetchImpl(
+                `/api/home/blueprints/math-preview/progress?id=${encodeURIComponent(requestId)}`,
+                {cache: "no-store", signal: options.signal},
+            );
+            if (!response.ok) return;
+            const body = await response.json() as {status?: unknown; processed?: unknown; total?: unknown};
+            if (stopped || options.onProgress === undefined || typeof body.processed !== "string" || typeof body.total !== "string") return;
+            options.onProgress(BigInt(body.processed), BigInt(body.total));
+        } catch {
+            // Advisary progress only.
+        }
+    };
+    if (options.onProgress !== undefined) {
+        pollProgress().catch(() => undefined);
+        progressTimer = setInterval(() => {
+            pollProgress().catch(() => undefined);
+        }, 500);
+    }
+    try {
+        const response = await fetchImpl("/api/home/blueprints/math-snapshot", {
+            signal: options.signal,
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                blueprint,
+                requestId,
+                ...(options.sampleRounds === undefined ? {} : {sampleRounds: options.sampleRounds}),
+            }),
+        });
+        if (!response.ok) {
+            throw new Error(await extractErrorMessage(response, "Failed to calculate the math snapshot"));
+        }
+        return (await response.json()) as StudioBlueprintMathSnapshotView;
     } finally {
         stopped = true;
         if (progressTimer !== undefined) clearInterval(progressTimer);

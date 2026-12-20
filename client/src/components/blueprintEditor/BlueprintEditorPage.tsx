@@ -58,7 +58,7 @@ import {BlueprintBuildPanel} from "./BlueprintBuildPanel";
 import {BlueprintJsonPanel} from "./BlueprintJsonPanel";
 import {BlueprintLoadSaveControls} from "./BlueprintLoadSaveControls";
 import {BlueprintValidationPanel} from "./BlueprintValidationPanel";
-import {BlueprintMathPreviewPanel, type BlueprintMathPreviewStatus} from "./BlueprintMathPreviewPanel";
+import {MathSnapshotPanel, type BlueprintMathPreviewStatus} from "./MathSnapshotPanel";
 import {DraftPreviewPanel} from "./DraftPreviewPanel";
 import {GameModelPreviewPanel} from "./GameModelPreviewPanel";
 import {ReadinessChecklist} from "./ReadinessChecklist";
@@ -2058,7 +2058,7 @@ export function BlueprintEditorPage({
                         <Title order={2} className="studio-summary-title">Overview</Title>
                     </Group>
                     <Text size="sm" c="dimmed">
-                        Design overview and exact math.
+                        Design overview and math snapshot.
                     </Text>
                 </div>
                 <Button
@@ -2083,11 +2083,10 @@ export function BlueprintEditorPage({
                     revision={editor.state.revision}
                     onEditSection={setActiveDesignSection}
                 />
-                <BlueprintMathPreviewPanel
+                <MathSnapshotPanel
                     key={`mathpreview-${editor.formGeneration}`}
                     embedded
-                    autoRun={activeDesignSection === "review"}
-                    disabledReason={lineModelWithoutPaylines ? "Add at least one payline in Layout before calculating exact math." : undefined}
+                    disabledReason={lineModelWithoutPaylines ? "Add at least one payline in Layout before calculating math." : undefined}
                     blueprint={blueprint}
                     onStatusChange={setMathPreviewStatus}
                     onSaveAndTune={guided ? () => handleGuidedSave(true) : undefined}
