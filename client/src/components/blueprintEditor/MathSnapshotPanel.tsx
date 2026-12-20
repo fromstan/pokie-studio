@@ -6,7 +6,7 @@ import {describeRtpSanityWarning} from "@fromstan/pokie-core/browser";
 import {snapshotBlueprintMath} from "../../api/apiClient";
 import type {StudioBlueprintMathSnapshotView} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
-import {errorMessage} from "../../domain/errorMessage";
+import {errorMessage, isAbortedRequestMessage} from "../../domain/errorMessage";
 import {isStudioOriginError, STUDIO_ORIGIN_ERROR_HELP, STUDIO_ORIGIN_ERROR_MESSAGE} from "../../domain/studioOriginError";
 import {describeFeatureEventLabel} from "../../domain/featureEventLabels";
 import {
@@ -29,7 +29,7 @@ type SnapshotState =
     | {status: "loading"}
     | {status: "ok"; result: SnapshotOk}
     | {status: "unavailable"; message: string; outcomeSpaceSize?: string}
-    | {status: "error"; message: string};
+    | {status: "error"; message: string; interrupted?: boolean};
 
 function SnapshotSection({embedded, children}: {embedded: boolean; children: ReactNode}) {
     return embedded
@@ -189,8 +189,20 @@ export function MathSnapshotPanel({
             })
             .catch((error: unknown) => {
                 if (!current()) return;
-                setState({status: "error", message: errorMessage(error)});
-                if (retriedContent.current !== blueprintContent) {
+                const message = errorMessage(error);
+                const interrupted = isAbortedRequestMessage(error)
+                    || /failed to fetch|networkerror|load failed|network request/i.test(message);
+                setState({
+                    status: "error",
+                    message: interrupted
+                        ? "The calculation was interrupted. Switching browser tabs, locking the phone or reloading can stop a long request. Press Calculate again; nothing was applied to the design."
+                        : message,
+                    interrupted,
+                });
+                // Do not immediately retry a tab/network interruption: the same hidden tab would just
+                // fail again and look like a calculation bug. A genuine transient server failure still
+                // gets the existing one-shot retry.
+                if (!interrupted && retriedContent.current !== blueprintContent) {
                     retriedContent.current = blueprintContent;
                     retryTimer.current = setTimeout(() => {
                         retryTimer.current = undefined;
@@ -284,6 +296,9 @@ export function MathSnapshotPanel({
                         ) : (
                             <Text size="xs" c="dimmed" mt={4}>Preparing the calculation…</Text>
                         )}
+                        <Text size="xs" c="dimmed" mt={6} data-pokie-math-keep-open="true">
+                            Keep this tab open. Backgrounding the browser, locking the phone or reloading can interrupt a long calculation.
+                        </Text>
                     </div>
                 )}
 
@@ -304,12 +319,21 @@ export function MathSnapshotPanel({
                 )}
 
                 {state.status === "error" && (
-                    <ErrorState
-                        message={isStudioOriginError(state.message)
-                            ? STUDIO_ORIGIN_ERROR_MESSAGE
-                            : "We couldn't calculate the math snapshot for this design."}
-                        detail={isStudioOriginError(state.message) ? STUDIO_ORIGIN_ERROR_HELP : state.message}
-                    />
+                    state.interrupted === true ? (
+                        <Alert color="yellow" variant="light" title="Calculation was interrupted" mb="sm" data-pokie-math-interrupted="true">
+                            <Text size="sm">{state.message}</Text>
+                            <Button variant="default" size="sm" mt="sm" onClick={calculate} data-pokie-calculate-math-retry="true">
+                                Calculate again
+                            </Button>
+                        </Alert>
+                    ) : (
+                        <ErrorState
+                            message={isStudioOriginError(state.message)
+                                ? STUDIO_ORIGIN_ERROR_MESSAGE
+                                : "We couldn't calculate the math snapshot for this design."}
+                            detail={isStudioOriginError(state.message) ? STUDIO_ORIGIN_ERROR_HELP : state.message}
+                        />
+                    )
                 )}
 
                 {sample !== undefined && (

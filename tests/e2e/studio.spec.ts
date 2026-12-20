@@ -977,6 +977,19 @@ test("Math snapshot stays manual and labels sampled results", async ({page}) => 
     expect(requests).toBe(1);
 });
 
+test("Math snapshot explains an interrupted request without pretending the design is invalid", async ({page}) => {
+    await page.route("**/api/home/blueprints/math-snapshot", (route) => route.abort("failed"));
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Overview/}).click();
+    await page.getByRole("button", {name: "Calculate", exact: true}).click();
+    const interrupted = page.locator('[data-pokie-math-interrupted="true"]');
+    await expect(interrupted).toBeVisible({timeout: 30_000});
+    await expect(interrupted).toContainText("Switching browser tabs");
+    await expect(interrupted.getByRole("button", {name: "Calculate again", exact: true})).toBeVisible();
+    await expect(page.getByText(/Unexpected Application Error|design is invalid/i)).toHaveCount(0);
+});
+
 test("an exact metric that overflows the number range is shown as unavailable instead of crashing", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
