@@ -12,6 +12,7 @@ import {symbolArtworkFromBlueprint} from "../common/SymbolPresentation";
 import {asStringList} from "../../domain/asStringList";
 import {ReelSymbolTokens} from "./ReelSymbolTokens";
 import {ReelStripGenerationEditor} from "./ReelStripGenerationEditor";
+import {ReelCombinationExplorer} from "./ReelCombinationExplorer";
 import {ReelStripsEditor} from "./ReelStripsEditor";
 import {StopWindowPreview} from "./StopWindowPreview";
 import {SymbolWeightsEditor} from "./SymbolWeightsEditor";
@@ -250,6 +251,9 @@ export function ReelGenerationModeSelector({
                 )}
             </PageSection>
 
+            {(mode === "reelStrips" || mode === "reelStripGeneration") && (
+                <ReelCombinationExplorer key={mode} blueprint={blueprint} mode={mode} />
+            )}
             {mode === "default" && <DefaultReelsGuide blueprint={blueprint} onSwitchMode={switchMode} />}
             {mode === "reelSequences" && <WholeSequencesEditor blueprint={blueprint} mutate={mutate} revision={revision} modeDrafts={modeDrafts} onDirtyChange={dirty => {
                 setSequenceDirty(dirty);

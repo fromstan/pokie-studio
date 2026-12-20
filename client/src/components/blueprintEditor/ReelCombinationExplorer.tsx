@@ -1,0 +1,710 @@
+import {Alert, Badge, Button, Group, NumberInput, SegmentedControl, Select, Text} from "@mantine/core";
+import {
+    IconArrowLeft,
+    IconArrowRight,
+    IconChevronLeft,
+    IconChevronRight,
+    IconDice,
+    IconFilter,
+    IconFilterOff,
+    IconSearch,
+} from "@tabler/icons-react";
+import {useEffect, useMemo, useRef, useState} from "react";
+import {
+    buildReelWindow,
+    combinationIndexForStops,
+    countReelCombinations,
+    countReelSymbol,
+    evaluateReelCombination,
+    isReelCombinationFilterActive,
+    randomCombinationIndex,
+    readReelExplorerConfig,
+    scanReelCombinations,
+    stopsForCombinationIndex,
+    type ReelCombinationEvaluation,
+    type ReelCombinationFilter,
+    type ReelCombinationScanResult,
+    type ReelCombinationWin,
+} from "../../domain/reelCombinationExplorer";
+import {asStringList} from "../../domain/asStringList";
+import {errorMessage} from "../../domain/errorMessage";
+import {formatAnalysisNumber} from "../../domain/formatAnalysisNumber";
+import {previewReelStripGeneration} from "../../api/apiClient";
+import {useStudioApi} from "../../context/StudioApiProvider";
+import {EmptyState} from "../common/EmptyState";
+import {LoadingState} from "../common/LoadingState";
+import {PageSection} from "../common/PageSection";
+import {SymbolPresentation, symbolArtworkFromBlueprint} from "../common/SymbolPresentation";
+
+const SEARCH_BUDGET = 200_000;
+const STORED_MATCHES = 1_000;
+const LINE_COLORS = ["#d9480f", "#1971c2", "#2f9e44", "#9c36b5", "#f08c00", "#0c8599", "#e03131", "#5f3dc4", "#2b8a3e", "#a61e4d"];
+
+function literalStrips(blueprint: Record<string, unknown>): string[][] {
+    return Array.isArray(blueprint.reelStrips)
+        ? blueprint.reelStrips.map((strip) => Array.isArray(strip) ? strip.filter((symbol): symbol is string => typeof symbol === "string") : [])
+        : [];
+}
+
+function formatCount(value: bigint): string {
+    return value.toLocaleString("en-US");
+}
+
+function formatMultiplier(value: number): string {
+    return `${formatAnalysisNumber(value, 4)}×`;
+}
+
+function winTitle(win: ReelCombinationWin): string {
+    if (win.kind === "line") return `Line ${win.lineIndex + 1}`;
+    if (win.kind === "ways") return `Ways ${win.symbol}`;
+    if (win.kind === "cluster") return `Cluster ${win.symbol}`;
+    return `Scatter ${win.symbol}`;
+}
+
+function winDetail(win: ReelCombinationWin): string {
+    if (win.kind === "line") return `${win.symbol} × ${win.count}`;
+    if (win.kind === "ways") return `${win.count} reels · ${win.ways.toLocaleString("en-US")} ways`;
+    if (win.kind === "cluster") return `${win.count} connected cells`;
+    return `${win.count} anywhere`;
+}
+
+function cellKey(reel: number, row: number): string {
+    return `${reel}:${row}`;
+}
+
+const EMPTY_EVALUATION: ReelCombinationEvaluation = {model: "lines", wins: [], totalMultiplier: 0};
+
+function CombinationBoard({
+    board,
+    strips,
+    stops,
+    rows,
+    evaluation,
+    selectedWinId,
+    wilds,
+    scatters,
+    artwork,
+}: {
+    board: string[][];
+    strips: readonly string[][];
+    stops: readonly number[];
+    rows: number;
+    evaluation: ReelCombinationEvaluation;
+    selectedWinId?: string;
+    wilds: readonly string[];
+    scatters: readonly string[];
+    artwork?: Record<string, string>;
+}) {
+    const wildSet = useMemo(() => new Set(wilds), [wilds]);
+    const scatterSet = useMemo(() => new Set(scatters), [scatters]);
+    const selectedWin = evaluation.wins.find((win) => win.id === selectedWinId);
+    const selectedPositions = useMemo(
+        () => new Set((selectedWin?.positions ?? []).map(([reel, row]) => cellKey(reel, row))),
+        [selectedWin],
+    );
+    const wonPositions = useMemo(() => {
+        const positions = new Set<string>();
+        evaluation.wins.forEach((win) => win.positions.forEach(([reel, row]) => positions.add(cellKey(reel, row))));
+        return positions;
+    }, [evaluation.wins]);
+    const lineWins = evaluation.wins.filter((win): win is Extract<ReelCombinationWin, {kind: "line"}> => win.kind === "line");
+    const columns = Math.max(1, board.length);
+    const gridStyle = {
+        gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+        minWidth: Math.max(280, columns * 44),
+    };
+    const boardLabel = board.map((column, reel) => `Reel ${reel + 1}: ${column.join(", ")}`).join("; ");
+
+    return (
+        <div className="studio-combination-board-block">
+            <div className="studio-combination-reel-heads" style={gridStyle} aria-hidden="true">
+                {strips.map((strip, reel) => (
+                    <div
+                        key={reel}
+                        className="studio-combination-reel-head"
+                        title={`Reel ${reel + 1}: stop ${stops[reel] ?? 0} of ${Math.max(0, strip.length - 1)}`}
+                    >
+                        <span>R{reel + 1}</span>
+                        <span>{stops[reel] ?? 0} / {Math.max(0, strip.length - 1)}</span>
+                    </div>
+                ))}
+            </div>
+            <div className="studio-combination-board-wrap">
+                <div
+                    className="studio-combination-board"
+                    style={gridStyle}
+                    role="img"
+                    aria-label={`Combination board. ${boardLabel}.`}
+                    data-pokie-combination-board="true"
+                >
+                    {Array.from({length: rows}, (_, row) => board.map((column, reel) => {
+                        const symbol = column[row] ?? "";
+                        const key = cellKey(reel, row);
+                        const role = wildSet.has(symbol) ? " is-wild" : scatterSet.has(symbol) ? " is-scatter" : "";
+                        const classes = [
+                            "studio-combination-cell",
+                            role,
+                            wonPositions.has(key) ? " is-win" : "",
+                            selectedPositions.has(key) ? " is-selected-win" : "",
+                        ].join("");
+                        return (
+                            <div
+                                key={key}
+                                className={classes}
+                                data-pokie-combination-cell={`${reel}:${row}`}
+                                data-symbol={symbol}
+                                title={`${symbol} · reel ${reel + 1}, row ${row + 1}`}
+                            >
+                                <span className="studio-combination-cell-inner">
+                                    <SymbolPresentation symbolId={symbol} artwork={artwork} size={34} label="none" />
+                                </span>
+                            </div>
+                        );
+                    })).flat()}
+                    {lineWins.length > 0 && (
+                        <svg
+                            className="studio-combination-lines"
+                            viewBox={`0 0 ${Math.max(1, columns)} ${Math.max(1, rows)}`}
+                            preserveAspectRatio="none"
+                            aria-hidden="true"
+                        >
+                            {lineWins.map((win) => {
+                                const selected = win.id === selectedWinId;
+                                const dimmed = selectedWinId !== undefined && !selected;
+                                const color = LINE_COLORS[win.lineIndex % LINE_COLORS.length] as string;
+                                const points = [...win.positions]
+                                    .sort((left, right) => left[0] - right[0])
+                                    .map(([reel, row]) => `${reel + 0.5},${row + 0.5}`)
+                                    .join(" ");
+                                return (
+                                    <g key={win.id} opacity={dimmed ? 0.18 : selected ? 1 : 0.62}>
+                                        <polyline
+                                            points={points}
+                                            fill="none"
+                                            stroke={color}
+                                            strokeWidth={selected ? 3 : 1.6}
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            vectorEffect="non-scaling-stroke"
+                                        />
+                                        {selected && win.positions.map(([reel, row]) => (
+                                            <circle
+                                                key={`${reel}:${row}`}
+                                                cx={reel + 0.5}
+                                                cy={row + 0.5}
+                                                r={0.09}
+                                                fill={color}
+                                            />
+                                        ))}
+                                    </g>
+                                );
+                            })}
+                        </svg>
+                    )}
+                </div>
+            </div>
+            <div className="studio-combination-counts" aria-label="Symbols on this combination">
+                {Array.from(new Set(board.flat())).filter((symbol) => symbol.length > 0).map((symbol) => {
+                    const role = wildSet.has(symbol) ? " is-wild" : scatterSet.has(symbol) ? " is-scatter" : "";
+                    const count = countReelSymbol(board, symbol);
+                    return (
+                        <span key={symbol} className={`studio-combination-count${role}`} title={`${symbol}: ${count} cells`}>
+                            <SymbolPresentation symbolId={symbol} artwork={artwork} size={18} label="none" />
+                            <strong>{count}</strong>
+                        </span>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
+
+function CombinationWins({
+    evaluation,
+    selectedWinId,
+    onSelect,
+}: {
+    evaluation: ReelCombinationEvaluation;
+    selectedWinId?: string;
+    onSelect: (id: string) => void;
+}) {
+    if (evaluation.wins.length === 0) {
+        return (
+            <div className="studio-combination-no-wins">
+                <Text size="sm" c="dimmed">No winning combinations on this reel stop.</Text>
+            </div>
+        );
+    }
+    return (
+        <div className="studio-combination-wins" data-pokie-combination-wins="true">
+            <Group justify="space-between" align="baseline" mb={4}>
+                <Text fw={600} size="sm">Wins on this combination</Text>
+                <Badge variant="light" tt="none">{formatMultiplier(evaluation.totalMultiplier)}</Badge>
+            </Group>
+            {evaluation.wins.map((win) => {
+                const selected = win.id === selectedWinId;
+                const color = win.kind === "line" ? LINE_COLORS[win.lineIndex % LINE_COLORS.length] : undefined;
+                return (
+                    <button
+                        key={win.id}
+                        type="button"
+                        className={`studio-combination-win${selected ? " is-selected" : ""}`}
+                        aria-pressed={selected}
+                        onClick={() => onSelect(win.id)}
+                        data-pokie-combination-win={win.id}
+                    >
+                        <span
+                            className={`studio-combination-win-swatch studio-combination-win-swatch--${win.kind}`}
+                            style={color === undefined ? undefined : {background: color}}
+                            aria-hidden="true"
+                        />
+                        <span className="studio-combination-win-copy">
+                            <Text size="sm" fw={600}>{winTitle(win)}</Text>
+                            <Text size="xs" c="dimmed">{winDetail(win)}</Text>
+                        </span>
+                        <Text size="sm" fw={700} className="studio-combination-win-amount">{formatMultiplier(win.multiplier)}</Text>
+                    </button>
+                );
+            })}
+            <div className="studio-combination-total">
+                <span>Total return</span>
+                <strong>{formatMultiplier(evaluation.totalMultiplier)}</strong>
+            </div>
+        </div>
+    );
+}
+
+export function ReelCombinationExplorer({
+    blueprint,
+    mode,
+}: {
+    blueprint: Record<string, unknown>;
+    mode: "reelStrips" | "reelStripGeneration";
+}) {
+    const fetchImpl = useStudioApi();
+    const config = useMemo(() => readReelExplorerConfig(blueprint), [blueprint]);
+    const rows = typeof blueprint.rows === "number" && Number.isInteger(blueprint.rows) && blueprint.rows > 0 ? blueprint.rows : 3;
+    const blueprintSymbols = asStringList(blueprint.symbols);
+    const artwork = symbolArtworkFromBlueprint(blueprint);
+    const [strips, setStrips] = useState<string[][]>(() => mode === "reelStrips" ? literalStrips(blueprint) : []);
+    const [resolution, setResolution] = useState<"loading" | "ready" | "error">(mode === "reelStrips" ? "ready" : "loading");
+    const [resolutionMessage, setResolutionMessage] = useState<string>();
+    const [currentIndex, setCurrentIndex] = useState(0n);
+    const [selectedWinId, setSelectedWinId] = useState<string>();
+    const [filter, setFilter] = useState<ReelCombinationFilter>({outcome: "any", minWin: 0, minSymbolCount: 1});
+    const [scan, setScan] = useState<ReelCombinationScanResult>();
+    const [scanning, setScanning] = useState(false);
+    const [matchCursor, setMatchCursor] = useState(0);
+    const [scanScope, setScanScope] = useState<"around" | "whole">("whole");
+    const resolveRequest = useRef(0);
+    const searchRequest = useRef(0);
+    const reelSourceIdentity = useMemo(
+        () => JSON.stringify({
+            reels: blueprint.reels,
+            symbols: blueprint.symbols,
+            wilds: blueprint.wilds,
+            scatters: blueprint.scatters,
+            reelStrips: blueprint.reelStrips,
+            reelStripGeneration: blueprint.reelStripGeneration,
+        }),
+        [blueprint],
+    );
+
+    useEffect(() => {
+        const requestId = ++resolveRequest.current;
+        if (mode === "reelStrips") {
+            setStrips(literalStrips(blueprint));
+            setResolution("ready");
+            setResolutionMessage(undefined);
+            return;
+        }
+        let active = true;
+        setResolution("loading");
+        setResolutionMessage(undefined);
+        // A generated strip is resolved by the same server helper the modeler preview uses. Debounce so
+        // dragging a weight does not fire one request per keystroke.
+        const timer = setTimeout(() => {
+            previewReelStripGeneration(fetchImpl, blueprint)
+                .then((result) => {
+                    if (!active || requestId !== resolveRequest.current) return;
+                    const reels = [...result.reels].sort((left, right) => left.reelIndex - right.reelIndex);
+                    const failed = reels.find((reel) => reel.type === "generated" && !reel.success);
+                    if (failed !== undefined && failed.type === "generated" && !failed.success) {
+                        setStrips([]);
+                        setResolution("error");
+                        setResolutionMessage(
+                            failed.diagnostics
+                                .flatMap((diagnostic) => diagnostic.violations.map((violation) => violation.message))
+                                .join(" ") || "This reel configuration cannot be resolved.",
+                        );
+                        return;
+                    }
+                    setStrips(reels.map((reel) => reel.type === "literal" || reel.success ? reel.strip : []));
+                    setResolution("ready");
+                    setResolutionMessage(reels.length === 0 ? "No reels are authored yet." : undefined);
+                })
+                .catch((error: unknown) => {
+                    if (!active || requestId !== resolveRequest.current) return;
+                    setStrips([]);
+                    setResolution("error");
+                    setResolutionMessage(errorMessage(error));
+                });
+        }, 220);
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+        // Only reel-source fields need a new resolution; a Game name or paytable edit must not spam the
+        // generator preview endpoint.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [fetchImpl, mode, reelSourceIdentity]);
+
+    const total = useMemo(() => countReelCombinations(strips), [strips]);
+    useEffect(() => {
+        if (total === 0n) {
+            setCurrentIndex(0n);
+            return;
+        }
+        setCurrentIndex((current) => current >= total ? total - 1n : current);
+    }, [total]);
+
+    const stops = useMemo(() => stopsForCombinationIndex(strips, currentIndex), [strips, currentIndex]);
+    const board = useMemo(() => buildReelWindow(strips, rows, stops), [strips, rows, stops]);
+    const evaluation = useMemo(
+        () => strips.length === 0 ? EMPTY_EVALUATION : evaluateReelCombination(board, config),
+        [board, config, strips.length],
+    );
+
+    useEffect(() => {
+        if (selectedWinId !== undefined && !evaluation.wins.some((win) => win.id === selectedWinId)) setSelectedWinId(undefined);
+    }, [evaluation.wins, selectedWinId]);
+
+    useEffect(() => {
+        setScan(undefined);
+        setMatchCursor(0);
+        setScanning(false);
+        searchRequest.current += 1;
+    }, [config, filter, scanScope, strips]);
+
+    const symbolOptions = useMemo(
+        () => Array.from(new Set([...blueprintSymbols, ...strips.flat(), ...Object.keys(config.paytable)])).filter((symbol) => symbol.length > 0),
+        [blueprintSymbols, config.paytable, strips],
+    );
+    const activeFilter = isReelCombinationFilterActive(filter);
+    const safeTotal = total > BigInt(Number.MAX_SAFE_INTEGER) ? BigInt(Number.MAX_SAFE_INTEGER) : total;
+
+    function patchFilter(patch: Partial<ReelCombinationFilter>): void {
+        setFilter((current) => ({...current, ...patch}));
+    }
+
+    function goTo(index: bigint): void {
+        if (total === 0n) return;
+        setCurrentIndex(((index % total) + total) % total);
+        setSelectedWinId(undefined);
+    }
+
+    function goToMatch(cursor: number): void {
+        if (scan === undefined || scan.matches.length === 0) return;
+        const nextCursor = ((cursor % scan.matches.length) + scan.matches.length) % scan.matches.length;
+        const match = scan.matches[nextCursor];
+        if (match === undefined) return;
+        setCurrentIndex(match.index);
+        setSelectedWinId(match.evaluation.wins[0]?.id);
+        setMatchCursor(nextCursor);
+    }
+
+    function runSearch(): void {
+        if (!activeFilter || strips.length === 0) return;
+        const requestId = ++searchRequest.current;
+        setScanning(true);
+        setTimeout(() => {
+            if (requestId !== searchRequest.current) return;
+            const result = scanReelCombinations({
+                strips,
+                rows,
+                config,
+                filter,
+                startIndex: currentIndex,
+                budget: config.model === "clusters" ? 50_000 : SEARCH_BUDGET,
+                maxMatches: STORED_MATCHES,
+                scope: scanScope,
+            });
+            setScan(result);
+            setScanning(false);
+            setMatchCursor(0);
+            if (result.matches[0] !== undefined) {
+                setCurrentIndex(result.matches[0].index);
+                setSelectedWinId(result.matches[0].evaluation.wins[0]?.id);
+            }
+        }, 20);
+    }
+
+    const matchCountLabel = scan === undefined
+        ? undefined
+        : `${scan.matchCount.toLocaleString("en-US")} match${scan.matchCount === 1 ? "" : "es"} · scanned ${scan.scanned.toLocaleString("en-US")} of ${formatCount(scan.total)}${scan.full ? " (full space)" : scan.sampledEvenly ? " (evenly sampled)" : " from here"}`;
+
+    return (
+        <div
+            data-pokie-combination-explorer="true"
+            data-pokie-combination-total={total.toString()}
+            data-pokie-combination-index={currentIndex.toString()}
+        >
+        <PageSection
+            legend="Combination explorer"
+            icon={<IconSearch size={17} stroke={1.7} aria-hidden="true" />}
+            className="studio-combination-explorer"
+        >
+            <Group justify="space-between" align="center" wrap="wrap" mb="sm">
+                <Group gap="xs" wrap="wrap">
+                    <Badge variant="light" tt="none">{formatCount(total)} combinations</Badge>
+                    <Badge variant="outline" tt="none">
+                        {config.model === "lines"
+                            ? `${config.paylines.length} payline${config.paylines.length === 1 ? "" : "s"}`
+                            : config.model === "ways"
+                                ? "Ways"
+                                : `Clusters ${config.minimumClusterSize}+`}
+                    </Badge>
+                    <Badge variant="outline" tt="none">{rows} row{rows === 1 ? "" : "s"} visible</Badge>
+                    {resolution === "loading" && <Badge color="blue" variant="light" tt="none">Updating strips…</Badge>}
+                </Group>
+                <Text size="xs" c="dimmed">
+                    Every authored stop combination; wins use the current paytable and{" "}
+                    {config.model === "lines" ? "paylines" : config.model === "ways" ? "ways rules" : "cluster rules"}.
+                </Text>
+            </Group>
+
+            {resolution === "error" ? (
+                <Alert color="red" variant="light" title="Could not resolve the reel strips" data-pokie-combination-error="true">
+                    <Text size="sm">{resolutionMessage}</Text>
+                </Alert>
+            ) : resolution === "loading" && strips.length === 0 ? (
+                <LoadingState label="Resolving reel strips…" />
+            ) : strips.length === 0 || total === 0n ? (
+                <EmptyState message={resolutionMessage ?? "Add at least one stop to every reel to browse combinations."} />
+            ) : (
+                <>
+                    <div className="studio-combination-toolbar">
+                        <Group gap={4} wrap="wrap" className="studio-combination-nav">
+                            <Button size="compact-sm" variant="default" aria-label="First combination" title="First combination" onClick={() => goTo(0n)}>
+                                <IconChevronLeft size={16} stroke={1.8} />
+                                <IconChevronLeft size={16} stroke={1.8} style={{marginLeft: -8}} />
+                            </Button>
+                            <Button size="compact-sm" variant="default" aria-label="Previous combination" title="Previous combination" onClick={() => goTo(currentIndex - 1n)}>
+                                <IconChevronLeft size={16} stroke={1.8} />
+                            </Button>
+                            <NumberInput
+                                aria-label="Combination number"
+                                size="xs"
+                                min={1}
+                                max={Number(safeTotal)}
+                                clampBehavior="blur"
+                                allowDecimal={false}
+                                hideControls
+                                value={Number(currentIndex + 1n)}
+                                onChange={(value) => {
+                                    if (typeof value !== "number" || !Number.isFinite(value)) return;
+                                    goTo(BigInt(Math.max(1, Math.trunc(value))) - 1n);
+                                }}
+                                w={116}
+                            />
+                            <Text size="xs" c="dimmed">of {formatCount(total)}</Text>
+                            <Button size="compact-sm" variant="default" aria-label="Next combination" title="Next combination" onClick={() => goTo(currentIndex + 1n)}>
+                                <IconChevronRight size={16} stroke={1.8} />
+                            </Button>
+                            <Button size="compact-sm" variant="default" aria-label="Last combination" title="Last combination" onClick={() => goTo(total - 1n)}>
+                                <IconChevronRight size={16} stroke={1.8} />
+                                <IconChevronRight size={16} stroke={1.8} style={{marginLeft: -8}} />
+                            </Button>
+                            <Button
+                                size="compact-sm"
+                                variant="default"
+                                leftSection={<IconDice size={15} stroke={1.7} />}
+                                aria-label="Pick a random combination"
+                                onClick={() => goTo(randomCombinationIndex(total))}
+                            >
+                                Pick random
+                            </Button>
+                        </Group>
+                        <div className="studio-combination-stops" aria-label="Reel stop positions">
+                            {strips.map((strip, reel) => (
+                                <NumberInput
+                                    key={reel}
+                                    label={`R${reel + 1}`}
+                                    aria-label={`Reel ${reel + 1} stop`}
+                                    size="xs"
+                                    min={0}
+                                    max={Math.max(0, strip.length - 1)}
+                                    clampBehavior="blur"
+                                    allowDecimal={false}
+                                    value={stops[reel] ?? 0}
+                                    onChange={(value) => {
+                                        if (typeof value !== "number" || !Number.isFinite(value)) return;
+                                        const nextStops = [...stops];
+                                        nextStops[reel] = Math.max(0, Math.min(strip.length - 1, Math.trunc(value)));
+                                        goTo(combinationIndexForStops(strips, nextStops));
+                                    }}
+                                />
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="studio-combination-stage">
+                        <CombinationBoard
+                            board={board}
+                            strips={strips}
+                            stops={stops}
+                            rows={rows}
+                            evaluation={evaluation}
+                            selectedWinId={selectedWinId}
+                            wilds={config.wilds}
+                            scatters={config.scatters}
+                            artwork={artwork}
+                        />
+                        <CombinationWins
+                            evaluation={evaluation}
+                            selectedWinId={selectedWinId}
+                            onSelect={(id) => setSelectedWinId((current) => current === id ? undefined : id)}
+                        />
+                    </div>
+
+                    <div className="studio-combination-filter-panel">
+                        <Group gap="xs" align="end" wrap="wrap" mb="xs">
+                            <Select
+                                label="Outcome"
+                                size="xs"
+                                allowDeselect={false}
+                                value={filter.outcome}
+                                onChange={(value) => patchFilter({
+                                    outcome: value === "win" || value === "no-win" ? value : "any",
+                                    ...(value === "no-win" ? {minWin: 0} : {}),
+                                })}
+                                data={[
+                                    {value: "any", label: "Any"},
+                                    {value: "win", label: "Winning"},
+                                    {value: "no-win", label: "No win"},
+                                ]}
+                                w={128}
+                            />
+                            <NumberInput
+                                label="Min win (× bet)"
+                                aria-label="Minimum win multiplier"
+                                size="xs"
+                                min={0}
+                                step={0.5}
+                                allowDecimal
+                                value={filter.minWin}
+                                onChange={(value) => patchFilter({minWin: typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : 0})}
+                                disabled={filter.outcome === "no-win"}
+                                w={128}
+                            />
+                            <Select
+                                label="Contains symbol"
+                                aria-label="Contains symbol"
+                                size="xs"
+                                clearable
+                                searchable
+                                placeholder="Any symbol"
+                                data={symbolOptions}
+                                value={filter.symbol ?? null}
+                                onChange={(value) => patchFilter({symbol: value ?? undefined})}
+                                w={150}
+                            />
+                            <NumberInput
+                                label="At least"
+                                aria-label="Minimum symbol count"
+                                size="xs"
+                                min={1}
+                                max={strips.reduce((sum, strip) => sum + rows, 0)}
+                                allowDecimal={false}
+                                value={filter.minSymbolCount}
+                                onChange={(value) => patchFilter({minSymbolCount: typeof value === "number" && Number.isFinite(value) ? Math.max(1, Math.trunc(value)) : 1})}
+                                disabled={filter.symbol === undefined}
+                                w={94}
+                            />
+                            <Select
+                                label="Winning symbol"
+                                aria-label="Winning symbol"
+                                size="xs"
+                                clearable
+                                searchable
+                                placeholder="Any winner"
+                                data={symbolOptions}
+                                value={filter.winSymbol ?? null}
+                                onChange={(value) => patchFilter({winSymbol: value ?? undefined})}
+                                w={150}
+                            />
+                            {config.model === "lines" && config.paylines.length > 0 && (
+                                <Select
+                                    label="Winning line"
+                                    aria-label="Winning line"
+                                    size="xs"
+                                    clearable
+                                    placeholder="Any line"
+                                    data={config.paylines.map((_, index) => ({value: String(index + 1), label: `Line ${index + 1}`}))}
+                                    value={filter.payline === undefined ? null : String(filter.payline)}
+                                    onChange={(value) => patchFilter({payline: value === null ? undefined : Number(value)})}
+                                    w={132}
+                                />
+                            )}
+                        </Group>
+                        <Group gap="xs" align="center" wrap="wrap">
+                            <SegmentedControl
+                                size="xs"
+                                aria-label="Search scope"
+                                value={scanScope}
+                                onChange={(value) => setScanScope(value === "around" ? "around" : "whole")}
+                                data={[
+                                    {value: "whole", label: "Whole space"},
+                                    {value: "around", label: "From here"},
+                                ]}
+                            />
+                            <Button
+                                size="xs"
+                                leftSection={<IconFilter size={15} stroke={1.7} />}
+                                onClick={runSearch}
+                                loading={scanning}
+                                disabled={!activeFilter}
+                                data-pokie-combination-find="true"
+                            >
+                                Find matches
+                            </Button>
+                            <Button
+                                size="xs"
+                                variant="subtle"
+                                leftSection={<IconFilterOff size={15} stroke={1.7} />}
+                                onClick={() => setFilter({outcome: "any", minWin: 0, minSymbolCount: 1})}
+                                disabled={!activeFilter}
+                            >
+                                Clear filters
+                            </Button>
+                            {matchCountLabel !== undefined && (
+                                <Text size="xs" c="dimmed" data-pokie-combination-scan={scan?.matchCount}>
+                                    {matchCountLabel}
+                                </Text>
+                            )}
+                        </Group>
+                        {scan !== undefined && scan.matches.length > 0 && (
+                            <Group gap="xs" align="center" mt="xs" wrap="wrap">
+                                <Button size="compact-xs" variant="default" leftSection={<IconArrowLeft size={14} stroke={1.8} />} onClick={() => goToMatch(matchCursor - 1)}>
+                                    Previous match
+                                </Button>
+                                <Text size="xs" c="dimmed">
+                                    Match {matchCursor + 1} / {scan.matches.length}{scan.matchCount > scan.matches.length ? "+" : ""}
+                                </Text>
+                                <Button size="compact-xs" variant="default" rightSection={<IconArrowRight size={14} stroke={1.8} />} onClick={() => goToMatch(matchCursor + 1)}>
+                                    Next match
+                                </Button>
+                            </Group>
+                        )}
+                        {scan !== undefined && scan.matches.length === 0 && (
+                            <Text size="xs" c="dimmed" mt="xs">
+                                No matches in this scan. Move to another combination and scan again.
+                            </Text>
+                        )}
+                    </div>
+                </>
+            )}
+        </PageSection>
+        </div>
+    );
+}

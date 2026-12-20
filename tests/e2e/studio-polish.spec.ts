@@ -1377,6 +1377,74 @@ test("the whole Reel source card is a click target", async ({page}) => {
     await expect(page.getByRole("radio", {name: "Manual reel strips", exact: true})).toBeChecked();
 });
 
+test("Combination explorer browses every stop, filters wins and draws the winning line", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+
+    const explorer = page.locator('[data-pokie-combination-explorer="true"]');
+    await expect(explorer).toHaveAttribute("data-pokie-combination-total", "3125", {timeout: 30_000});
+    const lineWin = page.locator('[data-pokie-combination-win="line:4"]');
+    await expect(lineWin).toContainText("Line 5");
+    await expect(lineWin).toContainText("Q × 3");
+    await lineWin.click();
+    await expect(page.locator(".studio-combination-lines polyline")).toHaveCount(1);
+
+    await page.getByRole("button", {name: "Next combination"}).click();
+    await expect(explorer).toHaveAttribute("data-pokie-combination-index", "1");
+
+    const firstReelStop = page.getByRole("textbox", {name: "Reel 1 stop"});
+    await firstReelStop.fill("1");
+    await firstReelStop.blur();
+    await expect(page.locator('[data-pokie-combination-cell="0:0"]')).toHaveAttribute("data-symbol", "K");
+
+    await page.getByRole("combobox", {name: "Outcome"}).click();
+    await page.getByRole("option", {name: "Winning", exact: true}).click();
+    const find = page.getByRole("button", {name: "Find matches"});
+    await expect(find).toBeEnabled();
+    await find.click();
+    await expect(page.locator("[data-pokie-combination-scan]")).toContainText(/matches/);
+    await expect(page.locator('[data-pokie-combination-wins="true"]')).toBeVisible();
+});
+
+test("Combination explorer resolves generated reel strips", async ({page}) => {
+    test.setTimeout(120_000);
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-combo-generated-"));
+    const file = path.join(folder, "generated.blueprint.json");
+    fs.writeFileSync(file, JSON.stringify({
+        info: {id: `generated-combo-${Date.now()}`, name: "Generated Combo E2E", version: "0.1.0"},
+        reels: 3,
+        rows: 3,
+        symbols: ["A", "K"],
+        paylines: [[0, 0, 0], [1, 1, 1]],
+        paytable: {A: {"3": 10}, K: {"3": 5}},
+        availableBets: [1],
+        reelStripGeneration: [1, 2, 3].map((seed) => ({
+            type: "generated",
+            length: 3,
+            symbolWeights: {A: 1, K: 2},
+            seed,
+        })),
+    }, null, 2));
+    try {
+        await page.goto("/#/home/design");
+        await openDeveloperTools(page);
+        await page.getByLabel("Load from path").fill(file);
+        await page.getByRole("button", {name: "Load", exact: true}).first().click();
+        await page.waitForTimeout(300);
+        const loadConfirm = page.getByRole("button", {name: "Confirm", exact: true});
+        if (await loadConfirm.isVisible().catch(() => false)) await loadConfirm.click();
+        await page.getByRole("tab", {name: /^Reels/}).click();
+
+        const explorer = page.locator('[data-pokie-combination-explorer="true"]');
+        await expect(explorer).toHaveAttribute("data-pokie-combination-total", "27", {timeout: 30_000});
+        await expect(page.locator('[data-pokie-combination-error="true"]')).toHaveCount(0);
+        await expect(page.locator("[data-pokie-combination-cell]")).toHaveCount(9);
+    } finally {
+        fs.rmSync(folder, {recursive: true, force: true});
+    }
+});
+
 test("Default reels guide switches directly to manual strips or symbol weights", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
