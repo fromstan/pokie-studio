@@ -3,7 +3,7 @@ import {IconAlertTriangle, IconChartBar, IconPlayerPlay} from "@tabler/icons-rea
 import {useEffect, useRef, useState, type ReactNode} from "react";
 import {formatAnalysisNumber} from "../../domain/formatAnalysisNumber.js";
 import {describeRtpSanityWarning} from "@fromstan/pokie-core/browser";
-import {snapshotBlueprintMath} from "../../api/apiClient";
+import {cancelBlueprintMathSnapshotJob, getBlueprintMathSnapshotJob, startBlueprintMathSnapshot} from "../../api/apiClient";
 import type {StudioBlueprintMathSnapshotView} from "../../api/types";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {errorMessage, isAbortedRequestMessage} from "../../domain/errorMessage";
@@ -123,25 +123,112 @@ export function MathSnapshotPanel({
         ? Math.min(98, Math.max(90, targetRtpPct))
         : 96;
     const blueprintContent = JSON.stringify(blueprint);
-    const lifecycle = useRef({generation: 0, active: undefined as AbortController | undefined});
+    const lifecycle = useRef({
+        generation: 0,
+        jobId: undefined as string | undefined,
+        pollTimer: undefined as ReturnType<typeof setTimeout> | undefined,
+        polling: false,
+    });
     const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const retriedContent = useRef<string | undefined>(undefined);
 
+    function stopPolling(): void {
+        if (lifecycle.current.pollTimer !== undefined) {
+            clearTimeout(lifecycle.current.pollTimer);
+            lifecycle.current.pollTimer = undefined;
+        }
+        lifecycle.current.polling = false;
+    }
+
+    function cancelBackgroundJob(): void {
+        const jobId = lifecycle.current.jobId;
+        lifecycle.current.jobId = undefined;
+        stopPolling();
+        if (jobId !== undefined) {
+            void cancelBlueprintMathSnapshotJob(fetchImpl, jobId);
+        }
+    }
+
+    function applySnapshotResult(result: StudioBlueprintMathSnapshotView, generation: number): void {
+        if (lifecycle.current.generation !== generation) return;
+        stopPolling();
+        if (result.status === "ok") {
+            setState({status: "ok", result});
+            retriedContent.current = undefined;
+            setProgress(undefined);
+        } else {
+            setState({status: "unavailable", message: result.message, ...(result.outcomeSpaceSize === undefined ? {} : {outcomeSpaceSize: result.outcomeSpaceSize})});
+            setProgress(undefined);
+        }
+    }
+
+    function pollJob(jobId: string, generation: number): void {
+        if (lifecycle.current.generation !== generation || lifecycle.current.jobId !== jobId) return;
+        if (lifecycle.current.polling) return;
+        lifecycle.current.polling = true;
+        getBlueprintMathSnapshotJob(fetchImpl, jobId)
+            .then((job) => {
+                lifecycle.current.polling = false;
+                if (lifecycle.current.generation !== generation || lifecycle.current.jobId !== jobId) return;
+                if (job.status === "completed") {
+                    applySnapshotResult(job.result, generation);
+                    return;
+                }
+                if (job.status === "failed") {
+                    lifecycle.current.jobId = undefined;
+                    stopPolling();
+                    setProgress(undefined);
+                    setState({status: "error", message: job.error});
+                    return;
+                }
+                if (job.status === "cancelled") {
+                    lifecycle.current.jobId = undefined;
+                    stopPolling();
+                    setProgress(undefined);
+                    setState({status: "idle"});
+                    return;
+                }
+                if (job.progress.total !== "0") {
+                    setProgress({processed: BigInt(job.progress.processed), total: BigInt(job.progress.total)});
+                }
+                lifecycle.current.pollTimer = setTimeout(() => pollJob(jobId, generation), 600);
+            })
+            .catch(() => {
+                lifecycle.current.polling = false;
+                if (lifecycle.current.generation !== generation || lifecycle.current.jobId !== jobId) return;
+                // Polling is only a view of a server-side job. A hidden/throttled tab or brief network
+                // drop must not turn a still-running calculation into an error; retry the poll quietly.
+                lifecycle.current.pollTimer = setTimeout(() => pollJob(jobId, generation), 1_500);
+            });
+    }
+
     useEffect(() => {
-        const requests = lifecycle.current;
-        requests.generation++;
-        requests.active?.abort();
+        lifecycle.current.generation++;
+        cancelBackgroundJob();
         retriedContent.current = undefined;
         if (retryTimer.current !== undefined) clearTimeout(retryTimer.current);
         setState({status: "idle"});
         setProgress(undefined);
         setElapsedSeconds(0);
         return () => {
-            requests.generation++;
-            requests.active?.abort();
+            lifecycle.current.generation++;
+            cancelBackgroundJob();
             if (retryTimer.current !== undefined) clearTimeout(retryTimer.current);
         };
     }, [blueprintContent]);
+
+    useEffect(() => {
+        const onVisible = (): void => {
+            if (document.visibilityState === "visible") {
+                const jobId = lifecycle.current.jobId;
+                if (jobId !== undefined) pollJob(jobId, lifecycle.current.generation);
+            }
+        };
+        document.addEventListener("visibilitychange", onVisible);
+        return () => document.removeEventListener("visibilitychange", onVisible);
+        // pollJob reads current refs; no state dependency is needed for the visibility listener.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     useEffect(() => {
         onStatusChange?.(balancePaytableNotice?.status === "ok" ? "ok" : state.status);
@@ -164,61 +251,61 @@ export function MathSnapshotPanel({
             clearTimeout(retryTimer.current);
             retryTimer.current = undefined;
         }
-        lifecycle.current.active?.abort();
-        const controller = new AbortController();
-        lifecycle.current.active = controller;
+        cancelBackgroundJob();
         const generation = ++lifecycle.current.generation;
-        const current = (): boolean => lifecycle.current.generation === generation && !controller.signal.aborted;
         setState({status: "loading"});
         setProgress(undefined);
-        snapshotBlueprintMath(fetchImpl, blueprint, {
-            sampleRounds: 200_000,
-            signal: controller.signal,
-            onProgress: (processed, total) => {
-                if (current()) setProgress({processed, total});
-            },
-        })
-            .then((result) => {
-                if (!current()) return;
-                if (result.status === "ok") {
-                    setState({status: "ok", result});
-                    retriedContent.current = undefined;
-                } else {
-                    setState({status: "unavailable", message: result.message, ...(result.outcomeSpaceSize === undefined ? {} : {outcomeSpaceSize: result.outcomeSpaceSize})});
+        startBlueprintMathSnapshot(fetchImpl, blueprint, 200_000)
+            .then((job) => {
+                if (lifecycle.current.generation !== generation) {
+                    // A newer calculation or draft replacement superseded this start response.
+                    if (job.status === "running") void cancelBlueprintMathSnapshotJob(fetchImpl, job.jobId);
+                    return;
                 }
+                retriedContent.current = undefined;
+                if (job.status === "completed") {
+                    applySnapshotResult(job.result, generation);
+                    return;
+                }
+                if (job.status === "failed") {
+                    setState({status: "error", message: job.error});
+                    return;
+                }
+                if (job.status === "cancelled") {
+                    setState({status: "idle"});
+                    return;
+                }
+                lifecycle.current.jobId = job.jobId;
+                if (job.progress.total !== "0") {
+                    setProgress({processed: BigInt(job.progress.processed), total: BigInt(job.progress.total)});
+                }
+                lifecycle.current.pollTimer = setTimeout(() => pollJob(job.jobId, generation), 300);
             })
             .catch((error: unknown) => {
-                if (!current()) return;
+                if (lifecycle.current.generation !== generation) return;
                 const message = errorMessage(error);
                 const interrupted = isAbortedRequestMessage(error)
                     || /failed to fetch|networkerror|load failed|network request/i.test(message);
                 setState({
                     status: "error",
                     message: interrupted
-                        ? "The calculation was interrupted. Switching browser tabs, locking the phone or reloading can stop a long request. Press Calculate again; nothing was applied to the design."
+                        ? "The calculation could not be started. Check the connection and press Calculate again; nothing was applied to the design."
                         : message,
                     interrupted,
                 });
-                // Do not immediately retry a tab/network interruption: the same hidden tab would just
-                // fail again and look like a calculation bug. A genuine transient server failure still
-                // gets the existing one-shot retry.
                 if (!interrupted && retriedContent.current !== blueprintContent) {
                     retriedContent.current = blueprintContent;
                     retryTimer.current = setTimeout(() => {
                         retryTimer.current = undefined;
-                        if (lifecycle.current.generation === generation && !controller.signal.aborted) calculate();
+                        if (lifecycle.current.generation === generation) calculate();
                     }, 1_000);
                 }
-            })
-            .finally(() => {
-                if (current()) setProgress(undefined);
             });
     }
 
     function cancel(): void {
         lifecycle.current.generation++;
-        lifecycle.current.active?.abort();
-        lifecycle.current.active = undefined;
+        cancelBackgroundJob();
         if (retryTimer.current !== undefined) {
             clearTimeout(retryTimer.current);
             retryTimer.current = undefined;
@@ -297,7 +384,7 @@ export function MathSnapshotPanel({
                             <Text size="xs" c="dimmed" mt={4}>Preparing the calculation…</Text>
                         )}
                         <Text size="xs" c="dimmed" mt={6} data-pokie-math-keep-open="true">
-                            Keep this tab open. Backgrounding the browser, locking the phone or reloading can interrupt a long calculation.
+                            You can switch browser tabs or lock your phone — the calculation keeps running on the server and resumes here when you return.
                         </Text>
                     </div>
                 )}
@@ -320,7 +407,7 @@ export function MathSnapshotPanel({
 
                 {state.status === "error" && (
                     state.interrupted === true ? (
-                        <Alert color="yellow" variant="light" title="Calculation was interrupted" mb="sm" data-pokie-math-interrupted="true">
+                        <Alert color="yellow" variant="light" title="Calculation could not start" mb="sm" data-pokie-math-interrupted="true">
                             <Text size="sm">{state.message}</Text>
                             <Button variant="default" size="sm" mt="sm" onClick={calculate} data-pokie-calculate-math-retry="true">
                                 Calculate again

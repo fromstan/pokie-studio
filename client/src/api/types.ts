@@ -1754,6 +1754,21 @@ export type StudioBlueprintMathSnapshotView =
 
 // Mirrors cli/studio/blueprint/StudioBlueprintMathPreviewView.ts. Design Game's on-demand exact math
 // preview: "ok" is a complete enumeration of the draft, never a sampled estimate and never a saved file.
+export type StudioBlueprintMathSnapshotJobView =
+    | {
+          status: "running";
+          jobId: string;
+          progress: {processed: string; total: string};
+      }
+    | {
+          status: "completed";
+          jobId: string;
+          progress: {processed: string; total: string};
+          result: StudioBlueprintMathSnapshotView;
+      }
+    | {status: "failed"; jobId: string; error: string}
+    | {status: "cancelled"; jobId: string};
+
 export type StudioBlueprintMathPreviewView =
     | {
           status: "ok";

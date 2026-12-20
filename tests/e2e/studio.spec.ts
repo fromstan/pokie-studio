@@ -949,18 +949,23 @@ test("Math snapshot stays manual and labels sampled results", async ({page}) => 
             status: 200,
             contentType: "application/json",
             body: JSON.stringify({
-                status: "ok",
-                kind: "sample",
-                outcomeSpaceSize: "85766121",
-                requestedRounds: 200000,
-                rounds: 200000,
-                rtp: 0.9612,
-                hitFrequency: 0.284,
-                volatility: 3.42,
-                maxWin: 88.4,
-                rtpConfidenceInterval95: {low: 0.952, high: 0.9704},
-                stopReason: "maxRounds",
-                note: "The exact reel-stop space is 85,766,121 combinations. These are sampled metrics from 200,000 rounds, not an exact result.",
+                status: "completed",
+                jobId: "sample-job",
+                progress: {processed: "200000", total: "200000"},
+                result: {
+                    status: "ok",
+                    kind: "sample",
+                    outcomeSpaceSize: "85766121",
+                    requestedRounds: 200000,
+                    rounds: 200000,
+                    rtp: 0.9612,
+                    hitFrequency: 0.284,
+                    volatility: 3.42,
+                    maxWin: 88.4,
+                    rtpConfidenceInterval95: {low: 0.952, high: 0.9704},
+                    stopReason: "maxRounds",
+                    note: "The exact reel-stop space is 85,766,121 combinations. These are sampled metrics from 200,000 rounds, not an exact result.",
+                },
             }),
         });
     });
@@ -985,7 +990,7 @@ test("Math snapshot explains an interrupted request without pretending the desig
     await page.getByRole("button", {name: "Calculate", exact: true}).click();
     const interrupted = page.locator('[data-pokie-math-interrupted="true"]');
     await expect(interrupted).toBeVisible({timeout: 30_000});
-    await expect(interrupted).toContainText("Switching browser tabs");
+    await expect(interrupted).toContainText("Check the connection");
     await expect(interrupted.getByRole("button", {name: "Calculate again", exact: true})).toBeVisible();
     await expect(page.getByText(/Unexpected Application Error|design is invalid/i)).toHaveCount(0);
 });
