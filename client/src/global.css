@@ -6767,7 +6767,7 @@ button.studio-preview-issue-section { cursor: pointer; }
 
 .studio-combination-win {
     display: grid;
-    grid-template-columns: 10px minmax(0, 1fr) auto;
+    grid-template-columns: 10px minmax(0, 1fr) auto 16px;
     align-items: center;
     gap: 10px;
     width: 100%;
@@ -6788,10 +6788,23 @@ button.studio-preview-issue-section { cursor: pointer; }
     outline: none;
 }
 
-.studio-combination-win.is-selected {
-    border-color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
-    background: light-dark(var(--mantine-color-copper-0), #32241c);
-    box-shadow: inset 3px 0 0 light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+.studio-combination-win.is-hidden {
+    opacity: 0.55;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
+}
+
+.studio-combination-win-eye {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--mantine-color-dimmed);
+}
+
+.studio-combination-win-kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 2px;
 }
 
 .studio-combination-win-swatch {
@@ -6911,4 +6924,10 @@ button.studio-preview-issue-section { cursor: pointer; }
 .studio-combination-reel-head > span:first-child {
     font-weight: 700;
     color: light-dark(var(--mantine-color-dark-7), var(--mantine-color-gray-1));
+}
+
+/* The Overview explorer is wrapped in a data marker; that wrapper is the summary grid item. */
+.studio-summary-combination-explorer-slot {
+    grid-column: 1 / -1;
+    min-width: 0;
 }

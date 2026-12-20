@@ -1,8 +1,10 @@
 import type {GameModelProjection} from "../../api/types";
+import {getReelGenerationMode} from "../../domain/blueprintFormOps";
 import type {BlueprintSectionId} from "../../domain/interpret/BlueprintSections";
 import type {SymbolArtwork} from "../common/SymbolPresentation";
 import {SummaryBetsPanel, SummaryBasicsPanel, SummaryLayoutPanel, SummaryLimitsPanel, SummaryPaytablePanel, SummarySymbolsPanel} from "./SummaryInfoPanels";
 import {SummaryMechanicsPanel} from "./SummaryMechanicsPanel";
+import {ReelCombinationExplorer} from "./ReelCombinationExplorer";
 import {SummaryReelsPanel} from "./SummaryReelsPanel";
 
 /**
@@ -12,16 +14,19 @@ import {SummaryReelsPanel} from "./SummaryReelsPanel";
  */
 export function SummaryModelView({
     projection,
+    blueprint,
     artwork,
     reelsSampleControls,
     onEditSection,
 }: {
     projection: GameModelProjection;
+    blueprint: Record<string, unknown>;
     artwork?: SymbolArtwork;
     reelsSampleControls?: {onNewSample: () => void; loading: boolean};
     onEditSection?: (section: BlueprintSectionId) => void;
 }) {
     const symbols = projection.symbols.status === "available" ? projection.symbols.data : [];
+    const reelMode = getReelGenerationMode(blueprint);
     const editProps = (section: BlueprintSectionId) => onEditSection === undefined
         ? {}
         : {onEdit: () => onEditSection(section), editId: section};
@@ -39,6 +44,9 @@ export function SummaryModelView({
                 sampleControls={reelsSampleControls}
                 {...editProps("reels")}
             />
+            {(reelMode === "reelStrips" || reelMode === "reelStripGeneration") && (
+                <ReelCombinationExplorer embedded blueprint={blueprint} mode={reelMode} />
+            )}
             <SummaryBetsPanel section={projection.betsAndModes} {...editProps("bets")} />
             <SummaryMechanicsPanel section={projection.mechanics} {...editProps("mechanics")} />
         </div>

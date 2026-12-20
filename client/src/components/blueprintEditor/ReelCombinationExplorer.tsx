@@ -5,6 +5,8 @@ import {
     IconChevronLeft,
     IconChevronRight,
     IconDice,
+    IconEye,
+    IconEyeOff,
     IconFilter,
     IconFilterOff,
     IconSearch,
@@ -35,6 +37,7 @@ import {EmptyState} from "../common/EmptyState";
 import {LoadingState} from "../common/LoadingState";
 import {PageSection} from "../common/PageSection";
 import {SymbolPresentation, symbolArtworkFromBlueprint} from "../common/SymbolPresentation";
+import {SummaryCard} from "./SummaryShared";
 
 const SEARCH_BUDGET = 200_000;
 const STORED_MATCHES = 1_000;
@@ -79,8 +82,7 @@ function CombinationBoard({
     strips,
     stops,
     rows,
-    evaluation,
-    selectedWinId,
+    wins,
     wilds,
     scatters,
     artwork,
@@ -89,25 +91,19 @@ function CombinationBoard({
     strips: readonly string[][];
     stops: readonly number[];
     rows: number;
-    evaluation: ReelCombinationEvaluation;
-    selectedWinId?: string;
+    wins: readonly ReelCombinationWin[];
     wilds: readonly string[];
     scatters: readonly string[];
     artwork?: Record<string, string>;
 }) {
     const wildSet = useMemo(() => new Set(wilds), [wilds]);
     const scatterSet = useMemo(() => new Set(scatters), [scatters]);
-    const selectedWin = evaluation.wins.find((win) => win.id === selectedWinId);
-    const selectedPositions = useMemo(
-        () => new Set((selectedWin?.positions ?? []).map(([reel, row]) => cellKey(reel, row))),
-        [selectedWin],
-    );
     const wonPositions = useMemo(() => {
         const positions = new Set<string>();
-        evaluation.wins.forEach((win) => win.positions.forEach(([reel, row]) => positions.add(cellKey(reel, row))));
+        wins.forEach((win) => win.positions.forEach(([reel, row]) => positions.add(cellKey(reel, row))));
         return positions;
-    }, [evaluation.wins]);
-    const lineWins = evaluation.wins.filter((win): win is Extract<ReelCombinationWin, {kind: "line"}> => win.kind === "line");
+    }, [wins]);
+    const lineWins = wins.filter((win): win is Extract<ReelCombinationWin, {kind: "line"}> => win.kind === "line");
     const columns = Math.max(1, board.length);
     const gridStyle = {
         gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
@@ -145,7 +141,6 @@ function CombinationBoard({
                             "studio-combination-cell",
                             role,
                             wonPositions.has(key) ? " is-win" : "",
-                            selectedPositions.has(key) ? " is-selected-win" : "",
                         ].join("");
                         return (
                             <div
@@ -169,30 +164,28 @@ function CombinationBoard({
                             aria-hidden="true"
                         >
                             {lineWins.map((win) => {
-                                const selected = win.id === selectedWinId;
-                                const dimmed = selectedWinId !== undefined && !selected;
                                 const color = LINE_COLORS[win.lineIndex % LINE_COLORS.length] as string;
                                 const points = [...win.positions]
                                     .sort((left, right) => left[0] - right[0])
                                     .map(([reel, row]) => `${reel + 0.5},${row + 0.5}`)
                                     .join(" ");
                                 return (
-                                    <g key={win.id} opacity={dimmed ? 0.18 : selected ? 1 : 0.62}>
+                                    <g key={win.id} opacity={0.82}>
                                         <polyline
                                             points={points}
                                             fill="none"
                                             stroke={color}
-                                            strokeWidth={selected ? 3 : 1.6}
+                                            strokeWidth={2.2}
                                             strokeLinecap="round"
                                             strokeLinejoin="round"
                                             vectorEffect="non-scaling-stroke"
                                         />
-                                        {selected && win.positions.map(([reel, row]) => (
+                                        {win.positions.map(([reel, row]) => (
                                             <circle
                                                 key={`${reel}:${row}`}
                                                 cx={reel + 0.5}
                                                 cy={row + 0.5}
-                                                r={0.09}
+                                                r={0.07}
                                                 fill={color}
                                             />
                                         ))}
@@ -221,12 +214,18 @@ function CombinationBoard({
 
 function CombinationWins({
     evaluation,
-    selectedWinId,
-    onSelect,
+    hiddenWinIds,
+    onToggle,
+    onToggleKind,
+    onShowAll,
+    onHideAll,
 }: {
     evaluation: ReelCombinationEvaluation;
-    selectedWinId?: string;
-    onSelect: (id: string) => void;
+    hiddenWinIds: ReadonlySet<string>;
+    onToggle: (id: string) => void;
+    onToggleKind: (kind: ReelCombinationWin["kind"]) => void;
+    onShowAll: () => void;
+    onHideAll: () => void;
 }) {
     if (evaluation.wins.length === 0) {
         return (
@@ -235,23 +234,57 @@ function CombinationWins({
             </div>
         );
     }
+    const kinds: Array<{kind: ReelCombinationWin["kind"]; label: string}> = [
+        {kind: "line", label: "Lines"},
+        {kind: "ways", label: "Ways"},
+        {kind: "cluster", label: "Clusters"},
+        {kind: "scatter", label: "Scatters"},
+    ];
     return (
         <div className="studio-combination-wins" data-pokie-combination-wins="true">
-            <Group justify="space-between" align="baseline" mb={4}>
-                <Text fw={600} size="sm">Wins on this combination</Text>
-                <Badge variant="light" tt="none">{formatMultiplier(evaluation.totalMultiplier)}</Badge>
+            <Group justify="space-between" align="baseline" mb={4} wrap="wrap">
+                <Group gap="xs" align="baseline">
+                    <Text fw={600} size="sm">Wins on this combination</Text>
+                    <Badge variant="light" tt="none">{formatMultiplier(evaluation.totalMultiplier)}</Badge>
+                </Group>
+                <Group gap={4}>
+                    <Button size="compact-xs" variant="subtle" onClick={onShowAll}>Show all</Button>
+                    <Button size="compact-xs" variant="subtle" onClick={onHideAll}>Hide all</Button>
+                </Group>
             </Group>
+            <div className="studio-combination-win-kinds">
+                {kinds.flatMap(({kind, label}) => {
+                    const kindWins = evaluation.wins.filter((win) => win.kind === kind);
+                    if (kindWins.length === 0) return [];
+                    const allHidden = kindWins.every((win) => hiddenWinIds.has(win.id));
+                    return (
+                        <Button
+                            key={kind}
+                            size="compact-xs"
+                            variant={allHidden ? "subtle" : "light"}
+                            leftSection={allHidden ? <IconEyeOff size={13} stroke={1.7} /> : <IconEye size={13} stroke={1.7} />}
+                            aria-pressed={!allHidden}
+                            onClick={() => onToggleKind(kind)}
+                            data-pokie-combination-kind={kind}
+                        >
+                            {label} {kindWins.length}
+                        </Button>
+                    );
+                })}
+            </div>
             {evaluation.wins.map((win) => {
-                const selected = win.id === selectedWinId;
+                const hidden = hiddenWinIds.has(win.id);
                 const color = win.kind === "line" ? LINE_COLORS[win.lineIndex % LINE_COLORS.length] : undefined;
                 return (
                     <button
                         key={win.id}
                         type="button"
-                        className={`studio-combination-win${selected ? " is-selected" : ""}`}
-                        aria-pressed={selected}
-                        onClick={() => onSelect(win.id)}
+                        className={`studio-combination-win${hidden ? " is-hidden" : ""}`}
+                        aria-pressed={!hidden}
+                        aria-label={`${hidden ? "Show" : "Hide"} ${winTitle(win)}`}
+                        onClick={() => onToggle(win.id)}
                         data-pokie-combination-win={win.id}
+                        data-pokie-combination-win-hidden={hidden ? "true" : undefined}
                     >
                         <span
                             className={`studio-combination-win-swatch studio-combination-win-swatch--${win.kind}`}
@@ -263,6 +296,9 @@ function CombinationWins({
                             <Text size="xs" c="dimmed">{winDetail(win)}</Text>
                         </span>
                         <Text size="sm" fw={700} className="studio-combination-win-amount">{formatMultiplier(win.multiplier)}</Text>
+                        <span className="studio-combination-win-eye" aria-hidden="true">
+                            {hidden ? <IconEyeOff size={15} stroke={1.7} /> : <IconEye size={15} stroke={1.7} />}
+                        </span>
                     </button>
                 );
             })}
@@ -277,9 +313,12 @@ function CombinationWins({
 export function ReelCombinationExplorer({
     blueprint,
     mode,
+    embedded = false,
 }: {
     blueprint: Record<string, unknown>;
     mode: "reelStrips" | "reelStripGeneration";
+    /** Render as a full-width Overview summary card instead of a Reels PageSection. */
+    embedded?: boolean;
 }) {
     const fetchImpl = useStudioApi();
     const config = useMemo(() => readReelExplorerConfig(blueprint), [blueprint]);
@@ -290,7 +329,7 @@ export function ReelCombinationExplorer({
     const [resolution, setResolution] = useState<"loading" | "ready" | "error">(mode === "reelStrips" ? "ready" : "loading");
     const [resolutionMessage, setResolutionMessage] = useState<string>();
     const [currentIndex, setCurrentIndex] = useState(0n);
-    const [selectedWinId, setSelectedWinId] = useState<string>();
+    const [hiddenWinIds, setHiddenWinIds] = useState<ReadonlySet<string>>(new Set());
     const [filter, setFilter] = useState<ReelCombinationFilter>({outcome: "any", minWin: 0, minSymbolCount: 1});
     const [scan, setScan] = useState<ReelCombinationScanResult>();
     const [scanning, setScanning] = useState(false);
@@ -376,8 +415,8 @@ export function ReelCombinationExplorer({
     );
 
     useEffect(() => {
-        if (selectedWinId !== undefined && !evaluation.wins.some((win) => win.id === selectedWinId)) setSelectedWinId(undefined);
-    }, [evaluation.wins, selectedWinId]);
+        setHiddenWinIds(new Set());
+    }, [evaluation]);
 
     useEffect(() => {
         setScan(undefined);
@@ -400,7 +439,6 @@ export function ReelCombinationExplorer({
     function goTo(index: bigint): void {
         if (total === 0n) return;
         setCurrentIndex(((index % total) + total) % total);
-        setSelectedWinId(undefined);
     }
 
     function goToMatch(cursor: number): void {
@@ -409,7 +447,6 @@ export function ReelCombinationExplorer({
         const match = scan.matches[nextCursor];
         if (match === undefined) return;
         setCurrentIndex(match.index);
-        setSelectedWinId(match.evaluation.wins[0]?.id);
         setMatchCursor(nextCursor);
     }
 
@@ -434,26 +471,39 @@ export function ReelCombinationExplorer({
             setMatchCursor(0);
             if (result.matches[0] !== undefined) {
                 setCurrentIndex(result.matches[0].index);
-                setSelectedWinId(result.matches[0].evaluation.wins[0]?.id);
             }
         }, 20);
+    }
+
+    function toggleWin(id: string): void {
+        setHiddenWinIds((current) => {
+            const next = new Set(current);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+    }
+
+    function toggleWinKind(kind: ReelCombinationWin["kind"]): void {
+        const ids = evaluation.wins.filter((win) => win.kind === kind).map((win) => win.id);
+        if (ids.length === 0) return;
+        const allHidden = ids.every((id) => hiddenWinIds.has(id));
+        setHiddenWinIds((current) => {
+            const next = new Set(current);
+            ids.forEach((id) => {
+                if (allHidden) next.delete(id);
+                else next.add(id);
+            });
+            return next;
+        });
     }
 
     const matchCountLabel = scan === undefined
         ? undefined
         : `${scan.matchCount.toLocaleString("en-US")} match${scan.matchCount === 1 ? "" : "es"} · scanned ${scan.scanned.toLocaleString("en-US")} of ${formatCount(scan.total)}${scan.full ? " (full space)" : scan.sampledEvenly ? " (evenly sampled)" : " from here"}`;
 
-    return (
-        <div
-            data-pokie-combination-explorer="true"
-            data-pokie-combination-total={total.toString()}
-            data-pokie-combination-index={currentIndex.toString()}
-        >
-        <PageSection
-            legend="Combination explorer"
-            icon={<IconSearch size={17} stroke={1.7} aria-hidden="true" />}
-            className="studio-combination-explorer"
-        >
+    const content = (
+        <>
             <Group justify="space-between" align="center" wrap="wrap" mb="sm">
                 <Group gap="xs" wrap="wrap">
                     <Badge variant="light" tt="none">{formatCount(total)} combinations</Badge>
@@ -554,16 +604,18 @@ export function ReelCombinationExplorer({
                             strips={strips}
                             stops={stops}
                             rows={rows}
-                            evaluation={evaluation}
-                            selectedWinId={selectedWinId}
+                            wins={evaluation.wins.filter((win) => !hiddenWinIds.has(win.id))}
                             wilds={config.wilds}
                             scatters={config.scatters}
                             artwork={artwork}
                         />
                         <CombinationWins
                             evaluation={evaluation}
-                            selectedWinId={selectedWinId}
-                            onSelect={(id) => setSelectedWinId((current) => current === id ? undefined : id)}
+                            hiddenWinIds={hiddenWinIds}
+                            onToggle={toggleWin}
+                            onToggleKind={toggleWinKind}
+                            onShowAll={() => setHiddenWinIds(new Set())}
+                            onHideAll={() => setHiddenWinIds(new Set(evaluation.wins.map((win) => win.id)))}
                         />
                     </div>
 
@@ -704,7 +756,34 @@ export function ReelCombinationExplorer({
                     </div>
                 </>
             )}
-        </PageSection>
+        </>
+    );
+
+    return (
+        <div
+            className={embedded ? "studio-summary-combination-explorer-slot" : undefined}
+            data-pokie-combination-explorer="true"
+            data-pokie-combination-total={total.toString()}
+            data-pokie-combination-index={currentIndex.toString()}
+        >
+            {embedded ? (
+                <SummaryCard
+                    title="Combination explorer"
+                    icon={<IconSearch size={17} stroke={1.7} aria-hidden="true" />}
+                    span="full"
+                    className="studio-summary-combination-explorer"
+                >
+                    {content}
+                </SummaryCard>
+            ) : (
+                <PageSection
+                    legend="Combination explorer"
+                    icon={<IconSearch size={17} stroke={1.7} aria-hidden="true" />}
+                    className="studio-combination-explorer"
+                >
+                    {content}
+                </PageSection>
+            )}
         </div>
     );
 }

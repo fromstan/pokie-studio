@@ -129,6 +129,7 @@ export function GameModelPreviewPanel({
                 embedded ? (
                     <SummaryModelView
                         projection={authoredPaylineProjection(state.projection, blueprintRecord)}
+                        blueprint={blueprintRecord}
                         artwork={artwork}
                         reelsSampleControls={{onNewSample: handleNewSample, loading: false}}
                         onEditSection={onEditSection}

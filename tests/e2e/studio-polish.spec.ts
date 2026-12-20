@@ -955,7 +955,7 @@ test("Overview groups the design into visual cards with a board, paylines and re
     await expect(page.locator(".studio-summary-paytable-symbol")).toHaveCount(4);
     await page.getByRole("button", {name: "Calculate", exact: true}).click();
     await expect(page.locator("[data-pokie-summary-metrics]").first()).toBeVisible({timeout: 120_000});
-    await expect(page.locator(".studio-summary-card")).toHaveCount(9);
+    await expect(page.locator(".studio-summary-card:not(.studio-summary-combination-explorer)")).toHaveCount(9);
     const sectionBorders = await page.locator(".studio-summary-card").evaluateAll((cards) => cards.map((card) => {
         const style = getComputedStyle(card);
         return [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth];
@@ -1387,7 +1387,23 @@ test("Combination explorer browses every stop, filters wins and draws the winnin
     const lineWin = page.locator('[data-pokie-combination-win="line:4"]');
     await expect(lineWin).toContainText("Line 5");
     await expect(lineWin).toContainText("Q × 3");
+    await expect(page.locator(".studio-combination-lines polyline")).toHaveCount(1);
     await lineWin.click();
+    await expect(page.locator(".studio-combination-lines polyline")).toHaveCount(0);
+    await expect(lineWin).toHaveAttribute("aria-pressed", "false");
+    await lineWin.click();
+    await expect(page.locator(".studio-combination-lines polyline")).toHaveCount(1);
+
+    const linesBadge = page.locator('[data-pokie-combination-kind="line"]');
+    await expect(linesBadge).toContainText("Lines 1");
+    await linesBadge.click();
+    await expect(page.locator(".studio-combination-lines polyline")).toHaveCount(0);
+    await linesBadge.click();
+    await expect(page.locator(".studio-combination-lines polyline")).toHaveCount(1);
+
+    await page.getByRole("button", {name: "Hide all"}).click();
+    await expect(page.locator(".studio-combination-lines polyline")).toHaveCount(0);
+    await page.getByRole("button", {name: "Show all"}).click();
     await expect(page.locator(".studio-combination-lines polyline")).toHaveCount(1);
 
     await page.getByRole("button", {name: "Next combination"}).click();
@@ -1405,6 +1421,21 @@ test("Combination explorer browses every stop, filters wins and draws the winnin
     await find.click();
     await expect(page.locator("[data-pokie-combination-scan]")).toContainText(/matches/);
     await expect(page.locator('[data-pokie-combination-wins="true"]')).toBeVisible();
+});
+
+test("Overview shows the same combination explorer in its Reels section", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Overview/}).click();
+
+    const explorer = page.locator('[data-pokie-combination-explorer="true"]');
+    await expect(explorer).toHaveCount(1);
+    await expect(explorer).toHaveAttribute("data-pokie-combination-total", "3125", {timeout: 60_000});
+    const lineWin = explorer.locator('[data-pokie-combination-win="line:4"]');
+    await expect(lineWin).toContainText("Line 5");
+    await expect(explorer.locator(".studio-combination-lines polyline")).toHaveCount(1);
+    await lineWin.click();
+    await expect(explorer.locator(".studio-combination-lines polyline")).toHaveCount(0);
 });
 
 test("Combination explorer resolves generated reel strips", async ({page}) => {
