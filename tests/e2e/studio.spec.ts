@@ -1214,6 +1214,45 @@ test("closing a project with unsaved design changes asks once and stays closed",
     }
 });
 
+test("a saved project's design draft is restored automatically without leaking the standalone draft", async ({page, request}) => {
+    test.setTimeout(150_000);
+    const file = writeExactMathProject("draft-restore", 5, 5, 4);
+    try {
+        // A generic Design Game draft belongs to its own new game, not to whichever project is opened next.
+        await page.goto("/#/home/design");
+        await page.getByRole("button", {name: "Select Classic Slot"}).click();
+        await page.getByLabel("Game name", {exact: true}).fill("Unrelated Standalone Draft");
+        await page.waitForTimeout(1_000);
+
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file}})).ok()).toBe(true);
+        await page.goto(`/#/project/${encodeURIComponent(file)}/gameModel`);
+        const name = page.getByLabel("Game name", {exact: true});
+        await expect(name).toBeVisible({timeout: 90_000});
+        await expect(name).not.toHaveValue("Unrelated Standalone Draft");
+        await expect(page.locator('[data-pokie-draft-restored="true"]')).toHaveCount(0);
+
+        await name.fill("Project Recovered Name");
+        await name.press("Tab");
+        await page.waitForTimeout(1_000);
+        await page.reload();
+        await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Project Recovered Name", {timeout: 30_000});
+        await expect(page.locator('[data-pokie-draft-restored="true"]')).toBeVisible();
+        // The restored draft must still overwrite this same project, not try to create a second one.
+        const save = page.getByRole("button", {name: "Save", exact: true});
+        await expect(save).toBeVisible({timeout: 30_000});
+        await save.click();
+        await expect(page.getByText("Saved design", {exact: true})).toBeVisible({timeout: 60_000});
+        await expect(page.getByText(/already in use/)).toHaveCount(0);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        try {
+            fs.rmSync(path.dirname(file), {recursive: true, force: true});
+        } catch {
+            // The disposable e2e HOME is cleaned next run if Studio still holds the project briefly.
+        }
+    }
+});
+
 test("an outcome-table Play session can start and spin without inventing a bet", async ({page, request}) => {
     test.setTimeout(120_000);
     const root = path.join(process.cwd(), "tests/e2e/fixtures/outcomelibrary");

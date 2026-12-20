@@ -1,4 +1,4 @@
-import {Alert, Button, type ButtonProps, type MantineColor} from "@mantine/core";
+import {Alert, Button, Group, type ButtonProps, type MantineColor} from "@mantine/core";
 import {IconAlertTriangle} from "@tabler/icons-react";
 import type {ReactNode} from "react";
 
@@ -34,16 +34,27 @@ export function RecoveryNotice({
     actionsDisabled?: boolean;
 }) {
     return (
-        <Alert color="yellow" variant="light" icon={<IconAlertTriangle size={16} />} title={title} role="alert" mb="sm" style={{overflowWrap: "anywhere"}}>
-            {message}
-            <Button size="xs" mt="sm" color={actionColor} variant={actionVariant} onClick={onAction} disabled={actionsDisabled}>
-                {actionLabel}
-            </Button>
-            {secondaryActionLabel && onSecondaryAction && (
-                <Button size="xs" mt="sm" ml="xs" variant="subtle" onClick={onSecondaryAction} disabled={actionsDisabled}>
-                    {secondaryActionLabel}
+        <Alert
+            color="yellow"
+            variant="light"
+            icon={<IconAlertTriangle size={16} />}
+            title={title}
+            role="alert"
+            mb="sm"
+            classNames={{message: "studio-recovery-notice"}}
+            style={{overflowWrap: "anywhere"}}
+        >
+            <div className="studio-recovery-notice-message">{message}</div>
+            <Group gap="xs" mt="sm" wrap="wrap">
+                <Button size="xs" color={actionColor} variant={actionVariant} onClick={onAction} disabled={actionsDisabled}>
+                    {actionLabel}
                 </Button>
-            )}
+                {secondaryActionLabel && onSecondaryAction && (
+                    <Button size="xs" variant="subtle" onClick={onSecondaryAction} disabled={actionsDisabled}>
+                        {secondaryActionLabel}
+                    </Button>
+                )}
+            </Group>
         </Alert>
     );
 }

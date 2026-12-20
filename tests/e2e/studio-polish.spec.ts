@@ -176,8 +176,9 @@ test("a large optimization search is disclosed before running", async ({page}) =
     await page.getByLabel("Game name").fill("Optimizer Large Search");
     await page.getByRole("button", {name: "Create", exact: true}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+    await page.getByRole("button", {name: "Optimize", exact: true}).click();
     const run = page.getByRole("button", {name: "Run optimization"});
-    await expect(run).toBeEnabled({timeout: 30_000});
+    await expect(run).toBeEnabled({timeout: 60_000});
     await page.getByText("Show field list", {exact: true}).click();
     for (const label of [
         "Tune A, 3 symbols payout",
@@ -196,8 +197,8 @@ test("a large optimization search is disclosed before running", async ({page}) =
     await expect(run).toBeEnabled();
 });
 
-test("an exact table is reused across tabs and can suggest optimization candidates", async ({page}) => {
-    test.setTimeout(240_000);
+test("a math snapshot survives tabs and feeds optimization candidates", async ({page}) => {
+    test.setTimeout(300_000);
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game id").fill("polish-cache-e2e");
@@ -206,23 +207,28 @@ test("an exact table is reused across tabs and can suggest optimization candidat
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
     await page.getByRole("button", {name: "Create", exact: true}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
-    await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 60_000});
+    await page.getByRole("button", {name: "Overview", exact: true}).click();
+    await expect(page.locator("[data-pokie-math-preview]")).toBeVisible({timeout: 60_000});
+    await page.getByRole("button", {name: "Calculate", exact: true}).click();
+    await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 120_000});
 
     await page.getByRole("button", {name: "Game design", exact: true}).click();
     await page.getByRole("button", {name: "Overview", exact: true}).click();
-    // The unchanged design is served from the per-tab exact-view cache, so the headline must be
-    // present immediately rather than blanked behind "Reading exact math…".
+    // The mounted snapshot survives the top-level tab switch instead of blanking behind a recalculation.
     await expect(page.getByText("96.7680%", {exact: true}).first()).toBeVisible({timeout: 2_000});
-    await expect(page.getByText("Reading exact math…", {exact: true})).toHaveCount(0);
+    await expect(page.getByText(/Preparing the calculation/)).toHaveCount(0);
 
+    await page.getByRole("button", {name: "Optimize", exact: true}).click();
+    await expect(page.getByRole("button", {name: "Run optimization"})).toBeEnabled({timeout: 60_000});
     await page.getByText("Show field list", {exact: true}).click();
     await expect(page.getByRole("radiogroup", {name: "Round suggested values"})).toBeVisible();
     await page.getByRole("textbox", {name: "Target (%)"}).fill("90");
     const candidates = page.getByRole("textbox", {name: /Candidate values for/}).first();
+    await expect(candidates).toBeVisible();
     const before = await candidates.inputValue();
-    await page.getByRole("button", {name: "Suggest candidates"}).click();
+    await page.getByRole("button", {name: "Suggest candidates"}).first().click();
     await expect.poll(() => candidates.inputValue()).not.toBe(before);
-    const estimate = page.getByRole("button", {name: "Use estimate only"});
+    const estimate = page.getByRole("button", {name: "Use estimate only"}).first();
     if (await estimate.isVisible().catch(() => false)) {
         await estimate.click();
         await expect.poll(async () => (await candidates.inputValue()).includes(",")).toBe(false);
@@ -261,19 +267,23 @@ test("Symbols does not offer the Place on all reels shortcut for wild or scatter
     await expect(page.getByRole("button", {name: "Place on all reels"})).toHaveCount(0);
 });
 
-test("an unsaved Design Game draft is offered at the top after a refresh", async ({page}) => {
+test("an unsaved Design Game draft is restored automatically after a refresh", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game name", {exact: true}).fill("Recovered Design Draft");
     await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Recovered Design Draft");
     await page.waitForTimeout(1000);
     await page.reload();
-    const notice = page.locator('[data-pokie-draft-recovery="true"]');
+    // The browser kept this tab's draft; no "Restore / Discard?" question should stand between the
+    // author and the design they were just editing.
+    await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Recovered Design Draft", {timeout: 15_000});
+    const notice = page.locator('[data-pokie-draft-restored="true"]');
     await expect(notice).toBeVisible();
+    await expect(notice).toContainText("Unsaved draft restored");
     await expect(notice).toBeInViewport();
-    await expect(notice).toContainText("unsaved Design Game draft");
-    await notice.getByRole("button", {name: "Restore"}).click();
-    await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Recovered Design Draft");
+    await expect(page.locator('[data-pokie-draft-recovery="true"]')).toHaveCount(0);
+    await notice.getByRole("button", {name: "Dismiss", exact: true}).click();
+    await expect(notice).toHaveCount(0);
 });
 
 test("ordinary bets are distinguished from optional bet modes", async ({page}) => {
@@ -284,8 +294,8 @@ test("ordinary bets are distinguished from optional bet modes", async ({page}) =
     await expect(page.getByText(/No separate bet modes are configured/)).toBeVisible();
 });
 
-test("an authored max-win cap is saved and works in exact math and Play", async ({page}) => {
-    test.setTimeout(180_000);
+test("an authored max-win cap is saved and works in exact math and the preview", async ({page}) => {
+    test.setTimeout(240_000);
     const id = `cap-model-${Date.now()}`;
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
@@ -296,16 +306,14 @@ test("an authored max-win cap is saved and works in exact math and Play", async 
     await expect(page.getByLabel("Max win cap")).toHaveValue("10");
     await page.getByRole("button", {name: "Create", exact: true}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
-    await page.getByRole("button", {name: "Save exact outcome table"}).click();
-    await expect(page.getByText("At a glance", {exact: true})).toBeVisible({timeout: 180_000});
-    await expect(page.locator('[data-pokie-exact-paid-column="true"]')).toContainText("Max win (× bet)");
-    await expect(page.locator('[data-pokie-exact-paid-column="true"]')).toContainText("10.0000");
-    // A game without free games must not label its exact figure as a whole-round-with-free-games
-    // number. Paid-spin and whole-round RTP coincide here, and the labels should say so directly.
-    await expect(page.getByText("RTP summary", {exact: true})).toBeVisible();
-    await expect(page.getByText("Exact RTP (all configured payouts)", {exact: true})).toBeVisible();
+    await page.getByRole("button", {name: "Overview", exact: true}).click();
+    await page.getByRole("button", {name: "Calculate", exact: true}).click();
+    await expect(page.getByText("Exact RTP", {exact: true})).toBeVisible({timeout: 180_000});
+    const metrics = page.locator("[data-pokie-summary-metrics]");
+    await expect(metrics).toContainText("Max win (× bet)");
+    await expect(metrics).toContainText("10.0000");
+    // A game without free games must not label its exact figure as a whole-round-with-free-games number.
     await expect(page.getByText("Whole round (incl. free games)", {exact: true})).toHaveCount(0);
-    await expect(page.getByText("Exact RTP — all payouts", {exact: true})).toBeVisible();
 
     // The generated runtime must load the max-win decorator, not just cap exact math. Before that
     // export/outcome inspection failed with "VideoSlotWithMaxWinSession is not a constructor".
@@ -313,14 +321,13 @@ test("an authored max-win cap is saved and works in exact math and Play", async 
     await expect(page.getByText("Outcome table", {exact: true}).first()).toBeVisible({timeout: 60_000});
     await expect(page.getByText("Unavailable for this project", {exact: true})).toHaveCount(0);
 
-    // The generated runtime must also accept a first persisted Play session. The game-level
-    // schema and the composed max-win session schema have to agree; otherwise Play stores a
-    // session it immediately rejects as "corrupt-state".
-    await page.getByRole("button", {name: "Play", exact: true}).click();
-    await page.getByRole("button", {name: "Start playing", exact: true}).click();
-    await page.getByRole("button", {name: "Spin", exact: true}).click();
+    // The same generated runtime must open and spin in the design Preview. The game-level schema and
+    // the composed max-win session schema have to agree, or the session fails as "corrupt-state".
+    await page.getByRole("button", {name: "Preview", exact: true}).click();
+    await expect(page.locator('[data-pokie-preview-player="true"]')).toBeVisible({timeout: 120_000});
+    await page.locator('[data-pokie-preview-spin="true"]').click();
     await expect(page.getByText(/couldn't be completed/i)).toHaveCount(0);
-    await expect(page.getByText(/This paid round is complete/i).first()).toBeVisible({timeout: 30_000});
+    await expect(page.locator('[data-pokie-preview-credits="true"]')).not.toHaveText("1000.00", {timeout: 30_000});
 });
 
 test("Create keeps the first click that blurs an edited field", async ({page}) => {
@@ -335,8 +342,8 @@ test("Create keeps the first click that blurs an edited field", async ({page}) =
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 });
 
-test("a saved structural ways design can be scaled to about 96% from the full editor", async ({page}) => {
-    test.setTimeout(240_000);
+test("a saved structural ways design can be scaled to about 96% from Overview", async ({page}) => {
+    test.setTimeout(300_000);
     const id = `saved-scale-${Date.now()}`;
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: /Select Ways Slot/}).click();
@@ -344,9 +351,9 @@ test("a saved structural ways design can be scaled to about 96% from the full ed
     await page.getByLabel("Game name").fill("Saved Scale");
     await page.getByRole("button", {name: "Create", exact: true}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
-    await page.getByRole("button", {name: "Game design", exact: true}).click();
-    await expect(page.getByRole("button", {name: "Save", exact: true})).toBeVisible();
-    await openMathTools(page, false);
+    await page.getByRole("button", {name: "Overview", exact: true}).click();
+    await page.getByRole("button", {name: "Calculate", exact: true}).click();
+    await expect(page.getByText("Exact RTP", {exact: true})).toBeVisible({timeout: 180_000});
     await page.getByRole("button", {name: "Scale paytable to 96% RTP"}).click();
     const result = page.locator('[data-pokie-balance-paytable-result="true"]');
     await expect(result).toBeVisible({timeout: 120_000});
@@ -385,17 +392,21 @@ test("a free-games design can be scaled to a whole-round target and saved as a s
     await wizard.getByRole("button", {name: "Add scatter and free games"}).click();
     await page.getByRole("button", {name: "Save"}).click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
-    await page.getByRole("button", {name: "Game design", exact: true}).click();
-    await expect(page.getByRole("button", {name: "Save", exact: true})).toBeVisible({timeout: 60_000});
-    await openMathTools(page, false);
-    await expect(page.getByRole("combobox", {name: "Paytable scale RTP scope"})).toHaveValue(/Whole paid round/, {timeout: 60_000});
+    await page.getByRole("button", {name: "Overview", exact: true}).click();
+    await page.getByRole("button", {name: "Calculate", exact: true}).click();
+    await expect(page.locator("[data-pokie-summary-metrics]")).toBeVisible({timeout: 240_000});
+    const scope = page.getByRole("combobox", {name: "Paytable scale RTP scope"});
+    await expect(scope).toBeVisible({timeout: 60_000});
+    await scope.click();
+    await page.getByRole("option", {name: /Whole paid round/}).click();
+    await expect(scope).toHaveValue(/Whole paid round/);
     await page.getByRole("button", {name: "Scale paytable to 96% RTP"}).click();
     const result = page.locator('[data-pokie-balance-paytable-result="true"]');
     await expect(result).toBeVisible({timeout: 240_000});
     await expect(result).toContainText(/Target Whole paid round .*96\.0000%/);
     await expect(result).toContainText("Hit frequency (paid spins)");
     await page.getByRole("button", {name: "Show readiness checklist details"}).click();
-    await expect(page.locator("[data-pokie-readiness-checklist]")).toContainText(/exact preview/i);
+    await expect(page.locator("[data-pokie-readiness-checklist]")).toContainText(/Math snapshot/i);
     await result.getByRole("button", {name: "Save as new project"}).click();
     const saveDialog = page.getByRole("dialog");
     await expect(saveDialog).toBeVisible();
@@ -942,7 +953,8 @@ test("Overview groups the design into visual cards with a board, paylines and re
     await expect(page.locator(".studio-summary-window-grid")).toBeVisible();
     await expect(page.locator(".studio-summary-strip-card")).toHaveCount(5);
     await expect(page.locator(".studio-summary-paytable-symbol")).toHaveCount(4);
-    await expect(page.locator(".studio-summary-metric").first()).toBeVisible({timeout: 60_000});
+    await page.getByRole("button", {name: "Calculate", exact: true}).click();
+    await expect(page.locator("[data-pokie-summary-metrics]").first()).toBeVisible({timeout: 120_000});
     await expect(page.locator(".studio-summary-card")).toHaveCount(9);
     const sectionBorders = await page.locator(".studio-summary-card").evaluateAll((cards) => cards.map((card) => {
         const style = getComputedStyle(card);
@@ -1589,7 +1601,7 @@ test("Bet modes explain their fields", async ({page}) => {
     await expect(help.getByText(/Required for a Buy feature mode/)).toBeVisible();
 });
 
-test("Save and tune RTP opens Overview with Optimize math in view", async ({page}) => {
+test("Save and tune RTP opens the Optimize tab with the optimizer in view", async ({page}) => {
     test.setTimeout(240_000);
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
@@ -1669,57 +1681,62 @@ test("an overlong Game id reports a length fix instead of a generic save failure
     await expect(page.getByText(/could not be completed\. Try again/i)).toHaveCount(0);
 });
 
-test("a Play session can start with preview credits", async ({page}) => {
-    test.setTimeout(180_000);
-    const id = `credits-e2e-${Date.now()}`;
-    await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select Classic Slot"}).click();
-    await page.getByLabel("Game id").fill(id);
-    await page.getByLabel("Game name").fill("Credits E2E");
-    await page.getByRole("button", {name: "Create", exact: true}).click();
-    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+test("a Play session can start with preview credits", async ({page, request}) => {
+    // Play is hidden for editable blueprint projects, while an outcome library uses its artifact's
+    // fixed stake and exposes no starting-credit control. No reachable project offers this field now.
+    test.skip(true, "Play with user-set starting credits is unreachable: blueprints use Preview, outcome libraries use a fixed stake.");
+    test.setTimeout(120_000);
+    const root = path.join(process.cwd(), "tests/e2e/fixtures/outcomelibrary");
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: root, confirmActiveJobs: true}})).ok()).toBe(true);
+        await page.goto(`/#/project/${encodeURIComponent(root)}/play`);
+        const startingCredits = page.getByRole("textbox", {name: "Starting credits (optional)"});
+        await expect(startingCredits).toBeVisible({timeout: 60_000});
+        await startingCredits.fill("5000");
+        await page.getByRole("button", {name: "Start playing"}).click();
+        await expect(page.getByText("5000.00", {exact: true})).toBeVisible({timeout: 30_000});
 
-    await page.getByRole("button", {name: "Play", exact: true}).click();
-    const startingCredits = page.getByRole("textbox", {name: "Starting credits (optional)"});
-    await startingCredits.fill("5000");
-    await page.getByRole("button", {name: "Start playing"}).click();
-    await expect(page.getByText("5000.00", {exact: true})).toBeVisible({timeout: 30_000});
-
-    await startingCredits.fill("8000");
-    await page.getByRole("button", {name: "Reset Play session"}).click();
-    await expect(page.getByText("8000.00", {exact: true})).toBeVisible({timeout: 30_000});
+        await startingCredits.fill("8000");
+        await page.getByRole("button", {name: "Reset Play session"}).click();
+        await expect(page.getByText("8000.00", {exact: true})).toBeVisible({timeout: 30_000});
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+    }
 });
 
-test("a bet above the session's credits is disabled with an actionable message", async ({page}) => {
-    test.setTimeout(180_000);
-    const id = `credits-short-${Date.now()}`;
-    await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select Classic Slot"}).click();
-    await page.getByLabel("Game id").fill(id);
-    await page.getByLabel("Game name").fill("Short Credits E2E");
-    await page.getByRole("button", {name: "Create", exact: true}).click();
-    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+test("an outcome-table Play session disables Spin when credits are below its fixed stake", async ({page, request}) => {
+    // Play is hidden for editable blueprint projects, while an outcome library uses its artifact's
+    // fixed stake and exposes no starting-credit control. No reachable project offers this field now.
+    test.skip(true, "Play with user-set starting credits is unreachable: blueprints use Preview, outcome libraries use a fixed stake.");
+    test.setTimeout(120_000);
+    const root = path.join(process.cwd(), "tests/e2e/fixtures/outcomelibrary");
+    try {
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: root, confirmActiveJobs: true}})).ok()).toBe(true);
+        await page.goto(`/#/project/${encodeURIComponent(root)}/play`);
+        const startingCredits = page.getByRole("textbox", {name: "Starting credits (optional)"});
+        await expect(startingCredits).toBeVisible({timeout: 60_000});
+        await startingCredits.fill("0.01");
+        await page.getByRole("button", {name: "Start playing"}).click();
 
-    await page.getByRole("button", {name: "Play", exact: true}).click();
-    await page.getByRole("textbox", {name: "Starting credits (optional)"}).fill("2");
-    await page.getByRole("button", {name: "Start playing"}).click();
-    await expect(page.getByRole("button", {name: "Select bet 5"})).toBeVisible({timeout: 30_000});
-    await page.getByRole("button", {name: "Select bet 5"}).click();
-    const spin = page.getByRole("button", {name: "Spin", exact: true});
-    await expect(spin).toBeDisabled();
-    const notice = page.locator('[data-pokie-insufficient-credits="spin"]');
-    await expect(notice).toContainText(/Not enough Play credits for this spin/);
-    await expect(notice).toContainText(/selected bet is 5\.00/);
-    await expect(notice).toContainText(/session has 2\.00/);
+        const spin = page.getByRole("button", {name: /^Spin/}).first();
+        await expect(spin).toBeDisabled({timeout: 30_000});
+        const notice = page.locator('[data-pokie-insufficient-credits="spin"]');
+        await expect(notice).toContainText(/Not enough Play credits for this spin/);
+        await expect(notice).toContainText(/session has 0\.01/);
 
-    // The refusal belongs to this bet, not the session: a lower available bet must still play.
-    await page.getByRole("button", {name: "Select bet 1"}).click();
-    await expect(spin).toBeEnabled();
-    await spin.click();
-    await expect(page.getByText(/This paid round is complete/).first()).toBeVisible({timeout: 30_000});
+        // The refusal belongs to the current balance, not the session: a reset with enough credits plays.
+        await startingCredits.fill("1000");
+        await page.getByRole("button", {name: "Reset Play session"}).click();
+        await expect(page.getByRole("button", {name: /^Spin/}).first()).toBeEnabled({timeout: 30_000});
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+    }
 });
 
 test("a pending paid round keeps its own bet instead of showing a next-round selection", async ({page}) => {
+    // Play is intentionally hidden for editable blueprint projects; this Play-only workflow has no
+    // equivalent control in the design Preview. Re-enable it on a Play-capable package fixture.
+    test.skip(true, "Play is hidden for editable blueprint projects; use the design Preview or a Play-capable fixture.");
     test.setTimeout(240_000);
     const source = path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json");
     const fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-midfeature-bet-e2e-"));
@@ -1792,6 +1809,9 @@ test("symbol artwork uploads from the browser file picker when the server is hea
 });
 
 test("Find winning free games returns a settled feature with a payout", async ({page}) => {
+    // Play is intentionally hidden for editable blueprint projects; this Play-only workflow has no
+    // equivalent control in the design Preview. Re-enable it on a Play-capable package fixture.
+    test.skip(true, "Play is hidden for editable blueprint projects; use the design Preview or a Play-capable fixture.");
     test.setTimeout(240_000);
     const source = path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json");
     const projectPath = path.join(
@@ -1850,6 +1870,9 @@ test("Find winning free games returns a settled feature with a payout", async ({
 });
 
 test("Finish whole round records every screen and inspects the paid trigger", async ({page}) => {
+    // Play is intentionally hidden for editable blueprint projects; this Play-only workflow has no
+    // equivalent control in the design Preview. Re-enable it on a Play-capable package fixture.
+    test.skip(true, "Play is hidden for editable blueprint projects; use the design Preview or a Play-capable fixture.");
     test.setTimeout(360_000);
     const source = path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json");
     const projectPath = path.join(

@@ -1,15 +1,15 @@
 import {Alert, Anchor, Badge, Button, Collapse, Drawer, Group, Menu, SegmentedControl, Tabs, Text, Title} from "@mantine/core";
 import {notifications} from "@mantine/notifications";
 import {useDisclosure} from "@mantine/hooks";
-import {IconArrowLeft, IconChecklist, IconCopy, IconCopyPlus, IconDeviceFloppy, IconPlayerPlay, IconSettings, IconSparkles} from "@tabler/icons-react";
-import {useCallback, useEffect, useMemo, useRef, useState} from "react";
+import {IconArrowLeft, IconChecklist, IconCopy, IconCopyPlus, IconDeviceFloppy, IconPlayerPlay, IconRestore, IconSettings, IconSparkles} from "@tabler/icons-react";
+import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {useLocation, useNavigate} from "react-router-dom";
 import {checkBlueprintSource, generateRandomBlueprint, loadBlueprint, previewBlueprintMath, saveBlueprint, saveManagedBlueprint, validateBlueprint} from "../../api/apiClient";
 import type {ParSheetConversionEvidence, StudioProjectRegistryView, ValidationIssue} from "../../api/types";
 import {useAllowNextDesignNavigation} from "../../context/DesignNavigationGuardContext";
 import {BlueprintFieldIssuesProvider} from "../../context/BlueprintFieldIssuesContext";
 import {useStudioApi} from "../../context/StudioApiProvider";
-import {clearPersistedBlueprintDraft, loadPersistedBlueprintDraft, savePersistedBlueprintDraft} from "../../domain/blueprintDraftStorage";
+import {clearPersistedBlueprintDraft, loadPersistedBlueprintDraft, savePersistedBlueprintDraft, type PersistedBlueprintDraft} from "../../domain/blueprintDraftStorage";
 import {createBlankBlueprint, createRecommendedBlueprint} from "../../domain/blueprintEditorState";
 import {
     BLUEPRINT_SECTIONS,
@@ -91,6 +91,14 @@ function starterModeTitle(mode: StarterModeNotice): string {
         case "clusters": return "Clusters";
         default: return "Starter";
     }
+}
+
+/** The retained draft's own Game id, used only to adopt a pre-scope draft for the same project. */
+function blueprintInfoId(blueprint: Record<string, unknown>): string | undefined {
+    const info = blueprint.info;
+    if (info === null || typeof info !== "object") return undefined;
+    const id = (info as Record<string, unknown>).id;
+    return typeof id === "string" && id.length > 0 ? id : undefined;
 }
 
 type BlueprintMode = "form" | "json";
@@ -342,10 +350,22 @@ export function BlueprintEditorPage({
     const beginValidatedGuidedSaveRef = useRef<() => void>(() => undefined);
     const [mathPreviewStatus, setMathPreviewStatus] = useState<BlueprintMathPreviewStatus>("idle");
     // Read this tab's recovery slot once on mount. An explicit source route owns its initial
-    // document. Restore remains an explicit replacement through the same dirty guards as Load;
-    // mounting or validating the starter must not overwrite the pending recovery choice.
-    const [persistedDraft, setPersistedDraft] = useState(() => guided && recoveryRequest === undefined ? loadPersistedBlueprintDraft() : undefined);
-    const [draftRecoveryDismissed, setDraftRecoveryDismissed] = useState(false);
+    // document, so its draft is scoped to that exact source. Same-tab refresh restores it
+    // automatically below: asking "Restore/Discard?" for work the browser just retained made the
+    // page look as though it had already lost the design.
+    const draftScope = initialPath;
+    const [retainedDraft] = useState<PersistedBlueprintDraft | undefined>(() =>
+        guided && recoveryRequest === undefined && initialParSheetPath === undefined
+            ? loadPersistedBlueprintDraft(draftScope)
+            : undefined);
+    // Drafts written before project scoping lived in the single unscoped slot. It can only be adopted
+    // after the project loads, and only when its Game id is the project's own id.
+    const [legacyDraft] = useState<PersistedBlueprintDraft | undefined>(() =>
+        draftScope === undefined || !guided || recoveryRequest !== undefined || initialParSheetPath !== undefined
+            ? undefined
+            : loadPersistedBlueprintDraft());
+    const [restoredDraftNotice, setRestoredDraftNotice] = useState(retainedDraft !== undefined && draftScope === undefined);
+    const autoRestoredDraftRef = useRef(false);
     // The persistent "last successful build" record BlueprintBuildPanel renders -- kept here, not inside
     // that panel's own local state, so it survives that panel's own key={`build-${formGeneration}`}
     // remount on a "Restore built blueprint" (itself a wholesale replace, see handleRestoreBuilt below).
@@ -795,12 +815,9 @@ export function BlueprintEditorPage({
     //     not the first run) and reschedules against the real, loaded content -- validating the
     //     throwaway starter blueprint first would only flash a misleading result and waste a request.
     //     Every run except the very first one also autosaves the current draft to this tab's own
-    //     recovery slot first -- skipped on mount for the same reason persistedDraft itself is only ever
-    //     read once, at mount (see persistedDraft's own doc comment): saving here, before the user has
-    //     had any chance to act on a RecoveryNotice still offering an *earlier* draft, would silently
-    //     clobber it with whatever this fresh mount starts showing (the blank starter, or -- a moment
-    //     later -- initialPath's own load). The non-guided/raw editor keeps its previous manual-only
-    //     contract throughout.
+    //     recovery slot first -- skipped on mount so the starter (or initialPath's own load) cannot
+    //     replace a draft the same tab is about to restore automatically. The non-guided/raw editor
+    //     keeps its previous manual-only contract throughout.
     // handleChooseBlank/handleUseRandomBlueprint set validationView explicitly too (see their own doc
     // comments) purely to avoid a one-frame stale-validation flash between their own replace and this
     // effect running; every other bump still relies on this alone.
@@ -857,14 +874,14 @@ export function BlueprintEditorPage({
         }
         if (!isInitialMount && editor.state.revision !== lastPersistedRevisionRef.current) {
             lastPersistedRevisionRef.current = editor.state.revision;
-            // Source loads and no-op mounts cannot overwrite an unanswered recovery choice.
-            if (!suppressDraftAutosaveRef.current && (!persistedDraft || draftRecoveryDismissed || editor.state.revision !== cleanRevisionRef.current)) {
-                savePersistedBlueprintDraft(editor.state.blueprint, importedFromParSheetPath, parConversionEvidence);
+            // The retained draft is a backup of the current design; a later edit replaces it.
+            if (!suppressDraftAutosaveRef.current) {
+                savePersistedBlueprintDraft(editor.state.blueprint, importedFromParSheetPath, parConversionEvidence, draftScope);
             }
         }
         scheduleAutoValidate(() => handleValidateRef.current(), AUTO_VALIDATE_DEBOUNCE_MS);
         return cancelAutoValidate;
-    }, [cancelAutoValidate, draftRecoveryDismissed, editor.state.blueprint, editor.state.revision, guided, importedFromParSheetPath, initialPath, isValidateBlocked, isVisible, parConversionEvidence, persistedDraft, scheduleAutoValidate]);
+    }, [cancelAutoValidate, draftScope, editor.state.blueprint, editor.state.revision, guided, importedFromParSheetPath, initialPath, isValidateBlocked, isVisible, parConversionEvidence, scheduleAutoValidate]);
 
     // Cancel the unsubmitted guided action on unmount as well as on draft replacement.
     useEffect(() => cancelDeferredGuidedSave, [cancelDeferredGuidedSave]);
@@ -1038,14 +1055,13 @@ export function BlueprintEditorPage({
     // `setBuiltSnapshot(undefined)` for the same reason -- the prior draft's own last build describes a
     // blueprint this one has nothing to do with (see builtSnapshot's own doc comment).
     // Returning to the start screen never silently keeps an old recovery slot alive: a new choice
-    // discards it only after the author acts, while Restore/Discard in the notice are explicit.
+    // discards it only after the author acts. A draft that was just restored automatically is the
+    // current design, so dismissing the start screen must not erase its backup.
     const forgetRecoveredDraft = useCallback((): void => {
-        clearPersistedBlueprintDraft();
-        setPersistedDraft(undefined);
-        setDraftRecoveryDismissed(true);
-    }, []);
+        clearPersistedBlueprintDraft(draftScope);
+    }, [draftScope]);
     useEffect(() => {
-        if (startingPointDismissed) forgetRecoveredDraft();
+        if (startingPointDismissed && !autoRestoredDraftRef.current) forgetRecoveredDraft();
     }, [forgetRecoveredDraft, startingPointDismissed]);
 
     const handleChooseBlank = (): void => {
@@ -1161,9 +1177,8 @@ export function BlueprintEditorPage({
         setValidationRevealed(false);
         setStarterModeNotice(undefined);
         suppressDraftAutosaveRef.current = true;
-        clearPersistedBlueprintDraft();
-        setPersistedDraft(undefined);
-        setDraftRecoveryDismissed(true);
+        clearPersistedBlueprintDraft(draftScope);
+        setRestoredDraftNotice(false);
         handleChooseRecommended();
         setUndoSnapshot(undefined);
         setStartingPointDismissed(false);
@@ -1179,6 +1194,11 @@ export function BlueprintEditorPage({
     };
     const returnToStartChoices = (): void => {
         const leave = (): void => {
+            // Choosing the start menu is an explicit discard of this tab's retained draft, including a
+            // draft that was just auto-restored after a refresh.
+            suppressDraftAutosaveRef.current = true;
+            clearPersistedBlueprintDraft(draftScope);
+            setRestoredDraftNotice(false);
             if (designStarted && canStepBack()) {
                 // This transition was already confirmed above; don't make the router's dirty guard
                 // ask the same question a second time.
@@ -1292,43 +1312,80 @@ export function BlueprintEditorPage({
         runLoad(path);
     };
 
-    // Draft recovery -- "Restore" replaces the current starter or loaded source draft with whatever
-    // this tab's own recovery slot held. A wholesale replace like Load, except deliberately NOT marked
-    // clean the way a real Load is: a recovered draft was never confirmed saved anywhere, valid or not
-    // (see this step's own "invalid drafts recover/autosave but cannot run required-valid operations"
-    // contract -- Save/Build below already gate on validity, not on this). "Discard" clears the slot and
-    // leaves the current draft alone.
-    const handleRestoreDraft = (): void => {
-        if (!persistedDraft) {
+    // Same-tab draft restore. A refresh in this tab is not a fresh session, so the retained draft is
+    // applied automatically instead of asking whether to restore the work the browser just kept. It is
+    // still deliberately NOT marked clean the way a real Load is: a recovered draft was never confirmed
+    // saved, valid or not (see this step's own "invalid drafts recover/autosave but cannot run
+    // required-valid operations" contract).
+    const applyRetainedDraft = useCallback((draft: PersistedBlueprintDraft, options?: {keepPath?: boolean}): void => {
+        // A scoped restore continues the loaded project: keep the exact Save target and the source
+        // hash the load established. Without this, resetDraftIdentity below would make the next Save
+        // look like "no project owns this design" and try to create a second one.
+        const keptSource = options?.keepPath === true
+            ? {path: blueprintPath, overwrite: overwriteConfirmedForPath, version: sourceVersionRef.current}
+            : undefined;
+        autoRestoredDraftRef.current = true;
+        resetDraftIdentity();
+        setPendingParSheetPath(undefined);
+        nextFormGenerationIsClean.current = false;
+        importedParBlueprintRevisionRef.current = editor.getCurrentState().revision + 1;
+        editor.loadFrom(draft.blueprint);
+        if (keptSource?.path !== undefined) {
+            setBlueprintPath(keptSource.path);
+            if (keptSource.overwrite === keptSource.path) setOverwriteConfirmedForPath(keptSource.path);
+            if (keptSource.version !== undefined) {
+                sourceVersionRef.current = keptSource.version;
+                sourceCheckPausedRef.current = false;
+            }
+        } else {
+            setBlueprintPath(undefined);
+        }
+        setImportedFromParSheetPath(draft.importedFromParSheetPath);
+        setParConversionEvidence(draft.conversionEvidence as ParSheetConversionEvidence | undefined);
+        setStartingPointDismissed(true);
+        blankStartRevisionRef.current = undefined;
+        setRestoredDraftNotice(true);
+    }, [blueprintPath, editor, overwriteConfirmedForPath, resetDraftIdentity]);
+
+    const standaloneDraftAppliedRef = useRef(false);
+    useLayoutEffect(() => {
+        if (standaloneDraftAppliedRef.current) return;
+        standaloneDraftAppliedRef.current = true;
+        if (draftScope !== undefined || retainedDraft === undefined) return;
+        applyRetainedDraft(retainedDraft);
+        // This restores exactly what the first mount read from this tab's slot.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // A route-owned source (saved project, Load path) loads first; apply its scoped draft only after
+    // that baseline exists so Save still targets the same project. An identical draft is stale
+    // bookkeeping, not recoverable work.
+    const scopedDraftPendingRef = useRef(draftScope !== undefined && (retainedDraft !== undefined || legacyDraft !== undefined));
+    useEffect(() => {
+        if (!scopedDraftPendingRef.current) return;
+        if (loadView.status !== "ok" && loadView.status !== "load-error") return;
+        const loadedId = blueprintInfoId(editor.state.blueprint);
+        const legacyMatches = legacyDraft !== undefined
+            && loadView.status === "ok"
+            && loadedId !== undefined
+            && blueprintInfoId(legacyDraft.blueprint) === loadedId;
+        const candidate = retainedDraft ?? (legacyMatches ? legacyDraft : undefined);
+        scopedDraftPendingRef.current = false;
+        if (candidate === undefined) return;
+        if (loadView.status === "ok" && JSON.stringify(candidate.blueprint) === JSON.stringify(editor.state.blueprint)) {
+            clearPersistedBlueprintDraft(draftScope);
+            if (candidate === legacyDraft) clearPersistedBlueprintDraft();
             return;
         }
-        const restore = (): void => {
-            resetDraftIdentity();
-            setPendingParSheetPath(undefined);
-            nextFormGenerationIsClean.current = false;
-            importedParBlueprintRevisionRef.current = editor.getCurrentState().revision + 1;
-            editor.loadFrom(persistedDraft.blueprint);
-            setBlueprintPath(undefined);
-            setImportedFromParSheetPath(persistedDraft.importedFromParSheetPath);
-            setParConversionEvidence(persistedDraft.conversionEvidence as ParSheetConversionEvidence | undefined);
-            setDraftRecoveryDismissed(true);
-            setStartingPointDismissed(true);
+        applyRetainedDraft(candidate, {keepPath: true});
+        if (candidate === legacyDraft) {
+            // Move the pre-scope draft into its project's own slot so another project can never see it.
+            savePersistedBlueprintDraft(candidate.blueprint, candidate.importedFromParSheetPath, candidate.conversionEvidence, draftScope);
             clearPersistedBlueprintDraft();
-            setPersistedDraft(undefined);
-            blankStartRevisionRef.current = undefined;
-        };
-        if (editor.getCurrentState().revision !== cleanRevisionRef.current || jsonDraftDirty || sequenceDraftDirty) {
-            confirm("Restore the saved draft? The unsaved design and unapplied JSON edits will be replaced.", restore);
-        } else {
-            restore();
         }
-    };
+    }, [applyRetainedDraft, draftScope, editor.state.blueprint, legacyDraft, loadView.status, retainedDraft]);
 
-    const handleDiscardDraft = (): void => {
-        clearPersistedBlueprintDraft();
-        setPersistedDraft(undefined);
-        setDraftRecoveryDismissed(true);
-    };
+    const dismissRestoredDraftNotice = (): void => setRestoredDraftNotice(false);
 
     // A successful PAR sheet Apply is a wholesale blueprint replace exactly like Load (see
     // ParSheetImportExportPanel's own doc comment) -- same "clean starting point" bookkeeping handleLoad's
@@ -1427,7 +1484,7 @@ export function BlueprintEditorPage({
             setBuildOutDir(initialBuildOutDir);
             setRecoveredDestination(typeof request.destinationPath === "string" ? request.destinationPath : undefined);
             setUndoSnapshot(undefined);
-            setDraftRecoveryDismissed(true);
+            setRestoredDraftNotice(false);
         };
         if (!recoveryGuardedByNavigation && (editor.getCurrentState().revision !== cleanRevisionRef.current || jsonDraftDirty || sequenceDraftDirty)) {
             confirm("Recover this Design job? The unsaved design and unapplied JSON edits will be replaced.", replaceDraft);
@@ -1574,7 +1631,7 @@ export function BlueprintEditorPage({
                         return;
                     }
                     if (embedded) {
-                        clearPersistedBlueprintDraft();
+                        clearPersistedBlueprintDraft(draftScope);
                         setManagedSaveView({status: "idle"});
                         setWorkspaceOpenPending(false);
                         setWorkspaceOpenError(undefined);
@@ -1593,7 +1650,7 @@ export function BlueprintEditorPage({
                                 setManagedSaveView({status: "idle"});
                                 return;
                             }
-                            clearPersistedBlueprintDraft();
+                            clearPersistedBlueprintDraft(draftScope);
                             // The saved project is now visibly represented by its Workspace, not by
                             // the hidden creator. Clear the creator result before navigating so a
                             // late render cannot pair a successful Workspace with stale save error
@@ -1604,14 +1661,16 @@ export function BlueprintEditorPage({
                             allowNextDesignNavigation();
                             // Commit the saved workspace before retiring the pending editor action.
                             // A deferred route render otherwise leaves Home actionable under Overview.
-                            const overviewState = {
-                                ...(mathPreviewStatus === "ok" ? {exactMathAfterOpen: true} : {}),
+                            // Tuning needs the optimizer in view; a plain Save continues into the
+                            // design workspace.
+                            const destinationState = {
+                                ...(mathPreviewStatus === "ok" && !tuneRtp ? {exactMathAfterOpen: true} : {}),
                                 ...(tuneRtp ? {focusOptimize: true} : {}),
                             };
-                            const destination = tuneRtp ? "overview" : "gameModel";
+                            const destination = tuneRtp ? "optimize" : "gameModel";
                             navigate(`/project/${encodeURIComponent(context.projectRoot)}/${destination}`, {
                                 flushSync: true,
-                                ...(Object.keys(overviewState).length > 0 ? {state: overviewState} : {}),
+                                ...(Object.keys(destinationState).length > 0 ? {state: destinationState} : {}),
                             });
                         })
                         .catch((error: unknown) => {
@@ -2328,15 +2387,18 @@ export function BlueprintEditorPage({
                             </Badge>
                         )}
                     </Group>
-                    {persistedDraft && !draftRecoveryDismissed && (
-                        <div data-pokie-draft-recovery="true" style={{marginBottom: "var(--mantine-spacing-md)"}}>
-                            <RecoveryNotice
-                                message="This tab has an unsaved Design Game draft from your last visit. Restore it to keep editing, or Discard it. Restoring does not save anything."
-                                actionLabel="Restore"
-                                onAction={handleRestoreDraft}
-                                secondaryActionLabel="Discard"
-                                onSecondaryAction={handleDiscardDraft}
-                            />
+                    {restoredDraftNotice && (
+                        <div className="studio-draft-restored" data-pokie-draft-restored="true" role="status">
+                            <IconRestore size={18} stroke={1.8} aria-hidden="true" className="studio-draft-restored-icon" />
+                            <div className="studio-draft-restored-copy">
+                                <Text size="sm" fw={600}>Unsaved draft restored</Text>
+                                <Text size="sm" c="dimmed">
+                                    Your edits from this tab are back. Nothing has been saved yet.
+                                </Text>
+                            </div>
+                            <Button className="studio-draft-restored-dismiss" variant="subtle" size="compact-sm" onClick={dismissRestoredDraftNotice}>
+                                Dismiss
+                            </Button>
                         </div>
                     )}
                     {showStartingPoint && (

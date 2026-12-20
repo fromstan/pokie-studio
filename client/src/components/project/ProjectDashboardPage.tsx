@@ -1423,11 +1423,10 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
         focusedTabRef.current = activeTab;
     }, [activeTab, header.status]);
 
-    // "Save and tune RTP" lands here with focusOptimize in history state. The optimizer sits below the
-    // overview cards, so an author who just saved a 640%-RTP experiment would otherwise have to hunt
-    // for it. Focus and scroll once per navigation entry, never on every tab switch.
+    // "Save and tune RTP" lands on the Optimize tab with focusOptimize in history state. Focus and
+    // scroll the optimizer once per navigation entry, never on every tab switch.
     useEffect(() => {
-        if (!focusOptimize || activeTab !== "overview" || header.status !== "loaded") return undefined;
+        if (!focusOptimize || activeTab !== "optimize" || header.status !== "loaded") return undefined;
         if (optimizeFocusKeyRef.current === location.key) return undefined;
         const frame = requestAnimationFrame(() => {
             const panel = document.querySelector<HTMLElement>("[data-pokie-optimize-math]");

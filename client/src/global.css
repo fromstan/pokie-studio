@@ -6561,3 +6561,59 @@ button.studio-preview-issue-section { cursor: pointer; }
         animation: none !important;
     }
 }
+
+/* Recovery alerts: one readable text block, then a left-aligned action row. Buttons used to sit
+   inline inside the sentence, so longer messages pushed Restore/Discard into arbitrary columns. */
+.studio-recovery-notice-message {
+    max-width: 78ch;
+    line-height: 1.5;
+}
+
+.studio-recovery-notice-message > * + * {
+    margin-top: 6px;
+}
+
+/* Same-tab draft restore is a calm confirmation, not a warning: it replaces the old yellow
+   "Restore / Discard?" question after a refresh. */
+.studio-draft-restored {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 4px 12px;
+    margin-bottom: var(--mantine-spacing-md);
+    padding: 12px 14px;
+    border: 1px solid light-dark(#cfe3d8, #2d4a3d);
+    border-radius: 10px;
+    background: light-dark(#f2f8f4, rgba(45, 74, 61, 0.38));
+}
+
+.studio-draft-restored-icon {
+    margin-top: 2px;
+    color: light-dark(var(--mantine-color-teal-7), var(--mantine-color-teal-4));
+}
+
+.studio-draft-restored-copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.studio-draft-restored-dismiss {
+    align-self: center;
+    margin-inline-start: 8px;
+    color: light-dark(var(--mantine-color-teal-8), var(--mantine-color-teal-3));
+}
+
+@media (max-width: 40em) {
+    .studio-draft-restored {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .studio-draft-restored-dismiss {
+        grid-column: 2;
+        justify-self: start;
+        margin-inline-start: 0;
+        margin-top: 2px;
+    }
+}

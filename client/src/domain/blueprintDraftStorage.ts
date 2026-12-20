@@ -105,10 +105,17 @@ export function validatePersistedBlueprintDraft(value: unknown): PersistedBluepr
 }
 
 // One guided Design draft per browser tab. sessionStorage survives a same-tab refresh without
-// exposing a shared application-profile slot to other tabs or fresh browser sessions. Mount only
-// offers explicit Restore/Discard. Storage may be unavailable or hand-edited, so reads fail closed.
-export function loadPersistedBlueprintDraft(): PersistedBlueprintDraft | undefined {
-    return readDraft(DESIGN_DRAFT_STORAGE_KEY, validatePersistedBlueprintDraft);
+// exposing a shared application-profile slot to other tabs or fresh browser sessions. A `scope` (the
+// route-owned source path, e.g. a saved project) keeps that design's draft separate from the generic
+// unsaved Design Game draft, so opening another project can never offer a different game's content.
+// Mount restores its own scope automatically; storage may be unavailable or hand-edited, so reads
+// fail closed.
+export function loadPersistedBlueprintDraft(scope?: string): PersistedBlueprintDraft | undefined {
+    return readDraft(designDraftKey(scope), validatePersistedBlueprintDraft);
+}
+
+function designDraftKey(scope?: string): string {
+    return scope === undefined ? DESIGN_DRAFT_STORAGE_KEY : `${DESIGN_DRAFT_STORAGE_KEY}:${encodeURIComponent(scope)}`;
 }
 
 function readDraft<T>(key: string, validate: (value: unknown) => T): T | undefined {
@@ -123,8 +130,8 @@ function readDraft<T>(key: string, validate: (value: unknown) => T): T | undefin
     }
 }
 
-export function savePersistedBlueprintDraft(blueprint: unknown, importedFromParSheetPath?: string, conversionEvidence?: unknown): void {
-    writeDraft(DESIGN_DRAFT_STORAGE_KEY, {blueprint, importedFromParSheetPath, conversionEvidence}, validatePersistedBlueprintDraft);
+export function savePersistedBlueprintDraft(blueprint: unknown, importedFromParSheetPath?: string, conversionEvidence?: unknown, scope?: string): void {
+    writeDraft(designDraftKey(scope), {blueprint, importedFromParSheetPath, conversionEvidence}, validatePersistedBlueprintDraft);
 }
 
 function writeDraft(key: string, draft: unknown, validate: (value: unknown) => unknown): void {
@@ -138,8 +145,8 @@ function writeDraft(key: string, draft: unknown, validate: (value: unknown) => u
     }
 }
 
-export function clearPersistedBlueprintDraft(): void {
-    clearDraft(DESIGN_DRAFT_STORAGE_KEY);
+export function clearPersistedBlueprintDraft(scope?: string): void {
+    clearDraft(designDraftKey(scope));
 }
 
 function clearDraft(key: string): void {
