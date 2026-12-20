@@ -995,6 +995,69 @@ test("Math snapshot explains an interrupted request without pretending the desig
     await expect(page.getByText(/Unexpected Application Error|design is invalid/i)).toHaveCount(0);
 });
 
+test("a running math snapshot resumes after a page reload without starting over", async ({page}) => {
+    let createCalls = 0;
+    let allowComplete = false;
+    const running = {
+        status: "running",
+        jobId: "resume-job",
+        progress: {processed: "40000", total: "200000"},
+    };
+    const sampleResult = {
+        status: "ok",
+        kind: "sample",
+        outcomeSpaceSize: "85766121",
+        requestedRounds: 200000,
+        rounds: 200000,
+        rtp: 0.9612,
+        hitFrequency: 0.284,
+        volatility: 3.42,
+        maxWin: 88.4,
+        rtpConfidenceInterval95: {low: 0.952, high: 0.9704},
+        stopReason: "maxRounds",
+        note: "The exact reel-stop space is 85,766,121 combinations. These are sampled metrics from 200,000 rounds, not an exact result.",
+    };
+    await page.route("**/api/home/blueprints/math-snapshot", async (route) => {
+        if (route.request().method() !== "POST") {
+            await route.fallback();
+            return;
+        }
+        createCalls += 1;
+        await route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify(running)});
+    });
+    await page.route("**/api/home/blueprints/math-snapshot/resume-job", async (route) => {
+        if (route.request().method() === "DELETE") {
+            await route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({status: "cancelled", jobId: "resume-job"})});
+            return;
+        }
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify(allowComplete
+                ? {status: "completed", jobId: "resume-job", progress: {processed: "200000", total: "200000"}, result: sampleResult}
+                : running),
+        });
+    });
+
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByLabel("Game name", {exact: true}).fill("Resume Snapshot");
+    await page.getByRole("tab", {name: /^Overview/}).click();
+    await expect(page.locator("[data-pokie-math-preview]")).toBeVisible({timeout: 60_000});
+    await page.getByRole("button", {name: "Calculate", exact: true}).click();
+    await expect(page.getByText(/Calculating the current math/)).toBeVisible({timeout: 30_000});
+    // Let the draft autosave settle so the reload restores the exact content the job was started for.
+    await page.waitForTimeout(500);
+
+    await page.reload();
+    await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Resume Snapshot", {timeout: 15_000});
+    allowComplete = true;
+    await page.getByRole("tab", {name: /^Overview/}).click();
+    // No second POST: the reloaded page reattaches to the same server job and shows its result.
+    await expect(page.getByText("Sampled RTP", {exact: true})).toBeVisible({timeout: 30_000});
+    expect(createCalls).toBe(1);
+});
+
 test("an exact metric that overflows the number range is shown as unavailable instead of crashing", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();

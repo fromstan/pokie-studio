@@ -51,6 +51,63 @@ function formatInteger(value: string | number): string {
     return Number.isFinite(numeric) ? numeric.toLocaleString("en-US") : String(value);
 }
 
+// A running snapshot is a server-side job. Keep its id in this tab so a refresh can reattach to the
+// same job instead of losing the calculation; only a matching draft may resume it. The server prunes
+// finished jobs after 30 minutes, so an older record is stale by definition.
+const RESUMABLE_JOB_STORAGE_KEY = "pokie-studio:math-snapshot-job:v1";
+const RESUMABLE_JOB_MAX_AGE_MS = 30 * 60 * 1000;
+
+type ResumableMathSnapshotJob = {jobId: string; blueprintContent: string; savedAt: number};
+
+function readResumableJob(): ResumableMathSnapshotJob | undefined {
+    try {
+        const raw = window.sessionStorage.getItem(RESUMABLE_JOB_STORAGE_KEY);
+        if (raw === null) return undefined;
+        const value = JSON.parse(raw) as Partial<ResumableMathSnapshotJob> | null;
+        if (value === null || typeof value !== "object"
+            || typeof value.jobId !== "string"
+            || typeof value.blueprintContent !== "string"
+            || typeof value.savedAt !== "number"
+            || Date.now() - value.savedAt > RESUMABLE_JOB_MAX_AGE_MS) {
+            clearResumableJob();
+            return undefined;
+        }
+        return {jobId: value.jobId, blueprintContent: value.blueprintContent, savedAt: value.savedAt};
+    } catch {
+        return undefined;
+    }
+}
+
+function saveResumableJob(jobId: string, blueprintContent: string): void {
+    try {
+        window.sessionStorage.setItem(RESUMABLE_JOB_STORAGE_KEY, JSON.stringify({jobId, blueprintContent, savedAt: Date.now()} satisfies ResumableMathSnapshotJob));
+    } catch {
+        // Storage unavailable: the current view still polls normally; only a refresh loses the resume.
+    }
+}
+
+/** Clear only the given job's record so a late completion cannot erase a newer calculation. */
+function clearResumableJob(jobId?: string): void {
+    try {
+        if (jobId !== undefined) {
+            const current = readResumableJobRaw();
+            if (current?.jobId !== jobId) return;
+        }
+        window.sessionStorage.removeItem(RESUMABLE_JOB_STORAGE_KEY);
+    } catch {
+        // See saveResumableJob.
+    }
+}
+
+function readResumableJobRaw(): {jobId?: unknown} | undefined {
+    try {
+        const raw = window.sessionStorage.getItem(RESUMABLE_JOB_STORAGE_KEY);
+        return raw === null ? undefined : JSON.parse(raw) as {jobId?: unknown};
+    } catch {
+        return undefined;
+    }
+}
+
 function RtpGauge({rtpPct}: {rtpPct: number}) {
     const target = 96;
     const scaleMax = 150;
@@ -152,6 +209,7 @@ export function MathSnapshotPanel({
     function applySnapshotResult(result: StudioBlueprintMathSnapshotView, generation: number): void {
         if (lifecycle.current.generation !== generation) return;
         stopPolling();
+        clearResumableJob(lifecycle.current.jobId);
         if (result.status === "ok") {
             setState({status: "ok", result});
             retriedContent.current = undefined;
@@ -177,6 +235,7 @@ export function MathSnapshotPanel({
                 if (job.status === "failed") {
                     lifecycle.current.jobId = undefined;
                     stopPolling();
+                    clearResumableJob(jobId);
                     setProgress(undefined);
                     setState({status: "error", message: job.error});
                     return;
@@ -184,6 +243,7 @@ export function MathSnapshotPanel({
                 if (job.status === "cancelled") {
                     lifecycle.current.jobId = undefined;
                     stopPolling();
+                    clearResumableJob(jobId);
                     setProgress(undefined);
                     setState({status: "idle"});
                     return;
@@ -193,9 +253,19 @@ export function MathSnapshotPanel({
                 }
                 lifecycle.current.pollTimer = setTimeout(() => pollJob(jobId, generation), 600);
             })
-            .catch(() => {
+            .catch((error: unknown) => {
                 lifecycle.current.polling = false;
                 if (lifecycle.current.generation !== generation || lifecycle.current.jobId !== jobId) return;
+                // The server dropped the job (restart or 30-minute retention). There is nothing left to
+                // resume; clear the record silently and let Calculate start a fresh one.
+                if (/not found or expired/i.test(errorMessage(error))) {
+                    lifecycle.current.jobId = undefined;
+                    stopPolling();
+                    clearResumableJob(jobId);
+                    setProgress(undefined);
+                    setState({status: "idle"});
+                    return;
+                }
                 // Polling is only a view of a server-side job. A hidden/throttled tab or brief network
                 // drop must not turn a still-running calculation into an error; retry the poll quietly.
                 lifecycle.current.pollTimer = setTimeout(() => pollJob(jobId, generation), 1_500);
@@ -204,11 +274,24 @@ export function MathSnapshotPanel({
 
     useEffect(() => {
         lifecycle.current.generation++;
+        const hadActiveJob = lifecycle.current.jobId !== undefined;
         cancelBackgroundJob();
+        // A design edit invalidates the job and its resume record. The first mount after a refresh has
+        // no in-memory job yet, so a record for the draft that is still loading stays available until
+        // the editor's content settles and matches it.
+        if (hadActiveJob) clearResumableJob();
         retriedContent.current = undefined;
         if (retryTimer.current !== undefined) clearTimeout(retryTimer.current);
-        setState({status: "idle"});
-        setProgress(undefined);
+        const resumable = readResumableJob();
+        if (resumable !== undefined && resumable.blueprintContent === blueprintContent) {
+            lifecycle.current.jobId = resumable.jobId;
+            setState({status: "loading"});
+            setProgress(undefined);
+            pollJob(resumable.jobId, lifecycle.current.generation);
+        } else {
+            setState({status: "idle"});
+            setProgress(undefined);
+        }
         setElapsedSeconds(0);
         return () => {
             lifecycle.current.generation++;
@@ -252,6 +335,7 @@ export function MathSnapshotPanel({
             retryTimer.current = undefined;
         }
         cancelBackgroundJob();
+        clearResumableJob();
         const generation = ++lifecycle.current.generation;
         setState({status: "loading"});
         setProgress(undefined);
@@ -276,6 +360,7 @@ export function MathSnapshotPanel({
                     return;
                 }
                 lifecycle.current.jobId = job.jobId;
+                saveResumableJob(job.jobId, blueprintContent);
                 if (job.progress.total !== "0") {
                     setProgress({processed: BigInt(job.progress.processed), total: BigInt(job.progress.total)});
                 }
@@ -306,6 +391,7 @@ export function MathSnapshotPanel({
     function cancel(): void {
         lifecycle.current.generation++;
         cancelBackgroundJob();
+        clearResumableJob();
         if (retryTimer.current !== undefined) {
             clearTimeout(retryTimer.current);
             retryTimer.current = undefined;
