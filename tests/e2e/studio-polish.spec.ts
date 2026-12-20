@@ -1412,7 +1412,21 @@ test("Combination explorer browses every stop, filters wins and draws the winnin
     const firstReelStop = page.getByRole("textbox", {name: "Reel 1 stop"});
     await firstReelStop.fill("1");
     await firstReelStop.blur();
-    await expect(page.locator('[data-pokie-combination-cell="0:0"]')).toHaveAttribute("data-symbol", "K");
+    const firstCell = page.locator('[data-pokie-combination-cell="0:0"]');
+    await expect(firstCell).toHaveAttribute("data-symbol", "K");
+
+    const firstRoll = page.locator(".studio-combination-reel-window .studio-reel-roll").first();
+    await page.locator('[data-pokie-combination-step="down"][data-pokie-combination-step-reel="0"]').click();
+    await expect(firstCell).toHaveAttribute("data-symbol", "Q");
+    await expect(firstRoll).toHaveAttribute("data-spin", "up");
+    await expect(firstRoll).toHaveCSS("animation-name", "studio-reel-step-up");
+    await page.locator('[data-pokie-combination-step="up"][data-pokie-combination-step-reel="0"]').click();
+    await expect(firstCell).toHaveAttribute("data-symbol", "K");
+    await expect(firstRoll).toHaveAttribute("data-spin", "down");
+    await expect(firstRoll).toHaveCSS("animation-name", "studio-reel-step-down");
+
+    await page.getByRole("button", {name: "Next combination"}).click();
+    await expect(page.locator(".studio-combination-reel-window .studio-reel-roll").last()).toHaveAttribute("data-spin", "up");
 
     await page.getByRole("combobox", {name: "Outcome"}).click();
     await page.getByRole("option", {name: "Winning", exact: true}).click();

@@ -2,8 +2,10 @@ import {Alert, Badge, Button, Group, NumberInput, SegmentedControl, Select, Text
 import {
     IconArrowLeft,
     IconArrowRight,
+    IconChevronDown,
     IconChevronLeft,
     IconChevronRight,
+    IconChevronUp,
     IconDice,
     IconEye,
     IconEyeOff,
@@ -83,6 +85,8 @@ function CombinationBoard({
     stops,
     rows,
     wins,
+    spin,
+    onStepReel,
     wilds,
     scatters,
     artwork,
@@ -92,6 +96,8 @@ function CombinationBoard({
     stops: readonly number[];
     rows: number;
     wins: readonly ReelCombinationWin[];
+    spin: Record<number, {key: number; direction: "up" | "down"}>;
+    onStepReel: (reel: number, delta: -1 | 1) => void;
     wilds: readonly string[];
     scatters: readonly string[];
     artwork?: Record<string, string>;
@@ -113,19 +119,34 @@ function CombinationBoard({
 
     return (
         <div className="studio-combination-board-block">
-            <div className="studio-combination-reel-heads" style={gridStyle} aria-hidden="true">
-                {strips.map((strip, reel) => (
-                    <div
-                        key={reel}
-                        className="studio-combination-reel-head"
-                        title={`Reel ${reel + 1}: stop ${stops[reel] ?? 0} of ${Math.max(0, strip.length - 1)}`}
-                    >
-                        <span>R{reel + 1}</span>
-                        <span>{stops[reel] ?? 0} / {Math.max(0, strip.length - 1)}</span>
-                    </div>
-                ))}
-            </div>
             <div className="studio-combination-board-wrap">
+                <div className="studio-combination-reel-heads" style={gridStyle}>
+                    {strips.map((strip, reel) => (
+                        <div
+                            key={reel}
+                            className="studio-combination-reel-head"
+                            title={`Reel ${reel + 1}: stop ${stops[reel] ?? 0} of ${Math.max(0, strip.length - 1)}`}
+                        >
+                            <span className="studio-combination-reel-head-copy">
+                                <strong>R{reel + 1}</strong>
+                                <span>{stops[reel] ?? 0} / {Math.max(0, strip.length - 1)}</span>
+                            </span>
+                            <Button
+                                size="compact-xs"
+                                variant="default"
+                                aria-label={`Previous stop on reel ${reel + 1}`}
+                                title={`Previous stop on reel ${reel + 1}`}
+                                className="studio-combination-step-button"
+                                disabled={strip.length <= 1}
+                                onClick={() => onStepReel(reel, -1)}
+                                data-pokie-combination-step="up"
+                                data-pokie-combination-step-reel={reel}
+                            >
+                                <IconChevronUp size={14} stroke={2} />
+                            </Button>
+                        </div>
+                    ))}
+                </div>
                 <div
                     className="studio-combination-board"
                     style={gridStyle}
@@ -133,29 +154,39 @@ function CombinationBoard({
                     aria-label={`Combination board. ${boardLabel}.`}
                     data-pokie-combination-board="true"
                 >
-                    {Array.from({length: rows}, (_, row) => board.map((column, reel) => {
-                        const symbol = column[row] ?? "";
-                        const key = cellKey(reel, row);
-                        const role = wildSet.has(symbol) ? " is-wild" : scatterSet.has(symbol) ? " is-scatter" : "";
-                        const classes = [
-                            "studio-combination-cell",
-                            role,
-                            wonPositions.has(key) ? " is-win" : "",
-                        ].join("");
-                        return (
+                    {strips.map((strip, reel) => (
+                        <div key={reel} className="studio-combination-reel-window">
                             <div
-                                key={key}
-                                className={classes}
-                                data-pokie-combination-cell={`${reel}:${row}`}
-                                data-symbol={symbol}
-                                title={`${symbol} · reel ${reel + 1}, row ${row + 1}`}
+                                className="studio-reel-roll"
+                                key={`${reel}-${spin[reel]?.key ?? 0}`}
+                                data-spin={spin[reel]?.direction ?? "none"}
                             >
-                                <span className="studio-combination-cell-inner">
-                                    <SymbolPresentation symbolId={symbol} artwork={artwork} size={34} label="none" />
-                                </span>
+                                {Array.from({length: rows}, (_, row) => {
+                                    const symbol = board[reel]?.[row] ?? "";
+                                    const key = cellKey(reel, row);
+                                    const role = wildSet.has(symbol) ? " is-wild" : scatterSet.has(symbol) ? " is-scatter" : "";
+                                    const classes = [
+                                        "studio-combination-cell",
+                                        role,
+                                        wonPositions.has(key) ? " is-win" : "",
+                                    ].join("");
+                                    return (
+                                        <div
+                                            key={key}
+                                            className={classes}
+                                            data-pokie-combination-cell={`${reel}:${row}`}
+                                            data-symbol={symbol}
+                                            title={`${symbol} · reel ${reel + 1}, row ${row + 1}`}
+                                        >
+                                            <span className="studio-combination-cell-inner">
+                                                <SymbolPresentation symbolId={symbol} artwork={artwork} size={34} label="none" />
+                                            </span>
+                                        </div>
+                                    );
+                                })}
                             </div>
-                        );
-                    })).flat()}
+                        </div>
+                    ))}
                     {lineWins.length > 0 && (
                         <svg
                             className="studio-combination-lines"
@@ -194,6 +225,24 @@ function CombinationBoard({
                             })}
                         </svg>
                     )}
+                </div>
+                <div className="studio-combination-reel-steps" style={gridStyle}>
+                    {strips.map((strip, reel) => (
+                        <Button
+                            key={reel}
+                            size="compact-xs"
+                            variant="default"
+                            aria-label={`Next stop on reel ${reel + 1}`}
+                            title={`Next stop on reel ${reel + 1}`}
+                            className="studio-combination-step-button"
+                            disabled={strip.length <= 1}
+                            onClick={() => onStepReel(reel, 1)}
+                            data-pokie-combination-step="down"
+                            data-pokie-combination-step-reel={reel}
+                        >
+                            <IconChevronDown size={14} stroke={2} />
+                        </Button>
+                    ))}
                 </div>
             </div>
             <div className="studio-combination-counts" aria-label="Symbols on this combination">
@@ -330,6 +379,9 @@ export function ReelCombinationExplorer({
     const [resolutionMessage, setResolutionMessage] = useState<string>();
     const [currentIndex, setCurrentIndex] = useState(0n);
     const [hiddenWinIds, setHiddenWinIds] = useState<ReadonlySet<string>>(new Set());
+    const [reelSpin, setReelSpin] = useState<Record<number, {key: number; direction: "up" | "down"}>>({});
+    const spinCounter = useRef(0);
+    const previousStops = useRef<number[] | undefined>(undefined);
     const [filter, setFilter] = useState<ReelCombinationFilter>({outcome: "any", minWin: 0, minSymbolCount: 1});
     const [scan, setScan] = useState<ReelCombinationScanResult>();
     const [scanning, setScanning] = useState(false);
@@ -409,6 +461,27 @@ export function ReelCombinationExplorer({
 
     const stops = useMemo(() => stopsForCombinationIndex(strips, currentIndex), [strips, currentIndex]);
     const board = useMemo(() => buildReelWindow(strips, rows, stops), [strips, rows, stops]);
+
+    // Every stop change animates the reels that actually moved. Next/previous only advance the last
+    // reel in the odometer; random/last/filter jumps can move several reels at once. Stepping a single
+    // reel uses the same path, so it gets the same Reels-section roll animation.
+    useEffect(() => {
+        const previous = previousStops.current;
+        previousStops.current = stops;
+        if (previous === undefined) return;
+        const next: Record<number, {key: number; direction: "up" | "down"}> = {};
+        stops.forEach((stop, reel) => {
+            const before = previous[reel];
+            if (before === undefined || before === stop) return;
+            const length = strips[reel]?.length ?? 0;
+            let direction: "up" | "down";
+            if (length > 1 && before === length - 1 && stop === 0) direction = "up";
+            else if (length > 1 && before === 0 && stop === length - 1) direction = "down";
+            else direction = stop > before ? "up" : "down";
+            next[reel] = {key: ++spinCounter.current, direction};
+        });
+        if (Object.keys(next).length > 0) setReelSpin((current) => ({...current, ...next}));
+    }, [stops, strips]);
     const evaluation = useMemo(
         () => strips.length === 0 ? EMPTY_EVALUATION : evaluateReelCombination(board, config),
         [board, config, strips.length],
@@ -439,6 +512,14 @@ export function ReelCombinationExplorer({
     function goTo(index: bigint): void {
         if (total === 0n) return;
         setCurrentIndex(((index % total) + total) % total);
+    }
+
+    function stepReel(reel: number, delta: -1 | 1): void {
+        const strip = strips[reel];
+        if (strip === undefined || strip.length <= 1) return;
+        const nextStops = [...stops];
+        nextStops[reel] = ((stops[reel] ?? 0) + delta + strip.length) % strip.length;
+        goTo(combinationIndexForStops(strips, nextStops));
     }
 
     function goToMatch(cursor: number): void {
@@ -605,6 +686,8 @@ export function ReelCombinationExplorer({
                             stops={stops}
                             rows={rows}
                             wins={evaluation.wins.filter((win) => !hiddenWinIds.has(win.id))}
+                            spin={reelSpin}
+                            onStepReel={stepReel}
                             wilds={config.wilds}
                             scatters={config.scatters}
                             artwork={artwork}

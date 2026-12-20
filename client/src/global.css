@@ -6913,17 +6913,63 @@ button.studio-preview-issue-section { cursor: pointer; }
 
 .studio-combination-reel-head {
     display: flex;
-    flex-direction: column;
     align-items: center;
+    justify-content: space-between;
+    gap: 2px;
     min-width: 0;
+    padding: 0 2px;
     color: var(--mantine-color-dimmed);
     font-size: 0.7rem;
     line-height: 1.18;
 }
 
-.studio-combination-reel-head > span:first-child {
+.studio-combination-reel-head-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.studio-combination-reel-head-copy strong {
     font-weight: 700;
     color: light-dark(var(--mantine-color-dark-7), var(--mantine-color-gray-1));
+}
+
+.studio-combination-reel-steps {
+    display: grid;
+    gap: 0;
+    margin-top: 2px;
+}
+
+.studio-combination-step-button {
+    padding: 0 2px;
+    min-width: 24px;
+    height: 24px;
+    color: var(--mantine-color-dimmed);
+}
+
+.studio-combination-step-button:hover {
+    color: light-dark(var(--mantine-color-copper-7), var(--mantine-color-copper-3));
+}
+
+.studio-combination-reel-steps .studio-combination-step-button {
+    width: 100%;
+}
+
+.studio-combination-reel-window {
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+}
+
+.studio-combination-reel-window .studio-reel-roll {
+    gap: 0;
+    width: 100%;
+}
+
+.studio-combination-reel-window .studio-combination-cell {
+    width: 100%;
 }
 
 /* The Overview explorer is wrapped in a data marker; that wrapper is the summary grid item. */
