@@ -6620,32 +6620,33 @@ button.studio-preview-issue-section { cursor: pointer; }
 
 /* Reels combination explorer: one board, its exact stop numbers, and the wins the authored lines
    actually pay on that screen. The line overlay is an SVG above the grid, not a second canvas. */
-.studio-combination-toolbar {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 12px;
-}
-
-.studio-combination-nav {
-    align-items: center;
-}
-
 .studio-combination-stops {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
     gap: 6px;
-    min-width: min(100%, 420px);
-    flex: 1;
+    min-width: 0;
+    margin-top: 10px;
 }
 
 .studio-combination-stage {
     display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.9fr);
+    grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.9fr);
     gap: 16px;
     align-items: start;
+}
+
+.studio-combination-inspector {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.studio-combination-index-card {
+    padding: 12px;
+    border: 1px solid light-dark(#e8e1d2, var(--mantine-color-dark-5));
+    border-radius: 12px;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
 }
 
 .studio-combination-board-block {
@@ -6763,6 +6764,10 @@ button.studio-preview-issue-section { cursor: pointer; }
     flex-direction: column;
     gap: 6px;
     min-width: 0;
+    padding: 12px;
+    border: 1px solid light-dark(#e8e1d2, var(--mantine-color-dark-5));
+    border-radius: 12px;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
 }
 
 .studio-combination-win {
@@ -6852,22 +6857,111 @@ button.studio-preview-issue-section { cursor: pointer; }
 
 .studio-combination-no-wins {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 112px;
-    padding: 16px;
-    border: 1px dashed light-dark(#e0d8c7, var(--mantine-color-dark-4));
-    border-radius: 10px;
-    background: light-dark(#faf7f0, var(--mantine-color-dark-7));
-    text-align: center;
-}
-
-.studio-combination-filter-panel {
-    margin-top: 14px;
+    align-items: flex-start;
+    gap: 10px;
     padding: 12px;
     border: 1px solid light-dark(#e8e1d2, var(--mantine-color-dark-5));
-    border-radius: 10px;
+    border-radius: 12px;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+}
+
+.studio-combination-no-wins-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: light-dark(#f3ede3, var(--mantine-color-dark-7));
+    color: var(--mantine-color-dimmed);
+}
+
+.studio-combination-no-wins-copy {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.studio-combination-no-wins > button {
+    align-self: center;
+    flex: 0 0 auto;
+}
+
+.studio-combination-search {
+    margin-top: 14px;
+    padding: 14px;
+    border: 1px solid light-dark(#e8e1d2, var(--mantine-color-dark-5));
+    border-radius: 12px;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+}
+
+.studio-combination-search-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.studio-combination-search-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: light-dark(var(--mantine-color-copper-0), #32241c);
+    color: light-dark(var(--mantine-color-copper-7), var(--mantine-color-copper-3));
+}
+
+.studio-combination-search-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    align-items: end;
+}
+
+@media (max-width: 64em) {
+    .studio-combination-search-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 40em) {
+    .studio-combination-search-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.studio-combination-filter {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.studio-combination-scan {
+    margin-top: 10px;
+    padding: 10px;
+    border-radius: 9px;
     background: light-dark(#faf7f0, var(--mantine-color-dark-7));
+}
+
+@media (max-width: 40em) {
+    .studio-combination-search {
+        padding: 12px;
+    }
+
+    .studio-combination-no-wins {
+        flex-wrap: wrap;
+    }
+
+    .studio-combination-no-wins > button {
+        margin-inline-start: 38px;
+    }
 }
 
 @media (max-width: 64em) {
@@ -6877,14 +6971,6 @@ button.studio-preview-issue-section { cursor: pointer; }
 }
 
 @media (max-width: 40em) {
-    .studio-combination-toolbar {
-        align-items: stretch;
-    }
-
-    .studio-combination-stops {
-        min-width: 100%;
-    }
-
     .studio-combination-board-wrap {
         padding: 6px;
     }
@@ -6896,11 +6982,6 @@ button.studio-preview-issue-section { cursor: pointer; }
     .studio-combination-cell-inner {
         border-radius: 7px;
         font-size: 0.78rem;
-    }
-
-    .studio-combination-win {
-        gap: 8px;
-        padding: 8px;
     }
 }
 

@@ -1,4 +1,4 @@
-import {Alert, Badge, Button, Group, NumberInput, SegmentedControl, Select, Text} from "@mantine/core";
+import {Alert, Badge, Button, Group, NumberInput, Progress, SegmentedControl, Select, Text} from "@mantine/core";
 import {
     IconArrowLeft,
     IconArrowRight,
@@ -6,6 +6,7 @@ import {
     IconChevronLeft,
     IconChevronRight,
     IconChevronUp,
+    IconCircleMinus,
     IconDice,
     IconEye,
     IconEyeOff,
@@ -42,7 +43,7 @@ import {SymbolPresentation, symbolArtworkFromBlueprint} from "../common/SymbolPr
 import {SummaryCard} from "./SummaryShared";
 
 const SEARCH_BUDGET = 200_000;
-const STORED_MATCHES = 1_000;
+const STORED_MATCHES = 2_000;
 const LINE_COLORS = ["#d9480f", "#1971c2", "#2f9e44", "#9c36b5", "#f08c00", "#0c8599", "#e03131", "#5f3dc4", "#2b8a3e", "#a61e4d"];
 
 function literalStrips(blueprint: Record<string, unknown>): string[][] {
@@ -129,7 +130,6 @@ function CombinationBoard({
                         >
                             <span className="studio-combination-reel-head-copy">
                                 <strong>R{reel + 1}</strong>
-                                <span>{stops[reel] ?? 0} / {Math.max(0, strip.length - 1)}</span>
                             </span>
                             <Button
                                 size="xs"
@@ -270,6 +270,7 @@ function CombinationWins({
     onToggleKind,
     onShowAll,
     onHideAll,
+    onFindWin,
 }: {
     evaluation: ReelCombinationEvaluation;
     hiddenWinIds: ReadonlySet<string>;
@@ -277,11 +278,21 @@ function CombinationWins({
     onToggleKind: (kind: ReelCombinationWin["kind"]) => void;
     onShowAll: () => void;
     onHideAll: () => void;
+    onFindWin: () => void;
 }) {
     if (evaluation.wins.length === 0) {
         return (
             <div className="studio-combination-no-wins">
-                <Text size="sm" c="dimmed">No winning combinations on this reel stop.</Text>
+                <span className="studio-combination-no-wins-icon" aria-hidden="true">
+                    <IconCircleMinus size={18} stroke={1.7} />
+                </span>
+                <div className="studio-combination-no-wins-copy">
+                    <Text fw={600} size="sm">No win on this combination</Text>
+                    <Text size="xs" c="dimmed">Try another stop or scan for a winning one.</Text>
+                </div>
+                <Button size="compact-xs" variant="light" leftSection={<IconSearch size={13} stroke={1.8} />} onClick={onFindWin}>
+                    Find a win
+                </Button>
             </div>
         );
     }
@@ -518,6 +529,13 @@ export function ReelCombinationExplorer({
         [blueprintSymbols, config.paytable, strips],
     );
     const activeFilter = isReelCombinationFilterActive(filter);
+    const activeFilterCount = [
+        filter.outcome !== "any",
+        filter.minWin > 0,
+        filter.symbol !== undefined,
+        filter.winSymbol !== undefined,
+        filter.payline !== undefined,
+    ].filter(Boolean).length;
     const safeTotal = total > BigInt(Number.MAX_SAFE_INTEGER) ? BigInt(Number.MAX_SAFE_INTEGER) : total;
 
     function patchFilter(patch: Partial<ReelCombinationFilter>): void {
@@ -548,8 +566,9 @@ export function ReelCombinationExplorer({
         setMatchCursor(nextCursor);
     }
 
-    function runSearch(): void {
-        if (!activeFilter || strips.length === 0) return;
+    function runSearch(override?: Partial<ReelCombinationFilter>): void {
+        const effectiveFilter = override === undefined ? filter : {...filter, ...override};
+        if (!isReelCombinationFilterActive(effectiveFilter) || strips.length === 0) return;
         const requestId = ++searchRequest.current;
         setScanning(true);
         setTimeout(() => {
@@ -558,7 +577,7 @@ export function ReelCombinationExplorer({
                 strips,
                 rows,
                 config,
-                filter,
+                filter: effectiveFilter,
                 startIndex: currentIndex,
                 budget: config.model === "clusters" ? 50_000 : SEARCH_BUDGET,
                 maxMatches: STORED_MATCHES,
@@ -596,9 +615,14 @@ export function ReelCombinationExplorer({
         });
     }
 
-    const matchCountLabel = scan === undefined
+    const scanCoverageLabel = scan === undefined
         ? undefined
-        : `${scan.matchCount.toLocaleString("en-US")} match${scan.matchCount === 1 ? "" : "es"} · scanned ${scan.scanned.toLocaleString("en-US")} of ${formatCount(scan.total)}${scan.full ? " (full space)" : scan.sampledEvenly ? " (evenly sampled)" : " from here"}`;
+        : `Scanned ${scan.scanned.toLocaleString("en-US")} of ${formatCount(scan.total)}${scan.full ? " (full space)" : scan.sampledEvenly ? " (evenly sampled)" : " from here"}`;
+    const scanProgress = scan === undefined
+        ? 0
+        : scan.full
+            ? 100
+            : Math.min(100, (scan.scanned / Number(scan.total)) * 100);
 
     const content = (
         <>
@@ -616,7 +640,7 @@ export function ReelCombinationExplorer({
                     {resolution === "loading" && <Badge color="blue" variant="light" tt="none">Updating strips…</Badge>}
                 </Group>
                 <Text size="xs" c="dimmed">
-                    Every authored stop combination; wins use the current paytable and{" "}
+                    Browse stops. Wins follow the authored paytable and{" "}
                     {config.model === "lines" ? "paylines" : config.model === "ways" ? "ways rules" : "cluster rules"}.
                 </Text>
             </Group>
@@ -631,71 +655,6 @@ export function ReelCombinationExplorer({
                 <EmptyState message={resolutionMessage ?? "Add at least one stop to every reel to browse combinations."} />
             ) : (
                 <>
-                    <div className="studio-combination-toolbar">
-                        <Group gap={4} wrap="wrap" className="studio-combination-nav">
-                            <Button size="compact-sm" variant="default" aria-label="First combination" title="First combination" onClick={() => goTo(0n)}>
-                                <IconChevronLeft size={16} stroke={1.8} />
-                                <IconChevronLeft size={16} stroke={1.8} style={{marginLeft: -8}} />
-                            </Button>
-                            <Button size="compact-sm" variant="default" aria-label="Previous combination" title="Previous combination" onClick={() => goTo(currentIndex - 1n)}>
-                                <IconChevronLeft size={16} stroke={1.8} />
-                            </Button>
-                            <NumberInput
-                                aria-label="Combination number"
-                                size="xs"
-                                min={1}
-                                max={Number(safeTotal)}
-                                clampBehavior="blur"
-                                allowDecimal={false}
-                                hideControls
-                                value={Number(currentIndex + 1n)}
-                                onChange={(value) => {
-                                    if (typeof value !== "number" || !Number.isFinite(value)) return;
-                                    goTo(BigInt(Math.max(1, Math.trunc(value))) - 1n);
-                                }}
-                                w={116}
-                            />
-                            <Text size="xs" c="dimmed">of {formatCount(total)}</Text>
-                            <Button size="compact-sm" variant="default" aria-label="Next combination" title="Next combination" onClick={() => goTo(currentIndex + 1n)}>
-                                <IconChevronRight size={16} stroke={1.8} />
-                            </Button>
-                            <Button size="compact-sm" variant="default" aria-label="Last combination" title="Last combination" onClick={() => goTo(total - 1n)}>
-                                <IconChevronRight size={16} stroke={1.8} />
-                                <IconChevronRight size={16} stroke={1.8} style={{marginLeft: -8}} />
-                            </Button>
-                            <Button
-                                size="compact-sm"
-                                variant="default"
-                                leftSection={<IconDice size={15} stroke={1.7} />}
-                                aria-label="Pick a random combination"
-                                onClick={() => goTo(randomCombinationIndex(total))}
-                            >
-                                Pick random
-                            </Button>
-                        </Group>
-                        <div className="studio-combination-stops" aria-label="Reel stop positions">
-                            {strips.map((strip, reel) => (
-                                <NumberInput
-                                    key={reel}
-                                    label={`R${reel + 1}`}
-                                    aria-label={`Reel ${reel + 1} stop`}
-                                    size="xs"
-                                    min={0}
-                                    max={Math.max(0, strip.length - 1)}
-                                    clampBehavior="blur"
-                                    allowDecimal={false}
-                                    value={stops[reel] ?? 0}
-                                    onChange={(value) => {
-                                        if (typeof value !== "number" || !Number.isFinite(value)) return;
-                                        const nextStops = [...stops];
-                                        nextStops[reel] = Math.max(0, Math.min(strip.length - 1, Math.trunc(value)));
-                                        goTo(combinationIndexForStops(strips, nextStops));
-                                    }}
-                                />
-                            ))}
-                        </div>
-                    </div>
-
                     <div className="studio-combination-stage">
                         <CombinationBoard
                             board={board}
@@ -709,149 +668,260 @@ export function ReelCombinationExplorer({
                             scatters={config.scatters}
                             artwork={artwork}
                         />
-                        <CombinationWins
-                            evaluation={evaluation}
-                            hiddenWinIds={hiddenWinIds}
-                            onToggle={toggleWin}
-                            onToggleKind={toggleWinKind}
-                            onShowAll={() => setHiddenWinIds(new Set())}
-                            onHideAll={() => setHiddenWinIds(new Set(evaluation.wins.map((win) => win.id)))}
-                        />
+                        <aside className="studio-combination-inspector">
+                            <div className="studio-combination-index-card">
+                                <Group justify="space-between" align="center" gap="xs" wrap="wrap">
+                                    <Text size="xs" fw={700} tt="uppercase" c="dimmed">Current combination</Text>
+                                    <Group gap={2} wrap="nowrap">
+                                        <Button size="compact-sm" variant="subtle" aria-label="First combination" title="First combination" onClick={() => goTo(0n)}>
+                                            <IconChevronLeft size={16} stroke={1.8} />
+                                            <IconChevronLeft size={16} stroke={1.8} style={{marginLeft: -8}} />
+                                        </Button>
+                                        <Button size="compact-sm" variant="subtle" aria-label="Previous combination" title="Previous combination" onClick={() => goTo(currentIndex - 1n)}>
+                                            <IconChevronLeft size={16} stroke={1.8} />
+                                        </Button>
+                                        <Button size="compact-sm" variant="subtle" aria-label="Next combination" title="Next combination" onClick={() => goTo(currentIndex + 1n)}>
+                                            <IconChevronRight size={16} stroke={1.8} />
+                                        </Button>
+                                        <Button size="compact-sm" variant="subtle" aria-label="Last combination" title="Last combination" onClick={() => goTo(total - 1n)}>
+                                            <IconChevronRight size={16} stroke={1.8} />
+                                            <IconChevronRight size={16} stroke={1.8} style={{marginLeft: -8}} />
+                                        </Button>
+                                    </Group>
+                                </Group>
+                                <Group gap={6} align="center" mt={6} wrap="wrap">
+                                    <NumberInput
+                                        aria-label="Combination number"
+                                        size="xs"
+                                        min={1}
+                                        max={Number(safeTotal)}
+                                        clampBehavior="blur"
+                                        allowDecimal={false}
+                                        hideControls
+                                        value={Number(currentIndex + 1n)}
+                                        onChange={(value) => {
+                                            if (typeof value !== "number" || !Number.isFinite(value)) return;
+                                            goTo(BigInt(Math.max(1, Math.trunc(value))) - 1n);
+                                        }}
+                                        w={104}
+                                    />
+                                    <Text size="xs" c="dimmed">of {formatCount(total)}</Text>
+                                    <Button
+                                        size="compact-sm"
+                                        variant="light"
+                                        leftSection={<IconDice size={15} stroke={1.7} />}
+                                        aria-label="Pick a random combination"
+                                        onClick={() => goTo(randomCombinationIndex(total))}
+                                    >
+                                        Pick random
+                                    </Button>
+                                </Group>
+                                <div className="studio-combination-stops" aria-label="Reel stop positions">
+                                    {strips.map((strip, reel) => (
+                                        <NumberInput
+                                            key={reel}
+                                            label={`R${reel + 1}`}
+                                            aria-label={`Reel ${reel + 1} stop`}
+                                            size="xs"
+                                            min={0}
+                                            max={Math.max(0, strip.length - 1)}
+                                            clampBehavior="blur"
+                                            allowDecimal={false}
+                                            value={stops[reel] ?? 0}
+                                            onChange={(value) => {
+                                                if (typeof value !== "number" || !Number.isFinite(value)) return;
+                                                const nextStops = [...stops];
+                                                nextStops[reel] = Math.max(0, Math.min(strip.length - 1, Math.trunc(value)));
+                                                goTo(combinationIndexForStops(strips, nextStops));
+                                            }}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+                            <CombinationWins
+                                evaluation={evaluation}
+                                hiddenWinIds={hiddenWinIds}
+                                onToggle={toggleWin}
+                                onToggleKind={toggleWinKind}
+                                onShowAll={() => setHiddenWinIds(new Set())}
+                                onHideAll={() => setHiddenWinIds(new Set(evaluation.wins.map((win) => win.id)))}
+                                onFindWin={() => {
+                                    setFilter((current) => ({...current, outcome: "win"}));
+                                    // The filter-change effect clears stale scan state; run after that effect
+                                    // so this one-click action is not cancelled by its own UI update.
+                                    setTimeout(() => runSearch({outcome: "win"}), 0);
+                                }}
+                            />
+                        </aside>
                     </div>
 
-                    <div className="studio-combination-filter-panel">
-                        <Group gap="xs" align="end" wrap="wrap" mb="xs">
-                            <Select
-                                label="Outcome"
-                                size="xs"
-                                allowDeselect={false}
-                                value={filter.outcome}
-                                onChange={(value) => patchFilter({
-                                    outcome: value === "win" || value === "no-win" ? value : "any",
-                                    ...(value === "no-win" ? {minWin: 0} : {}),
-                                })}
-                                data={[
-                                    {value: "any", label: "Any"},
-                                    {value: "win", label: "Winning"},
-                                    {value: "no-win", label: "No win"},
-                                ]}
-                                w={128}
-                            />
-                            <NumberInput
-                                label="Min win (× bet)"
-                                aria-label="Minimum win multiplier"
-                                size="xs"
-                                min={0}
-                                step={0.5}
-                                allowDecimal
-                                value={filter.minWin}
-                                onChange={(value) => patchFilter({minWin: typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : 0})}
-                                disabled={filter.outcome === "no-win"}
-                                w={128}
-                            />
-                            <Select
-                                label="Contains symbol"
-                                aria-label="Contains symbol"
-                                size="xs"
-                                clearable
-                                searchable
-                                placeholder="Any symbol"
-                                data={symbolOptions}
-                                value={filter.symbol ?? null}
-                                onChange={(value) => patchFilter({symbol: value ?? undefined})}
-                                w={150}
-                            />
-                            <NumberInput
-                                label="At least"
-                                aria-label="Minimum symbol count"
-                                size="xs"
-                                min={1}
-                                max={strips.reduce((sum, strip) => sum + rows, 0)}
-                                allowDecimal={false}
-                                value={filter.minSymbolCount}
-                                onChange={(value) => patchFilter({minSymbolCount: typeof value === "number" && Number.isFinite(value) ? Math.max(1, Math.trunc(value)) : 1})}
-                                disabled={filter.symbol === undefined}
-                                w={94}
-                            />
-                            <Select
-                                label="Winning symbol"
-                                aria-label="Winning symbol"
-                                size="xs"
-                                clearable
-                                searchable
-                                placeholder="Any winner"
-                                data={symbolOptions}
-                                value={filter.winSymbol ?? null}
-                                onChange={(value) => patchFilter({winSymbol: value ?? undefined})}
-                                w={150}
-                            />
-                            {config.model === "lines" && config.paylines.length > 0 && (
-                                <Select
-                                    label="Winning line"
-                                    aria-label="Winning line"
+                    <div className="studio-combination-search">
+                        <div className="studio-combination-search-head">
+                            <Group gap="xs" align="center" wrap="wrap">
+                                <span className="studio-combination-search-icon" aria-hidden="true">
+                                    <IconFilter size={16} stroke={1.8} />
+                                </span>
+                                <div>
+                                    <Text fw={700} size="sm">Find combinations</Text>
+                                    <Text size="xs" c="dimmed">
+                                        {activeFilter ? `${activeFilterCount} filter${activeFilterCount === 1 ? "" : "s"} active` : "Add a filter, then scan the space."}
+                                    </Text>
+                                </div>
+                                {activeFilter && <Badge variant="light" size="sm" tt="none">{activeFilterCount}</Badge>}
+                            </Group>
+                            <Group gap="xs" align="center" wrap="wrap">
+                                <SegmentedControl
                                     size="xs"
-                                    clearable
-                                    placeholder="Any line"
-                                    data={config.paylines.map((_, index) => ({value: String(index + 1), label: `Line ${index + 1}`}))}
-                                    value={filter.payline === undefined ? null : String(filter.payline)}
-                                    onChange={(value) => patchFilter({payline: value === null ? undefined : Number(value)})}
-                                    w={132}
+                                    aria-label="Search scope"
+                                    value={scanScope}
+                                    onChange={(value) => setScanScope(value === "around" ? "around" : "whole")}
+                                    data={[
+                                        {value: "whole", label: "Whole space"},
+                                        {value: "around", label: "From here"},
+                                    ]}
                                 />
-                            )}
-                        </Group>
-                        <Group gap="xs" align="center" wrap="wrap">
-                            <SegmentedControl
-                                size="xs"
-                                aria-label="Search scope"
-                                value={scanScope}
-                                onChange={(value) => setScanScope(value === "around" ? "around" : "whole")}
-                                data={[
-                                    {value: "whole", label: "Whole space"},
-                                    {value: "around", label: "From here"},
-                                ]}
-                            />
-                            <Button
-                                size="xs"
-                                leftSection={<IconFilter size={15} stroke={1.7} />}
-                                onClick={runSearch}
-                                loading={scanning}
-                                disabled={!activeFilter}
-                                data-pokie-combination-find="true"
-                            >
-                                Find matches
-                            </Button>
-                            <Button
-                                size="xs"
-                                variant="subtle"
-                                leftSection={<IconFilterOff size={15} stroke={1.7} />}
-                                onClick={() => setFilter({outcome: "any", minWin: 0, minSymbolCount: 1})}
-                                disabled={!activeFilter}
-                            >
-                                Clear filters
-                            </Button>
-                            {matchCountLabel !== undefined && (
-                                <Text size="xs" c="dimmed" data-pokie-combination-scan={scan?.matchCount}>
-                                    {matchCountLabel}
-                                </Text>
-                            )}
-                        </Group>
-                        {scan !== undefined && scan.matches.length > 0 && (
-                            <Group gap="xs" align="center" mt="xs" wrap="wrap">
-                                <Button size="compact-xs" variant="default" leftSection={<IconArrowLeft size={14} stroke={1.8} />} onClick={() => goToMatch(matchCursor - 1)}>
-                                    Previous match
+                                <Button
+                                    size="xs"
+                                    leftSection={<IconSearch size={15} stroke={1.7} />}
+                                    onClick={() => runSearch()}
+                                    loading={scanning}
+                                    disabled={!activeFilter}
+                                    data-pokie-combination-find="true"
+                                >
+                                    Find matches
                                 </Button>
-                                <Text size="xs" c="dimmed">
-                                    Match {matchCursor + 1} / {scan.matches.length}{scan.matchCount > scan.matches.length ? "+" : ""}
-                                </Text>
-                                <Button size="compact-xs" variant="default" rightSection={<IconArrowRight size={14} stroke={1.8} />} onClick={() => goToMatch(matchCursor + 1)}>
-                                    Next match
+                                <Button
+                                    size="compact-sm"
+                                    variant="subtle"
+                                    leftSection={<IconFilterOff size={14} stroke={1.7} />}
+                                    onClick={() => setFilter({outcome: "any", minWin: 0, minSymbolCount: 1})}
+                                    disabled={!activeFilter}
+                                >
+                                    Clear
                                 </Button>
                             </Group>
-                        )}
-                        {scan !== undefined && scan.matches.length === 0 && (
-                            <Text size="xs" c="dimmed" mt="xs">
-                                No matches in this scan. Move to another combination and scan again.
-                            </Text>
+                        </div>
+
+                        <div className="studio-combination-search-grid">
+                            <div className="studio-combination-filter">
+                                <Text size="xs" fw={600} mb={4}>Outcome</Text>
+                                <SegmentedControl
+                                    fullWidth
+                                    size="xs"
+                                    aria-label="Outcome"
+                                    value={filter.outcome}
+                                    onChange={(value) => patchFilter({
+                                        outcome: value === "win" || value === "no-win" ? value : "any",
+                                        ...(value === "no-win" ? {minWin: 0} : {}),
+                                    })}
+                                    data={[
+                                        {value: "any", label: "Any"},
+                                        {value: "win", label: "Winning"},
+                                        {value: "no-win", label: "No win"},
+                                    ]}
+                                />
+                            </div>
+                            <div className="studio-combination-filter">
+                                <Text size="xs" fw={600} mb={4}>Contains symbol</Text>
+                                <Group gap={4} align="center" wrap="nowrap">
+                                    <Select
+                                        aria-label="Contains symbol"
+                                        size="xs"
+                                        clearable
+                                        searchable
+                                        placeholder="Any symbol"
+                                        data={symbolOptions}
+                                        value={filter.symbol ?? null}
+                                        onChange={(value) => patchFilter({symbol: value ?? undefined})}
+                                        style={{flex: 1, minWidth: 0}}
+                                    />
+                                    <Text size="xs" c="dimmed">≥</Text>
+                                    <NumberInput
+                                        aria-label="Minimum symbol count"
+                                        title="Minimum count of the selected symbol"
+                                        size="xs"
+                                        min={1}
+                                        max={strips.length * rows}
+                                        allowDecimal={false}
+                                        value={filter.minSymbolCount}
+                                        onChange={(value) => patchFilter({minSymbolCount: typeof value === "number" && Number.isFinite(value) ? Math.max(1, Math.trunc(value)) : 1})}
+                                        disabled={filter.symbol === undefined}
+                                        w={66}
+                                    />
+                                </Group>
+                            </div>
+                            <div className="studio-combination-filter">
+                                <Text size="xs" fw={600} mb={4}>Min win (× bet)</Text>
+                                <NumberInput
+                                    aria-label="Minimum win multiplier"
+                                    size="xs"
+                                    min={0}
+                                    step={0.5}
+                                    allowDecimal
+                                    value={filter.minWin}
+                                    onChange={(value) => patchFilter({minWin: typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : 0})}
+                                    disabled={filter.outcome === "no-win"}
+                                />
+                            </div>
+                            <div className="studio-combination-filter">
+                                <Text size="xs" fw={600} mb={4}>Winning symbol</Text>
+                                <Select
+                                    aria-label="Winning symbol"
+                                    size="xs"
+                                    clearable
+                                    searchable
+                                    placeholder="Any winner"
+                                    data={symbolOptions}
+                                    value={filter.winSymbol ?? null}
+                                    onChange={(value) => patchFilter({winSymbol: value ?? undefined})}
+                                />
+                            </div>
+                            {config.model === "lines" && config.paylines.length > 0 && (
+                                <div className="studio-combination-filter">
+                                    <Text size="xs" fw={600} mb={4}>Winning line</Text>
+                                    <Select
+                                        aria-label="Winning line"
+                                        size="xs"
+                                        clearable
+                                        placeholder="Any line"
+                                        data={config.paylines.map((_, index) => ({value: String(index + 1), label: `Line ${index + 1}`}))}
+                                        value={filter.payline === undefined ? null : String(filter.payline)}
+                                        onChange={(value) => patchFilter({payline: value === null ? undefined : Number(value)})}
+                                    />
+                                </div>
+                            )}
+                        </div>
+
+                        {scan !== undefined && (
+                            <div className="studio-combination-scan" data-pokie-combination-scan={scan.matchCount}>
+                                <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                                    <Group gap="xs" align="center" wrap="wrap">
+                                        <Badge variant="light" tt="none">
+                                            {scan.matchCount.toLocaleString("en-US")} match{scan.matchCount === 1 ? "" : "es"}
+                                        </Badge>
+                                        <Text size="xs" c="dimmed">{scanCoverageLabel}</Text>
+                                    </Group>
+                                    {scan.matches.length > 0 && (
+                                        <Group gap="xs" align="center" wrap="wrap">
+                                            <Button size="compact-xs" variant="default" leftSection={<IconArrowLeft size={14} stroke={1.8} />} onClick={() => goToMatch(matchCursor - 1)}>
+                                                Previous
+                                            </Button>
+                                            <Text size="xs" c="dimmed">
+                                                {matchCursor + 1} / {scan.matches.length.toLocaleString("en-US")}{scan.matchCount > scan.matches.length ? "+" : ""}
+                                            </Text>
+                                            <Button size="compact-xs" variant="default" rightSection={<IconArrowRight size={14} stroke={1.8} />} onClick={() => goToMatch(matchCursor + 1)}>
+                                                Next
+                                            </Button>
+                                        </Group>
+                                    )}
+                                </Group>
+                                <Progress value={scanProgress} size="xs" mt={8} aria-label="Combinations scanned" />
+                                {scan.matches.length === 0 && (
+                                    <Text size="xs" c="dimmed" mt={6}>
+                                        No matches in this scan. Move to another combination or widen the filter.
+                                    </Text>
+                                )}
+                            </div>
                         )}
                     </div>
                 </>

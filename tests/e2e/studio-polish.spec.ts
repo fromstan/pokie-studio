@@ -1434,8 +1434,7 @@ test("Combination explorer browses every stop, filters wins and draws the winnin
     await expect(firstRoll).toHaveAttribute("data-pokie-combination-spin-key", firstSpinKey ?? "");
     await expect.poll(() => lastRoll.getAttribute("data-pokie-combination-spin-key")).not.toBe(lastSpinKey);
 
-    await page.getByRole("combobox", {name: "Outcome"}).click();
-    await page.getByRole("option", {name: "Winning", exact: true}).click();
+    await page.getByRole("radiogroup", {name: "Outcome"}).getByText("Winning", {exact: true}).click();
     const find = page.getByRole("button", {name: "Find matches"});
     await expect(find).toBeEnabled();
     await find.click();
