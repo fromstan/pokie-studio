@@ -383,9 +383,6 @@ export function MathSnapshotPanel({
                         ) : (
                             <Text size="xs" c="dimmed" mt={4}>Preparing the calculation…</Text>
                         )}
-                        <Text size="xs" c="dimmed" mt={6} data-pokie-math-keep-open="true">
-                            You can switch browser tabs or lock your phone — the calculation keeps running on the server and resumes here when you return.
-                        </Text>
                     </div>
                 )}
 
