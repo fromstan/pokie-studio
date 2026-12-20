@@ -1425,8 +1425,14 @@ test("Combination explorer browses every stop, filters wins and draws the winnin
     await expect(firstRoll).toHaveAttribute("data-spin", "down");
     await expect(firstRoll).toHaveCSS("animation-name", "studio-reel-step-down");
 
+    const lastRoll = page.locator(".studio-combination-reel-window .studio-reel-roll").last();
+    const firstSpinKey = await firstRoll.getAttribute("data-pokie-combination-spin-key");
+    const lastSpinKey = await lastRoll.getAttribute("data-pokie-combination-spin-key");
     await page.getByRole("button", {name: "Next combination"}).click();
-    await expect(page.locator(".studio-combination-reel-window .studio-reel-roll").last()).toHaveAttribute("data-spin", "up");
+    await expect(lastRoll).toHaveAttribute("data-spin", "up");
+    // Next changes only the last stop in this odometer, so only that reel may restart its animation.
+    await expect(firstRoll).toHaveAttribute("data-pokie-combination-spin-key", firstSpinKey ?? "");
+    await expect.poll(() => lastRoll.getAttribute("data-pokie-combination-spin-key")).not.toBe(lastSpinKey);
 
     await page.getByRole("combobox", {name: "Outcome"}).click();
     await page.getByRole("option", {name: "Winning", exact: true}).click();

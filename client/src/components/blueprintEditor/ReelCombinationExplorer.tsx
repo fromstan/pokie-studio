@@ -160,6 +160,8 @@ function CombinationBoard({
                                 className="studio-reel-roll"
                                 key={`${reel}-${spin[reel]?.key ?? 0}`}
                                 data-spin={spin[reel]?.direction ?? "none"}
+                                data-pokie-combination-spin-reel={reel}
+                                data-pokie-combination-spin-key={`${reel}-${spin[reel]?.key ?? 0}`}
                             >
                                 {Array.from({length: rows}, (_, row) => {
                                     const symbol = board[reel]?.[row] ?? "";
@@ -383,8 +385,6 @@ export function ReelCombinationExplorer({
     const [spinning, setSpinning] = useState(false);
     const spinTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const spinCounter = useRef(0);
-    const spinAllRef = useRef(false);
-    const spinDirectionRef = useRef<"up" | "down">("up");
     const previousStops = useRef<number[] | undefined>(undefined);
     const [filter, setFilter] = useState<ReelCombinationFilter>({outcome: "any", minWin: 0, minSymbolCount: 1});
     const [scan, setScan] = useState<ReelCombinationScanResult>();
@@ -472,19 +472,16 @@ export function ReelCombinationExplorer({
     useEffect(() => {
         const previous = previousStops.current;
         previousStops.current = stops;
-        const spinAll = spinAllRef.current;
-        spinAllRef.current = false;
         if (previous === undefined) return;
         const next: Record<number, {key: number; direction: "up" | "down"}> = {};
         stops.forEach((stop, reel) => {
             const before = previous[reel];
             const length = strips[reel]?.length ?? 0;
-            if (length <= 1 || before === undefined) return;
-            if (before === stop && !spinAll) return;
+            if (length <= 1 || before === undefined || before === stop) return;
             let direction: "up" | "down";
             if (before === length - 1 && stop === 0) direction = "up";
             else if (before === 0 && stop === length - 1) direction = "down";
-            else direction = before === stop ? spinDirectionRef.current : stop > before ? "up" : "down";
+            else direction = stop > before ? "up" : "down";
             next[reel] = {key: ++spinCounter.current, direction};
         });
         if (Object.keys(next).length > 0) {
@@ -527,15 +524,10 @@ export function ReelCombinationExplorer({
         setFilter((current) => ({...current, ...patch}));
     }
 
-    function goTo(index: bigint, spinAll = true, direction?: "up" | "down"): void {
+    function goTo(index: bigint): void {
         if (total === 0n) return;
         const nextIndex = ((index % total) + total) % total;
-        if (nextIndex === currentIndex) {
-            spinAllRef.current = false;
-            return;
-        }
-        spinAllRef.current = spinAll;
-        spinDirectionRef.current = direction ?? (nextIndex > currentIndex ? "up" : "down");
+        if (nextIndex === currentIndex) return;
         setCurrentIndex(nextIndex);
     }
 
@@ -544,7 +536,7 @@ export function ReelCombinationExplorer({
         if (strip === undefined || strip.length <= 1) return;
         const nextStops = [...stops];
         nextStops[reel] = ((stops[reel] ?? 0) + delta + strip.length) % strip.length;
-        goTo(combinationIndexForStops(strips, nextStops), false);
+        goTo(combinationIndexForStops(strips, nextStops));
     }
 
     function goToMatch(cursor: number): void {
@@ -641,11 +633,11 @@ export function ReelCombinationExplorer({
                 <>
                     <div className="studio-combination-toolbar">
                         <Group gap={4} wrap="wrap" className="studio-combination-nav">
-                            <Button size="compact-sm" variant="default" aria-label="First combination" title="First combination" onClick={() => goTo(0n, true, "down")}>
+                            <Button size="compact-sm" variant="default" aria-label="First combination" title="First combination" onClick={() => goTo(0n)}>
                                 <IconChevronLeft size={16} stroke={1.8} />
                                 <IconChevronLeft size={16} stroke={1.8} style={{marginLeft: -8}} />
                             </Button>
-                            <Button size="compact-sm" variant="default" aria-label="Previous combination" title="Previous combination" onClick={() => goTo(currentIndex - 1n, true, "down")}>
+                            <Button size="compact-sm" variant="default" aria-label="Previous combination" title="Previous combination" onClick={() => goTo(currentIndex - 1n)}>
                                 <IconChevronLeft size={16} stroke={1.8} />
                             </Button>
                             <NumberInput
@@ -664,10 +656,10 @@ export function ReelCombinationExplorer({
                                 w={116}
                             />
                             <Text size="xs" c="dimmed">of {formatCount(total)}</Text>
-                            <Button size="compact-sm" variant="default" aria-label="Next combination" title="Next combination" onClick={() => goTo(currentIndex + 1n, true, "up")}>
+                            <Button size="compact-sm" variant="default" aria-label="Next combination" title="Next combination" onClick={() => goTo(currentIndex + 1n)}>
                                 <IconChevronRight size={16} stroke={1.8} />
                             </Button>
-                            <Button size="compact-sm" variant="default" aria-label="Last combination" title="Last combination" onClick={() => goTo(total - 1n, true, "up")}>
+                            <Button size="compact-sm" variant="default" aria-label="Last combination" title="Last combination" onClick={() => goTo(total - 1n)}>
                                 <IconChevronRight size={16} stroke={1.8} />
                                 <IconChevronRight size={16} stroke={1.8} style={{marginLeft: -8}} />
                             </Button>
@@ -676,7 +668,7 @@ export function ReelCombinationExplorer({
                                 variant="default"
                                 leftSection={<IconDice size={15} stroke={1.7} />}
                                 aria-label="Pick a random combination"
-                                onClick={() => goTo(randomCombinationIndex(total), true, "up")}
+                                onClick={() => goTo(randomCombinationIndex(total))}
                             >
                                 Pick random
                             </Button>
@@ -697,7 +689,7 @@ export function ReelCombinationExplorer({
                                         if (typeof value !== "number" || !Number.isFinite(value)) return;
                                         const nextStops = [...stops];
                                         nextStops[reel] = Math.max(0, Math.min(strip.length - 1, Math.trunc(value)));
-                                        goTo(combinationIndexForStops(strips, nextStops), false);
+                                        goTo(combinationIndexForStops(strips, nextStops));
                                     }}
                                 />
                             ))}
