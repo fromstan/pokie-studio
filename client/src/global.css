@@ -6943,8 +6943,8 @@ button.studio-preview-issue-section { cursor: pointer; }
 
 .studio-combination-step-button {
     padding: 0 2px;
-    min-width: 24px;
-    height: 24px;
+    min-width: 30px;
+    height: 30px;
     color: var(--mantine-color-dimmed);
 }
 

@@ -132,7 +132,7 @@ function CombinationBoard({
                                 <span>{stops[reel] ?? 0} / {Math.max(0, strip.length - 1)}</span>
                             </span>
                             <Button
-                                size="compact-xs"
+                                size="xs"
                                 variant="default"
                                 aria-label={`Previous stop on reel ${reel + 1}`}
                                 title={`Previous stop on reel ${reel + 1}`}
@@ -230,7 +230,7 @@ function CombinationBoard({
                     {strips.map((strip, reel) => (
                         <Button
                             key={reel}
-                            size="compact-xs"
+                            size="xs"
                             variant="default"
                             aria-label={`Next stop on reel ${reel + 1}`}
                             title={`Next stop on reel ${reel + 1}`}
@@ -380,7 +380,11 @@ export function ReelCombinationExplorer({
     const [currentIndex, setCurrentIndex] = useState(0n);
     const [hiddenWinIds, setHiddenWinIds] = useState<ReadonlySet<string>>(new Set());
     const [reelSpin, setReelSpin] = useState<Record<number, {key: number; direction: "up" | "down"}>>({});
+    const [spinning, setSpinning] = useState(false);
+    const spinTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const spinCounter = useRef(0);
+    const spinAllRef = useRef(false);
+    const spinDirectionRef = useRef<"up" | "down">("up");
     const previousStops = useRef<number[] | undefined>(undefined);
     const [filter, setFilter] = useState<ReelCombinationFilter>({outcome: "any", minWin: 0, minSymbolCount: 1});
     const [scan, setScan] = useState<ReelCombinationScanResult>();
@@ -468,20 +472,34 @@ export function ReelCombinationExplorer({
     useEffect(() => {
         const previous = previousStops.current;
         previousStops.current = stops;
+        const spinAll = spinAllRef.current;
+        spinAllRef.current = false;
         if (previous === undefined) return;
         const next: Record<number, {key: number; direction: "up" | "down"}> = {};
         stops.forEach((stop, reel) => {
             const before = previous[reel];
-            if (before === undefined || before === stop) return;
             const length = strips[reel]?.length ?? 0;
+            if (length <= 1 || before === undefined) return;
+            if (before === stop && !spinAll) return;
             let direction: "up" | "down";
-            if (length > 1 && before === length - 1 && stop === 0) direction = "up";
-            else if (length > 1 && before === 0 && stop === length - 1) direction = "down";
-            else direction = stop > before ? "up" : "down";
+            if (before === length - 1 && stop === 0) direction = "up";
+            else if (before === 0 && stop === length - 1) direction = "down";
+            else direction = before === stop ? spinDirectionRef.current : stop > before ? "up" : "down";
             next[reel] = {key: ++spinCounter.current, direction};
         });
-        if (Object.keys(next).length > 0) setReelSpin((current) => ({...current, ...next}));
+        if (Object.keys(next).length > 0) {
+            setReelSpin((current) => ({...current, ...next}));
+            // Keep the previous win overlay off the board until the columns have settled; a line drawn
+            // over symbols that are still rolling reads like a glitch.
+            setSpinning(true);
+            if (spinTimer.current !== undefined) clearTimeout(spinTimer.current);
+            spinTimer.current = setTimeout(() => setSpinning(false), 340);
+        }
     }, [stops, strips]);
+
+    useEffect(() => () => {
+        if (spinTimer.current !== undefined) clearTimeout(spinTimer.current);
+    }, []);
     const evaluation = useMemo(
         () => strips.length === 0 ? EMPTY_EVALUATION : evaluateReelCombination(board, config),
         [board, config, strips.length],
@@ -509,9 +527,16 @@ export function ReelCombinationExplorer({
         setFilter((current) => ({...current, ...patch}));
     }
 
-    function goTo(index: bigint): void {
+    function goTo(index: bigint, spinAll = true, direction?: "up" | "down"): void {
         if (total === 0n) return;
-        setCurrentIndex(((index % total) + total) % total);
+        const nextIndex = ((index % total) + total) % total;
+        if (nextIndex === currentIndex) {
+            spinAllRef.current = false;
+            return;
+        }
+        spinAllRef.current = spinAll;
+        spinDirectionRef.current = direction ?? (nextIndex > currentIndex ? "up" : "down");
+        setCurrentIndex(nextIndex);
     }
 
     function stepReel(reel: number, delta: -1 | 1): void {
@@ -519,7 +544,7 @@ export function ReelCombinationExplorer({
         if (strip === undefined || strip.length <= 1) return;
         const nextStops = [...stops];
         nextStops[reel] = ((stops[reel] ?? 0) + delta + strip.length) % strip.length;
-        goTo(combinationIndexForStops(strips, nextStops));
+        goTo(combinationIndexForStops(strips, nextStops), false);
     }
 
     function goToMatch(cursor: number): void {
@@ -527,7 +552,7 @@ export function ReelCombinationExplorer({
         const nextCursor = ((cursor % scan.matches.length) + scan.matches.length) % scan.matches.length;
         const match = scan.matches[nextCursor];
         if (match === undefined) return;
-        setCurrentIndex(match.index);
+        goTo(match.index);
         setMatchCursor(nextCursor);
     }
 
@@ -551,7 +576,7 @@ export function ReelCombinationExplorer({
             setScanning(false);
             setMatchCursor(0);
             if (result.matches[0] !== undefined) {
-                setCurrentIndex(result.matches[0].index);
+                goTo(result.matches[0].index);
             }
         }, 20);
     }
@@ -616,11 +641,11 @@ export function ReelCombinationExplorer({
                 <>
                     <div className="studio-combination-toolbar">
                         <Group gap={4} wrap="wrap" className="studio-combination-nav">
-                            <Button size="compact-sm" variant="default" aria-label="First combination" title="First combination" onClick={() => goTo(0n)}>
+                            <Button size="compact-sm" variant="default" aria-label="First combination" title="First combination" onClick={() => goTo(0n, true, "down")}>
                                 <IconChevronLeft size={16} stroke={1.8} />
                                 <IconChevronLeft size={16} stroke={1.8} style={{marginLeft: -8}} />
                             </Button>
-                            <Button size="compact-sm" variant="default" aria-label="Previous combination" title="Previous combination" onClick={() => goTo(currentIndex - 1n)}>
+                            <Button size="compact-sm" variant="default" aria-label="Previous combination" title="Previous combination" onClick={() => goTo(currentIndex - 1n, true, "down")}>
                                 <IconChevronLeft size={16} stroke={1.8} />
                             </Button>
                             <NumberInput
@@ -639,10 +664,10 @@ export function ReelCombinationExplorer({
                                 w={116}
                             />
                             <Text size="xs" c="dimmed">of {formatCount(total)}</Text>
-                            <Button size="compact-sm" variant="default" aria-label="Next combination" title="Next combination" onClick={() => goTo(currentIndex + 1n)}>
+                            <Button size="compact-sm" variant="default" aria-label="Next combination" title="Next combination" onClick={() => goTo(currentIndex + 1n, true, "up")}>
                                 <IconChevronRight size={16} stroke={1.8} />
                             </Button>
-                            <Button size="compact-sm" variant="default" aria-label="Last combination" title="Last combination" onClick={() => goTo(total - 1n)}>
+                            <Button size="compact-sm" variant="default" aria-label="Last combination" title="Last combination" onClick={() => goTo(total - 1n, true, "up")}>
                                 <IconChevronRight size={16} stroke={1.8} />
                                 <IconChevronRight size={16} stroke={1.8} style={{marginLeft: -8}} />
                             </Button>
@@ -651,7 +676,7 @@ export function ReelCombinationExplorer({
                                 variant="default"
                                 leftSection={<IconDice size={15} stroke={1.7} />}
                                 aria-label="Pick a random combination"
-                                onClick={() => goTo(randomCombinationIndex(total))}
+                                onClick={() => goTo(randomCombinationIndex(total), true, "up")}
                             >
                                 Pick random
                             </Button>
@@ -672,7 +697,7 @@ export function ReelCombinationExplorer({
                                         if (typeof value !== "number" || !Number.isFinite(value)) return;
                                         const nextStops = [...stops];
                                         nextStops[reel] = Math.max(0, Math.min(strip.length - 1, Math.trunc(value)));
-                                        goTo(combinationIndexForStops(strips, nextStops));
+                                        goTo(combinationIndexForStops(strips, nextStops), false);
                                     }}
                                 />
                             ))}
@@ -685,7 +710,7 @@ export function ReelCombinationExplorer({
                             strips={strips}
                             stops={stops}
                             rows={rows}
-                            wins={evaluation.wins.filter((win) => !hiddenWinIds.has(win.id))}
+                            wins={spinning ? [] : evaluation.wins.filter((win) => !hiddenWinIds.has(win.id))}
                             spin={reelSpin}
                             onStepReel={stepReel}
                             wilds={config.wilds}
