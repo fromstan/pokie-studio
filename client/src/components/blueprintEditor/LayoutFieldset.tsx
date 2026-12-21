@@ -1,6 +1,5 @@
 import {ActionIcon, Button, Group, Text} from "@mantine/core";
 import {IconMinus, IconPlus} from "@tabler/icons-react";
-import {useConfirm} from "../../hooks/useConfirm";
 import type {ValidationIssue} from "../../api/types";
 import {resizePaylinesToReelCount, resizeReelStripGenerationToReelCount, resizeReelStripsToReelCount} from "../../domain/blueprintFormOps";
 import {fieldErrorMessage, fieldWarningMessage} from "../../domain/interpret/BlueprintSections";
@@ -84,7 +83,6 @@ export function LayoutFieldset({
     /** Render inside the split Layout workspace instead of its own PageSection. */
     embedded?: boolean;
 }) {
-    const confirm = useConfirm();
     const reels = typeof blueprint.reels === "number" && Number.isInteger(blueprint.reels) && blueprint.reels >= 1
         ? blueprint.reels
         : undefined;
@@ -103,22 +101,11 @@ export function LayoutFieldset({
         });
     };
 
-    // Reducing a layout can trim the right-most positions of custom paylines or discard whole
-    // custom reel definitions.  The starter/default generator has none of these fields, so this
-    // asks only when an authored value could actually be lost.
-    const reductionCanDiscardAuthoredData = (value: number): boolean =>
-        reels !== undefined && value < reels &&
-        (Array.isArray(blueprint.paylines) || Array.isArray(blueprint.reelStrips) || Array.isArray(blueprint.reelStripGeneration));
-
+    // Changing the layout keeps the board and the design in sync immediately. Custom paylines and
+    // reel definitions beyond the new reel count are trimmed by applyReelCount; the helper text
+    // beside the counters explains that, so a modal is not needed.
     const changeReels = (value: number): void => {
         if (reels === undefined || value < 1 || value === reels) return;
-        if (reductionCanDiscardAuthoredData(value)) {
-            confirm(
-                `Reduce reels from ${reels} to ${value}? Custom paylines and reel definitions beyond reel ${value} will be removed.`,
-                () => applyReelCount(value),
-            );
-            return;
-        }
         applyReelCount(value);
     };
 

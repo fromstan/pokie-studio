@@ -48,7 +48,6 @@ import {
     hasFixableMissingValues,
     type FixableBlueprintSection,
 } from "../../domain/fixMissingBlueprint";
-import {createRandomGameName} from "../../domain/gameIdentity";
 import {ProjectSwitchCancelledError, useConfirmedProjectOpen, useOpenProject} from "../../hooks/useOpenProject";
 import {ErrorState} from "../common/ErrorState";
 import {QuickActions} from "../common/QuickActions";
@@ -1075,7 +1074,7 @@ export function BlueprintEditorPage({
         const revisionBeforeReplace = editor.state.revision;
         nextFormGenerationIsClean.current = true;
         nextDesignSectionRef.current = "review";
-        editor.newBlueprint(createBlankBlueprint(createRandomGameName()));
+        editor.newBlueprint(createBlankBlueprint());
         setBlueprintPath(undefined);
         setOverwriteConfirmedForPath(undefined);
         sourceVersionRef.current = undefined;

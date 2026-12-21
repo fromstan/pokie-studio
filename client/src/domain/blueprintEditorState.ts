@@ -36,7 +36,8 @@ const STARTER_BLUEPRINT: Record<string, unknown> = {
     // has lines the author never added.
     paylines: [],
     paytable: {},
-    availableBets: [1],
+    // Blank means blank: bets stay empty until the author adds levels or uses Pick for me.
+    availableBets: [],
 };
 
 // The first-class Project creation default. Unlike STARTER_BLUEPRINT (which intentionally remains
@@ -86,13 +87,9 @@ export function createEmptyBlueprintEditorState(fromRevision = 0): BlueprintEdit
     return loadBlueprintEditorState(cloneRecord(STARTER_BLUEPRINT), fromRevision);
 }
 
-/** The explicit Blank choice with a ready-to-edit random identity already in place. */
-export function createBlankBlueprint(name: string): Record<string, unknown> {
-    const blueprint = cloneRecord(STARTER_BLUEPRINT);
-    const info = blueprint.info as Record<string, unknown>;
-    info.name = name;
-    info.id = deriveGameIdFromName(name);
-    return blueprint;
+/** The explicit Blank choice: empty identity, no bets, and no randomly invented values. */
+export function createBlankBlueprint(): Record<string, unknown> {
+    return cloneRecord(STARTER_BLUEPRINT);
 }
 
 // Used both by "Load from path" (server-parsed JSON) and by New Blueprint — the two ways the editor's

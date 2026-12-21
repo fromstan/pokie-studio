@@ -179,21 +179,24 @@ test("Game name comes first and auto-fills Game id until the id is edited", asyn
     await expect(gameId).toHaveValue("custom-key");
 });
 
-test("a blank design can randomize its basics or clear the title", async ({page}) => {
+test("a blank design starts empty and only Pick for me invents basics", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select start from scratch"}).click();
     await page.getByRole("tab", {name: /Game basics/}).click();
     const gameName = page.getByLabel("Game name");
     const gameId = page.getByLabel("Game id");
-    await expect(gameName).not.toHaveValue("");
-    const initialName = await gameName.inputValue();
-    expect(await gameId.inputValue()).toBe(initialName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
-    await expect(page.locator("#design-game-heading")).toHaveText(initialName);
+    await expect(gameName).toHaveValue("");
+    await expect(gameId).toHaveValue("");
+    await expect(page.locator("#design-game-heading")).toHaveText("Untitled game");
+
+    await page.getByRole("tab", {name: /Bets/}).click();
+    await expect(page.getByText("No bet levels yet. Add one below or use Pick for me.")).toBeVisible();
+    await page.getByRole("tab", {name: /Game basics/}).click();
 
     const version = page.getByLabel("Version");
     const initialVersion = await version.inputValue();
     await page.locator("[data-pokie-basics-random]").click();
-    await expect(gameName).not.toHaveValue(initialName);
+    await expect(gameName).not.toHaveValue("");
     const rolledName = await gameName.inputValue();
     await expect(gameId).toHaveValue(rolledName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
     await expect(version).toHaveValue(initialVersion);
@@ -317,19 +320,13 @@ test("layout counts use steppers and redraw the board preview", async ({page}) =
     await expect(board.locator(".board-cell")).toHaveCount(12);
 });
 
-test("reducing reels with authored paylines asks before trimming them", async ({page}) => {
+test("reducing reels trims authored paylines without a confirmation", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /Layout/}).click();
     const reels = page.locator('[data-pokie-layout-count="reels"]');
     await page.getByRole("button", {name: "Decrease reels"}).click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText("Reduce reels from 5 to 4?");
-    await dialog.getByRole("button", {name: "Cancel", exact: true}).click();
-    await expect(reels).toHaveText("5");
-
-    await page.getByRole("button", {name: "Decrease reels"}).click();
-    await page.getByRole("dialog").getByRole("button", {name: "Confirm", exact: true}).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(reels).toHaveText("4");
 });
 
