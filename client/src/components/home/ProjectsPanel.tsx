@@ -34,6 +34,7 @@ import {useDesignFocusVisibility} from "../../hooks/useDesignFocusVisibility";
 import {useDoubleSubmitGuard} from "../../hooks/useDoubleSubmitGuard";
 import {useOpenProject} from "../../hooks/useOpenProject";
 import {useProjectJobs} from "../../hooks/useProjectJobs";
+import {useMathSnapshotActivity} from "../../hooks/useMathSnapshotActivity";
 import {EmptyState} from "../common/EmptyState";
 import {ErrorState} from "../common/ErrorState";
 import {LoadingState} from "../common/LoadingState";
@@ -289,8 +290,9 @@ export function ProjectsPanel({
         };
     }, [fetchImpl, isVisible, refreshVersion, registryVersion]);
     const activeProjectJobs = useProjectJobs(fetchImpl, activeProjectRoot, refreshVersion);
-    const busyProjectRoot = activeProjectRoot !== undefined && activeProjectJobs.jobs.some((job) =>
-        job.status === "queued" || job.status === "running" || job.status === "cancelling")
+    const mathSnapshotBusy = useMathSnapshotActivity(fetchImpl, activeProjectRoot, isVisible);
+    const busyProjectRoot = activeProjectRoot !== undefined && (mathSnapshotBusy || activeProjectJobs.jobs.some((job) =>
+        job.status === "queued" || job.status === "running" || job.status === "cancelling"))
         ? activeProjectRoot
         : undefined;
 

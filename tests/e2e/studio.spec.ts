@@ -1062,6 +1062,47 @@ test("a running math snapshot resumes after a page reload without starting over"
     expect(createCalls).toBe(1);
 });
 
+test("a running math snapshot survives Home and marks the active project", async ({page, request}) => {
+    test.setTimeout(120_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-math-home-"));
+    const file = path.join(dir, "math-home.blueprint.json");
+    fs.copyFileSync(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"), file);
+    let cancelCalls = 0;
+    const running = {status: "running", jobId: "math-home-job", progress: {processed: "1000", total: "200000"}};
+    await page.route("**/api/home/blueprints/math-snapshot", async (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        await route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify(running)});
+    });
+    await page.route("**/api/home/blueprints/math-snapshot/math-home-job", async (route) => {
+        if (route.request().method() === "DELETE") {
+            cancelCalls += 1;
+            await route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({status: "cancelled", jobId: "math-home-job"})});
+            return;
+        }
+        await route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify(running)});
+    });
+    try {
+        expect((await request.post("/api/home/projects/registry/register", {data: {location: file}})).ok()).toBe(true);
+        expect((await request.post("/api/home/projects/open", {data: {projectRoot: file}})).ok()).toBe(true);
+        await page.goto(`/#/project/${encodeURIComponent(file)}/overview`);
+        await page.getByRole("button", {name: "Calculate", exact: true}).click();
+        await expect(page.getByText(/Calculating the current math/)).toBeVisible({timeout: 30_000});
+
+        await page.getByRole("button", {name: /FromStan\/POKIE Studio/}).click();
+        await expect(page).toHaveURL(/#\/home\/projects$/);
+        await expect(page.locator(".studio-project-card.is-busy")).toHaveCount(1, {timeout: 30_000});
+        expect(cancelCalls).toBe(0);
+
+        await page.goto(`/#/project/${encodeURIComponent(file)}/overview`);
+        await expect(page.locator('#project-tab\\:overview[aria-busy="true"]')).toHaveCount(1, {timeout: 30_000});
+        expect(cancelCalls).toBe(0);
+    } finally {
+        await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
+        await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);
+        fs.rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 test("an exact metric that overflows the number range is shown as unavailable instead of crashing", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();

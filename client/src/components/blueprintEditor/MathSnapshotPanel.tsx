@@ -9,6 +9,7 @@ import {useStudioApi} from "../../context/StudioApiProvider";
 import {errorMessage, isAbortedRequestMessage} from "../../domain/errorMessage";
 import {isStudioOriginError, STUDIO_ORIGIN_ERROR_HELP, STUDIO_ORIGIN_ERROR_MESSAGE} from "../../domain/studioOriginError";
 import {describeFeatureEventLabel} from "../../domain/featureEventLabels";
+import {clearMathSnapshotActivity, readMathSnapshotActivity, saveMathSnapshotActivity} from "../../domain/mathSnapshotActivity";
 import {
     describePaytableBalanceMetricRows,
     describePaytableBalanceScope,
@@ -49,63 +50,6 @@ function SnapshotSection({embedded, children}: {embedded: boolean; children: Rea
 function formatInteger(value: string | number): string {
     const numeric = typeof value === "number" ? value : Number(value);
     return Number.isFinite(numeric) ? numeric.toLocaleString("en-US") : String(value);
-}
-
-// A running snapshot is a server-side job. Keep its id in this tab so a refresh can reattach to the
-// same job instead of losing the calculation; only a matching draft may resume it. The server prunes
-// finished jobs after 30 minutes, so an older record is stale by definition.
-const RESUMABLE_JOB_STORAGE_KEY = "pokie-studio:math-snapshot-job:v1";
-const RESUMABLE_JOB_MAX_AGE_MS = 30 * 60 * 1000;
-
-type ResumableMathSnapshotJob = {jobId: string; blueprintContent: string; savedAt: number};
-
-function readResumableJob(): ResumableMathSnapshotJob | undefined {
-    try {
-        const raw = window.sessionStorage.getItem(RESUMABLE_JOB_STORAGE_KEY);
-        if (raw === null) return undefined;
-        const value = JSON.parse(raw) as Partial<ResumableMathSnapshotJob> | null;
-        if (value === null || typeof value !== "object"
-            || typeof value.jobId !== "string"
-            || typeof value.blueprintContent !== "string"
-            || typeof value.savedAt !== "number"
-            || Date.now() - value.savedAt > RESUMABLE_JOB_MAX_AGE_MS) {
-            clearResumableJob();
-            return undefined;
-        }
-        return {jobId: value.jobId, blueprintContent: value.blueprintContent, savedAt: value.savedAt};
-    } catch {
-        return undefined;
-    }
-}
-
-function saveResumableJob(jobId: string, blueprintContent: string): void {
-    try {
-        window.sessionStorage.setItem(RESUMABLE_JOB_STORAGE_KEY, JSON.stringify({jobId, blueprintContent, savedAt: Date.now()} satisfies ResumableMathSnapshotJob));
-    } catch {
-        // Storage unavailable: the current view still polls normally; only a refresh loses the resume.
-    }
-}
-
-/** Clear only the given job's record so a late completion cannot erase a newer calculation. */
-function clearResumableJob(jobId?: string): void {
-    try {
-        if (jobId !== undefined) {
-            const current = readResumableJobRaw();
-            if (current?.jobId !== jobId) return;
-        }
-        window.sessionStorage.removeItem(RESUMABLE_JOB_STORAGE_KEY);
-    } catch {
-        // See saveResumableJob.
-    }
-}
-
-function readResumableJobRaw(): {jobId?: unknown} | undefined {
-    try {
-        const raw = window.sessionStorage.getItem(RESUMABLE_JOB_STORAGE_KEY);
-        return raw === null ? undefined : JSON.parse(raw) as {jobId?: unknown};
-    } catch {
-        return undefined;
-    }
 }
 
 function RtpGauge({rtpPct}: {rtpPct: number}) {
@@ -152,6 +96,7 @@ export function MathSnapshotPanel({
     balancePaytableProgress,
     hasFreeGames = false,
     onSaveAsNewProject,
+    projectRoot,
     embedded = false,
 }: {
     blueprint: unknown;
@@ -169,6 +114,7 @@ export function MathSnapshotPanel({
     balancePaytableProgress?: {phase: "before" | "after"; processed?: bigint; total?: bigint};
     hasFreeGames?: boolean;
     onSaveAsNewProject?: () => void;
+    projectRoot?: string;
 }) {
     const fetchImpl = useStudioApi();
     const [state, setState] = useState<SnapshotState>({status: "idle"});
@@ -209,7 +155,7 @@ export function MathSnapshotPanel({
     function applySnapshotResult(result: StudioBlueprintMathSnapshotView, generation: number): void {
         if (lifecycle.current.generation !== generation) return;
         stopPolling();
-        clearResumableJob(lifecycle.current.jobId);
+        clearMathSnapshotActivity(lifecycle.current.jobId);
         if (result.status === "ok") {
             setState({status: "ok", result});
             retriedContent.current = undefined;
@@ -235,7 +181,7 @@ export function MathSnapshotPanel({
                 if (job.status === "failed") {
                     lifecycle.current.jobId = undefined;
                     stopPolling();
-                    clearResumableJob(jobId);
+                    clearMathSnapshotActivity(jobId);
                     setProgress(undefined);
                     setState({status: "error", message: job.error});
                     return;
@@ -243,7 +189,7 @@ export function MathSnapshotPanel({
                 if (job.status === "cancelled") {
                     lifecycle.current.jobId = undefined;
                     stopPolling();
-                    clearResumableJob(jobId);
+                    clearMathSnapshotActivity(jobId);
                     setProgress(undefined);
                     setState({status: "idle"});
                     return;
@@ -261,7 +207,7 @@ export function MathSnapshotPanel({
                 if (/not found or expired/i.test(errorMessage(error))) {
                     lifecycle.current.jobId = undefined;
                     stopPolling();
-                    clearResumableJob(jobId);
+                    clearMathSnapshotActivity(jobId);
                     setProgress(undefined);
                     setState({status: "idle"});
                     return;
@@ -279,10 +225,10 @@ export function MathSnapshotPanel({
         // A design edit invalidates the job and its resume record. The first mount after a refresh has
         // no in-memory job yet, so a record for the draft that is still loading stays available until
         // the editor's content settles and matches it.
-        if (hadActiveJob) clearResumableJob();
+        if (hadActiveJob) clearMathSnapshotActivity();
         retriedContent.current = undefined;
         if (retryTimer.current !== undefined) clearTimeout(retryTimer.current);
-        const resumable = readResumableJob();
+        const resumable = readMathSnapshotActivity();
         if (resumable !== undefined && resumable.blueprintContent === blueprintContent) {
             lifecycle.current.jobId = resumable.jobId;
             setState({status: "loading"});
@@ -294,8 +240,10 @@ export function MathSnapshotPanel({
         }
         setElapsedSeconds(0);
         return () => {
+            // Leaving the editor must not cancel server-owned work. Keep the resume record and let
+            // Home / the project navigation observe the same job while this panel is unmounted.
             lifecycle.current.generation++;
-            cancelBackgroundJob();
+            stopPolling();
             if (retryTimer.current !== undefined) clearTimeout(retryTimer.current);
         };
     }, [blueprintContent]);
@@ -335,7 +283,7 @@ export function MathSnapshotPanel({
             retryTimer.current = undefined;
         }
         cancelBackgroundJob();
-        clearResumableJob();
+        clearMathSnapshotActivity();
         const generation = ++lifecycle.current.generation;
         setState({status: "loading"});
         setProgress(undefined);
@@ -360,7 +308,7 @@ export function MathSnapshotPanel({
                     return;
                 }
                 lifecycle.current.jobId = job.jobId;
-                saveResumableJob(job.jobId, blueprintContent);
+                saveMathSnapshotActivity(job.jobId, blueprintContent, projectRoot);
                 if (job.progress.total !== "0") {
                     setProgress({processed: BigInt(job.progress.processed), total: BigInt(job.progress.total)});
                 }
@@ -391,7 +339,7 @@ export function MathSnapshotPanel({
     function cancel(): void {
         lifecycle.current.generation++;
         cancelBackgroundJob();
-        clearResumableJob();
+        clearMathSnapshotActivity();
         if (retryTimer.current !== undefined) {
             clearTimeout(retryTimer.current);
             retryTimer.current = undefined;

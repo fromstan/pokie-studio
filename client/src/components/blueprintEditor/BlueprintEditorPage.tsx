@@ -2172,6 +2172,7 @@ export function BlueprintEditorPage({
                     embedded
                     disabledReason={lineModelWithoutPaylines ? "Add at least one payline in Layout before calculating math." : undefined}
                     blueprint={blueprint}
+                    projectRoot={blueprintPath}
                     onStatusChange={setMathPreviewStatus}
                     onSaveAndTune={guided ? () => handleGuidedSave(true) : undefined}
                     saveAndTuneDisabledReason={guided ? saveAndTuneDisabledReason : undefined}

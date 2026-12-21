@@ -58,6 +58,7 @@ import {useDoubleSubmitGuard} from "../../hooks/useDoubleSubmitGuard";
 import {usePlaySession} from "../../hooks/usePlaySession";
 import {useProjectContext} from "../../hooks/useProjectContext";
 import {useProjectJobs} from "../../hooks/useProjectJobs";
+import {useMathSnapshotActivity} from "../../hooks/useMathSnapshotActivity";
 import type {GuardedAction} from "../../hooks/useDesignNavigationGuard";
 import {useOpenProject} from "../../hooks/useOpenProject";
 import {useReplayPoll} from "../../hooks/useReplayPoll";
@@ -1385,11 +1386,13 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
         .filter((job) => job.status === "queued" || job.status === "running" || job.status === "cancelling")
         .map((job) => job.operation))];
 
+    const mathSnapshotBusy = useMathSnapshotActivity(fetchImpl, projectKey);
     const runningJobTabs = new Set<ProjectTab>(
         commonJobs.jobs
             .filter((job) => job.status === "queued" || job.status === "running" || job.status === "cancelling")
             .map(projectTabForRunningJob),
     );
+    if (mathSnapshotBusy) runningJobTabs.add("overview");
     if (simulation.job !== undefined && isSimulationActive(simulation.job)) runningJobTabs.add("simulation");
     if (replay.job !== undefined && isReplayActive(replay.job)) runningJobTabs.add("replay");
     if (deployment.runLoading) runningJobTabs.add("exportDeploy");
