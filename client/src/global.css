@@ -7330,11 +7330,12 @@ button.studio-preview-issue-section { cursor: pointer; }
     background: transparent;
     color: inherit;
     text-align: start;
-    cursor: copy;
+    cursor: pointer;
 }
 
 .studio-project-card-path-button:hover .project-registry-location {
     color: light-dark(var(--mantine-color-copper-7), var(--mantine-color-copper-3));
+    text-decoration: underline;
 }
 
 .studio-project-card-path-button:focus-visible {
@@ -7362,6 +7363,7 @@ button.studio-preview-issue-section { cursor: pointer; }
     flex-wrap: wrap;
     row-gap: 4px;
     min-width: 0;
+    margin-top: 4px;
 }
 
 .studio-project-card-meta .mantine-Badge-root {

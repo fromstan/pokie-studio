@@ -641,6 +641,11 @@ export function ProjectsPanel({
                         <span className="studio-project-card-icon" aria-hidden="true">{projectTypeIcon(entry.type)}</span>
                         <div className="studio-project-card-copy">
                             <div className="studio-project-card-title">{renderEntryName(entry)}</div>
+                            <div className="studio-project-card-meta">
+                                <Badge size="xs" variant="light" color={entry.type === "blueprint" ? "copper" : "blue"} tt="none">{typeLabel}</Badge>
+                                {entry.status !== "ok" && <Badge size="xs" color={entry.status === "missing" ? "orange" : "red"} tt="none">{describeAvailability(entry)}</Badge>}
+                                {entry.importedFromParSheetPath && <Badge size="xs" color="grape">PAR</Badge>}
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -669,11 +674,6 @@ export function ProjectsPanel({
                         >
                             {copied ? <IconCheck size={14} stroke={2} aria-hidden="true" /> : <IconCopy size={14} stroke={1.7} aria-hidden="true" />}
                         </Button>
-                    </div>
-                    <div className="studio-project-card-meta">
-                        <Badge size="xs" variant="light" color={entry.type === "blueprint" ? "copper" : "blue"} tt="none">{typeLabel}</Badge>
-                        {entry.status !== "ok" && <Badge size="xs" color={entry.status === "missing" ? "orange" : "red"} tt="none">{describeAvailability(entry)}</Badge>}
-                        {entry.importedFromParSheetPath && <Badge size="xs" color="grape">PAR</Badge>}
                     </div>
                     <Text className="project-registry-date" size="xs" c="dimmed" title={`${formatTimestamp(entry.lastOpenedAt)} — ${entry.origin === "managed" ? "Created in Studio" : "Added from your computer"}`}>
                         {formatRegistryTimestamp(entry.lastOpenedAt)}
