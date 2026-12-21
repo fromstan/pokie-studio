@@ -2558,7 +2558,7 @@ test("Projects can be sorted by name", async ({page}) => {
     const rows = page.locator(".project-registry-entry");
     await expect(rows).toHaveCount(3, {timeout: 30_000});
     await page.getByRole("combobox", {name: "Sort projects"}).click();
-    await page.getByRole("option", {name: "Name", exact: true}).click();
+    await page.getByRole("option", {name: "Name (A–Z)", exact: true}).click();
     const names = await rows.evaluateAll((items) => items.map((row) => row.querySelector("button.mantine-Anchor-root")?.textContent?.trim() ?? ""));
     expect(names).toEqual(["Alpha", "Bravo", "Charlie"]);
 });

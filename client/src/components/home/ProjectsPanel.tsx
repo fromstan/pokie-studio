@@ -810,36 +810,44 @@ export function ProjectsPanel({
                             value={search}
                             onChange={(event) => setFilters(event.currentTarget.value, typeFilter, statusFilter)}
                         />
-                        <Select
-                            className="studio-filter-field"
-                            aria-label="Game type"
-                            placeholder="All types"
-                            variant="filled"
-                            data={[
-                                {value: "all", label: "All types"},
-                                ...Object.entries(PROJECT_TYPE_LABEL).map(([value, label]) => ({value, label})),
-                                ...entries.filter((entry) => entry.type === "wasm").slice(0, 1).map((entry) => ({value: entry.type, label: describeProjectType(entry.type, entry.wasmPresentation)})),
-                            ]}
-                            value={typeFilter}
-                            onChange={(value) => setFilters(search, (value ?? "all") as ProjectTypeFilter, statusFilter)}
-                        />
-                        <Select
-                            className="studio-filter-field"
-                            aria-label="Availability"
-                            data={[{value: "all", label: "All projects"}, {value: "ok", label: "Available"}, {value: "missing", label: "Missing"}, {value: "unavailable", label: "Unavailable"}]}
-                            value={statusFilter}
-                            onChange={(value) => setFilters(search, typeFilter, (value ?? "all") as ProjectStatusFilter)}
-                        />
-                        <Select
-                            className="studio-filter-field"
-                            aria-label="Sort projects"
-                            data={[{value: "recent", label: "Recent"}, {value: "name", label: "Name"}]}
-                            value={sort}
-                            onChange={(value) => {
-                                setSort(value === "name" ? "name" : "recent");
-                                setPage(1);
-                            }}
-                        />
+                        <div className="studio-projects-filter">
+                            <span className="studio-projects-filter-label" aria-hidden="true">Type</span>
+                            <Select
+                                className="studio-filter-field"
+                                aria-label="Game type"
+                                placeholder="All types"
+                                data={[
+                                    {value: "all", label: "All types"},
+                                    ...Object.entries(PROJECT_TYPE_LABEL).map(([value, label]) => ({value, label})),
+                                    ...entries.filter((entry) => entry.type === "wasm").slice(0, 1).map((entry) => ({value: entry.type, label: describeProjectType(entry.type, entry.wasmPresentation)})),
+                                ]}
+                                value={typeFilter}
+                                onChange={(value) => setFilters(search, (value ?? "all") as ProjectTypeFilter, statusFilter)}
+                            />
+                        </div>
+                        <div className="studio-projects-filter">
+                            <span className="studio-projects-filter-label" aria-hidden="true">Status</span>
+                            <Select
+                                className="studio-filter-field"
+                                aria-label="Availability"
+                                data={[{value: "all", label: "Any status"}, {value: "ok", label: "Available"}, {value: "missing", label: "Missing"}, {value: "unavailable", label: "Unavailable"}]}
+                                value={statusFilter}
+                                onChange={(value) => setFilters(search, typeFilter, (value ?? "all") as ProjectStatusFilter)}
+                            />
+                        </div>
+                        <div className="studio-projects-filter">
+                            <span className="studio-projects-filter-label" aria-hidden="true">Sort</span>
+                            <Select
+                                className="studio-filter-field"
+                                aria-label="Sort projects"
+                                data={[{value: "recent", label: "Recently opened"}, {value: "name", label: "Name (A–Z)"}]}
+                                value={sort}
+                                onChange={(value) => {
+                                    setSort(value === "name" ? "name" : "recent");
+                                    setPage(1);
+                                }}
+                            />
+                        </div>
                         <Button variant="default" leftSection={<IconFileImport size={15} stroke={1.7} aria-hidden="true" />} onClick={openImport}>
                             Add project
                         </Button>

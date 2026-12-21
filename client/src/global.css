@@ -7094,8 +7094,28 @@ button.studio-preview-issue-section { cursor: pointer; }
     min-width: 200px;
 }
 
-.studio-projects-toolbar .mantine-Select-root {
-    flex: 0 0 148px;
+.studio-projects-filter {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.studio-projects-filter-label {
+    flex: 0 0 auto;
+    min-width: 38px;
+    color: var(--mantine-color-dimmed);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.studio-projects-toolbar .studio-projects-filter .studio-filter-field {
+    flex: 0 0 auto;
+    width: 180px;
+    min-width: 0;
 }
 
 .studio-projects-bulkbar {
@@ -7209,9 +7229,23 @@ button.studio-preview-issue-section { cursor: pointer; }
 
 .studio-project-card .project-registry-selection {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     width: var(--card-select-size);
-    height: var(--card-icon-size);
+    height: auto;
+}
+
+/* The shared 44px checkbox target is taller than the card's first text line, so its
+   box drifted away from the project name. Keep the box on the name's baseline. */
+.studio-project-card .project-registry-selection .mantine-Checkbox-root,
+.studio-projects-bulkbar .mantine-Checkbox-root {
+    display: flex;
+    align-items: center;
+    min-height: 0;
+    height: 24px;
+}
+
+.studio-projects-bulkbar .mantine-Checkbox-root {
+    height: 20px;
 }
 
 .studio-project-card-head {
@@ -7342,8 +7376,14 @@ button.studio-preview-issue-section { cursor: pointer; }
     }
 
     .studio-projects-search,
-    .studio-projects-toolbar .mantine-Select-root {
+    .studio-projects-filter {
         flex: 1 1 100%;
+    }
+
+    .studio-projects-toolbar .studio-projects-filter .studio-filter-field {
+        flex: 1 1 auto;
+        width: auto;
+        min-width: 0;
     }
 
     .studio-project-grid {
