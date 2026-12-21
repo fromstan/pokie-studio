@@ -2381,7 +2381,14 @@ export function BlueprintEditorPage({
                             {returnTo === undefined ? "Back to starts" : (returnLabel ?? "Back")}
                         </Button>
                     )}
-                    <Group justify="space-between" align="center" wrap="wrap" gap="sm" mb={showStartingPoint ? undefined : (blueprintPath === undefined ? "md" : "xs")}>
+                    <Group
+                        className={`studio-design-title-row${onlyDesignSection === "review" ? " studio-design-title-row--narrow" : ""}`}
+                        justify="space-between"
+                        align="center"
+                        wrap="wrap"
+                        gap="sm"
+                        mb={showStartingPoint ? undefined : (blueprintPath === undefined ? "md" : "xs")}
+                    >
                         <Group gap="sm" align="center" wrap="wrap">
                             <Title id="design-game-heading" order={1}>{showStartingPoint ? "Design Your Game" : gameName}</Title>
                             {!showStartingPoint && !savingBackToSource && (

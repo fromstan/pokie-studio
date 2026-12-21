@@ -1687,6 +1687,10 @@ body,
     text-align: start;
 }
 
+.studio-design-title-row--narrow {
+    max-width: 68rem;
+}
+
 .studio-project-path {
     display: flex;
     align-items: flex-start;
