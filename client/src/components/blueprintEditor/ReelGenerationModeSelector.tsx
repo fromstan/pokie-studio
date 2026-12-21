@@ -3,8 +3,8 @@ import {useConfirm} from "../../hooks/useConfirm";
 import {WholeSequencesEditor} from "./WholeSequencesEditor";
 import {Alert, Button, Group, Radio, Text} from "@mantine/core";
 import {IconChartBar, IconLayoutGrid, IconListDetails, IconRecycle, IconSettings} from "@tabler/icons-react";
-import {ReelsSymbolsSequencesGenerator, SeededRandomNumberGenerator} from "@fromstan/pokie-core/browser";
 import {getReelGenerationMode, setReelGenerationMode, type ReelGenerationMode} from "../../domain/blueprintFormOps";
+import {defaultSampleStrips} from "../../domain/defaultReelSample";
 import type {BlueprintMutate, ReelGenerationModeDraftsRef, ReelStripGenerationDraftsRef} from "../../hooks/useBlueprintEditor";
 import {EmptyState} from "../common/EmptyState";
 import {PageSection} from "../common/PageSection";
@@ -31,22 +31,6 @@ const REEL_SOURCES: Array<{value: ReelGenerationMode; label: string; description
 
 function count(value: unknown, fallback: number): number {
     return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : fallback;
-}
-
-// Use the same browser-safe generator and default stop weights the engine applies to an implicit
-// default reel model. A fixed illustrative seed keeps the guide stable while editing; the build's
-// own strips are seeded from the blueprint hash and may land in a different order.
-function defaultSampleStrips(
-    symbols: readonly string[],
-    wilds: readonly string[],
-    scatters: readonly string[],
-    reels: number,
-): string[][] {
-    if (symbols.length === 0) return [];
-    const seed = `studio-default-preview:${reels}:${symbols.join("\u0000")}|${wilds.join("\u0000")}|${scatters.join("\u0000")}`;
-    return new ReelsSymbolsSequencesGenerator<string>(new SeededRandomNumberGenerator(seed))
-        .generate(reels, [...symbols], [...wilds], [...scatters])
-        .map((strip) => strip.toArray());
 }
 
 function DefaultReelsGuide({blueprint, onSwitchMode}: {blueprint: Record<string, unknown>; onSwitchMode: (mode: ReelGenerationMode) => void}) {
@@ -251,7 +235,7 @@ export function ReelGenerationModeSelector({
                 )}
             </PageSection>
 
-            {(mode === "reelStrips" || mode === "reelStripGeneration") && (
+            {(mode === "default" || mode === "reelStrips" || mode === "reelStripGeneration") && (
                 <ReelCombinationExplorer key={mode} blueprint={blueprint} mode={mode} />
             )}
             {mode === "default" && <DefaultReelsGuide blueprint={blueprint} onSwitchMode={switchMode} />}

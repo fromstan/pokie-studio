@@ -32,6 +32,7 @@ import {
     type ReelCombinationWin,
 } from "../../domain/reelCombinationExplorer";
 import {asStringList} from "../../domain/asStringList";
+import {defaultSampleStrips} from "../../domain/defaultReelSample";
 import {errorMessage} from "../../domain/errorMessage";
 import {formatAnalysisNumber} from "../../domain/formatAnalysisNumber";
 import {previewReelStripGeneration} from "../../api/apiClient";
@@ -370,17 +371,19 @@ export function ReelCombinationExplorer({
     embedded = false,
 }: {
     blueprint: Record<string, unknown>;
-    mode: "reelStrips" | "reelStripGeneration";
+    mode: "default" | "reelStrips" | "reelStripGeneration";
     /** Render as a full-width Overview summary card instead of a Reels PageSection. */
     embedded?: boolean;
 }) {
     const fetchImpl = useStudioApi();
     const config = useMemo(() => readReelExplorerConfig(blueprint), [blueprint]);
     const rows = typeof blueprint.rows === "number" && Number.isInteger(blueprint.rows) && blueprint.rows > 0 ? blueprint.rows : 3;
+    const reels = typeof blueprint.reels === "number" && Number.isInteger(blueprint.reels) && blueprint.reels > 0 ? blueprint.reels : 5;
     const blueprintSymbols = asStringList(blueprint.symbols);
+    const defaultStrips = (): string[][] => defaultSampleStrips(blueprintSymbols, asStringList(blueprint.wilds), asStringList(blueprint.scatters), reels);
     const artwork = symbolArtworkFromBlueprint(blueprint);
-    const [strips, setStrips] = useState<string[][]>(() => mode === "reelStrips" ? literalStrips(blueprint) : []);
-    const [resolution, setResolution] = useState<"loading" | "ready" | "error">(mode === "reelStrips" ? "ready" : "loading");
+    const [strips, setStrips] = useState<string[][]>(() => mode === "default" ? defaultStrips() : mode === "reelStrips" ? literalStrips(blueprint) : []);
+    const [resolution, setResolution] = useState<"loading" | "ready" | "error">(mode === "reelStripGeneration" ? "loading" : "ready");
     const [resolutionMessage, setResolutionMessage] = useState<string>();
     const [currentIndex, setCurrentIndex] = useState(0n);
     const [hiddenWinIds, setHiddenWinIds] = useState<ReadonlySet<string>>(new Set());
@@ -414,6 +417,13 @@ export function ReelCombinationExplorer({
             setStrips(literalStrips(blueprint));
             setResolution("ready");
             setResolutionMessage(undefined);
+            return;
+        }
+        if (mode === "default") {
+            const sample = defaultStrips();
+            setStrips(sample);
+            setResolution("ready");
+            setResolutionMessage(sample.length === 0 ? "Add symbols to see sample default reels." : undefined);
             return;
         }
         let active = true;
@@ -640,6 +650,7 @@ export function ReelCombinationExplorer({
                     {resolution === "loading" && <Badge color="blue" variant="light" tt="none">Updating strips…</Badge>}
                 </Group>
                 <Text size="xs" c="dimmed">
+                    {mode === "default" ? "Sample default reels; the build seeds its own order. " : ""}
                     Browse stops. Wins follow the authored paytable and{" "}
                     {config.model === "lines" ? "paylines" : config.model === "ways" ? "ways rules" : "cluster rules"}.
                 </Text>

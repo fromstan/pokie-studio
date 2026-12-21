@@ -44,7 +44,7 @@ export function SummaryModelView({
                 sampleControls={reelsSampleControls}
                 {...editProps("reels")}
             />
-            {(reelMode === "reelStrips" || reelMode === "reelStripGeneration") && (
+            {(reelMode === "default" || reelMode === "reelStrips" || reelMode === "reelStripGeneration") && (
                 <ReelCombinationExplorer embedded blueprint={blueprint} mode={reelMode} />
             )}
             <SummaryBetsPanel section={projection.betsAndModes} {...editProps("bets")} />
