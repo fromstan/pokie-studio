@@ -49,6 +49,7 @@ import {
     type FixableBlueprintSection,
 } from "../../domain/fixMissingBlueprint";
 import {ProjectSwitchCancelledError, useConfirmedProjectOpen, useOpenProject} from "../../hooks/useOpenProject";
+import {CopyableProjectPath} from "../common/CopyableProjectPath";
 import {ErrorState} from "../common/ErrorState";
 import {QuickActions} from "../common/QuickActions";
 import {RecoveryNotice} from "../common/RecoveryNotice";
@@ -2377,7 +2378,7 @@ export function BlueprintEditorPage({
                             {returnTo === undefined ? "Back to starts" : (returnLabel ?? "Back")}
                         </Button>
                     )}
-                    <Group gap="sm" align="center" wrap="wrap" mb={showStartingPoint ? undefined : "md"}>
+                    <Group gap="sm" align="center" wrap="wrap" mb={showStartingPoint ? undefined : (blueprintPath === undefined ? "md" : "xs")}>
                         <Title id="design-game-heading" order={1}>{showStartingPoint ? "Design Your Game" : gameName}</Title>
                         {!showStartingPoint && !savingBackToSource && (
                             <Badge color="gray" variant="light" size="lg" tt="none">
@@ -2385,6 +2386,9 @@ export function BlueprintEditorPage({
                             </Badge>
                         )}
                     </Group>
+                    {!showStartingPoint && blueprintPath !== undefined && (
+                        <CopyableProjectPath path={blueprintPath} className="studio-design-project-path" />
+                    )}
                     {restoredDraftNotice && (
                         <div className="studio-draft-restored" data-pokie-draft-restored="true" role="status">
                             <IconRestore size={18} stroke={1.8} aria-hidden="true" className="studio-draft-restored-icon" />
@@ -2716,18 +2720,6 @@ export function BlueprintEditorPage({
                                 </Anchor>
                             )}
                         </div>
-                    )}
-
-                    {savingBackToSource && (
-                        <details className="studio-source-file" data-pokie-source-file>
-                            <summary>Source file</summary>
-                            <Text size="xs" c="dimmed" mt={4}>
-                                This design is open from <strong className="studio-path-tail">{blueprintPath}</strong>.
-                                Saving writes back to that file and keeps the previous version as <code>.bak</code> beside it.
-                                Use Save JSON copy for a raw file copy; to create another Studio project with a fresh
-                                Game id, use Projects → Duplicate.
-                            </Text>
-                        </details>
                     )}
 
                     {freeGamesBalanceOffer && (

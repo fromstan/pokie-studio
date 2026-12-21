@@ -1,6 +1,6 @@
 import {WASM_EXECUTION_BOUNDARY} from "@fromstan/pokie-core/wasm";
 import {isSupersededSimulationRecovery, latestCompletedSimulationAt} from "../../domain/interpret/SimulationRecovery";
-import {Alert, Anchor, Button, Stack, Table, Text, Title} from "@mantine/core";
+import {ActionIcon, Alert, Anchor, Button, Stack, Table, Text, Title} from "@mantine/core";
 import {useDocumentTitle} from "@mantine/hooks";
 import {IconAdjustments, IconCertificate, IconChartBar, IconEye, IconHistory, IconLayoutDashboard, IconPackageExport, IconPlayerPlay, IconShieldCheck, IconTargetArrow, IconX} from "@tabler/icons-react";
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from "react";
@@ -62,11 +62,11 @@ import type {GuardedAction} from "../../hooks/useDesignNavigationGuard";
 import {useOpenProject} from "../../hooks/useOpenProject";
 import {useReplayPoll} from "../../hooks/useReplayPoll";
 import {useSimulationPoll} from "../../hooks/useSimulationPoll";
+import {CopyableProjectPath} from "../common/CopyableProjectPath";
 import {ErrorState} from "../common/ErrorState";
 import {JobCard} from "../common/JobCard";
 import {JobObservationNotice} from "../common/JobObservationNotice";
 import {LoadingState} from "../common/LoadingState";
-import {AdvancedDisclosure} from "../common/AdvancedDisclosure";
 import {VolatilityBandsControl} from "../common/VolatilityBandsControl";
 import {AppShellLayout} from "../layout/AppShellLayout";
 import {NavTabs, type NavTabItem} from "../layout/NavTabs";
@@ -1431,7 +1431,6 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     const attentionCommonJobs = visibleCommonJobs.filter((job) =>
         (job.status === "queued" || job.status === "running" || job.status === "cancelling"
         || job.status === "recovery-required" || job.status === "failed") && !isSupersededSimulationRecovery(job, latestCompletedAt));
-    const finishedCommonJobs = visibleCommonJobs.filter((job) => !attentionCommonJobs.includes(job));
     const projectName = describeProjectName(header);
     useDocumentTitle(`${projectName} · ${activeTabLabel} · POKIE Studio`);
 
@@ -1466,7 +1465,6 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     }, [activeTab, focusOptimize, header.status, location.key]);
 
     const [closeError, setCloseError] = useState<string>();
-    const [copyPathNotice, setCopyPathNotice] = useState<string>();
     // Studio has one process-wide active Project, while each browser tab keeps its own route. A tab
     // that has been in the background can therefore become stale after another tab opens a different
     // Project. Detect that on focus instead of letting the next click silently steal the context back.
@@ -1607,16 +1605,6 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
         navigate("/home/projects");
     };
 
-    function copyProjectPath(): void {
-        if (projectKey === undefined || navigator.clipboard === undefined) {
-            setCopyPathNotice("Clipboard access is unavailable. Open Advanced details to select the project path.");
-            return;
-        }
-        navigator.clipboard
-            .writeText(projectKey)
-            .then(() => setCopyPathNotice("Project path copied."))
-            .catch(() => setCopyPathNotice("Couldn't copy the project path. Open Advanced details to select it."));
-    }
 
     function openJobOutput(resolvedOutputPath: string): void {
         setJobOutputNotice(undefined);
@@ -1721,9 +1709,25 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     const designShellTab = activeTab === "overview" || activeTab === "gameModel" || activeTab === "preview";
     const embeddedProjectDesign = isEditableBlueprintProject(header) && designShellTab;
 
+    const closeProjectControl = (
+        <ActionIcon
+            className="studio-close-project studio-close-project--header"
+            variant="subtle"
+            color="red"
+            size="lg"
+            aria-label="Close project"
+            title="Close project"
+            onClick={handleClose}
+            loading={closeGuard.isBlocked()}
+        >
+            <IconX size={18} stroke={1.7} aria-hidden="true" />
+        </ActionIcon>
+    );
+    const projectNavbar = <NavTabs items={projectNavItems} active={activeTab} onSelect={setActiveTab} />;
+
     if (header.status === "empty") {
         return (
-            <AppShellLayout navbar={<NavTabs items={projectNavItems} active={activeTab} onSelect={setActiveTab} />}>
+            <AppShellLayout navbar={projectNavbar} headerRight={closeProjectControl}>
                 <div className="studio-page">
                     <Text>No game is open yet. Choose a game you already started, or create a new one.</Text>
                     <Button component="a" href="#/home/design" mt="sm">Choose or create a game</Button>
@@ -1734,7 +1738,8 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
 
     return (
         <AppShellLayout
-            navbar={<NavTabs items={projectNavItems} active={activeTab} onSelect={setActiveTab} />}
+            navbar={projectNavbar}
+            headerRight={closeProjectControl}
             breadcrumbs={[
                 {label: "Your projects", id: "project-breadcrumb-projects", onClick: returnToProjects},
                 {label: projectName, onClick: () => setActiveTab("overview")},
@@ -1744,6 +1749,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
         >
             <div className="studio-page">
                 {!embeddedProjectDesign && <Title id="project-dashboard-heading" order={1}>{describeProjectName(header)}</Title>}
+                {!embeddedProjectDesign && projectKey !== undefined && <CopyableProjectPath path={projectKey} />}
                 {!embeddedProjectDesign && header.status === "loaded" && (
                     <Text size="sm" c="dimmed">
                         {header.id} · v{header.version} ·{" "}
@@ -1752,18 +1758,6 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                         </Anchor>
                     </Text>
                 )}
-                {!embeddedProjectDesign && projectKey !== undefined && (
-                    <AdvancedDisclosure label="project location">
-                        <Text className="studio-technical-text" size="sm">Project path: {projectKey}</Text>
-                        <Button variant="default" size="xs" mt="xs" onClick={copyProjectPath}>
-                            Copy path
-                        </Button>
-                        {copyPathNotice && <Text size="xs" c="dimmed" aria-live="polite">{copyPathNotice}</Text>}
-                    </AdvancedDisclosure>
-                )}
-                <Button className="studio-close-project" variant="subtle" size="xs" mt="xs" px={0} color="red" leftSection={<IconX size={14} stroke={1.7} aria-hidden="true" />} onClick={handleClose} loading={closeGuard.isBlocked()}>
-                    Close project
-                </Button>
                 {closeError && (
                     <div style={{marginTop: "0.5rem"}}>
                         <ErrorState message="We couldn't close this game. Try closing again. If it continues, finish any active work and reopen Studio." detail={closeError} />
@@ -2058,25 +2052,10 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                         progress, throughput and retained terminals cannot move
                         its controls while a user presses them. */}
                     <JobObservationNotice discoveryStatus={commonJobs.discoveryStatus} connectionError={commonJobs.connectionError} actionError={commonJobs.actionError ?? (activeTab !== "simulation" && simulation.error !== undefined ? `Simulation control failed. Try again or reattach to saved work. ${simulation.error}` : undefined)} onReattach={commonJobs.refresh} />
-                    {visibleCommonJobs.length > 0 && (
-                        <Stack
-                            gap="xs"
-                            mb="md"
-                            aria-labelledby={attentionCommonJobs.length > 0 ? "studio-operations-heading" : undefined}
-                            aria-label={attentionCommonJobs.length > 0 ? undefined : "Finished operations"}
-                        >
-                            {attentionCommonJobs.length > 0 && (
-                                <Title id="studio-operations-heading" order={2} size="h3">Project work</Title>
-                            )}
+                    {attentionCommonJobs.length > 0 && (
+                        <Stack gap="xs" mb="md" aria-labelledby="studio-operations-heading">
+                            <Title id="studio-operations-heading" order={2} size="h3">Project work</Title>
                             {attentionCommonJobs.map(renderCommonJob)}
-                            {finishedCommonJobs.length > 0 && (
-                                <details className="studio-finished-jobs">
-                                    <summary>Finished operations ({finishedCommonJobs.length})</summary>
-                                    <Stack gap="xs" mt="xs">
-                                        {finishedCommonJobs.map(renderCommonJob)}
-                                    </Stack>
-                                </details>
-                            )}
                         </Stack>
                     )}
                     {jobProjectOpeningError !== undefined && <Alert role="alert" color="red">{jobProjectOpeningError}</Alert>}

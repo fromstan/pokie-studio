@@ -4292,10 +4292,10 @@ test("a saved game design can be duplicated from Projects with a fresh identity"
     // A saved design opens the full editor inside its project shell. The source path and PAR tools
     // stay available without bouncing back to Home.
     await page.getByRole("button", {name: "Game design", exact: true}).click();
-    const sourceFile = page.locator("[data-pokie-source-file]");
-    await expect(sourceFile).toBeVisible({timeout: 90_000});
-    await sourceFile.locator("summary").click();
-    await expect(sourceFile).toContainText(/This design is open from/);
+    const projectPath = page.locator("[data-pokie-project-path]");
+    await expect(projectPath).toBeVisible({timeout: 90_000});
+    await expect(projectPath).toContainText(/blueprint\.json$/);
+    await expect(projectPath.getByRole("button", {name: "Copy path"})).toBeVisible();
     await expect(page.getByText("Draft · not saved", {exact: true})).toHaveCount(0);
     await expect(page.getByText(/This is a new design draft, not the last saved project/)).toHaveCount(0);
     await expect(page.locator("#blueprint-create-game")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 60_000});

@@ -233,10 +233,11 @@ test("desktop project layout fills the card and keeps form controls in one grid"
     expect(exact.disclosureAlignments.every((alignment) => alignment === "start")).toBe(true);
 
     const closeProject = await page.getByRole("button", {name: "Close project"}).boundingBox();
-    const projectLocation = await page.getByRole("button", {name: /Show project location/}).boundingBox();
+    const projectPath = await page.locator("[data-pokie-project-path]").first().boundingBox();
     expect(closeProject).not.toBeNull();
-    expect(projectLocation).not.toBeNull();
-    expect(Math.abs(closeProject!.x - projectLocation!.x)).toBeLessThan(2);
+    expect(projectPath).not.toBeNull();
+    // Close lives in the app masthead's right edge; the path belongs to the project header.
+    expect(closeProject!.x).toBeGreaterThan(projectPath!.x);
     await expect(page.getByText("Project work", {exact: true})).toHaveCount(0);
 
     await openProjectTab(page, "Play");
@@ -772,17 +773,14 @@ test("the mobile editor, projects and docs keep one compact hierarchy", async ({
     const savePanel = await page.evaluate(() => {
         const bar = document.querySelector("[data-pokie-primary-action-bar]");
         const tabs = document.querySelector(".studio-design-section-tabs");
-        const source = document.querySelector("[data-pokie-source-file]");
         const more = document.querySelector(".studio-save-more");
         return {
             height: bar?.getBoundingClientRect().height ?? 0,
-            sourceOpen: source?.hasAttribute("open") ?? false,
             moreDisplay: more === null ? "" : getComputedStyle(more).display,
             tabsTop: tabs?.getBoundingClientRect().top ?? 0,
         };
     });
     expect(savePanel.height).toBeLessThan(200);
-    expect(savePanel.sourceOpen).toBe(false);
     expect(savePanel.moreDisplay).not.toBe("none");
     await expect(page.locator("#blueprint-create-game")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 60_000});
     const more = page.locator(".studio-save-more");

@@ -1531,16 +1531,6 @@ body,
     height: 44px;
 }
 
-.studio-source-file {
-    margin-top: var(--mantine-spacing-xs);
-}
-
-.studio-source-file > summary {
-    cursor: pointer;
-    font-size: var(--mantine-font-size-xs);
-    color: var(--mantine-color-dimmed);
-}
-
 @media (max-width: 48em) {
     .studio-create-action-bar .studio-save-actions {
         display: grid;
@@ -1574,12 +1564,6 @@ body,
         min-width: 44px;
         padding-inline: 0;
         font-size: var(--mantine-font-size-lg);
-    }
-
-    .studio-source-file > summary {
-        display: flex;
-        align-items: center;
-        min-height: 44px;
     }
 
     .studio-home-footer a {
@@ -1703,15 +1687,63 @@ body,
     text-align: start;
 }
 
-.studio-close-project .mantine-Button-label {
-    font-weight: 500;
+.studio-project-path {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    width: fit-content;
+    min-width: 0;
+    max-width: 100%;
+    margin-top: 2px;
+    margin-bottom: 6px;
+}
+
+.studio-project-path-button {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.studio-project-path-value {
+    overflow-wrap: anywhere;
+    font-family: var(--mantine-font-family-monospace);
+    font-size: 0.75rem;
+    line-height: 1.5;
+}
+
+.studio-project-path-button:hover .studio-project-path-value {
+    color: light-dark(var(--mantine-color-copper-7), var(--mantine-color-copper-3));
+    text-decoration: underline;
+}
+
+.studio-project-path-button:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
+}
+
+.studio-project-path-copy {
+    flex: 0 0 auto;
+    margin-top: -3px;
+    color: light-dark(var(--mantine-color-gray-6), var(--mantine-color-gray-4));
+}
+
+.studio-design-project-path {
+    margin-top: 0;
+    margin-bottom: var(--mantine-spacing-md);
 }
 
 /* Subtle red text on the cream canvas was 4.14:1. Keep the destructive hue but
    darken it enough for ordinary text contrast in light mode. */
 .studio-close-project:not(:disabled):not([data-disabled]) {
-    --button-color: light-dark(#b42318, var(--mantine-color-red-4)) !important;
-    color: light-dark(#b42318, var(--mantine-color-red-4));
+    --button-color: var(--mantine-color-red-3) !important;
+    color: var(--mantine-color-red-3);
 }
 
 /* The light-mode success/danger text tokens are chosen for filled surfaces, not for the cream
