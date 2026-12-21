@@ -93,7 +93,8 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
     // Keep the address bar aligned with the fallback view too. Without this replacement an invalid
     // direct link renders Design Game but leaves an unusable /home/:tab history entry behind.
     useEffect(() => {
-        if (!isHomeTab(tab)) {
+        // A bare "/" is the Home landing itself; only an unknown explicit tab needs normalizing.
+        if (tab !== undefined && !isHomeTab(tab)) {
             navigate("/home/design", {replace: true});
         }
     }, [navigate, tab]);

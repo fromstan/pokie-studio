@@ -18,7 +18,7 @@ import {LegacyProjectDashboardRoute, ProjectDashboardRoute} from "./components/p
 const router = createHashRouter([
     // The root URL is the Studio home. A project launch opens its own /project/... URL instead of
     // overloading "/" with the server's current mode, so typing the address always returns home.
-    {path: "/", element: <Navigate to="/home/design" replace />},
+    {path: "/", element: <HomePage />},
     {path: "/docs", element: <Navigate to="/docs/README" replace />},
     {path: "/docs/:doc", element: <DocsPage />},
     {path: "/home/:tab", element: <HomePage />},

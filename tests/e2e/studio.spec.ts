@@ -1322,8 +1322,8 @@ test("the root URL lands on Studio Home even with a project open", async ({page,
     try {
         expect((await request.post("/api/home/projects/open", {data: {projectRoot: file}})).ok()).toBe(true);
         await page.goto("/");
-        await expect(page).toHaveURL(/#\/home\/design$/, {timeout: 30_000});
         await expect(page.getByRole("heading", {name: "Design Your Game"})).toBeVisible({timeout: 60_000});
+        expect(new URL(page.url()).hash).not.toContain("/home/design");
         await expect(page.getByRole("button", {name: "Design a game", exact: true})).toBeVisible();
         await expect(page.getByRole("button", {name: "Overview", exact: true})).toHaveCount(0);
     } finally {
