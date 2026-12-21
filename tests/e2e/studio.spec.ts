@@ -1305,11 +1305,14 @@ test("a saved project's design draft is restored automatically without leaking t
         await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Project Recovered Name", {timeout: 30_000});
         await expect(page.locator('[data-pokie-draft-restored="true"]')).toBeVisible();
         await expect(page.locator('[data-pokie-unsaved-indicator="true"]')).toBeVisible();
-        // The restored draft must still overwrite this same project, not try to create a second one.
-        const save = page.getByRole("button", {name: "Save", exact: true});
-        await expect(save).toBeVisible({timeout: 30_000});
-        await save.click();
-        await expect(page.getByText(/already in use/)).toHaveCount(0);
+        // Undo discards the recovered draft and restores the saved file instead of trying to create
+        // another project from it.
+        const undo = page.getByRole("button", {name: "Undo", exact: true});
+        await expect(undo).toBeVisible({timeout: 30_000});
+        await undo.click();
+        await expect(name).toHaveValue("Exact draft-restore", {timeout: 30_000});
+        await expect(page.locator('[data-pokie-unsaved-indicator="true"]')).toHaveCount(0);
+        await expect(page.getByRole("button", {name: "Save", exact: true})).toBeDisabled();
     } finally {
         await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
         try {

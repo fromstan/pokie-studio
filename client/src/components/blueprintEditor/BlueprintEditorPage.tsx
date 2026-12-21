@@ -1258,7 +1258,7 @@ export function BlueprintEditorPage({
         setUndoSnapshot(undefined);
     };
 
-    const runLoad = (path: string): void => {
+    const runLoad = (path: string, options?: {discardRetainedDraft?: boolean}): void => {
         blankStartRevisionRef.current = undefined;
         if (!loadGuard.begin()) {
             return;
@@ -1298,6 +1298,11 @@ export function BlueprintEditorPage({
                     // A fresh Load is one of the two "reload/save" actions that re-establishes trust --
                     // see sourceDrift's own doc comment.
                     setSourceDrift(undefined);
+                    if (options?.discardRetainedDraft === true) {
+                        clearPersistedBlueprintDraft(draftScope);
+                        setRestoredDraftNotice(false);
+                        setUndoSnapshot(undefined);
+                    }
                 }
                 setLoadView(describeLoadResult(result));
             })
@@ -2072,6 +2077,16 @@ export function BlueprintEditorPage({
     // the much slower multi-field optimizer for even a simple uniform RTP move).
     const canBalanceSavedPaytable = guided && blueprintPath !== undefined;
     const hasFreeGamesConfigured = readFreeGames(editor.state.blueprint) !== undefined;
+    const canUndoReplace = undoSnapshot !== undefined && undoSnapshot.validAtRevision === revision;
+    const canRevertToSaved = savingBackToSource && isDirty;
+    const handleUndoChanges = (): void => {
+        if (canUndoReplace) {
+            handleUndoReplace();
+            return;
+        }
+        if (blueprintPath !== undefined) runLoad(blueprintPath, {discardRetainedDraft: true});
+    };
+
     let balancePaytableNotice: PaytableBalanceNotice | undefined;
     if (shapeBalanceNotice.status === "ok") {
         balancePaytableNotice = {
@@ -2410,6 +2425,11 @@ export function BlueprintEditorPage({
                                     Unsaved
                                 </Badge>
                             )}
+                            {!showStartingPoint && onlyDesignSection === "review" && (canUndoReplace || canRevertToSaved) && (
+                                <Anchor component="button" type="button" size="sm" onClick={handleUndoChanges} data-pokie-undo-title="true" title="Discard unsaved changes and restore the saved design">
+                                    Undo
+                                </Anchor>
+                            )}
                         </Group>
                         {titleAction}
                     </Group>
@@ -2510,8 +2530,14 @@ export function BlueprintEditorPage({
                                     Fix missing
                                 </Button>
                             )}
-                            {undoSnapshot !== undefined && undoSnapshot.validAtRevision === revision && (
-                                <Button variant="default" size="sm" onClick={handleUndoReplace} data-pokie-undo-replace="true" title="Restore the previous design">
+                            {(canUndoReplace || canRevertToSaved) && (
+                                <Button
+                                    variant="default"
+                                    size="sm"
+                                    onClick={handleUndoChanges}
+                                    data-pokie-undo-changes="true"
+                                    title={canUndoReplace ? "Restore the previous design" : "Discard unsaved changes and restore the saved design"}
+                                >
                                     Undo
                                 </Button>
                             )}
