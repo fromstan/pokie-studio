@@ -37,7 +37,7 @@ import {useOpenProject} from "../../hooks/useOpenProject";
 import {EmptyState} from "../common/EmptyState";
 import {ErrorState} from "../common/ErrorState";
 import {LoadingState} from "../common/LoadingState";
-import {IconAlertTriangle, IconBinary, IconBrandTypescript, IconCopy, IconDatabase, IconFileCode2, IconFileImport, IconFileSpreadsheet, IconFolder, IconFolderOpen, IconPencil, IconPlugConnected, IconRefresh, IconSearch, IconTrash, IconChevronLeft, IconChevronRight} from "@tabler/icons-react";
+import {IconAlertTriangle, IconBinary, IconBrandTypescript, IconCopy, IconDatabase, IconDots, IconFileCode2, IconFileImport, IconFileSpreadsheet, IconFolder, IconFolderOpen, IconPencil, IconPlugConnected, IconRefresh, IconSearch, IconTrash, IconChevronLeft, IconChevronRight} from "@tabler/icons-react";
 import {PageSection} from "../common/PageSection";
 import {PathInput} from "../common/PathInput";
 import {QuickActions} from "../common/QuickActions";
@@ -516,16 +516,16 @@ export function ProjectsPanel({
     // Design Game route for the guided Import -> Diagnose & map -> Preview -> Apply flow.
     const renderEntryName = (entry: StudioProjectRegistryView): ReactNode => {
         if (entry.status === "missing") {
-            return <Text c="dimmed" fw={600}>{entry.name} (missing)</Text>;
+            return <Text c="dimmed" fw={600} title={entry.name}>{entry.name}</Text>;
         }
         if (entry.status === "ok" && isOpenable(entry)) {
             return (
-                <Anchor component="button" type="button" fw={600} onClick={() => handleOpen(entry)}>
+                <Anchor component="button" type="button" fw={600} title={entry.name} onClick={() => handleOpen(entry)}>
                     {entry.name}
                 </Anchor>
             );
         }
-        return <Text fw={600}>{entry.name}</Text>;
+        return <Text fw={600} title={entry.name}>{entry.name}</Text>;
     };
 
     const handleGoToDesignGame = (path: string): void => {
@@ -628,42 +628,48 @@ export function ProjectsPanel({
                 className={`project-registry-entry studio-project-card${selected ? " is-selected" : ""}${entry.status !== "ok" ? " is-unavailable" : ""}`}
                 role="listitem"
                 aria-label={`${entry.name}, ${typeLabel}, ${describeAvailability(entry)}`}
+                data-project-type={entry.type}
+                data-project-status={entry.status}
                 data-pokie-project-card="true"
             >
-                <div className="project-registry-selection" data-label="Select project">
-                    <Checkbox
-                        size="md"
-                        aria-label={`Select project ${entry.name}`}
-                        checked={selected}
-                        onChange={(event) => toggleSelection(entry.location, event.currentTarget.checked)}
-                    />
-                </div>
-                <div className="studio-project-card-head" data-label="Project">
-                    <span className="studio-project-card-icon" aria-hidden="true">{projectTypeIcon(entry.type)}</span>
-                    <div className="studio-project-card-copy">
-                        <div className="studio-project-card-title">{renderEntryName(entry)}</div>
-                        <Tooltip
-                            label={entry.location}
-                            multiline
-                            w="min(32rem, calc(100vw - 2rem))"
-                            styles={{tooltip: {overflowWrap: "anywhere"}}}
-                            events={{hover: true, focus: true, touch: true}}
-                        >
-                            <Text className="project-registry-location" size="xs" c="dimmed" tabIndex={0} title={entry.location} aria-label={`Project location: ${entry.location}`}>
-                                {shortPathTail(entry.location)}
-                            </Text>
-                        </Tooltip>
+                <div className="studio-project-card-top">
+                    <div className="project-registry-selection" data-label="Select project">
+                        <Checkbox
+                            size="md"
+                            aria-label={`Select project ${entry.name}`}
+                            checked={selected}
+                            onChange={(event) => toggleSelection(entry.location, event.currentTarget.checked)}
+                        />
+                    </div>
+                    <div className="studio-project-card-head" data-label="Project">
+                        <span className="studio-project-card-icon" aria-hidden="true">{projectTypeIcon(entry.type)}</span>
+                        <div className="studio-project-card-copy">
+                            <div className="studio-project-card-title">{renderEntryName(entry)}</div>
+                            <Tooltip
+                                label={entry.location}
+                                multiline
+                                w="min(32rem, calc(100vw - 2rem))"
+                                styles={{tooltip: {overflowWrap: "anywhere"}}}
+                                events={{hover: true, focus: true, touch: true}}
+                            >
+                                <Text className="project-registry-location" size="xs" c="dimmed" tabIndex={0} title={entry.location} aria-label={`Project location: ${entry.location}`}>
+                                    {shortPathTail(entry.location)}
+                                </Text>
+                            </Tooltip>
+                        </div>
                     </div>
                     <Menu shadow="md" position="bottom-end" withinPortal>
                         <Menu.Target>
                             <Button
+                                className="studio-project-card-menu"
                                 variant="subtle"
+                                color="gray"
                                 size="compact-sm"
-                                px={6}
+                                px={5}
                                 aria-label={`More actions for ${entry.name}`}
                                 title={`More actions for ${entry.name}`}
                             >
-                                <span aria-hidden="true">…</span>
+                                <IconDots size={18} stroke={1.8} aria-hidden="true" />
                             </Button>
                         </Menu.Target>
                         <Menu.Dropdown>
@@ -703,12 +709,13 @@ export function ProjectsPanel({
                         </Menu.Dropdown>
                     </Menu>
                 </div>
-                <div className="studio-project-card-meta">
-                    <Badge size="xs" variant="light" color={entry.type === "blueprint" ? "copper" : "blue"} tt="none">{typeLabel}</Badge>
-                    <Text size="xs" c="dimmed">{entry.origin === "managed" ? "Created in Studio" : "Added from your computer"}</Text>
-                    {entry.importedFromParSheetPath && <Badge size="xs" color="grape">PAR</Badge>}
-                    {entry.status !== "ok" && <Badge size="xs" color={entry.status === "missing" ? "orange" : "red"} tt="none">{describeAvailability(entry)}</Badge>}
-                    <Text className="project-registry-date" size="xs" c="dimmed" title={formatTimestamp(entry.lastOpenedAt)}>
+                <div className="studio-project-card-details">
+                    <div className="studio-project-card-meta">
+                        <Badge size="xs" variant="light" color={entry.type === "blueprint" ? "copper" : "blue"} tt="none">{typeLabel}</Badge>
+                        {entry.status !== "ok" && <Badge size="xs" color={entry.status === "missing" ? "orange" : "red"} tt="none">{describeAvailability(entry)}</Badge>}
+                        {entry.importedFromParSheetPath && <Badge size="xs" color="grape">PAR</Badge>}
+                    </div>
+                    <Text className="project-registry-date" size="xs" c="dimmed" title={`${formatTimestamp(entry.lastOpenedAt)} — ${entry.origin === "managed" ? "Created in Studio" : "Added from your computer"}`}>
                         {formatRegistryTimestamp(entry.lastOpenedAt)}
                     </Text>
                 </div>
@@ -742,7 +749,9 @@ export function ProjectsPanel({
                         }}>Relocate</Button>
                     )}
                     <Button
+                        className="studio-project-card-copy-path"
                         variant="subtle"
+                        color="gray"
                         size="xs"
                         px={7}
                         aria-label="Copy path"
@@ -776,14 +785,9 @@ export function ProjectsPanel({
                     <span className="studio-projects-empty-icon" aria-hidden="true"><IconFolderOpen size={28} stroke={1.6} /></span>
                     <Text fw={700} size="lg">No projects yet</Text>
                     <Text size="sm" c="dimmed">No games yet. Create a new game or add one you already have.</Text>
-                    <Group gap="xs" justify="center" wrap="wrap">
-                        <Button onClick={() => navigate("/home/design", {state: {returnTo: "/home/projects", returnLabel: "Back to Projects"}})}>
-                            Create New Game
-                        </Button>
-                        <Button variant="default" leftSection={<IconFileImport size={15} stroke={1.7} aria-hidden="true" />} onClick={openImport}>
-                            Add project
-                        </Button>
-                    </Group>
+                    <Button variant="default" leftSection={<IconFileImport size={15} stroke={1.7} aria-hidden="true" />} onClick={openImport}>
+                        Add project
+                    </Button>
                 </div>
             )}
             {listView.status === "loaded" && (

@@ -939,7 +939,7 @@ test("the mobile editor, projects and docs keep one compact hierarchy", async ({
         };
     });
     expect(card.projectTop).toBeLessThanOrEqual(card.selectionTop + 2);
-    expect(card.selectionPosition).toBe("absolute");
+    expect(card.selectionPosition).toBe("static");
     expect(card.openBackground).toBe("rgb(139, 50, 20)");
     expect(card.moreVisible).toBe(true);
     await projectCard.getByRole("button", {name: /More actions for/}).click();
