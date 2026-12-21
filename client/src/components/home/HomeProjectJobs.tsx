@@ -40,7 +40,6 @@ export function HomeProjectJobs() {
 
     return (
         <>
-            {context.pending && <Text role="status">Checking for active project work…</Text>}
             {context.error !== undefined && <Alert role="alert" color="orange">
                 <Stack gap="xs">
                     <Text>{context.error}</Text>
@@ -92,6 +91,10 @@ function CurrentProjectJobs({projectRoot, onRefreshContext}: {projectRoot: strin
     const projectJobs = jobs.jobs.filter(job => job.operation !== "project-open-materialization");
     const activeProjectJobs = projectJobs.filter(job => !["completed", "failed", "cancelled"].includes(job.status));
     const finishedProjectJobs = projectJobs.filter(job => ["completed", "failed", "cancelled"].includes(job.status));
+    // Staying open in the background is not itself an operation. Keep this panel for real server
+    // work (or a connection failure), not as a permanent explanation above every Home visit.
+    const hasProjectWork = activeProjectJobs.length > 0 || finishedProjectJobs.length > 0 ||
+        jobs.connectionError !== undefined || jobs.actionError !== undefined;
     const renderProjectJob = (job: typeof projectJobs[number]) => (
         <JobCard key={job.id} job={job} cancellationPending={jobs.pendingIds.includes(job.id)} onCancel={jobs.cancel} onRecover={jobs.recover}
             onRecoveryAction={() => navigate(`/project/${encodeURIComponent(projectRoot)}/overview?recoverJob=${encodeURIComponent(job.id)}`)}
@@ -100,6 +103,8 @@ function CurrentProjectJobs({projectRoot, onRefreshContext}: {projectRoot: strin
             outputActionsUnavailableReason={outputUnavailableReason}
             actionsDisabledReason={outputPending ? "Opening job output. Wait for its result." : undefined} />
     );
+    if (jobs.discoveryStatus === "pending" || !hasProjectWork) return null;
+
     return (
         <Paper withBorder p="sm" mt="lg" radius="md" component="section" aria-label="Current project operations" className="studio-project-operations">
             <Group justify="space-between" align="center" wrap="wrap" gap="xs">
