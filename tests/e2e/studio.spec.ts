@@ -1308,7 +1308,7 @@ test("a saved project's design draft is restored automatically without leaking t
         const save = page.getByRole("button", {name: "Save", exact: true});
         await expect(save).toBeVisible({timeout: 30_000});
         await save.click();
-        await expect(page.getByText("Saved design", {exact: true})).toBeVisible({timeout: 60_000});
+        await expect(page.getByText("Draft · not saved", {exact: true})).toHaveCount(0, {timeout: 60_000});
         await expect(page.getByText(/already in use/)).toHaveCount(0);
     } finally {
         await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
@@ -4296,7 +4296,7 @@ test("a saved game design can be duplicated from Projects with a fresh identity"
     await expect(sourceFile).toBeVisible({timeout: 90_000});
     await sourceFile.locator("summary").click();
     await expect(sourceFile).toContainText(/This design is open from/);
-    await expect(page.getByText("Saved design", {exact: true}).first()).toBeVisible();
+    await expect(page.getByText("Draft · not saved", {exact: true})).toHaveCount(0);
     await expect(page.getByText(/This is a new design draft, not the last saved project/)).toHaveCount(0);
     await expect(page.locator("#blueprint-create-game")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 60_000});
     await openDeveloperTools(page);

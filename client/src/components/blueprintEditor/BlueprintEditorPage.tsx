@@ -2379,9 +2379,9 @@ export function BlueprintEditorPage({
                     )}
                     <Group gap="sm" align="center" wrap="wrap" mb={showStartingPoint ? undefined : "md"}>
                         <Title id="design-game-heading" order={1}>{showStartingPoint ? "Design Your Game" : gameName}</Title>
-                        {!showStartingPoint && (
-                            <Badge color={savingBackToSource ? "teal" : "gray"} variant="light" size="lg" tt="none">
-                                {savingBackToSource ? "Saved design" : "Draft · not saved"}
+                        {!showStartingPoint && !savingBackToSource && (
+                            <Badge color="gray" variant="light" size="lg" tt="none">
+                                Draft · not saved
                             </Badge>
                         )}
                     </Group>
