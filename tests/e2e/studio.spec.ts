@@ -1787,8 +1787,7 @@ test("removing the open missing project closes the stale workspace", async ({pag
         await page.getByRole("button", {name: /Review unavailable projects/}).click();
         const row = page.locator(".project-registry-entry").filter({hasText: /missing\.blueprint\.json/});
         await expect(row).toBeVisible({timeout: 30_000});
-        await row.getByRole("button", {name: /More actions for/}).click();
-        await page.getByRole("menuitem", {name: "Remove", exact: true}).click();
+        await row.getByRole("button", {name: "Remove", exact: true}).click();
         const dialog = page.getByRole("dialog");
         await dialog.waitFor({state: "visible", timeout: 10_000});
         await dialog.getByRole("button", {name: "Confirm", exact: true}).evaluate((element: HTMLButtonElement) => element.click());
@@ -2530,15 +2529,13 @@ test("a failed project removal keeps the loaded project list visible", async ({p
     await page.goto("/#/home/projects");
     const row = page.locator(".project-registry-entry").filter({hasText: /Remove Failure Probe/});
     await expect(row).toBeVisible({timeout: 30_000});
-    await row.getByRole("button", {name: /More actions for/}).click();
-    await page.getByRole("menuitem", {name: "Remove", exact: true}).click();
+    await row.getByRole("button", {name: "Remove", exact: true}).click();
     await page.getByRole("dialog").getByRole("button", {name: "Confirm"}).click();
 
     await expect(page.getByText(/Registry storage is temporarily unavailable|Removing this game/).first()).toBeVisible({timeout: 15_000});
     // The list is still usable after the failed write; only the error is new.
     await expect(row).toBeVisible();
-    await row.getByRole("button", {name: /More actions for/}).click();
-    await expect(page.getByRole("menuitem", {name: "Remove", exact: true})).toBeEnabled();
+    await expect(row.getByRole("button", {name: "Remove", exact: true})).toBeEnabled();
 });
 
 test("Projects can be sorted by name", async ({page}) => {
@@ -4308,8 +4305,7 @@ test("a saved game design can be duplicated from Projects with a fresh identity"
         has: page.getByRole("button", {name: "Duplicate Source E2E", exact: true}),
     });
     await expect(sourceRow).toBeVisible({timeout: 60_000});
-    await sourceRow.getByRole("button", {name: /More actions for/}).click();
-    await page.getByRole("menuitem", {name: "Duplicate", exact: true}).click();
+    await sourceRow.getByRole("button", {name: "Duplicate", exact: true}).click();
     await expect(page.getByText(/Created "Duplicate Source E2E copy" as a new game design/)).toBeVisible({
         timeout: 60_000,
     });

@@ -1,4 +1,4 @@
-import {Alert, Anchor, Badge, Button, Checkbox, Group, Menu, Modal, Select, Table, Text, TextInput, Tooltip} from "@mantine/core";
+import {Alert, Anchor, Badge, Button, Checkbox, Group, Modal, Select, Text, TextInput} from "@mantine/core";
 import {useCallback, useEffect, useRef, useState, type ReactNode} from "react";
 import {useNavigate} from "react-router-dom";
 import {
@@ -24,7 +24,6 @@ import {useGuardedAction} from "../../context/DesignNavigationGuardContext";
 import {migratePersistedProjectBlueprintDraft} from "../../domain/blueprintDraftStorage";
 import {errorMessage} from "../../domain/errorMessage";
 import {formatTimestamp} from "../../domain/formatTimestamp";
-import {shortPathTail} from "../../domain/shortPath";
 import {PROJECT_CONTEXT_CHANGED_EVENT} from "../../domain/projectContextEvents";
 import {describeProjectActionError} from "../../domain/projectActionError";
 import {migrateProfileTargetsStorage} from "../../domain/profileTargets";
@@ -37,7 +36,7 @@ import {useOpenProject} from "../../hooks/useOpenProject";
 import {EmptyState} from "../common/EmptyState";
 import {ErrorState} from "../common/ErrorState";
 import {LoadingState} from "../common/LoadingState";
-import {IconAlertTriangle, IconBinary, IconBrandTypescript, IconCopy, IconDatabase, IconDots, IconFileCode2, IconFileImport, IconFileSpreadsheet, IconFolder, IconFolderOpen, IconPencil, IconPlugConnected, IconRefresh, IconSearch, IconTrash, IconChevronLeft, IconChevronRight} from "@tabler/icons-react";
+import {IconAlertTriangle, IconBinary, IconBrandTypescript, IconCheck, IconCopy, IconDatabase, IconFileCode2, IconFileImport, IconFileSpreadsheet, IconFolder, IconFolderOpen, IconPencil, IconPlugConnected, IconRefresh, IconSearch, IconTrash, IconChevronLeft, IconChevronRight} from "@tabler/icons-react";
 import {PageSection} from "../common/PageSection";
 import {PathInput} from "../common/PathInput";
 import {QuickActions} from "../common/QuickActions";
@@ -606,21 +605,18 @@ export function ProjectsPanel({
         const typeLabel = entry.type === "wasm" ? describeProjectType(entry.type, entry.wasmPresentation) : describeProjectType(entry.type);
         const selected = selectedLocations.has(entry.location);
         const openable = entry.status === "ok" && isOpenable(entry);
-        const openDesign = (): void => {
-            guardedDesignNavigation(() => {
-                navigate("/home/design", {state: {
-                    initialBlueprintPath: entry.location,
-                    returnTo: "/home/projects",
-                    returnLabel: "Back to Projects",
-                }});
-                return Promise.resolve();
-            }).catch(() => undefined);
-        };
+        const copied = copiedLocation === entry.location;
         const openParDesign = (): void => {
             guardedDesignNavigation(() => {
                 handleGoToDesignGame(entry.location);
                 return Promise.resolve();
             }).catch(() => undefined);
+        };
+        const beginRelocate = (): void => {
+            setRelocatingEntry(entry);
+            setRelocationLocation("");
+            relocationLocationRef.current = "";
+            setRelocationError(undefined);
         };
         return (
             <article
@@ -645,71 +641,35 @@ export function ProjectsPanel({
                         <span className="studio-project-card-icon" aria-hidden="true">{projectTypeIcon(entry.type)}</span>
                         <div className="studio-project-card-copy">
                             <div className="studio-project-card-title">{renderEntryName(entry)}</div>
-                            <Tooltip
-                                label={entry.location}
-                                multiline
-                                w="min(32rem, calc(100vw - 2rem))"
-                                styles={{tooltip: {overflowWrap: "anywhere"}}}
-                                events={{hover: true, focus: true, touch: true}}
-                            >
-                                <Text className="project-registry-location" size="xs" c="dimmed" tabIndex={0} title={entry.location} aria-label={`Project location: ${entry.location}`}>
-                                    {shortPathTail(entry.location)}
-                                </Text>
-                            </Tooltip>
                         </div>
                     </div>
-                    <Menu shadow="md" position="bottom-end" withinPortal>
-                        <Menu.Target>
-                            <Button
-                                className="studio-project-card-menu"
-                                variant="subtle"
-                                color="gray"
-                                size="compact-sm"
-                                px={5}
-                                aria-label={`More actions for ${entry.name}`}
-                                title={`More actions for ${entry.name}`}
-                            >
-                                <IconDots size={18} stroke={1.8} aria-hidden="true" />
-                            </Button>
-                        </Menu.Target>
-                        <Menu.Dropdown>
-                            {entry.status === "ok" && entry.type === "blueprint" && (
-                                <Menu.Item leftSection={<IconPencil size={14} stroke={1.7} />} onClick={openDesign}>
-                                    Edit design
-                                </Menu.Item>
-                            )}
-                            {entry.status === "ok" && entry.type === "parWorkbook" && (
-                                <Menu.Item leftSection={<IconPencil size={14} stroke={1.7} />} onClick={openParDesign}>
-                                    Edit full design
-                                </Menu.Item>
-                            )}
-                            {entry.status === "ok" && entry.type === "blueprint" && (
-                                <Menu.Item
-                                    leftSection={<IconCopy size={14} stroke={1.7} />}
-                                    disabled={duplicatingLocation !== undefined || openingLocation !== undefined}
-                                    onClick={() => handleDuplicate(entry)}
-                                >
-                                    {duplicatingLocation === entry.location ? "Duplicating…" : "Duplicate"}
-                                </Menu.Item>
-                            )}
-                            {entry.status === "missing" && (
-                                <Menu.Item leftSection={<IconFolder size={14} stroke={1.7} />} onClick={() => {
-                                    setRelocatingEntry(entry);
-                                    setRelocationLocation("");
-                                    relocationLocationRef.current = "";
-                                    setRelocationError(undefined);
-                                }}>
-                                    Relocate
-                                </Menu.Item>
-                            )}
-                            <Menu.Divider />
-                            <Menu.Item color="red" leftSection={<IconTrash size={14} stroke={1.7} />} onClick={() => handleRemove(entry)}>
-                                Remove
-                            </Menu.Item>
-                        </Menu.Dropdown>
-                    </Menu>
                 </div>
                 <div className="studio-project-card-details">
+                    <div className="studio-project-card-path">
+                        <button
+                            type="button"
+                            className="studio-project-card-path-button"
+                            title="Copy project path"
+                            aria-label={`Copy location ${entry.location}`}
+                            onClick={() => handleCopyLocation(entry)}
+                        >
+                            <Text className="project-registry-location" size="xs" c="dimmed" title={entry.location}>
+                                {entry.location}
+                            </Text>
+                        </button>
+                        <Button
+                            className="studio-project-card-path-copy"
+                            variant={copied ? "light" : "subtle"}
+                            color={copied ? "teal" : "gray"}
+                            size="compact-xs"
+                            px={4}
+                            aria-label="Copy path"
+                            title={copied ? "Path copied" : "Copy path"}
+                            onClick={() => handleCopyLocation(entry)}
+                        >
+                            {copied ? <IconCheck size={14} stroke={2} aria-hidden="true" /> : <IconCopy size={14} stroke={1.7} aria-hidden="true" />}
+                        </Button>
+                    </div>
                     <div className="studio-project-card-meta">
                         <Badge size="xs" variant="light" color={entry.type === "blueprint" ? "copper" : "blue"} tt="none">{typeLabel}</Badge>
                         {entry.status !== "ok" && <Badge size="xs" color={entry.status === "missing" ? "orange" : "red"} tt="none">{describeAvailability(entry)}</Badge>}
@@ -736,29 +696,36 @@ export function ProjectsPanel({
                         </Button>
                     )}
                     {entry.status === "ok" && entry.type === "blueprint" && (
-                        <Button variant="default" size="xs" leftSection={<IconPencil size={14} stroke={1.7} aria-hidden="true" />} onClick={openDesign}>
-                            Edit design
+                        <Button
+                            variant="default"
+                            size="xs"
+                            leftSection={<IconCopy size={14} stroke={1.7} aria-hidden="true" />}
+                            disabled={duplicatingLocation !== undefined || openingLocation !== undefined}
+                            loading={duplicatingLocation === entry.location}
+                            onClick={() => handleDuplicate(entry)}
+                        >
+                            {duplicatingLocation === entry.location ? "Duplicating…" : "Duplicate"}
+                        </Button>
+                    )}
+                    {entry.status === "ok" && entry.type === "parWorkbook" && (
+                        <Button variant="default" size="xs" leftSection={<IconPencil size={14} stroke={1.7} aria-hidden="true" />} onClick={openParDesign}>
+                            Edit full design
                         </Button>
                     )}
                     {entry.status === "missing" && (
-                        <Button variant="default" size="xs" onClick={() => {
-                            setRelocatingEntry(entry);
-                            setRelocationLocation("");
-                            relocationLocationRef.current = "";
-                            setRelocationError(undefined);
-                        }}>Relocate</Button>
+                        <Button variant="default" size="xs" onClick={beginRelocate}>Relocate</Button>
                     )}
                     <Button
-                        className="studio-project-card-copy-path"
+                        className="studio-project-card-delete"
                         variant="subtle"
-                        color="gray"
+                        color="red"
                         size="xs"
                         px={7}
-                        aria-label="Copy path"
-                        title="Copy project path"
-                        onClick={() => handleCopyLocation(entry)}
+                        aria-label="Remove"
+                        title="Remove project"
+                        onClick={() => handleRemove(entry)}
                     >
-                        <IconCopy size={15} stroke={1.7} aria-hidden="true" />
+                        <IconTrash size={15} stroke={1.7} aria-hidden="true" />
                     </Button>
                 </div>
             </article>

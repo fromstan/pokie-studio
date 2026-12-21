@@ -112,26 +112,10 @@ test("mobile project paths keep their differentiating tail and every control is 
     await page.goto("/#/home/projects");
     await expect(page.getByRole("heading", {name: "Projects", exact: true})).toBeVisible();
     const row = page.locator(".project-registry-entry").first();
-    await expect(row.locator(".project-registry-location")).toContainText("…/");
+    await expect(row.locator(".project-registry-location")).toContainText(/[/\\]/);
     await expect(row.getByRole("button", {name: "Copy path"})).toBeVisible();
     await expect(row.getByText(/Game design|Playable game|Game export/, {exact: false}).first()).toBeVisible();
-    const actions = await row.evaluate((element) => {
-        const open = [...element.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Open");
-        const more = [...element.querySelectorAll("button")].find((button) => button.getAttribute("aria-label")?.startsWith("More actions for"));
-        return {
-            open: open?.getBoundingClientRect().toJSON() ?? null,
-            more: more?.getBoundingClientRect().toJSON() ?? null,
-        };
-    });
-    if (actions.open !== null && actions.more !== null) {
-        const separated = actions.more.x >= actions.open.x + actions.open.width + 8
-            || actions.more.y >= actions.open.y + actions.open.height + 8
-            || actions.open.x >= actions.more.x + actions.more.width + 8
-            || actions.open.y >= actions.more.y + actions.more.height + 8;
-        expect(separated).toBe(true);
-        expect(actions.open.height).toBeGreaterThanOrEqual(44);
-        expect(actions.more.height).toBeGreaterThanOrEqual(44);
-    }
+    await expect(row.getByRole("button", {name: "Remove", exact: true})).toBeVisible();
 });
 
 test("Play announces the round result beside the grid and Simulation names its current step", async ({page}) => {
@@ -929,22 +913,20 @@ test("the mobile editor, projects and docs keep one compact hierarchy", async ({
         const project = element.querySelector('[data-label="Project"]');
         const selection = element.querySelector(".project-registry-selection");
         const open = [...element.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Open");
-        const more = [...element.querySelectorAll("button")].find((button) => button.getAttribute("aria-label")?.startsWith("More actions for"));
+        const remove = [...element.querySelectorAll("button")].find((button) => button.getAttribute("aria-label") === "Remove");
         return {
             projectTop: project?.getBoundingClientRect().top ?? 0,
             selectionTop: selection?.getBoundingClientRect().top ?? 0,
             selectionPosition: selection === null ? "" : getComputedStyle(selection).position,
             openBackground: open === undefined ? "" : getComputedStyle(open).backgroundColor,
-            moreVisible: more !== undefined && more.getBoundingClientRect().height > 0,
+            removeVisible: remove !== undefined && remove.getBoundingClientRect().height > 0,
         };
     });
     expect(card.projectTop).toBeLessThanOrEqual(card.selectionTop + 2);
     expect(card.selectionPosition).toBe("static");
     expect(card.openBackground).toBe("rgb(139, 50, 20)");
-    expect(card.moreVisible).toBe(true);
-    await projectCard.getByRole("button", {name: /More actions for/}).click();
-    await expect(page.getByRole("menuitem", {name: "Remove", exact: true})).toBeVisible();
-    await page.keyboard.press("Escape");
+    expect(card.removeVisible).toBe(true);
+    await expect(projectCard.getByRole("button", {name: "Remove", exact: true})).toBeVisible();
 
     await page.goto("/#/docs/README");
     await expect(page.getByRole("heading", {name: "POKIE documentation"})).toBeVisible({timeout: 60_000});

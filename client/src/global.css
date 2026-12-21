@@ -7222,7 +7222,7 @@ button.studio-preview-issue-section { cursor: pointer; }
 
 .studio-project-card-top {
     display: grid;
-    grid-template-columns: var(--card-select-size) minmax(0, 1fr) auto;
+    grid-template-columns: var(--card-select-size) minmax(0, 1fr);
     align-items: start;
     gap: var(--card-top-gap);
     min-width: 0;
@@ -7230,9 +7230,9 @@ button.studio-preview-issue-section { cursor: pointer; }
 
 .studio-project-card .project-registry-selection {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     width: var(--card-select-size);
-    height: auto;
+    height: var(--card-icon-size);
 }
 
 /* The shared 44px checkbox target is taller than the card's first text line, so its
@@ -7303,10 +7303,49 @@ button.studio-preview-issue-section { cursor: pointer; }
 
 .studio-project-card .project-registry-location {
     flex: 0 0 auto;
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    font-family: var(--mantine-font-family-monospace);
+    font-size: 0.6875rem;
+    line-height: 1.45;
+    color: var(--mantine-color-dimmed);
 }
 
-.studio-project-card-menu {
-    margin-top: 2px;
+.studio-project-card-path {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+}
+
+.studio-project-card-path-button {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    text-align: start;
+    cursor: copy;
+}
+
+.studio-project-card-path-button:hover .project-registry-location {
+    color: light-dark(var(--mantine-color-copper-7), var(--mantine-color-copper-3));
+}
+
+.studio-project-card-path-button:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
+}
+
+.studio-project-card-path-copy {
+    flex: 0 0 auto;
+    margin-top: -3px;
+    color: light-dark(var(--mantine-color-gray-6), var(--mantine-color-gray-4));
 }
 
 .studio-project-card-details {
@@ -7314,7 +7353,6 @@ button.studio-preview-issue-section { cursor: pointer; }
     flex-direction: column;
     gap: 3px;
     min-width: 0;
-    padding-inline-start: calc(var(--card-select-size) + var(--card-top-gap) + var(--card-icon-size) + var(--card-head-gap));
 }
 
 .studio-project-card-meta {
@@ -7348,7 +7386,7 @@ button.studio-preview-issue-section { cursor: pointer; }
     border-top: 1px solid light-dark(#eee8da, var(--mantine-color-dark-5));
 }
 
-.studio-project-card-actions > .studio-project-card-copy-path {
+.studio-project-card-actions > .studio-project-card-delete {
     margin-inline-start: auto;
 }
 
