@@ -13,6 +13,11 @@ Tests, the docs copy and the browser suite use the published `@fromstan/pokie-co
 `@fromstan/pokie-cli` packages from `node_modules`. The application/server layer lives in the CLI
 package; Studio keeps the web UI and a compatibility re-export. Do not reintroduce sibling paths.
 
+## Git
+
+Push every commit to `origin/develop` without waiting to be asked. Run the relevant checks first,
+never force-push, and keep tags/releases explicit.
+
 ## Releases
 
 Releases happen only on an explicit request, never on every push.
