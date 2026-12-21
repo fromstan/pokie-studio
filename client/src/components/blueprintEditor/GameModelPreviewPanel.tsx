@@ -69,6 +69,9 @@ export function GameModelPreviewPanel({
     // see GameModelTab's own `sharedWeightsSampleSeed` doc comment for why this is only ever set by the
     // "New sample" action below.
     const [sharedWeightsSampleSeed, setSharedWeightsSampleSeed] = useState<number>();
+    // Unknown until the first settled comparison. Unchanged hides the whole card; a later edit keeps
+    // the previous decision until the new comparison settles, avoiding a flicker on every keystroke.
+    const [sourceComparison, setSourceComparison] = useState<"unknown" | "unchanged" | "changed" | "error">("unknown");
 
     // Both completed and pending previews belong to one applied draft/source. Keep the request guard as
     // well as abort: a transport may still deliver an obsolete response. The Summary step is the only
@@ -142,13 +145,15 @@ export function GameModelPreviewPanel({
                 )
             )}
             {sourcePath !== undefined && sourcePath.length > 0 && (
-                <SummaryCard
-                    title="Saved source comparison"
-                    icon={<IconChecklist size={17} stroke={1.7} aria-hidden="true" />}
-                    className="studio-summary-diff-card"
-                >
-                    <MathDefinitionDiffPreview sourcePath={sourcePath} draft={blueprint} revision={revision} autoCompare />
-                </SummaryCard>
+                <div hidden={sourceComparison === "unknown" || sourceComparison === "unchanged"}>
+                    <SummaryCard
+                        title="Saved source comparison"
+                        icon={<IconChecklist size={17} stroke={1.7} aria-hidden="true" />}
+                        className="studio-summary-diff-card"
+                    >
+                        <MathDefinitionDiffPreview sourcePath={sourcePath} draft={blueprint} revision={revision} autoCompare onComparisonStateChange={setSourceComparison} />
+                    </SummaryCard>
+                </div>
             )}
         </>
     );
