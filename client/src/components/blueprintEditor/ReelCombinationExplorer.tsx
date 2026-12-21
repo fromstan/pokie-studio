@@ -123,28 +123,20 @@ function CombinationBoard({
             <div className="studio-combination-board-wrap">
                 <div className="studio-combination-reel-heads" style={gridStyle}>
                     {strips.map((strip, reel) => (
-                        <div
+                        <Button
                             key={reel}
-                            className="studio-combination-reel-head"
-                            title={`Reel ${reel + 1}: stop ${stops[reel] ?? 0} of ${Math.max(0, strip.length - 1)}`}
+                            size="xs"
+                            variant="default"
+                            aria-label={`Previous stop on reel ${reel + 1}`}
+                            title={`Previous stop on reel ${reel + 1} (now ${stops[reel] ?? 0} of ${Math.max(0, strip.length - 1)})`}
+                            className="studio-combination-step-button"
+                            disabled={strip.length <= 1}
+                            onClick={() => onStepReel(reel, -1)}
+                            data-pokie-combination-step="up"
+                            data-pokie-combination-step-reel={reel}
                         >
-                            <span className="studio-combination-reel-head-copy">
-                                <strong>R{reel + 1}</strong>
-                            </span>
-                            <Button
-                                size="xs"
-                                variant="default"
-                                aria-label={`Previous stop on reel ${reel + 1}`}
-                                title={`Previous stop on reel ${reel + 1}`}
-                                className="studio-combination-step-button"
-                                disabled={strip.length <= 1}
-                                onClick={() => onStepReel(reel, -1)}
-                                data-pokie-combination-step="up"
-                                data-pokie-combination-step-reel={reel}
-                            >
-                                <IconChevronUp size={14} stroke={2} />
-                            </Button>
-                        </div>
+                            <IconChevronUp size={14} stroke={2} />
+                        </Button>
                     ))}
                 </div>
                 <div
@@ -483,7 +475,10 @@ export function ReelCombinationExplorer({
     useEffect(() => {
         const previous = previousStops.current;
         previousStops.current = stops;
-        if (previous === undefined) return;
+        if (previous === undefined) {
+            setSpinning(false);
+            return;
+        }
         const next: Record<number, {key: number; direction: "up" | "down"}> = {};
         stops.forEach((stop, reel) => {
             const before = previous[reel];
@@ -502,6 +497,8 @@ export function ReelCombinationExplorer({
             setSpinning(true);
             if (spinTimer.current !== undefined) clearTimeout(spinTimer.current);
             spinTimer.current = setTimeout(() => setSpinning(false), 340);
+        } else {
+            setSpinning(false);
         }
     }, [stops, strips]);
 
@@ -546,6 +543,9 @@ export function ReelCombinationExplorer({
         if (total === 0n) return;
         const nextIndex = ((index % total) + total) % total;
         if (nextIndex === currentIndex) return;
+        // Hide the old win overlay in the same render that shows the new screen, before the effect
+        // that starts the roll can run. Otherwise a winning line flashes for one frame.
+        setSpinning(true);
         setCurrentIndex(nextIndex);
     }
 

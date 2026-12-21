@@ -6659,6 +6659,10 @@ button.studio-preview-issue-section { cursor: pointer; }
     margin-bottom: 2px;
 }
 
+.studio-combination-reel-heads .studio-combination-step-button {
+    width: 100%;
+}
+
 .studio-combination-board-wrap {
     padding: 10px;
     border: 1px solid light-dark(#e8e1d2, var(--mantine-color-dark-5));
@@ -6990,30 +6994,6 @@ button.studio-preview-issue-section { cursor: pointer; }
     .studio-combination-win {
         transition: none;
     }
-}
-
-.studio-combination-reel-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 2px;
-    min-width: 0;
-    padding: 0 2px;
-    color: var(--mantine-color-dimmed);
-    font-size: 0.7rem;
-    line-height: 1.18;
-}
-
-.studio-combination-reel-head-copy {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    min-width: 0;
-}
-
-.studio-combination-reel-head-copy strong {
-    font-weight: 700;
-    color: light-dark(var(--mantine-color-dark-7), var(--mantine-color-gray-1));
 }
 
 .studio-combination-reel-steps {

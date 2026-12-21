@@ -1442,6 +1442,18 @@ test("Combination explorer browses every stop, filters wins and draws the winnin
     await expect(page.locator('[data-pokie-combination-wins="true"]')).toBeVisible();
 });
 
+test("a winning line stays hidden while the reel columns roll", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    const lines = page.locator(".studio-combination-lines polyline");
+    await expect(lines).toHaveCount(1);
+    await page.getByRole("button", {name: "Next combination"}).click();
+    // The new combination also wins, but the line must not paint over the moving symbols.
+    await expect(lines).toHaveCount(0);
+    await expect(lines).toHaveCount(1, {timeout: 1_000});
+});
+
 test("Overview shows the same combination explorer in its Reels section", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
