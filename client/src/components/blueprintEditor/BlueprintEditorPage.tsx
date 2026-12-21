@@ -2530,17 +2530,6 @@ export function BlueprintEditorPage({
                                     Fix missing
                                 </Button>
                             )}
-                            {(canUndoReplace || canRevertToSaved) && (
-                                <Button
-                                    variant="default"
-                                    size="sm"
-                                    onClick={handleUndoChanges}
-                                    data-pokie-undo-changes="true"
-                                    title={canUndoReplace ? "Restore the previous design" : "Discard unsaved changes and restore the saved design"}
-                                >
-                                    Undo
-                                </Button>
-                            )}
                             <Button
                                 id="blueprint-create-game"
                                 data-pokie-validation-state={displayValidationView.status}
@@ -2554,6 +2543,17 @@ export function BlueprintEditorPage({
                             >
                                 {guidedActionLabel}
                             </Button>
+                            {(canUndoReplace || canRevertToSaved) && (
+                                <Button
+                                    variant="default"
+                                    h={44}
+                                    onClick={handleUndoChanges}
+                                    data-pokie-undo-changes="true"
+                                    title={canUndoReplace ? "Restore the previous design" : "Discard unsaved changes and restore the saved design"}
+                                >
+                                    Undo
+                                </Button>
+                            )}
                             <Menu shadow="md" position="bottom-end" withinPortal>
                                 <Menu.Target>
                                     <Button
