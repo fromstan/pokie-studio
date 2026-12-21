@@ -1709,7 +1709,6 @@ test("relocating the open missing project moves the active project to the new pa
             const context = await (await request.get("/api/context")).json() as {mode?: string; projectRoot?: string};
             return context.mode === "project" ? context.projectRoot : undefined;
         }).toBe(moved);
-        await expect(page.locator(".studio-project-operations")).toHaveCount(0);
     } finally {
         await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
         await request.post("/api/home/projects/registry/remove", {data: {location: moved}}).catch(() => undefined);
@@ -1789,7 +1788,6 @@ test("removing the open missing project closes the stale workspace", async ({pag
 
         // The removed missing file cannot remain the active project; the Home card must disappear.
         await expect.poll(async () => (await (await request.get("/api/context")).json() as {mode?: string}).mode).toBe("home");
-        await expect(page.getByRole("button", {name: "Return to project"})).toHaveCount(0);
     } finally {
         await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
         await request.post("/api/home/projects/registry/remove", {data: {location: file}}).catch(() => undefined);

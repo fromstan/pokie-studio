@@ -299,6 +299,22 @@ function visibleProjectTabs(header: ProjectHeaderView): NavTabItem<ProjectTab>[]
     return ALL_PROJECT_TABS.filter((tab) => isTabSupported(tab, header));
 }
 
+/** The nav section that owns a running durable operation. */
+function projectTabForRunningJob(job: Pick<StudioJobView, "operation" | "recovery">): ProjectTab {
+    const operation = job.operation;
+    if (job.recovery?.action === "new-session" || operation === "browser-play" || operation.startsWith("play-") || operation.startsWith("find-")) {
+        return "play";
+    }
+    if (operation.includes("simulation")) return "simulation";
+    if (operation.includes("replay")) return "replay";
+    if (operation.includes("certification")) return "certification";
+    if (operation === "optimization" || operation === "optimization-apply") return "optimize";
+    if (operation === "design-par-import" || operation === "design-par-export") return "gameModel";
+    if (operation === "project-validation") return "overview";
+    if (operation.includes("fair")) return "provablyFair";
+    return "exportDeploy";
+}
+
 // The explicit diagnostic a deep link to an unsupported operation shows instead of ever mounting that
 // tab's own workflow component (see the render tree below) -- mirrors
 // describeUnsupportedProjectOperation's own "missing capability" framing (see src/project/
@@ -1369,6 +1385,17 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
         .filter((job) => job.status === "queued" || job.status === "running" || job.status === "cancelling")
         .map((job) => job.operation))];
 
+    const runningJobTabs = new Set<ProjectTab>(
+        commonJobs.jobs
+            .filter((job) => job.status === "queued" || job.status === "running" || job.status === "cancelling")
+            .map(projectTabForRunningJob),
+    );
+    if (simulation.job !== undefined && isSimulationActive(simulation.job)) runningJobTabs.add("simulation");
+    if (replay.job !== undefined && isReplayActive(replay.job)) runningJobTabs.add("replay");
+    if (deployment.runLoading) runningJobTabs.add("exportDeploy");
+    const projectNavItems = visibleProjectTabs(header).map((item) =>
+        runningJobTabs.has(item.value) ? {...item, busy: true} : item);
+
     const activeTabDescriptor = ALL_PROJECT_TABS.find((tab) => tab.value === activeTab);
     const activeTabLabel = activeTabDescriptor?.label ?? "Overview";
     // Whether the active tab's own workflow component should actually mount -- a deep link to an
@@ -1696,7 +1723,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
 
     if (header.status === "empty") {
         return (
-            <AppShellLayout navbar={<NavTabs items={visibleProjectTabs(header)} active={activeTab} onSelect={setActiveTab} />}>
+            <AppShellLayout navbar={<NavTabs items={projectNavItems} active={activeTab} onSelect={setActiveTab} />}>
                 <div className="studio-page">
                     <Text>No game is open yet. Choose a game you already started, or create a new one.</Text>
                     <Button component="a" href="#/home/design" mt="sm">Choose or create a game</Button>
@@ -1707,7 +1734,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
 
     return (
         <AppShellLayout
-            navbar={<NavTabs items={visibleProjectTabs(header)} active={activeTab} onSelect={setActiveTab} />}
+            navbar={<NavTabs items={projectNavItems} active={activeTab} onSelect={setActiveTab} />}
             breadcrumbs={[
                 {label: "Your projects", id: "project-breadcrumb-projects", onClick: returnToProjects},
                 {label: projectName, onClick: () => setActiveTab("overview")},

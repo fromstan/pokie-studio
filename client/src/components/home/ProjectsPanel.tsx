@@ -1,4 +1,4 @@
-import {Alert, Anchor, Badge, Button, Checkbox, Group, Modal, Select, Text, TextInput} from "@mantine/core";
+import {Alert, Anchor, Badge, Button, Checkbox, Group, Loader, Modal, Select, Text, TextInput} from "@mantine/core";
 import {useCallback, useEffect, useRef, useState, type ReactNode} from "react";
 import {useNavigate} from "react-router-dom";
 import {
@@ -33,6 +33,7 @@ import {useConfirm} from "../../hooks/useConfirm";
 import {useDesignFocusVisibility} from "../../hooks/useDesignFocusVisibility";
 import {useDoubleSubmitGuard} from "../../hooks/useDoubleSubmitGuard";
 import {useOpenProject} from "../../hooks/useOpenProject";
+import {useProjectJobs} from "../../hooks/useProjectJobs";
 import {EmptyState} from "../common/EmptyState";
 import {ErrorState} from "../common/ErrorState";
 import {LoadingState} from "../common/LoadingState";
@@ -203,6 +204,7 @@ export function ProjectsPanel({
     const [page, setPage] = useState(1);
     const [selectedLocations, setSelectedLocations] = useState<ReadonlySet<string>>(new Set());
     const [removingSelected, setRemovingSelected] = useState(false);
+    const [activeProjectRoot, setActiveProjectRoot] = useState<string | undefined>(undefined);
     const [removingAllMissing, setRemovingAllMissing] = useState(false);
     const [bulkRemovalError, setBulkRemovalError] = useState<string | undefined>(undefined);
     const detectGuard = useDoubleSubmitGuard();
@@ -264,6 +266,33 @@ export function ProjectsPanel({
             cancelled = true;
         };
     }, [fetchImpl, isVisible, refreshVersion, registryVersion]);
+
+    // The server keeps the opened project alive while Home is visible. Observe that project's own
+    // running jobs so its registry card can show a quiet activity spinner, without a separate panel.
+    useEffect(() => {
+        if (!isVisible) return;
+        let cancelled = false;
+        const load = (): void => {
+            getContext(fetchImpl)
+                .then((context) => {
+                    if (!cancelled) setActiveProjectRoot(context.mode === "project" ? context.projectRoot : undefined);
+                })
+                .catch(() => {
+                    if (!cancelled) setActiveProjectRoot(undefined);
+                });
+        };
+        load();
+        window.addEventListener(PROJECT_CONTEXT_CHANGED_EVENT, load);
+        return () => {
+            cancelled = true;
+            window.removeEventListener(PROJECT_CONTEXT_CHANGED_EVENT, load);
+        };
+    }, [fetchImpl, isVisible, refreshVersion, registryVersion]);
+    const activeProjectJobs = useProjectJobs(fetchImpl, activeProjectRoot, refreshVersion);
+    const busyProjectRoot = activeProjectRoot !== undefined && activeProjectJobs.jobs.some((job) =>
+        job.status === "queued" || job.status === "running" || job.status === "cancelling")
+        ? activeProjectRoot
+        : undefined;
 
     // save-managed already has the canonical row the registry wrote. Render it immediately rather
     // than waiting for the invalidating list request above; that request remains the eventual
@@ -613,6 +642,7 @@ export function ProjectsPanel({
     const renderProjectCard = (entry: StudioProjectRegistryView): ReactNode => {
         const typeLabel = entry.type === "wasm" ? describeProjectType(entry.type, entry.wasmPresentation) : describeProjectType(entry.type);
         const selected = selectedLocations.has(entry.location);
+        const busy = busyProjectRoot === entry.location;
         const openable = entry.status === "ok" && isOpenable(entry);
         const copied = copiedLocation === entry.location;
         const openParDesign = (): void => {
@@ -630,13 +660,18 @@ export function ProjectsPanel({
         return (
             <article
                 key={entry.location}
-                className={`project-registry-entry studio-project-card${selected ? " is-selected" : ""}${entry.status !== "ok" ? " is-unavailable" : ""}`}
+                className={`project-registry-entry studio-project-card${selected ? " is-selected" : ""}${entry.status !== "ok" ? " is-unavailable" : ""}${busy ? " is-busy" : ""}`}
                 role="listitem"
                 aria-label={`${entry.name}, ${typeLabel}, ${describeAvailability(entry)}`}
                 data-project-type={entry.type}
                 data-project-status={entry.status}
                 data-pokie-project-card="true"
             >
+                {busy && (
+                    <span className="studio-project-card-activity" title="Process running">
+                        <Loader size={15} color="copper" aria-label="Process running" />
+                    </span>
+                )}
                 <div className="studio-project-card-top">
                     <div className="project-registry-selection" data-label="Select project">
                         <Checkbox

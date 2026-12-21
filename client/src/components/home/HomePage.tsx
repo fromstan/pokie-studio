@@ -18,7 +18,6 @@ import {JobObservationNotice} from "../common/JobObservationNotice";
 import {QuickActions} from "../common/QuickActions";
 import {useOpenProject} from "../../hooks/useOpenProject";
 import {errorMessage} from "../../domain/errorMessage";
-import {HomeProjectJobs} from "./HomeProjectJobs";
 import {useDoubleSubmitGuard} from "../../hooks/useDoubleSubmitGuard";
 import {groupHomeJobs} from "../../domain/interpret/HomeJobs";
 
@@ -308,7 +307,6 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
                             registeredProject={justSavedManagedProject}
                             isVisible={activeTab === "projects"}
                         />
-                        {activeTab === "projects" && <HomeProjectJobs />}
                     </Stack>
                 </div>
 

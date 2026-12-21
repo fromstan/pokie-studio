@@ -1978,14 +1978,6 @@ body,
     font-size: var(--mantine-font-size-xs);
 }
 
-/* The retained Home project card shows a long source path next to its action.
-   Keep that flex item shrinkable so a nowrap path tail cannot widen the page. */
-.studio-project-operations-summary {
-    flex: 1 1 16rem;
-    min-width: 0;
-    max-width: 100%;
-}
-
 @media (min-width: 75.01em) {
     .project-registry-actions .mantine-Group-root {
         flex-wrap: nowrap;
@@ -7278,6 +7270,26 @@ button.studio-preview-issue-section { cursor: pointer; }
 .studio-project-card.is-unavailable {
     background: light-dark(#fcf8ee, var(--mantine-color-dark-7));
     border-style: dashed;
+}
+
+.studio-project-card-activity {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+    box-shadow: 0 0 0 1px light-dark(#eee8da, var(--mantine-color-dark-5));
+    pointer-events: none;
+}
+
+.studio-project-card.is-busy .studio-project-card-title {
+    padding-inline-end: 18px;
 }
 
 .studio-project-card-top {
