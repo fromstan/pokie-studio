@@ -1105,24 +1105,32 @@ export function BlueprintEditorPage({
     // just sourced from NewBlueprintDialog's own POST /api/home/blueprints/random call instead of a
     // starter object or a loaded file -- see StudioBlueprintService.random()'s own doc comment for why
     // this is the exact same RandomGameBlueprintGenerator "pokie build random"/"pokie create --random"
-    // use. Never saved to a path of its own (there isn't one yet), so `blueprintPath` clears exactly
-    // like Blank. Explicit `setValidationView`/`setBuiltSnapshot` resets for the same reason as
-    // handleChooseBlank's own.
-    const handleUseRandomBlueprint = (blueprint: unknown): void => {
+    // use. A standalone draft has no path of its own, so `blueprintPath` clears exactly like Blank.
+    // Embedded in a saved project, Create random game is an edit of that project: keep its source path
+    // and overwrite authority so the comparison and the normal Save-back remain available.
+    const handleUseRandomBlueprint = (blueprint: unknown, options: {preserveSource?: boolean} = {}): void => {
         setStartingPointDismissed(true);
         setValidationRevealed(false);
         forgetRecoveredDraft();
         const snapshot = captureReplaceSnapshot();
+        const keptSource = options.preserveSource === true && blueprintPath !== undefined
+            ? {path: blueprintPath, overwrite: overwriteConfirmedForPath, version: sourceVersionRef.current}
+            : undefined;
         resetDraftIdentity();
         setPendingParSheetPath(undefined);
         const revisionBeforeReplace = editor.state.revision;
         nextFormGenerationIsClean.current = true;
         editor.loadFrom(blueprint);
         blankStartRevisionRef.current = undefined;
-        setBlueprintPath(undefined);
-        setOverwriteConfirmedForPath(undefined);
-        sourceVersionRef.current = undefined;
-        sourceCheckPausedRef.current = false;
+        if (keptSource === undefined) {
+            setBlueprintPath(undefined);
+            setOverwriteConfirmedForPath(undefined);
+        } else {
+            setBlueprintPath(keptSource.path);
+            if (keptSource.overwrite === keptSource.path) setOverwriteConfirmedForPath(keptSource.path);
+        }
+        sourceVersionRef.current = keptSource?.version;
+        sourceCheckPausedRef.current = keptSource?.version !== undefined;
         setSourceDrift(undefined);
         setLoadView({status: "idle"});
         setSaveView({status: "idle"});
@@ -1147,7 +1155,7 @@ export function BlueprintEditorPage({
             generateRandomBlueprint(fetchImpl, {})
                 .then((result) => {
                     nextDesignSectionRef.current = "review";
-                    handleUseRandomBlueprint(result.blueprint);
+                    handleUseRandomBlueprint(result.blueprint, {preserveSource: embedded});
                     notifications.show({
                         color: "teal",
                         title: "Random game created",
@@ -2382,7 +2390,6 @@ export function BlueprintEditorPage({
                         </Button>
                     )}
                     <Group
-                        className={`studio-design-title-row${onlyDesignSection === "review" ? " studio-design-title-row--narrow" : ""}`}
                         justify="space-between"
                         align="center"
                         wrap="wrap"

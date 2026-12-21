@@ -989,6 +989,27 @@ test("Create a random game works on a blank draft and asks before replacing a fi
     await expect(page.getByRole("dialog")).toContainText("Create a random game? Every section in this draft will be overwritten.");
 });
 
+test("Create a random game keeps a saved project's source comparison", async ({page}) => {
+    test.setTimeout(180_000);
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByLabel("Game id").fill(`random-source-${Date.now()}`);
+    await page.getByLabel("Game name").fill("Random Source Project");
+    await page.getByRole("button", {name: "Create", exact: true}).click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 120_000});
+    await page.getByRole("button", {name: "Overview", exact: true}).click();
+    await expect(page.locator("[data-pokie-summary]")).toBeVisible({timeout: 120_000});
+    await expect(page.getByText("Saved source comparison", {exact: true})).toBeHidden();
+
+    const createRandom = page.locator('[data-pokie-create-random-game="true"]');
+    await createRandom.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible({timeout: 10_000});
+    await dialog.getByRole("button", {name: "Confirm", exact: true}).click();
+    await expect(page.getByText("Random game created", {exact: true})).toBeVisible({timeout: 60_000});
+    await expect(page.getByText("Saved source comparison", {exact: true})).toBeVisible({timeout: 60_000});
+});
+
 test("Preview plays the current draft and restarts with a fresh balance", async ({page}) => {
     test.setTimeout(180_000);
     await page.goto("/#/home/design");

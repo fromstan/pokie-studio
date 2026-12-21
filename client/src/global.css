@@ -600,13 +600,6 @@ body,
     overflow-wrap: anywhere;
 }
 
-@media (min-width: 76em) {
-    .studio-page > .mantine-Stack-root,
-    .studio-page > .mantine-Group-root {
-        max-width: 68rem;
-    }
-}
-
 /* The Projects registry has a desktop table for fast comparison. When the fixed desktop navigation
    leaves the main panel narrower than a table's six columns, the same rows become labelled cards:
    project identity, availability, each metadata value, and every action stay in one readable vertical
@@ -1685,10 +1678,6 @@ body,
    every neighbouring paragraph is left-aligned. Keep the text aligned with the page grid. */
 .studio-page button.mantine-Anchor-root {
     text-align: start;
-}
-
-.studio-design-title-row--narrow {
-    max-width: 68rem;
 }
 
 .studio-project-path {
@@ -3270,7 +3259,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     flex-direction: column;
     gap: var(--mantine-spacing-md);
     width: 100%;
-    max-width: 68rem;
+    max-width: 100%;
 }
 
 .studio-summary-header {
