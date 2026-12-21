@@ -1,6 +1,6 @@
 import {WASM_EXECUTION_BOUNDARY} from "@fromstan/pokie-core/wasm";
 import {isSupersededSimulationRecovery, latestCompletedSimulationAt} from "../../domain/interpret/SimulationRecovery";
-import {ActionIcon, Alert, Anchor, Button, Stack, Table, Text, Title} from "@mantine/core";
+import {ActionIcon, Alert, Anchor, Button, Group, Stack, Table, Text, Title} from "@mantine/core";
 import {useDocumentTitle} from "@mantine/hooks";
 import {IconAdjustments, IconCertificate, IconChartBar, IconEye, IconHistory, IconLayoutDashboard, IconPackageExport, IconPlayerPlay, IconShieldCheck, IconTargetArrow, IconX} from "@tabler/icons-react";
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from "react";
@@ -1727,7 +1727,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
 
     if (header.status === "empty") {
         return (
-            <AppShellLayout navbar={projectNavbar} headerRight={closeProjectControl}>
+            <AppShellLayout navbar={projectNavbar}>
                 <div className="studio-page">
                     <Text>No game is open yet. Choose a game you already started, or create a new one.</Text>
                     <Button component="a" href="#/home/design" mt="sm">Choose or create a game</Button>
@@ -1739,7 +1739,6 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     return (
         <AppShellLayout
             navbar={projectNavbar}
-            headerRight={closeProjectControl}
             breadcrumbs={[
                 {label: "Your projects", id: "project-breadcrumb-projects", onClick: returnToProjects},
                 {label: projectName, onClick: () => setActiveTab("overview")},
@@ -1748,7 +1747,12 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
             onHomeClick={returnToProjects}
         >
             <div className="studio-page">
-                {!embeddedProjectDesign && <Title id="project-dashboard-heading" order={1}>{describeProjectName(header)}</Title>}
+                {!embeddedProjectDesign && (
+                    <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+                        <Title id="project-dashboard-heading" order={1}>{describeProjectName(header)}</Title>
+                        {closeProjectControl}
+                    </Group>
+                )}
                 {!embeddedProjectDesign && projectKey !== undefined && <CopyableProjectPath path={projectKey} />}
                 {!embeddedProjectDesign && header.status === "loaded" && (
                     <Text size="sm" c="dimmed">
@@ -1851,6 +1855,7 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                                         embedded
                                         initialPath={projectKey}
                                         isVisible={designShellTab}
+                                        titleAction={closeProjectControl}
                                         onDirtyChange={setGameModelDirty}
                                         onProjectSaved={() => handleBlueprintSaved()}
                                         visibleDesignSections={activeTab === "overview" || activeTab === "preview" ? undefined : DESIGN_EDITABLE_SECTIONS}

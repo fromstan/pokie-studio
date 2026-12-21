@@ -2,7 +2,7 @@ import {Alert, Anchor, Badge, Button, Collapse, Drawer, Group, Menu, SegmentedCo
 import {notifications} from "@mantine/notifications";
 import {useDisclosure} from "@mantine/hooks";
 import {IconArrowLeft, IconChecklist, IconCopy, IconCopyPlus, IconDeviceFloppy, IconPlayerPlay, IconRestore, IconSettings, IconSparkles} from "@tabler/icons-react";
-import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
+import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import {useLocation, useNavigate} from "react-router-dom";
 import {checkBlueprintSource, generateRandomBlueprint, loadBlueprint, previewBlueprintMath, saveBlueprint, saveManagedBlueprint, validateBlueprint} from "../../api/apiClient";
 import type {ParSheetConversionEvidence, StudioProjectRegistryView, ValidationIssue} from "../../api/types";
@@ -186,6 +186,7 @@ export function BlueprintEditorPage({
     onParImportSettled,
     isVisible = true,
     embedded = false,
+    titleAction,
     onProjectSaved,
     visibleDesignSections,
     onlyDesignSection,
@@ -211,6 +212,8 @@ export function BlueprintEditorPage({
     isVisible?: boolean;
     /** Render inside the saved-project workspace: no new-game starts, and Save stays in place. */
     embedded?: boolean;
+    /** Project-shell masthead action rendered at the far right of the game-name row. */
+    titleAction?: ReactNode;
     /** Called after a successful embedded save so the project shell can invalidate stale results. */
     onProjectSaved?: (path: string) => void;
     /** Restrict the section rail when the project shell owns Overview and Preview as top-level tabs. */
@@ -2378,13 +2381,16 @@ export function BlueprintEditorPage({
                             {returnTo === undefined ? "Back to starts" : (returnLabel ?? "Back")}
                         </Button>
                     )}
-                    <Group gap="sm" align="center" wrap="wrap" mb={showStartingPoint ? undefined : (blueprintPath === undefined ? "md" : "xs")}>
-                        <Title id="design-game-heading" order={1}>{showStartingPoint ? "Design Your Game" : gameName}</Title>
-                        {!showStartingPoint && !savingBackToSource && (
-                            <Badge color="gray" variant="light" size="lg" tt="none">
-                                Draft · not saved
-                            </Badge>
-                        )}
+                    <Group justify="space-between" align="center" wrap="wrap" gap="sm" mb={showStartingPoint ? undefined : (blueprintPath === undefined ? "md" : "xs")}>
+                        <Group gap="sm" align="center" wrap="wrap">
+                            <Title id="design-game-heading" order={1}>{showStartingPoint ? "Design Your Game" : gameName}</Title>
+                            {!showStartingPoint && !savingBackToSource && (
+                                <Badge color="gray" variant="light" size="lg" tt="none">
+                                    Draft · not saved
+                                </Badge>
+                            )}
+                        </Group>
+                        {titleAction}
                     </Group>
                     {!showStartingPoint && blueprintPath !== undefined && (
                         <CopyableProjectPath path={blueprintPath} className="studio-design-project-path" />

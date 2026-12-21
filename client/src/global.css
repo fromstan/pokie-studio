@@ -1742,8 +1742,8 @@ body,
 /* Subtle red text on the cream canvas was 4.14:1. Keep the destructive hue but
    darken it enough for ordinary text contrast in light mode. */
 .studio-close-project:not(:disabled):not([data-disabled]) {
-    --button-color: var(--mantine-color-red-3) !important;
-    color: var(--mantine-color-red-3);
+    --button-color: light-dark(#b42318, var(--mantine-color-red-4)) !important;
+    color: light-dark(#b42318, var(--mantine-color-red-4));
 }
 
 /* The light-mode success/danger text tokens are chosen for filled surfaces, not for the cream
