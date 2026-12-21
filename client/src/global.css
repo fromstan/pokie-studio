@@ -1453,20 +1453,6 @@ body,
     border-top: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
 }
 
-/* Undo after a start replacement is a quiet utility bar, not a yellow warning block. */
-.studio-undo-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--mantine-spacing-sm);
-    min-height: 44px;
-    padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
-    border: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
-    border-radius: var(--mantine-radius-md);
-    background: light-dark(#f7f5ee, var(--mantine-color-dark-7));
-}
-
 /* The save panel is the end of the page, not a sticky bar over the form. The editor is a flex
    column so this block can be ordered after every editing surface without moving its JSX. */
 .studio-design-editor {
@@ -2649,8 +2635,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     border-radius: 0;
 }
 
-/* The undo and save areas are quiet rules, not cards. */
-.studio-page .studio-undo-bar,
+/* The save area is a quiet rule, not a card. */
 .studio-page .studio-create-action-bar {
     padding: var(--mantine-spacing-sm) 0;
     border: 0;

@@ -2398,9 +2398,16 @@ export function BlueprintEditorPage({
                     >
                         <Group gap="sm" align="center" wrap="wrap">
                             <Title id="design-game-heading" order={1}>{showStartingPoint ? "Design Your Game" : gameName}</Title>
-                            {!showStartingPoint && !savingBackToSource && (
-                                <Badge color="gray" variant="light" size="lg" tt="none">
-                                    Draft · not saved
+                            {!showStartingPoint && isDirty && (
+                                <Badge
+                                    color="yellow"
+                                    variant="light"
+                                    size="sm"
+                                    tt="none"
+                                    data-pokie-unsaved-indicator="true"
+                                    title="This draft differs from the saved design. Save before leaving if you want to keep it."
+                                >
+                                    Unsaved
                                 </Badge>
                             )}
                         </Group>
@@ -2503,12 +2510,17 @@ export function BlueprintEditorPage({
                                     Fix missing
                                 </Button>
                             )}
+                            {undoSnapshot !== undefined && undoSnapshot.validAtRevision === revision && (
+                                <Button variant="default" size="sm" onClick={handleUndoReplace} data-pokie-undo-replace="true" title="Restore the previous design">
+                                    Undo
+                                </Button>
+                            )}
                             <Button
                                 id="blueprint-create-game"
                                 data-pokie-validation-state={displayValidationView.status}
                                 leftSection={savingBackToSource ? <IconDeviceFloppy size={16} stroke={1.7} aria-hidden="true" /> : undefined}
                                 onClick={() => handleGuidedSave()}
-                                disabled={guidedActionDisabled}
+                                disabled={guidedActionDisabled || (savingBackToSource && !isDirty)}
                                 aria-describedby={guidedActionDescriptionId}
                                 loading={managedSaveView.status === "loading" || workspaceOpenPending}
                                 aria-busy={guidedActionPending || undefined}
@@ -2548,17 +2560,6 @@ export function BlueprintEditorPage({
                                     )}
                                 </Menu.Dropdown>
                             </Menu>
-                            {isDirty && (
-                                <Badge
-                                    color="yellow"
-                                    variant="light"
-                                    tt="none"
-                                    data-pokie-unsaved-indicator="true"
-                                    title="This draft differs from the saved design. Save before leaving if you want to keep it."
-                                >
-                                    Unsaved changes
-                                </Badge>
-                            )}
                         </QuickActions>
                         </div>
                         {managedSaveView.status === "loading" && !workspaceOpenPending && (
@@ -2787,19 +2788,6 @@ export function BlueprintEditorPage({
                         <Alert color="yellow" variant="light" title="Could not balance this shape" mb="md" data-pokie-balanced-shape-error="true">
                             {shapeBalanceNotice.message}
                         </Alert>
-                    )}
-                    {!showStartingPoint && undoSnapshot && undoSnapshot.validAtRevision === revision && (
-                        <div className="studio-undo-bar" role="status">
-                            <Text size="sm">Previous design replaced.</Text>
-                            <Group gap="sm" align="center" wrap="nowrap">
-                                <Button size="xs" variant="default" onClick={handleUndoReplace}>
-                                    Undo
-                                </Button>
-                                <Anchor component="button" type="button" size="xs" onClick={() => setUndoSnapshot(undefined)}>
-                                    Dismiss
-                                </Anchor>
-                            </Group>
-                        </div>
                     )}
                 </>
             )}

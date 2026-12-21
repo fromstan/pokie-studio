@@ -1768,11 +1768,11 @@ test("Save and tune RTP opens the Optimize tab with the optimizer in view", asyn
     await expect(page.locator("[data-pokie-optimize-math]")).toBeInViewport({timeout: 120_000});
 });
 
-test("unsaved changes are visible in the Design Game action bar", async ({page}) => {
+test("unsaved changes are visible next to the design title", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByLabel("Game name", {exact: true}).fill("Dirty Draft");
-    await expect(page.locator('[data-pokie-unsaved-indicator="true"]')).toContainText("Unsaved changes");
+    await expect(page.locator('[data-pokie-unsaved-indicator="true"]')).toContainText("Unsaved");
 });
 
 test("adding a managed project folder uses its authored game name", async ({page}) => {
