@@ -738,9 +738,9 @@ export function ProjectsPanel({
                 {listView.status === "empty" && (
                     <EmptyState
                         icon={<IconFolderOpen size={16} stroke={1.7} />}
-                        message="No games yet. Design a game or add one you already have."
-                        actionLabel="Create your first game"
-                        onAction={() => navigate("/home/design")}
+                        message="No games yet. Create a new game or add one you already have."
+                        actionLabel="Create New Game"
+                        onAction={() => navigate("/home/design", {state: {returnTo: "/home/projects", returnLabel: "Back to Projects"}})}
                     />
                 )}
                 {listView.status === "loaded" && (

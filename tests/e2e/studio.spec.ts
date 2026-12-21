@@ -1316,15 +1316,24 @@ test("a saved project's design draft is restored automatically without leaking t
     }
 });
 
+test("Projects Create New Game opens Design with a visible way back", async ({page}) => {
+    await page.goto("/#/home/projects");
+    await page.getByRole("button", {name: "Create New Game", exact: true}).click();
+    await expect(page).toHaveURL(/#\/home\/design$/, {timeout: 30_000});
+    await expect(page.getByRole("button", {name: "Back to Projects", exact: true})).toBeVisible({timeout: 30_000});
+    await expect(page.getByRole("button", {name: "Toggle navigation"})).toHaveCount(0);
+});
+
 test("the root URL lands on Studio Home even with a project open", async ({page, request}) => {
     test.setTimeout(120_000);
     const file = writeExactMathProject("root-home", 5, 5, 4);
     try {
         expect((await request.post("/api/home/projects/open", {data: {projectRoot: file}})).ok()).toBe(true);
         await page.goto("/");
-        await expect(page.getByRole("heading", {name: "Design Your Game"})).toBeVisible({timeout: 60_000});
+        await expect(page.getByRole("heading", {name: "Projects", exact: true})).toBeVisible({timeout: 60_000});
+        await expect(page.getByRole("button", {name: "Create New Game", exact: true})).toBeVisible();
         expect(new URL(page.url()).hash).not.toContain("/home/design");
-        await expect(page.getByRole("button", {name: "Design a game", exact: true})).toBeVisible();
+        await expect(page.getByRole("button", {name: "Design a game", exact: true})).toHaveCount(0);
         await expect(page.getByRole("button", {name: "Overview", exact: true})).toHaveCount(0);
     } finally {
         await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
@@ -2488,15 +2497,12 @@ test("an interrupted project opening appears under Needs attention, not Active j
         });
     });
     await page.goto("/#/home/projects");
-    const projectsTab = page.locator("#home-tab\\:projects");
-    await expect(projectsTab).toContainText("1");
     await expect(page.getByRole("heading", {name: "Needs attention"})).toBeVisible({timeout: 30_000});
     await expect(page.getByRole("button", {name: "Retry", exact: true})).toBeVisible();
     await expect(page.getByText(/Studio restarted before this operation finished/).first()).toBeVisible();
     await expect(page.getByRole("heading", {name: "Active jobs"})).toHaveCount(0);
     await page.getByRole("button", {name: "Dismiss", exact: true}).click();
     await expect(page.getByRole("heading", {name: "Needs attention"})).toHaveCount(0);
-    await expect(projectsTab).not.toContainText("1");
 });
 
 test("a failed project removal keeps the loaded project list visible", async ({page}) => {
@@ -2599,7 +2605,7 @@ test("selected available projects can be removed in bulk", async ({page}) => {
     await page.getByRole("checkbox", {name: "Select project Bulk Bravo"}).check();
     await page.getByRole("button", {name: "Remove selected (2)"}).click();
     await page.getByRole("dialog").getByRole("button", {name: "Confirm"}).click();
-    await expect(page.getByText("No games yet. Design a game or add one you already have.")).toBeVisible({timeout: 15_000});
+    await expect(page.getByText("No games yet. Create a new game or add one you already have.")).toBeVisible({timeout: 15_000});
     await expect(page.locator("tr.project-registry-entry")).toHaveCount(0);
 });
 

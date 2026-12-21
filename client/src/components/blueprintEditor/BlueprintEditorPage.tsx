@@ -2367,7 +2367,7 @@ export function BlueprintEditorPage({
         <div ref={designRegion} className="studio-design-editor">
             {guided && (
                 <>
-                    {!showStartingPoint && !embedded && (
+                    {(!showStartingPoint || returnTo !== undefined) && !embedded && (
                         <Button
                             className="studio-back-to-starts"
                             variant="subtle"

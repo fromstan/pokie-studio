@@ -1589,6 +1589,7 @@ test("Manual and per-reel literal tools pick for me, fill and shuffle strips", a
     await builder.getByRole("button", {name: "Pick counts for me"}).click();
     await expect.poll(() => builder.locator(".studio-reel-counts-preview .studio-reel-token").allInnerTexts()).not.toEqual(beforeBuilder);
     await builder.getByRole("button", {name: "Cancel"}).click();
+    await expect(builder).toHaveCount(0);
 
     await page.getByRole("radio", {name: "Per-reel modeler", exact: true}).check({force: true});
     await page.getByRole("button", {name: "Select reel 1"}).click();

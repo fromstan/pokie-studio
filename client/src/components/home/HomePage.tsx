@@ -1,13 +1,12 @@
-import {Alert, Anchor, Button, Stack, Text, Title} from "@mantine/core";
+import {Alert, Button, Group, Stack, Text, Title} from "@mantine/core";
 import {useDocumentTitle} from "@mantine/hooks";
-import {IconFolderOpen, IconPalette} from "@tabler/icons-react";
+import {IconPlus} from "@tabler/icons-react";
 import {useEffect, useRef, useState, type ReactNode} from "react";
-import {Link, useLocation, useNavigate, useParams} from "react-router-dom";
+import {useLocation, useNavigate, useParams} from "react-router-dom";
 import {BlueprintEditorPage} from "../blueprintEditor/BlueprintEditorPage";
 import {DesignNavigationGuardProvider} from "../../context/DesignNavigationGuardContext";
 import {useDesignNavigationGuard} from "../../hooks/useDesignNavigationGuard";
 import {AppShellLayout} from "../layout/AppShellLayout";
-import {NavTabs, type NavTabItem} from "../layout/NavTabs";
 import {DocumentationLinks} from "./DocumentationLinks";
 import {ProjectsPanel} from "./ProjectsPanel";
 import type {StudioJobView, StudioOpenFolderView, StudioProjectRegistryView} from "../../api/types";
@@ -25,13 +24,8 @@ import {groupHomeJobs} from "../../domain/interpret/HomeJobs";
 
 export type HomeTab = "design" | "projects";
 
-const HOME_TABS: NavTabItem<HomeTab>[] = [
-    {value: "design", label: "Design a game", icon: <IconPalette size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "home-tab:design", panelId: "home-design-panel"},
-    {value: "projects", label: "Projects", icon: <IconFolderOpen size={18} stroke={1.7} aria-hidden="true" />, auditControlId: "home-tab:projects", panelId: "home-projects-panel"},
-];
-
 function isHomeTab(value: string | undefined): value is HomeTab {
-    return HOME_TABS.some((tab) => tab.value === value);
+    return value === "design" || value === "projects";
 }
 
 function describeJobOutputAction(result: StudioOpenFolderView, success: string): string {
@@ -86,8 +80,8 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
     const fetchImpl = useStudioApi();
     const navigate = useNavigate();
     const {tab} = useParams<{tab: string}>();
-    const activeTab: HomeTab = isHomeTab(tab) ? tab : "design";
-    const activeTabLabel = HOME_TABS.find((item) => item.value === activeTab)?.label ?? "Design a game";
+    const activeTab: HomeTab = isHomeTab(tab) ? tab : "projects";
+    const activeTabLabel = activeTab === "design" ? "Design a game" : "Projects";
     useDocumentTitle(`${activeTabLabel} · POKIE Studio`);
 
     // Keep the address bar aligned with the fallback view too. Without this replacement an invalid
@@ -95,7 +89,7 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
     useEffect(() => {
         // A bare "/" is the Home landing itself; only an unknown explicit tab needs normalizing.
         if (tab !== undefined && !isHomeTab(tab)) {
-            navigate("/home/design", {replace: true});
+            navigate("/home/projects", {replace: true});
         }
     }, [navigate, tab]);
 
@@ -230,9 +224,6 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
     // finished jobs" history may come back later as a dedicated Jobs/History page or under Projects,
     // but it should not return to the Design landing page by accident.
     const {active: activeHomeJobs, needsAttention: needsAttentionHomeJobs} = groupHomeJobs(homeJobs.jobs);
-    const homeTabs = HOME_TABS.map((tab) => tab.value === "projects" && needsAttentionHomeJobs.length > 0
-        ? {...tab, badge: needsAttentionHomeJobs.length}
-        : tab);
     const hasVisibleHomeJobs = activeHomeJobs.length > 0 ||
         needsAttentionHomeJobs.length > 0 ||
         homeJobs.connectionError !== undefined ||
@@ -300,17 +291,7 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
     }
 
     return (
-        <AppShellLayout
-            onHomeClick={() => navigate("/home/design")}
-            navbar={<NavTabs items={homeTabs} active={activeTab} onSelect={(value) => {
-                // A selected section is already the live rendered state.  Do
-                // not manufacture a second history transition from a repeat
-                // native click; the next distinct tab remains the one public
-                // navigation action that changes Home's route.
-                if (value !== activeTab) navigate(`/home/${value}`);
-            }} />}
-            breadcrumbs={[]}
-        >
+        <AppShellLayout onHomeClick={() => navigate("/home/projects")} breadcrumbs={[]}>
             <Stack className="studio-page" gap="lg">
                 <div id="home-design-panel" ref={designRef} role="region" aria-labelledby="design-game-heading" tabIndex={-1} style={{display: activeTab === "design" ? undefined : "none"}}>
                     <BlueprintEditorPage
@@ -335,13 +316,18 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
 
                 <div id="home-projects-panel" ref={projectsRef} role="region" aria-labelledby="projects-heading" tabIndex={-1} style={{display: activeTab === "projects" ? undefined : "none"}}>
                     <Stack gap="md">
-                        <Title id="projects-heading" order={1}>Projects</Title>
+                        <Group justify="space-between" align="center" gap="md" wrap="wrap">
+                            <Title id="projects-heading" order={1}>Projects</Title>
+                            <Button
+                                leftSection={<IconPlus size={16} stroke={1.8} aria-hidden="true" />}
+                                onClick={() => navigate("/home/design", {state: {returnTo: "/home/projects", returnLabel: "Back to Projects"}})}
+                                data-pokie-create-new-game="true"
+                            >
+                                Create New Game
+                            </Button>
+                        </Group>
                         <Text c="dimmed" size="sm">
                             Return to a game you already started, or add a game you made elsewhere. Open a game to play, test, and export it.
-                        </Text>
-                        <Text c="dimmed" size="sm">
-                            New here? Go to <Anchor component={Link} to="/home/design">Design a game</Anchor> to begin
-                            with a ready-to-edit starter, a blank design, or a generated template.
                         </Text>
                         {homeJobsPanel}
                         <ProjectsPanel

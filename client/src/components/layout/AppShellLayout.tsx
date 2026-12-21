@@ -54,7 +54,7 @@ export function AppShellLayout({
     onHomeClick,
     children,
 }: {
-    navbar: ReactNode;
+    navbar?: ReactNode;
     headerRight?: ReactNode;
     breadcrumbs?: StudioBreadcrumb[];
     // A plain `href="#/"` anchor is only safe where leaving the current screen has no unsaved state to
@@ -92,21 +92,27 @@ export function AppShellLayout({
     }, [closeAndFocusBurger, opened]);
 
     return (
-        <AppShell header={{height: 60}} navbar={{width: 260, breakpoint: "md", collapsed: {mobile: !opened}}} padding="md">
+        <AppShell
+            header={{height: 60}}
+            navbar={navbar === undefined ? undefined : {width: 260, breakpoint: "md", collapsed: {mobile: !opened}}}
+            padding="md"
+        >
             <AppShell.Header className="studio-app-masthead">
                 <Group className="studio-app-header" h="100%" px="md" justify="space-between" wrap="nowrap">
                     <Group className="studio-app-header-primary" wrap="nowrap">
-                        <Burger
-                            id="studio-navigation-toggle"
-                            ref={burgerRef}
-                            opened={opened}
-                            onClick={toggle}
-                            hiddenFrom="md"
-                            size="sm"
-                            aria-label="Toggle navigation"
-                            aria-controls="studio-navigation-panel"
-                            aria-expanded={opened}
-                        />
+                        {navbar !== undefined && (
+                            <Burger
+                                id="studio-navigation-toggle"
+                                ref={burgerRef}
+                                opened={opened}
+                                onClick={toggle}
+                                hiddenFrom="md"
+                                size="sm"
+                                aria-label="Toggle navigation"
+                                aria-controls="studio-navigation-panel"
+                                aria-expanded={opened}
+                            />
+                        )}
                         {breadcrumbs.length === 0 ? (
                             <BrandLink onHomeClick={onHomeClick} underline="never" c="inherit">
                                 <Group gap={8} wrap="nowrap">
@@ -144,9 +150,11 @@ export function AppShellLayout({
             {/* Mobile layout can expand its percentage containing block when Home mounts retained
                 editor content. Bound the drawer itself to the viewport, including its border, so
                 opening it never puts its native tab targets beyond the phone's visible edge. */}
-            <AppShell.Navbar id="studio-navigation-panel" aria-labelledby="studio-navigation-toggle" inert={isCompactWidth && !opened} p="md" style={{maxWidth: isCompactWidth ? "100vw" : undefined, overflowY: "auto", overscrollBehavior: "contain"}}>
-                <NavbarCloseContext.Provider value={closeAndFocusBurger}>{navbar}</NavbarCloseContext.Provider>
-            </AppShell.Navbar>
+            {navbar !== undefined && (
+                <AppShell.Navbar id="studio-navigation-panel" aria-labelledby="studio-navigation-toggle" inert={isCompactWidth && !opened} p="md" style={{maxWidth: isCompactWidth ? "100vw" : undefined, overflowY: "auto", overscrollBehavior: "contain"}}>
+                    <NavbarCloseContext.Provider value={closeAndFocusBurger}>{navbar}</NavbarCloseContext.Provider>
+                </AppShell.Navbar>
+            )}
             <AppShell.Main className="studio-app-main" style={isCompactWidth ? {paddingInline: "var(--mantine-spacing-md)"} : undefined}>
                 {children}
             </AppShell.Main>
