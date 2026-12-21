@@ -114,8 +114,12 @@ test("mobile project paths keep their differentiating tail and every control is 
     const row = page.locator(".project-registry-entry").first();
     await expect(row.locator(".project-registry-location")).toContainText(/[/\\]/);
     await expect(row.getByRole("button", {name: "Copy path"})).toBeVisible();
-    await expect(row.getByText(/Game design|Playable game|Game export/, {exact: false}).first()).toBeVisible();
+    await expect(row.locator(".studio-project-card-icon")).toBeVisible();
     await expect(row.getByRole("button", {name: "Remove", exact: true})).toBeVisible();
+    const projectLegend = page.locator(".studio-project-legend");
+    await expect(projectLegend).toBeVisible();
+    await expect(projectLegend).toContainText("Game design");
+    await expect(projectLegend).toContainText("PAR spreadsheet");
 });
 
 test("Play announces the round result beside the grid and Simulation names its current step", async ({page}) => {

@@ -146,6 +146,15 @@ function projectTypeIcon(type: StudioProjectType): ReactNode {
     }
 }
 
+const PROJECT_TYPE_LEGEND: ReadonlyArray<{type: StudioProjectType; label: string}> = [
+    {type: "blueprint", label: PROJECT_TYPE_LABEL.blueprint},
+    {type: "parWorkbook", label: PROJECT_TYPE_LABEL.parWorkbook},
+    {type: "wasm", label: "Playable WASM game"},
+    {type: "tsPackage", label: PROJECT_TYPE_LABEL.tsPackage},
+    {type: "outcomeLibrary", label: PROJECT_TYPE_LABEL.outcomeLibrary},
+    {type: "stakeAdapter", label: PROJECT_TYPE_LABEL.stakeAdapter},
+];
+
 export function ProjectsPanel({
     registryVersion = 0,
     registeredProject,
@@ -638,14 +647,15 @@ export function ProjectsPanel({
                         />
                     </div>
                     <div className="studio-project-card-head" data-label="Project">
-                        <span className="studio-project-card-icon" aria-hidden="true">{projectTypeIcon(entry.type)}</span>
+                        <span className="studio-project-card-icon" aria-hidden="true" title={typeLabel}>{projectTypeIcon(entry.type)}</span>
                         <div className="studio-project-card-copy">
                             <div className="studio-project-card-title">{renderEntryName(entry)}</div>
-                            <div className="studio-project-card-meta">
-                                <Badge size="xs" variant="light" color={entry.type === "blueprint" ? "copper" : "blue"} tt="none">{typeLabel}</Badge>
-                                {entry.status !== "ok" && <Badge size="xs" color={entry.status === "missing" ? "orange" : "red"} tt="none">{describeAvailability(entry)}</Badge>}
-                                {entry.importedFromParSheetPath && <Badge size="xs" color="grape">PAR</Badge>}
-                            </div>
+                            {(entry.status !== "ok" || entry.importedFromParSheetPath !== undefined) && (
+                                <div className="studio-project-card-meta">
+                                    {entry.status !== "ok" && <Badge size="xs" color={entry.status === "missing" ? "orange" : "red"} tt="none">{describeAvailability(entry)}</Badge>}
+                                    {entry.importedFromParSheetPath && <Badge size="xs" color="grape">PAR</Badge>}
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -921,6 +931,16 @@ export function ProjectsPanel({
                             </Group>
                         </div>
                     )}
+
+                    <div className="studio-project-legend" aria-label="Project type legend">
+                        <span className="studio-project-legend-title">Project types</span>
+                        {PROJECT_TYPE_LEGEND.map((item) => (
+                            <span className="studio-project-legend-item" data-project-type={item.type} key={item.type}>
+                                <span className="studio-project-legend-icon" aria-hidden="true">{projectTypeIcon(item.type)}</span>
+                                {item.label}
+                            </span>
+                        ))}
+                    </div>
                 </>
             )}
 

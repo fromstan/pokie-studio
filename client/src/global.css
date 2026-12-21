@@ -7411,6 +7411,68 @@ button.studio-preview-issue-section { cursor: pointer; }
     margin-top: 2px;
 }
 
+.studio-project-legend {
+    display: flex;
+    align-items: center;
+    gap: 6px 16px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+    padding-top: 12px;
+    border-top: 1px solid light-dark(#eee8da, var(--mantine-color-dark-5));
+    color: var(--mantine-color-dimmed);
+    font-size: 0.6875rem;
+}
+
+.studio-project-legend-title {
+    color: var(--mantine-color-dimmed);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.studio-project-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.studio-project-legend-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: light-dark(var(--legend-soft, var(--mantine-color-copper-0)), #32241c);
+    color: light-dark(var(--legend-ink, var(--mantine-color-copper-7)), var(--legend-accent, var(--mantine-color-copper-3)));
+}
+
+.studio-project-legend-item[data-project-type="wasm"],
+.studio-project-legend-item[data-project-type="tsPackage"] {
+    --legend-accent: var(--mantine-color-blue-6);
+    --legend-soft: var(--mantine-color-blue-0);
+    --legend-ink: var(--mantine-color-blue-7);
+}
+
+.studio-project-legend-item[data-project-type="parWorkbook"] {
+    --legend-accent: var(--mantine-color-grape-6);
+    --legend-soft: var(--mantine-color-grape-0);
+    --legend-ink: var(--mantine-color-grape-7);
+}
+
+.studio-project-legend-item[data-project-type="outcomeLibrary"] {
+    --legend-accent: var(--mantine-color-teal-6);
+    --legend-soft: var(--mantine-color-teal-0);
+    --legend-ink: var(--mantine-color-teal-7);
+}
+
+.studio-project-legend-item[data-project-type="stakeAdapter"] {
+    --legend-accent: var(--mantine-color-orange-6);
+    --legend-soft: var(--mantine-color-orange-0);
+    --legend-ink: var(--mantine-color-orange-7);
+}
+
 @media (max-width: 40em) {
     .studio-projects-toolbar {
         align-items: stretch;
