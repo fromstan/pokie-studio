@@ -858,6 +858,7 @@ test("importing an invalid game design warns before registration and offers the 
     }, null, 2));
     try {
         await page.goto("/#/home/projects");
+        await page.getByRole("button", {name: "Add project", exact: true}).first().click();
         await page.getByLabel("Game location").fill(file);
         await page.getByRole("button", {name: "Check game"}).click();
         const warning = page.locator('[data-pokie-import-design-errors="true"]');
@@ -1466,11 +1467,12 @@ test("a broken outcome table names the missing outcome file instead of only an i
     fs.copyFileSync(path.join(source, "index_base.json"), path.join(dir, "index_base.json"));
     try {
         await page.goto("/#/home/projects");
+        await page.getByRole("button", {name: "Add project", exact: true}).first().click();
         await page.getByLabel("Game location").fill(dir);
         await page.getByRole("button", {name: "Check game"}).click();
         await expect(page.getByText(/Found an Outcome table at/)).toBeVisible({timeout: 30_000});
         await page.getByRole("button", {name: "Add to projects"}).click();
-        await expect(page.getByText(/Added .* to Your projects/)).toBeVisible({timeout: 30_000});
+        await expect(page.getByRole("dialog")).toHaveCount(0, {timeout: 30_000});
 
         await page.locator(`[data-pokie-project-location="${dir}"]`).click();
         await expect(page.getByText("Outcome Source", {exact: true})).toBeVisible({timeout: 60_000});
@@ -1675,7 +1677,7 @@ test("relocating the open missing project moves the active project to the new pa
 
         await page.goto("/#/home/projects");
         await page.getByRole("button", {name: /Review unavailable projects/}).click();
-        const row = page.getByRole("row", {name: /a\.blueprint\.json/});
+        const row = page.locator(".project-registry-entry").filter({hasText: /a\.blueprint\.json/});
         await expect(row).toBeVisible({timeout: 30_000});
         const oldProfileKey = `pokie.profile-targets.v1:${original}`;
         const newProfileKey = `pokie.profile-targets.v1:${moved}`;
@@ -1783,7 +1785,7 @@ test("removing the open missing project closes the stale workspace", async ({pag
 
         await page.goto("/#/home/projects");
         await page.getByRole("button", {name: /Review unavailable projects/}).click();
-        const row = page.getByRole("row", {name: /missing\.blueprint\.json/});
+        const row = page.locator(".project-registry-entry").filter({hasText: /missing\.blueprint\.json/});
         await expect(row).toBeVisible({timeout: 30_000});
         await row.getByRole("button", {name: /More actions for/}).click();
         await page.getByRole("menuitem", {name: "Remove", exact: true}).click();
@@ -1822,7 +1824,7 @@ test("a tab warns when another tab opened a different project", async ({page, co
         await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 60_000});
 
         await other.goto("/#/home/projects");
-        await other.getByRole("row", {name: /second\.blueprint\.json/}).getByRole("button", {name: "Open"}).click();
+        await other.locator(".project-registry-entry").filter({hasText: /second\.blueprint\.json/}).getByRole("button", {name: "Open"}).click();
         await expect(other.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 60_000});
         await expect.poll(async () => (await (await request.get("/api/context")).json() as {projectRoot?: string}).projectRoot).toBe(second);
 
@@ -1908,7 +1910,7 @@ test("a completed artifact stays downloadable after another tab switches project
         await expect(page.getByText("Build completed", {exact: true})).toBeVisible({timeout: 120_000});
 
         await other.goto("/#/home/projects");
-        await other.getByRole("row", {name: /download-switch-b\.blueprint\.json/}).getByRole("button", {name: "Open"}).click();
+        await other.locator(".project-registry-entry").filter({hasText: /download-switch-b\.blueprint\.json/}).getByRole("button", {name: "Open"}).click();
         await expect(other.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 60_000});
         await expect.poll(async () => (await (await request.get("/api/context")).json() as {projectRoot?: string}).projectRoot).toBe(second);
 
@@ -2497,12 +2499,14 @@ test("an interrupted project opening appears under Needs attention, not Active j
         });
     });
     await page.goto("/#/home/projects");
-    await expect(page.getByRole("heading", {name: "Needs attention"})).toBeVisible({timeout: 30_000});
+    const attention = page.locator("[data-pokie-home-attention-summary]");
+    await expect(attention).toContainText("1 earlier operation needs attention", {timeout: 30_000});
+    await attention.getByRole("button", {name: "Review 1"}).click();
     await expect(page.getByRole("button", {name: "Retry", exact: true})).toBeVisible();
     await expect(page.getByText(/Studio restarted before this operation finished/).first()).toBeVisible();
     await expect(page.getByRole("heading", {name: "Active jobs"})).toHaveCount(0);
     await page.getByRole("button", {name: "Dismiss", exact: true}).click();
-    await expect(page.getByRole("heading", {name: "Needs attention"})).toHaveCount(0);
+    await expect(attention).toHaveCount(0);
 });
 
 test("a failed project removal keeps the loaded project list visible", async ({page}) => {
@@ -2524,7 +2528,7 @@ test("a failed project removal keeps the loaded project list visible", async ({p
             : route.continue();
     });
     await page.goto("/#/home/projects");
-    const row = page.getByRole("row", {name: /Remove Failure Probe/});
+    const row = page.locator(".project-registry-entry").filter({hasText: /Remove Failure Probe/});
     await expect(row).toBeVisible({timeout: 30_000});
     await row.getByRole("button", {name: /More actions for/}).click();
     await page.getByRole("menuitem", {name: "Remove", exact: true}).click();
@@ -2551,7 +2555,7 @@ test("Projects can be sorted by name", async ({page}) => {
         ? route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify(entries)})
         : route.continue());
     await page.goto("/#/home/projects");
-    const rows = page.locator("tr.project-registry-entry");
+    const rows = page.locator(".project-registry-entry");
     await expect(rows).toHaveCount(3, {timeout: 30_000});
     await page.getByRole("combobox", {name: "Sort projects"}).click();
     await page.getByRole("option", {name: "Name", exact: true}).click();
@@ -2600,13 +2604,13 @@ test("selected available projects can be removed in bulk", async ({page}) => {
             : route.continue();
     });
     await page.goto("/#/home/projects");
-    await expect(page.getByRole("row", {name: /Bulk Alpha/})).toBeVisible({timeout: 30_000});
+    await expect(page.locator(".project-registry-entry").filter({hasText: /Bulk Alpha/})).toBeVisible({timeout: 30_000});
     await page.getByRole("checkbox", {name: "Select project Bulk Alpha"}).check();
     await page.getByRole("checkbox", {name: "Select project Bulk Bravo"}).check();
     await page.getByRole("button", {name: "Remove selected (2)"}).click();
     await page.getByRole("dialog").getByRole("button", {name: "Confirm"}).click();
     await expect(page.getByText("No games yet. Create a new game or add one you already have.")).toBeVisible({timeout: 15_000});
-    await expect(page.locator("tr.project-registry-entry")).toHaveCount(0);
+    await expect(page.locator(".project-registry-entry")).toHaveCount(0);
 });
 
 test("the Projects header selects every filtered project, not only the current page", async ({page}) => {
@@ -2665,7 +2669,7 @@ test("multiple historical failed openings collapse into one reviewable group", a
     await summary.getByRole("button", {name: "Review 2"}).click();
     await expect(page.locator("[data-pokie-lifecycle-result='project-open-materialization']")).toHaveCount(2);
     await summary.getByRole("button", {name: "Dismiss all"}).click();
-    await expect(page.getByRole("heading", {name: "Needs attention"})).toHaveCount(0);
+    await expect(summary).toHaveCount(0);
 });
 
 test("a missing project URL reports the opening failure without inventing a disconnected Studio", async ({page}) => {
@@ -3330,7 +3334,7 @@ test.describe.serial("managed project labels", () => {
         // This test creates a second project. The serial suite's later tests deliberately operate on
         // the starter project it created earlier, so return to that project before finishing.
         await page.goto("/#/home/projects");
-        const starterRow = page.getByRole("row", {name: /classic-slot\/blueprint\.json/});
+        const starterRow = page.locator(".project-registry-entry").filter({hasText: /classic-slot\/blueprint\.json/});
         await expect(starterRow).toBeVisible({timeout: 60_000});
         await starterRow.getByRole("button", {name: "Open"}).click();
         await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
@@ -3348,7 +3352,7 @@ test.describe.serial("managed project labels", () => {
         await expect(exactHeading.or(designHeading)).toBeVisible({timeout: 60_000});
         if (!(await exactHeading.isVisible().catch(() => false))) {
             await page.goto("/#/home/projects");
-            const starterRow = page.getByRole("row", {name: /classic-slot\/blueprint\.json/});
+            const starterRow = page.locator(".project-registry-entry").filter({hasText: /classic-slot\/blueprint\.json/});
             // The list is fetched after the route mounts; a bare count() here used to race the load
             // and create a second project, breaking the serial suite's shared project.
             const starterVisible = await expect(starterRow)
@@ -3403,7 +3407,7 @@ test.describe.serial("managed project labels", () => {
         // loaded CI host while still failing a genuinely stuck job.
         test.setTimeout(360_000);
         await page.goto("/#/home/projects");
-        const starterRow = page.getByRole("row", {name: /classic-slot\/blueprint\.json/});
+        const starterRow = page.locator(".project-registry-entry").filter({hasText: /classic-slot\/blueprint\.json/});
         await expect(starterRow).toBeVisible({timeout: 60_000});
         await starterRow.getByRole("button", {name: "Open"}).click();
         await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
@@ -3532,7 +3536,7 @@ test.describe.serial("managed project labels", () => {
         await expect(page.getByText(/saved design changed, so the Play session was reset/)).toBeVisible();
         // A saved rename must also update the Projects label, not wait for a close-and-reopen.
         await page.getByRole("button", {name: "Your projects", exact: true}).click();
-        await expect(page.getByRole("row", {name: /Starter Slot Renamed/})).toBeVisible({timeout: 30_000});
+        await expect(page.locator(".project-registry-entry").filter({hasText: /Starter Slot Renamed/})).toBeVisible({timeout: 30_000});
     });
 
     test("Simulation review shows the exact-math reference for a current sample", async ({page}) => {
@@ -3687,6 +3691,8 @@ test("invalid WASM artifacts are rejected with a WASM-specific import error", as
     try {
         for (const wasm of [invalidBytes, missingSidecar, corruptSidecar]) {
             await page.goto("/#/home/projects");
+            await page.reload({waitUntil: "domcontentloaded"});
+            await page.getByRole("button", {name: "Add project", exact: true}).first().click();
             await page.getByLabel("Game location").fill(wasm);
             await page.getByRole("button", {name: "Check game"}).click();
             await expect(page.getByText(/couldn't open .* as a playable WASM game/)).toBeVisible({timeout: 30_000});
@@ -3720,6 +3726,7 @@ test("a tampered canonical WASM artifact is rejected without registration", asyn
         fs.writeFileSync(tampered, bytes);
 
         await page.goto("/#/home/projects");
+        await page.getByRole("button", {name: "Add project", exact: true}).first().click();
         await page.getByLabel("Game location").fill(tampered);
         await page.getByRole("button", {name: "Check game"}).click();
         await expect(page.getByText(/couldn't open .* as a playable WASM game/)).toBeVisible({timeout: 30_000});
@@ -3746,6 +3753,8 @@ test("malformed package metadata is rejected with package-folder guidance", asyn
     try {
         for (const pkg of [malformed, emptyEntry]) {
             await page.goto("/#/home/projects");
+            await page.reload({waitUntil: "domcontentloaded"});
+            await page.getByRole("button", {name: "Add project", exact: true}).first().click();
             await page.getByLabel("Game location").fill(pkg);
             await page.getByRole("button", {name: "Check game"}).click();
             await expect(page.getByText(/If this is a POKIE package folder, check that "package.json" has a non-empty "pokie.entry"/)).toBeVisible({timeout: 30_000});
@@ -3773,6 +3782,7 @@ test("a TypeScript package with a missing entry file is not registered", async (
     }, null, 2));
     try {
         await page.goto("/#/home/projects");
+        await page.getByRole("button", {name: "Add project", exact: true}).first().click();
         await page.getByLabel("Game location").fill(pkg);
         await page.getByRole("button", {name: "Check game"}).click();
         await expect(page.getByText(/Found a Playable game at/)).toBeVisible({timeout: 30_000});
@@ -4294,16 +4304,17 @@ test("a saved game design can be duplicated from Projects with a fresh identity"
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
 
     await page.goto("/#/home/projects");
-    const sourceRow = page.getByRole("row").filter({
+    const sourceRow = page.locator(".project-registry-entry").filter({
         has: page.getByRole("button", {name: "Duplicate Source E2E", exact: true}),
     });
     await expect(sourceRow).toBeVisible({timeout: 60_000});
-    await sourceRow.getByRole("button", {name: "Duplicate", exact: true}).click();
+    await sourceRow.getByRole("button", {name: /More actions for/}).click();
+    await page.getByRole("menuitem", {name: "Duplicate", exact: true}).click();
     await expect(page.getByText(/Created "Duplicate Source E2E copy" as a new game design/)).toBeVisible({
         timeout: 60_000,
     });
 
-    const copyRow = page.getByRole("row").filter({
+    const copyRow = page.locator(".project-registry-entry").filter({
         has: page.getByRole("button", {name: "Duplicate Source E2E copy", exact: true}),
     });
     await expect(copyRow).toBeVisible();

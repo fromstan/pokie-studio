@@ -1,6 +1,6 @@
 import {Alert, Button, Group, Stack, Text, Title} from "@mantine/core";
 import {useDocumentTitle} from "@mantine/hooks";
-import {IconPlus} from "@tabler/icons-react";
+import {IconAlertTriangle, IconPlus} from "@tabler/icons-react";
 import {useEffect, useRef, useState, type ReactNode} from "react";
 import {useLocation, useNavigate, useParams} from "react-router-dom";
 import {BlueprintEditorPage} from "../blueprintEditor/BlueprintEditorPage";
@@ -244,43 +244,29 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
                 {activeHomeJobs.map(renderHomeJob)}
                 {needsAttentionHomeJobs.length > 0 && (
                     <>
-                        <Title order={2} size="h3">Needs attention</Title>
-                        {needsAttentionHomeJobs.length === 1 ? (
-                            <>
-                                <Text size="sm" c="dimmed">
-                                    This is an earlier operation that did not finish, usually because Studio restarted.
-                                    Nothing is retried automatically. Retry only if you still need that operation, or
-                                    dismiss this old record. Interrupted records are forgotten after a week; files and
-                                    outputs are not deleted.
-                                </Text>
+                        <div className="studio-projects-attention" data-pokie-home-attention-summary>
+                            <IconAlertTriangle size={17} stroke={1.7} aria-hidden="true" />
+                            <Text size="sm" fw={600}>
+                                {needsAttentionHomeJobs.length} earlier operation{needsAttentionHomeJobs.length === 1 ? "" : "s"} need{needsAttentionHomeJobs.length === 1 ? "s" : ""} attention
+                            </Text>
+                            <Button variant="subtle" size="compact-xs" onClick={() => setShowNeedsAttentionDetails((shown) => !shown)}>
+                                {showNeedsAttentionDetails ? "Hide" : `Review ${needsAttentionHomeJobs.length}`}
+                            </Button>
+                            <Button
+                                variant="subtle"
+                                color="red"
+                                size="compact-xs"
+                                loading={needsAttentionHomeJobs.some(job => dismissingHomeJobs.includes(job.id))}
+                                onClick={() => dismissHomeJobs(needsAttentionHomeJobs.map(job => job.id))}
+                            >
+                                Dismiss all
+                            </Button>
+                        </div>
+                        {showNeedsAttentionDetails && (
+                            <div className="studio-projects-attention-list">
+                                <Text size="xs" c="dimmed">Not retried automatically; files and outputs are not deleted.</Text>
                                 {needsAttentionHomeJobs.map(renderHomeJob)}
-                                <QuickActions>
-                                    <Button variant="default" size="xs" loading={dismissingHomeJobs.includes(needsAttentionHomeJobs[0]!.id)} onClick={() => dismissHomeJobs(needsAttentionHomeJobs.map(job => job.id))}>
-                                        Dismiss this old record
-                                    </Button>
-                                </QuickActions>
-                            </>
-                        ) : (
-                            <Alert color="orange" variant="light" title={`${needsAttentionHomeJobs.length} earlier operations need attention`} data-pokie-home-attention-summary>
-                                <Text size="sm" mb="xs">
-                                    Most often this is an earlier project opening whose source has since moved. Nothing is retried
-                                    automatically. Review only the ones you need, or dismiss this whole historical group.
-                                    Interrupted records are forgotten after a week; files and outputs are not deleted.
-                                </Text>
-                                <QuickActions>
-                                    <Button variant="default" size="xs" loading={needsAttentionHomeJobs.some(job => dismissingHomeJobs.includes(job.id))} onClick={() => dismissHomeJobs(needsAttentionHomeJobs.map(job => job.id))}>
-                                        Dismiss all
-                                    </Button>
-                                    <Button variant="subtle" size="xs" onClick={() => setShowNeedsAttentionDetails((shown) => !shown)}>
-                                        {showNeedsAttentionDetails ? "Hide details" : `Review ${needsAttentionHomeJobs.length}`}
-                                    </Button>
-                                </QuickActions>
-                                {showNeedsAttentionDetails && (
-                                    <Stack gap="xs" mt="xs">
-                                        {needsAttentionHomeJobs.map(renderHomeJob)}
-                                    </Stack>
-                                )}
-                            </Alert>
+                            </div>
                         )}
                     </>
                 )}
@@ -327,7 +313,7 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
                             </Button>
                         </Group>
                         <Text c="dimmed" size="sm">
-                            Return to a game you already started, or add a game you made elsewhere. Open a game to play, test, and export it.
+                            Open a project or create a new game.
                         </Text>
                         {homeJobsPanel}
                         <ProjectsPanel

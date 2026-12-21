@@ -475,13 +475,14 @@ test("outcome table modes become readable cards and the project keeps its identi
     await page.setViewportSize({width: 390, height: 844});
     try {
         await page.goto("/#/home/projects");
+        await page.getByRole("button", {name: "Add project", exact: true}).first().click();
         await page.getByLabel("Game location").fill(dir);
         await page.getByRole("button", {name: "Check game"}).click();
         await expect(page.getByText(/Found an Outcome table at/)).toBeVisible({timeout: 30_000});
         const add = page.getByRole("button", {name: "Add to projects"});
         if (await add.isVisible().catch(() => false)) {
             await add.click();
-            await expect(page.getByText(/Added .* to Your projects/)).toBeVisible({timeout: 30_000});
+            await expect(page.getByRole("dialog")).toHaveCount(0, {timeout: 30_000});
         }
         expect((await request.post("/api/home/projects/open", {data: {projectRoot: dir, confirmActiveJobs: true}})).ok()).toBe(true);
         await page.goto(`/#/project/${encodeURIComponent(dir)}/overview`);
@@ -925,7 +926,7 @@ test("the mobile editor, projects and docs keep one compact hierarchy", async ({
     await expect(projectCard).toBeVisible({timeout: 60_000});
     await expect(projectCard.locator(".project-registry-selection")).toHaveAttribute("data-label", "Select project");
     const card = await projectCard.evaluate((element) => {
-        const project = element.querySelector('td[data-label="Project"]');
+        const project = element.querySelector('[data-label="Project"]');
         const selection = element.querySelector(".project-registry-selection");
         const open = [...element.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Open");
         const more = [...element.querySelectorAll("button")].find((button) => button.getAttribute("aria-label")?.startsWith("More actions for"));

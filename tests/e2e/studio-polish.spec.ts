@@ -842,6 +842,7 @@ test("Browse uses the browser's native file dialog and uploads when the server i
     fs.writeFileSync(design, "{}");
     try {
         await page.goto("/#/home/projects");
+        await page.getByRole("button", {name: "Add project", exact: true}).first().click();
         const location = page.getByRole("textbox", {name: "Game location"});
         const field = page.locator("[data-pokie-path-input]").filter({has: location});
         await field.getByRole("button", {name: "Browse…"}).click();
@@ -850,7 +851,7 @@ test("Browse uses the browser's native file dialog and uploads when the server i
         const chooser = await chooserPromise;
         await chooser.setFiles(design);
         await expect(location).toHaveValue(/pokie-studio-uploads\/.*uploaded\.json$/);
-        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page.getByRole("dialog")).toHaveCount(1);
         await expect(page.getByText("Studio file browser")).toHaveCount(0);
     } finally {
         fs.rmSync(folder, {recursive: true, force: true});
@@ -870,6 +871,7 @@ test("Browse uploads a browser-picked folder when the server is headless", async
     fs.writeFileSync(path.join(project, "assets", "note.txt"), "hello");
     try {
         await page.goto("/#/home/projects");
+        await page.getByRole("button", {name: "Add project", exact: true}).first().click();
         const location = page.getByRole("textbox", {name: "Game location"});
         const field = page.locator("[data-pokie-path-input]").filter({has: location});
         await field.getByRole("button", {name: "Browse…"}).click();
@@ -1763,12 +1765,13 @@ test("adding a managed project folder uses its authored game name", async ({page
     );
     try {
         await page.goto("/#/home/projects");
+        await page.getByRole("button", {name: "Add project", exact: true}).first().click();
         await page.getByLabel("Game location").fill(folder);
         await page.getByRole("button", {name: "Check game"}).click();
         await expect(page.getByText(/Found a Game design at/)).toBeVisible({timeout: 30_000});
         await expect(page.getByLabel("Name", {exact: true})).toHaveValue("Free Games Scope");
         await page.getByRole("button", {name: "Add to projects"}).click();
-        await expect(page.getByText('Added "Free Games Scope" to Your projects.')).toBeVisible({timeout: 30_000});
+        await expect(page.locator(".project-registry-entry").filter({hasText: "Free Games Scope"})).toBeVisible({timeout: 30_000});
     } finally {
         fs.rmSync(folder, {recursive: true, force: true});
     }

@@ -7038,3 +7038,251 @@ button.studio-preview-issue-section { cursor: pointer; }
     grid-column: 1 / -1;
     min-width: 0;
 }
+
+/* Projects gallery: command bar, card grid, compact bulk and missing-file strips. */
+.studio-projects {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.studio-projects-state,
+.studio-projects-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 260px;
+    padding: 40px 20px;
+    border: 1px solid light-dark(#e8e1d2, var(--mantine-color-dark-5));
+    border-radius: 16px;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+}
+
+.studio-projects-empty {
+    flex-direction: column;
+    gap: 8px;
+    text-align: center;
+}
+
+.studio-projects-empty--filtered {
+    min-height: 180px;
+    border-style: dashed;
+    background: transparent;
+}
+
+.studio-projects-empty-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    margin-bottom: 4px;
+    border-radius: 14px;
+    background: light-dark(var(--mantine-color-copper-0), #32241c);
+    color: light-dark(var(--mantine-color-copper-7), var(--mantine-color-copper-3));
+}
+
+.studio-projects-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.studio-projects-search {
+    flex: 1 1 240px;
+    min-width: 200px;
+}
+
+.studio-projects-toolbar .mantine-Select-root {
+    flex: 0 0 148px;
+}
+
+.studio-projects-bulkbar {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    border: 1px solid light-dark(#e8e1d2, var(--mantine-color-dark-5));
+    border-radius: 11px;
+    background: light-dark(#faf7f0, var(--mantine-color-dark-7));
+}
+
+.studio-projects-bulk-spacer {
+    flex: 1 1 12px;
+}
+
+.studio-projects-missing {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    border: 1px solid light-dark(var(--mantine-color-yellow-3), var(--mantine-color-yellow-8));
+    border-radius: 11px;
+    background: light-dark(var(--mantine-color-yellow-0), #3b2f1c);
+    color: light-dark(var(--mantine-color-yellow-9), var(--mantine-color-yellow-2));
+}
+
+.studio-project-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+}
+
+.studio-project-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 178px;
+    padding: 14px;
+    border: 1px solid light-dark(#e8e1d2, var(--mantine-color-dark-5));
+    border-radius: 15px;
+    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+    transition: border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+}
+
+.studio-project-card:hover {
+    border-color: light-dark(var(--mantine-color-copper-4), var(--mantine-color-copper-6));
+    box-shadow: 0 12px 28px light-dark(rgba(37, 28, 18, 0.07), rgba(0, 0, 0, 0.24));
+}
+
+.studio-project-card.is-selected {
+    border-color: light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+    box-shadow: inset 0 0 0 1px light-dark(var(--mantine-color-copper-6), var(--mantine-color-copper-4));
+}
+
+.studio-project-card.is-unavailable {
+    background: light-dark(#fcf8ee, var(--mantine-color-dark-7));
+}
+
+.studio-project-card .project-registry-selection {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 2;
+}
+
+.studio-project-card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    min-width: 0;
+    padding-left: 26px;
+}
+
+.studio-project-card-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 auto;
+    border-radius: 10px;
+    background: light-dark(var(--mantine-color-copper-0), #32241c);
+    color: light-dark(var(--mantine-color-copper-7), var(--mantine-color-copper-3));
+}
+
+.studio-project-card-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+    gap: 2px;
+}
+
+.studio-project-card-title {
+    min-width: 0;
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.studio-project-card-title .mantine-Anchor-root {
+    color: inherit;
+    text-align: left;
+}
+
+.studio-project-card-title .mantine-Anchor-root:hover {
+    color: light-dark(var(--mantine-color-copper-7), var(--mantine-color-copper-3));
+}
+
+.studio-project-card-meta {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    padding-left: 43px;
+}
+
+.studio-project-card-meta .project-registry-date {
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+.studio-project-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: auto;
+    padding-top: 12px;
+}
+
+.studio-project-card-actions > button:first-child {
+    margin-right: auto;
+}
+
+.studio-projects-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+}
+
+@media (max-width: 40em) {
+    .studio-projects-toolbar {
+        align-items: stretch;
+    }
+
+    .studio-projects-search,
+    .studio-projects-toolbar .mantine-Select-root {
+        flex: 1 1 100%;
+    }
+
+    .studio-project-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-projects-empty {
+        min-height: 220px;
+        padding: 28px 16px;
+    }
+}
+
+.studio-projects-attention {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 9px 12px;
+    border: 1px solid light-dark(var(--mantine-color-yellow-3), var(--mantine-color-yellow-8));
+    border-radius: 11px;
+    background: light-dark(var(--mantine-color-yellow-0), #3b2f1c);
+    color: light-dark(var(--mantine-color-yellow-9), var(--mantine-color-yellow-2));
+}
+
+.studio-projects-attention > button:first-of-type {
+    margin-inline-start: auto;
+}
+
+.studio-projects-attention-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}

@@ -1,4 +1,4 @@
-import {Alert, Anchor, Badge, Button, Checkbox, Group, Menu, Select, Table, Text, TextInput, Tooltip} from "@mantine/core";
+import {Alert, Anchor, Badge, Button, Checkbox, Group, Menu, Modal, Select, Table, Text, TextInput, Tooltip} from "@mantine/core";
 import {useCallback, useEffect, useRef, useState, type ReactNode} from "react";
 import {useNavigate} from "react-router-dom";
 import {
@@ -37,7 +37,7 @@ import {useOpenProject} from "../../hooks/useOpenProject";
 import {EmptyState} from "../common/EmptyState";
 import {ErrorState} from "../common/ErrorState";
 import {LoadingState} from "../common/LoadingState";
-import {IconBinary, IconBrandTypescript, IconDatabase, IconFileCode2, IconFileImport, IconFileSpreadsheet, IconFolder, IconFolderOpen, IconPencil, IconPlugConnected, IconRefresh, IconSearch, IconTrash} from "@tabler/icons-react";
+import {IconAlertTriangle, IconBinary, IconBrandTypescript, IconCopy, IconDatabase, IconFileCode2, IconFileImport, IconFileSpreadsheet, IconFolder, IconFolderOpen, IconPencil, IconPlugConnected, IconRefresh, IconSearch, IconTrash, IconChevronLeft, IconChevronRight} from "@tabler/icons-react";
 import {PageSection} from "../common/PageSection";
 import {PathInput} from "../common/PathInput";
 import {QuickActions} from "../common/QuickActions";
@@ -166,6 +166,7 @@ export function ProjectsPanel({
     const [listView, setListView] = useState<ListView>({status: "loading"});
     const [refreshVersion, setRefreshVersion] = useState(0);
     const [location, setLocation] = useState("");
+    const [importOpened, setImportOpened] = useState(false);
     const [importView, setImportView] = useState<ImportView>({status: "idle"});
     const [importDesignCheck, setImportDesignCheck] = useState<ImportDesignCheck>();
     const importDesignCheckRequest = useRef(0);
@@ -264,6 +265,18 @@ export function ProjectsPanel({
             upsertEntry(registeredProject);
         }
     }, [registeredProject, upsertEntry]);
+
+    const openImport = (): void => {
+        setImportView({status: "idle"});
+        setLocation("");
+        setRegisterName("");
+        setImportDesignCheck(undefined);
+        setImportOpened(true);
+    };
+
+    useEffect(() => {
+        if (importView.status === "registered") setImportOpened(false);
+    }, [importView.status]);
 
     const handleCopyLocation = (entry: StudioProjectRegistryView): void => {
         navigator.clipboard.writeText(entry.location)
@@ -589,96 +602,134 @@ export function ProjectsPanel({
             return next;
         });
     };
-    const renderEntryRow = (entry: StudioProjectRegistryView): ReactNode => (
-        <Table.Tr key={entry.location} className="project-registry-entry">
-            <Table.Td className="project-registry-selection" data-label="Select project">
-                <Checkbox
-                    size="lg"
-                    aria-label={`Select project ${entry.name}`}
-                    checked={selectedLocations.has(entry.location)}
-                    onChange={(event) => toggleSelection(entry.location, event.currentTarget.checked)}
-                />
-            </Table.Td>
-            <Table.Td data-label="Project">
-                <div className="project-registry-identity">
-                    <Group gap={6} wrap="wrap" align="center">
-                        {renderEntryName(entry)}
-                        <Badge size="xs" variant="light" color={entry.type === "blueprint" ? "copper" : "blue"} tt="none">
-                            {entry.type === "wasm" ? describeProjectType(entry.type, entry.wasmPresentation) : describeProjectType(entry.type)}
-                        </Badge>
-                    </Group>
-                    <Tooltip
-                        label={entry.location}
-                        multiline
-                        w="min(32rem, calc(100vw - 2rem))"
-                        styles={{tooltip: {overflowWrap: "anywhere"}}}
-                        events={{hover: true, focus: true, touch: true}}
-                    >
-                        <Text className="project-registry-location" size="sm" c="dimmed" tabIndex={0} title={entry.location} aria-label={`Project location: ${entry.location}`}>
-                            {shortPathTail(entry.location)}
-                        </Text>
-                    </Tooltip>
-                    <Group gap={4} wrap="wrap" align="center">
-                        {entry.status !== "ok" && (
-                            <Text className="project-registry-status" size="sm" c="orange">
-                                {describeAvailability(entry)}
-                            </Text>
-                        )}
-                        <Button size="compact-xs" variant="subtle" onClick={() => handleCopyLocation(entry)} aria-live="polite">
-                            {copiedLocation === entry.location ? "Copied" : "Copy path"}
-                        </Button>
-                    </Group>
+    const renderProjectCard = (entry: StudioProjectRegistryView): ReactNode => {
+        const typeLabel = entry.type === "wasm" ? describeProjectType(entry.type, entry.wasmPresentation) : describeProjectType(entry.type);
+        const selected = selectedLocations.has(entry.location);
+        const openable = entry.status === "ok" && isOpenable(entry);
+        const openDesign = (): void => {
+            guardedDesignNavigation(() => {
+                navigate("/home/design", {state: {
+                    initialBlueprintPath: entry.location,
+                    returnTo: "/home/projects",
+                    returnLabel: "Back to Projects",
+                }});
+                return Promise.resolve();
+            }).catch(() => undefined);
+        };
+        const openParDesign = (): void => {
+            guardedDesignNavigation(() => {
+                handleGoToDesignGame(entry.location);
+                return Promise.resolve();
+            }).catch(() => undefined);
+        };
+        return (
+            <article
+                key={entry.location}
+                className={`project-registry-entry studio-project-card${selected ? " is-selected" : ""}${entry.status !== "ok" ? " is-unavailable" : ""}`}
+                role="listitem"
+                aria-label={`${entry.name}, ${typeLabel}, ${describeAvailability(entry)}`}
+                data-pokie-project-card="true"
+            >
+                <div className="project-registry-selection" data-label="Select project">
+                    <Checkbox
+                        size="md"
+                        aria-label={`Select project ${entry.name}`}
+                        checked={selected}
+                        onChange={(event) => toggleSelection(entry.location, event.currentTarget.checked)}
+                    />
                 </div>
-            </Table.Td>
-            <Table.Td data-label="Type">
-                <Group gap={6} wrap="nowrap" align="center">
-                    <span className="studio-project-type-icon" aria-hidden="true">{projectTypeIcon(entry.type)}</span>
-                    <Text component="span" size="sm">{entry.type === "wasm" ? describeProjectType(entry.type, entry.wasmPresentation) : describeProjectType(entry.type)}</Text>
-                </Group>
-            </Table.Td>
-            <Table.Td data-label="Added to Studio">
-                <Group gap={6} wrap="nowrap">
-                    <Text component="span">{entry.origin === "managed" ? "Created in Studio" : "Added from your computer"}</Text>
-                    {entry.importedFromParSheetPath && <Badge size="xs" color="grape">Imported from PAR</Badge>}
-                    {entry.conversionEvidencePath && <Text size="xs" c="dimmed">Conversion evidence: {entry.conversionEvidencePath}</Text>}
-                </Group>
-            </Table.Td>
-            <Table.Td className="project-registry-date" data-label="Last opened" title={formatTimestamp(entry.lastOpenedAt)}>
-                {formatRegistryTimestamp(entry.lastOpenedAt)}
-            </Table.Td>
-            <Table.Td className="project-registry-actions" data-label="Actions">
-                <QuickActions>
-                    {entry.status === "ok" && isOpenable(entry) && (
-                        <Button type="button" id={`project-open:${entry.location}`} data-pokie-project-location={entry.location} variant="filled" size="xs" leftSection={<IconFolderOpen size={14} stroke={1.7} aria-hidden="true" />} disabled={openingLocation !== undefined} loading={openingLocation === entry.location} onClick={() => handleOpen(entry)}>{entry.type === "wasm" && entry.wasmPresentation !== undefined ? entry.wasmPresentation.inspectActionLabel : "Open"}</Button>
-                    )}
-                    {entry.status === "ok" && entry.type === "parWorkbook" && (
-                        <Button variant="default" size="xs" onClick={() => {
-                            // Opening a PAR in Design Game replaces the mounted draft. Route it through
-                            // the same unsaved-changes guard as opening a project, instead of silently
-                            // discarding the in-progress edits.
-                            guardedDesignNavigation(() => {
-                                handleGoToDesignGame(entry.location);
-                                return Promise.resolve();
-                            }).catch(() => undefined);
-                        }}>Edit full design</Button>
+                <div className="studio-project-card-head" data-label="Project">
+                    <span className="studio-project-card-icon" aria-hidden="true">{projectTypeIcon(entry.type)}</span>
+                    <div className="studio-project-card-copy">
+                        <div className="studio-project-card-title">{renderEntryName(entry)}</div>
+                        <Tooltip
+                            label={entry.location}
+                            multiline
+                            w="min(32rem, calc(100vw - 2rem))"
+                            styles={{tooltip: {overflowWrap: "anywhere"}}}
+                            events={{hover: true, focus: true, touch: true}}
+                        >
+                            <Text className="project-registry-location" size="xs" c="dimmed" tabIndex={0} title={entry.location} aria-label={`Project location: ${entry.location}`}>
+                                {shortPathTail(entry.location)}
+                            </Text>
+                        </Tooltip>
+                    </div>
+                    <Menu shadow="md" position="bottom-end" withinPortal>
+                        <Menu.Target>
+                            <Button
+                                variant="subtle"
+                                size="compact-sm"
+                                px={6}
+                                aria-label={`More actions for ${entry.name}`}
+                                title={`More actions for ${entry.name}`}
+                            >
+                                <span aria-hidden="true">…</span>
+                            </Button>
+                        </Menu.Target>
+                        <Menu.Dropdown>
+                            {entry.status === "ok" && entry.type === "blueprint" && (
+                                <Menu.Item leftSection={<IconPencil size={14} stroke={1.7} />} onClick={openDesign}>
+                                    Edit design
+                                </Menu.Item>
+                            )}
+                            {entry.status === "ok" && entry.type === "parWorkbook" && (
+                                <Menu.Item leftSection={<IconPencil size={14} stroke={1.7} />} onClick={openParDesign}>
+                                    Edit full design
+                                </Menu.Item>
+                            )}
+                            {entry.status === "ok" && entry.type === "blueprint" && (
+                                <Menu.Item
+                                    leftSection={<IconCopy size={14} stroke={1.7} />}
+                                    disabled={duplicatingLocation !== undefined || openingLocation !== undefined}
+                                    onClick={() => handleDuplicate(entry)}
+                                >
+                                    {duplicatingLocation === entry.location ? "Duplicating…" : "Duplicate"}
+                                </Menu.Item>
+                            )}
+                            {entry.status === "missing" && (
+                                <Menu.Item leftSection={<IconFolder size={14} stroke={1.7} />} onClick={() => {
+                                    setRelocatingEntry(entry);
+                                    setRelocationLocation("");
+                                    relocationLocationRef.current = "";
+                                    setRelocationError(undefined);
+                                }}>
+                                    Relocate
+                                </Menu.Item>
+                            )}
+                            <Menu.Divider />
+                            <Menu.Item color="red" leftSection={<IconTrash size={14} stroke={1.7} />} onClick={() => handleRemove(entry)}>
+                                Remove
+                            </Menu.Item>
+                        </Menu.Dropdown>
+                    </Menu>
+                </div>
+                <div className="studio-project-card-meta">
+                    <Badge size="xs" variant="light" color={entry.type === "blueprint" ? "copper" : "blue"} tt="none">{typeLabel}</Badge>
+                    <Text size="xs" c="dimmed">{entry.origin === "managed" ? "Created in Studio" : "Added from your computer"}</Text>
+                    {entry.importedFromParSheetPath && <Badge size="xs" color="grape">PAR</Badge>}
+                    {entry.status !== "ok" && <Badge size="xs" color={entry.status === "missing" ? "orange" : "red"} tt="none">{describeAvailability(entry)}</Badge>}
+                    <Text className="project-registry-date" size="xs" c="dimmed" title={formatTimestamp(entry.lastOpenedAt)}>
+                        {formatRegistryTimestamp(entry.lastOpenedAt)}
+                    </Text>
+                </div>
+                <div className="studio-project-card-actions">
+                    {openable && (
+                        <Button
+                            type="button"
+                            id={`project-open:${entry.location}`}
+                            data-pokie-project-location={entry.location}
+                            variant="filled"
+                            size="xs"
+                            leftSection={<IconFolderOpen size={14} stroke={1.7} aria-hidden="true" />}
+                            disabled={openingLocation !== undefined}
+                            loading={openingLocation === entry.location}
+                            onClick={() => handleOpen(entry)}
+                        >
+                            {entry.type === "wasm" && entry.wasmPresentation !== undefined ? entry.wasmPresentation.inspectActionLabel : "Open"}
+                        </Button>
                     )}
                     {entry.status === "ok" && entry.type === "blueprint" && (
-                        <Button
-                            variant="default"
-                            size="xs"
-                            onClick={() => {
-                                guardedDesignNavigation(() => {
-                                    navigate("/home/design", {state: {
-                                        initialBlueprintPath: entry.location,
-                                        returnTo: "/home/projects",
-                                        returnLabel: "Back to Projects",
-                                    }});
-                                    return Promise.resolve();
-                                }).catch(() => undefined);
-                            }}
-                            title="Open this saved design in the full design editor, including PAR import; saving writes back to this project."
-                            leftSection={<IconPencil size={14} stroke={1.7} aria-hidden="true" />}
-                        >
+                        <Button variant="default" size="xs" leftSection={<IconPencil size={14} stroke={1.7} aria-hidden="true" />} onClick={openDesign}>
                             Edit design
                         </Button>
                     )}
@@ -690,136 +741,150 @@ export function ProjectsPanel({
                             setRelocationError(undefined);
                         }}>Relocate</Button>
                     )}
-                    {entry.status === "ok" && entry.type === "blueprint" && (
-                        <Button
-                            variant="default"
-                            size="xs"
-                            loading={duplicatingLocation === entry.location}
-                            disabled={duplicatingLocation !== undefined || openingLocation !== undefined}
-                            onClick={() => handleDuplicate(entry)}
-                            title="Make a copy with a new Game id and display name; the original stays unchanged."
-                        >
-                            Duplicate
-                        </Button>
-                    )}
-                    <Menu shadow="md" position="bottom-end" withinPortal>
-                        <Menu.Target>
-                            <Button
-                                variant="subtle"
-                                size="xs"
-                                px={6}
-                                aria-label={`More actions for ${entry.name}`}
-                                title={`More actions for ${entry.name}`}
-                            >
-                                <span aria-hidden="true">…</span>
-                            </Button>
-                        </Menu.Target>
-                        <Menu.Dropdown>
-                            <Menu.Item color="red" leftSection={<IconTrash size={14} stroke={1.7} />} onClick={() => handleRemove(entry)}>
-                                Remove
-                            </Menu.Item>
-                        </Menu.Dropdown>
-                    </Menu>
-                </QuickActions>
-            </Table.Td>
-        </Table.Tr>
-    );
+                    <Button
+                        variant="subtle"
+                        size="xs"
+                        px={7}
+                        aria-label="Copy path"
+                        title="Copy project path"
+                        onClick={() => handleCopyLocation(entry)}
+                    >
+                        <IconCopy size={15} stroke={1.7} aria-hidden="true" />
+                    </Button>
+                </div>
+            </article>
+        );
+    };
 
     return (
         <div ref={controlsRegion} className="studio-projects">
-            <PageSection legend="Your projects" icon={<IconFolderOpen size={18} stroke={1.7} />}>
-                {listView.status === "loading" && <LoadingState label="Loading your projects…" />}
-                {listView.status === "error" && (
-                    <>
-                        <ErrorState message={listView.message} detail={listView.detail} />
-                        <Button size="xs" leftSection={<IconRefresh size={14} stroke={1.7} aria-hidden="true" />} onClick={() => setRefreshVersion((version) => version + 1)}>Try loading projects again</Button>
-                    </>
-                )}
-                {listView.status === "empty" && (
-                    <EmptyState
-                        icon={<IconFolderOpen size={16} stroke={1.7} />}
-                        message="No games yet. Create a new game or add one you already have."
-                        actionLabel="Create New Game"
-                        onAction={() => navigate("/home/design", {state: {returnTo: "/home/projects", returnLabel: "Back to Projects"}})}
-                    />
-                )}
-                {listView.status === "loaded" && (
-                    <>
-                        {listView.openError && <ErrorState message={listView.openError.message} detail={listView.openError.detail} />}
-                        {removeError !== undefined && <ErrorState message={removeError} />}
-                        {duplicateError !== undefined && <ErrorState message={duplicateError} />}
-                        {duplicateNotice !== undefined && (
-                            <Alert className="studio-success-alert" color="green" variant="light" onClose={() => setDuplicateNotice(undefined)} withCloseButton>
-                                {duplicateNotice}
-                            </Alert>
+            {listView.status === "loading" && (
+                <div className="studio-projects-state">
+                    <LoadingState label="Loading your projects…" />
+                </div>
+            )}
+            {listView.status === "error" && (
+                <div className="studio-projects-state">
+                    <ErrorState message={listView.message} detail={listView.detail} />
+                    <Button size="xs" leftSection={<IconRefresh size={14} stroke={1.7} aria-hidden="true" />} onClick={() => setRefreshVersion((version) => version + 1)}>
+                        Try again
+                    </Button>
+                </div>
+            )}
+            {listView.status === "empty" && (
+                <div className="studio-projects-empty">
+                    <span className="studio-projects-empty-icon" aria-hidden="true"><IconFolderOpen size={28} stroke={1.6} /></span>
+                    <Text fw={700} size="lg">No projects yet</Text>
+                    <Text size="sm" c="dimmed">No games yet. Create a new game or add one you already have.</Text>
+                    <Group gap="xs" justify="center" wrap="wrap">
+                        <Button onClick={() => navigate("/home/design", {state: {returnTo: "/home/projects", returnLabel: "Back to Projects"}})}>
+                            Create New Game
+                        </Button>
+                        <Button variant="default" leftSection={<IconFileImport size={15} stroke={1.7} aria-hidden="true" />} onClick={openImport}>
+                            Add project
+                        </Button>
+                    </Group>
+                </div>
+            )}
+            {listView.status === "loaded" && (
+                <>
+                    {listView.openError && <ErrorState message={listView.openError.message} detail={listView.openError.detail} />}
+                    {removeError !== undefined && <ErrorState message={removeError} />}
+                    {duplicateError !== undefined && <ErrorState message={duplicateError} />}
+                    {duplicateNotice !== undefined && (
+                        <Alert className="studio-success-alert" color="green" variant="light" onClose={() => setDuplicateNotice(undefined)} withCloseButton>
+                            {duplicateNotice}
+                        </Alert>
+                    )}
+
+                    <div className="studio-projects-toolbar">
+                        <TextInput
+                            className="studio-filter-field studio-projects-search"
+                            aria-label="Search projects"
+                            leftSection={<IconSearch size={15} stroke={1.7} aria-hidden="true" />}
+                            placeholder="Search projects"
+                            value={search}
+                            onChange={(event) => setFilters(event.currentTarget.value, typeFilter, statusFilter)}
+                        />
+                        <Select
+                            className="studio-filter-field"
+                            aria-label="Game type"
+                            placeholder="All types"
+                            variant="filled"
+                            data={[
+                                {value: "all", label: "All types"},
+                                ...Object.entries(PROJECT_TYPE_LABEL).map(([value, label]) => ({value, label})),
+                                ...entries.filter((entry) => entry.type === "wasm").slice(0, 1).map((entry) => ({value: entry.type, label: describeProjectType(entry.type, entry.wasmPresentation)})),
+                            ]}
+                            value={typeFilter}
+                            onChange={(value) => setFilters(search, (value ?? "all") as ProjectTypeFilter, statusFilter)}
+                        />
+                        <Select
+                            className="studio-filter-field"
+                            aria-label="Availability"
+                            data={[{value: "all", label: "All projects"}, {value: "ok", label: "Available"}, {value: "missing", label: "Missing"}, {value: "unavailable", label: "Unavailable"}]}
+                            value={statusFilter}
+                            onChange={(value) => setFilters(search, typeFilter, (value ?? "all") as ProjectStatusFilter)}
+                        />
+                        <Select
+                            className="studio-filter-field"
+                            aria-label="Sort projects"
+                            data={[{value: "recent", label: "Recent"}, {value: "name", label: "Name"}]}
+                            value={sort}
+                            onChange={(value) => {
+                                setSort(value === "name" ? "name" : "recent");
+                                setPage(1);
+                            }}
+                        />
+                        <Button variant="default" leftSection={<IconFileImport size={15} stroke={1.7} aria-hidden="true" />} onClick={openImport}>
+                            Add project
+                        </Button>
+                        {(search.length > 0 || typeFilter !== "all" || statusFilter !== "ok" || sort !== "recent") && (
+                            <Button variant="subtle" onClick={() => {
+                                setSort("recent");
+                                setFilters("", "all", "ok");
+                            }}>
+                                Clear
+                            </Button>
                         )}
-                        <QuickActions>
-                            <TextInput
-                                className="studio-filter-field"
-                                leftSection={<IconSearch size={15} stroke={1.7} aria-hidden="true" />}
-                                label="Search projects"
-                                placeholder="Name or location"
-                                value={search}
-                                onChange={(event) => setFilters(event.currentTarget.value, typeFilter, statusFilter)}
+                    </div>
+
+                    {filteredEntries.length > 0 && (
+                        <div className="studio-projects-bulkbar">
+                            <Checkbox
+                                aria-label={`Select all ${filteredEntries.length} project${filteredEntries.length === 1 ? "" : "s"} matching the filters`}
+                                title="Selects every project matching the current filters."
+                                checked={selectedFiltered.length === filteredEntries.length}
+                                indeterminate={selectedFiltered.length > 0 && selectedFiltered.length < filteredEntries.length}
+                                onChange={(event) => filteredEntries.forEach((entry) => toggleSelection(entry.location, event.currentTarget.checked))}
                             />
-                            <Select
-                                className="studio-filter-field"
-                                label="Game type"
-                                data={[
-                                    {value: "all", label: "All game types"},
-                                    ...Object.entries(PROJECT_TYPE_LABEL).map(([value, label]) => ({value, label})),
-                                    ...entries.filter((entry) => entry.type === "wasm").slice(0, 1).map((entry) => ({value: entry.type, label: describeProjectType(entry.type, entry.wasmPresentation)})),
-                                ]}
-                                value={typeFilter}
-                                onChange={(value) => setFilters(search, (value ?? "all") as ProjectTypeFilter, statusFilter)}
-                            />
-                            <Select
-                                className="studio-filter-field"
-                                label="Availability"
-                                data={[{value: "all", label: "All projects"}, {value: "ok", label: "Available"}, {value: "missing", label: "Missing"}, {value: "unavailable", label: "Unavailable"}]}
-                                value={statusFilter}
-                                onChange={(value) => setFilters(search, typeFilter, (value ?? "all") as ProjectStatusFilter)}
-                            />
-                            <Select
-                                className="studio-filter-field"
-                                label="Sort"
-                                aria-label="Sort projects"
-                                data={[{value: "recent", label: "Recently opened"}, {value: "name", label: "Name"}]}
-                                value={sort}
-                                onChange={(value) => {
-                                    setSort(value === "name" ? "name" : "recent");
-                                    setPage(1);
-                                }}
-                            />
-                            {(search.length > 0 || typeFilter !== "all" || statusFilter !== "ok" || sort !== "recent") && (
-                                <Button variant="default" onClick={() => {
-                                    setSort("recent");
-                                    setFilters("", "all", "ok");
-                                }}>Clear filters</Button>
+                            <Text size="sm" fw={600} c={selectedLocations.size > 0 ? undefined : "dimmed"}>
+                                {selectedLocations.size > 0 ? `${selectedLocations.size} selected` : `${filteredEntries.length} project${filteredEntries.length === 1 ? "" : "s"}`}
+                            </Text>
+                            {selectedLocations.size > 0 && (
+                                <>
+                                    <Button
+                                        color="red"
+                                        variant="light"
+                                        size="compact-sm"
+                                        leftSection={<IconTrash size={14} stroke={1.7} aria-hidden="true" />}
+                                        loading={removingSelected}
+                                        disabled={removingAllMissing}
+                                        onClick={handleBulkRemoveSelected}
+                                    >
+                                        Remove selected ({selectedLocations.size})
+                                    </Button>
+                                    <Button variant="subtle" size="compact-sm" onClick={() => setSelectedLocations(new Set())}>
+                                        Clear
+                                    </Button>
+                                </>
                             )}
-                        </QuickActions>
-                        {selectedLocations.size > 0 && (
-                            <QuickActions>
+                            <span className="studio-projects-bulk-spacer" />
+                            {(statusFilter === "missing" || statusFilter === "all") && missingEntries.length > 0 && (
                                 <Button
                                     color="red"
-                                    variant="light"
-                                    leftSection={<IconTrash size={14} stroke={1.7} aria-hidden="true" />}
-                                    loading={removingSelected}
-                                    disabled={removingAllMissing}
-                                    onClick={handleBulkRemoveSelected}
-                                >
-                                    Remove selected ({selectedLocations.size})
-                                </Button>
-                                <Text size="sm" c="dimmed">
-                                    This only forgets the selected projects here. Project files stay untouched.
-                                </Text>
-                            </QuickActions>
-                        )}
-                        {missingEntries.length > 0 && (statusFilter === "missing" || statusFilter === "all") && (
-                            <QuickActions>
-                                <Button
-                                    color="red"
-                                    variant="filled"
+                                    variant="subtle"
+                                    size="compact-sm"
                                     leftSection={<IconTrash size={14} stroke={1.7} aria-hidden="true" />}
                                     disabled={removingSelected}
                                     loading={removingAllMissing}
@@ -827,102 +892,71 @@ export function ProjectsPanel({
                                 >
                                     Remove all missing ({missingEntries.length})
                                 </Button>
-                                <Text size="sm" c="dimmed">
-                                    Use the row checkboxes in the table below to remove any selected projects, or remove
-                                    every missing entry in one action. Project files stay untouched.
-                                </Text>
-                            </QuickActions>
-                        )}
-                        {missingEntries.length > 0 && statusFilter === "ok" && (
-                            <Alert color="yellow" variant="light" title="Some projects can't be found" mb="sm">
-                                <Text size="sm">
-                                    These entries point to files that are no longer on disk, so they are hidden from the
-                                    available list. Temporary/test entries are removed immediately; managed projects
-                                    missing for more than 30 days and external projects missing for more than 90 days
-                                    are cleaned up automatically. If you moved a project, open it again to update the entry.
-                                </Text>
-                                <Button
-                                    variant="default"
-                                    size="xs"
-                                    mt="xs"
-                                    onClick={() => setFilters("", "all", "missing")}
-                                >
-                                    Review unavailable projects ({missingEntries.length.toLocaleString()})
+                            )}
+                        </div>
+                    )}
+
+                    {missingEntries.length > 0 && statusFilter === "ok" && (
+                        <div className="studio-projects-missing">
+                            <IconAlertTriangle size={16} stroke={1.7} aria-hidden="true" />
+                            <Text size="sm">
+                                {missingEntries.length} project file{missingEntries.length === 1 ? "" : "s"} couldn't be found.
+                            </Text>
+                            <Button variant="subtle" size="compact-xs" onClick={() => setFilters("", "all", "missing")}>
+                                Review unavailable projects ({missingEntries.length.toLocaleString()})
+                            </Button>
+                        </div>
+                    )}
+
+                    {bulkRemovalError && <ErrorState message={bulkRemovalError} />}
+                    {filteredEntries.length === 0 ? (
+                        <div className="studio-projects-empty studio-projects-empty--filtered">
+                            <span className="studio-projects-empty-icon" aria-hidden="true"><IconSearch size={24} stroke={1.6} /></span>
+                            <Text size="sm">No projects match these filters.</Text>
+                            <Button variant="default" size="xs" onClick={() => {
+                                setSort("recent");
+                                setFilters("", "all", "ok");
+                            }}>
+                                Clear filters
+                            </Button>
+                        </div>
+                    ) : (
+                        <div className="studio-project-grid" role="list">
+                            {pageEntries.map(renderProjectCard)}
+                        </div>
+                    )}
+
+                    {filteredEntries.length > 0 && (
+                        <div className="studio-projects-pagination">
+                            <Text size="xs" c="dimmed">
+                                {(currentPage - 1) * PROJECTS_PER_PAGE + 1}–{Math.min(currentPage * PROJECTS_PER_PAGE, filteredEntries.length)} of {filteredEntries.length}
+                            </Text>
+                            <Group gap={4} align="center">
+                                <Button variant="subtle" size="compact-sm" aria-label="Previous page" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>
+                                    <IconChevronLeft size={16} stroke={1.8} />
                                 </Button>
-                            </Alert>
-                        )}
-                        {bulkRemovalError && <ErrorState message={bulkRemovalError} />}
-                        {filteredEntries.length === 0 ? (
-                            <EmptyState
-                                icon={<IconSearch size={16} stroke={1.7} />}
-                                message={statusFilter === "ok" && missingEntries.length > 0 && searchNeedle.length === 0 && typeFilter === "all" ? "No available projects. Review the missing entries above, or start a game." : "No projects match these filters."}
-                            />
-                        ) : (
-                            <Table.ScrollContainer className="project-registry-scroll" minWidth={0}>
-                                <Table className="project-registry" style={{tableLayout: "fixed", width: "100%"}}>
-                                    <Table.Thead>
-                                        <Table.Tr>
-                                            <Table.Th style={{width: "2.5rem"}}>
-                                                {pageEntries.length > 0 && (
-                                                    <Checkbox
-                                                        aria-label={`Select all ${filteredEntries.length} project${filteredEntries.length === 1 ? "" : "s"} matching the filters`}
-                                                        title="Selects every project matching the current filters, not only this page."
-                                                        checked={selectedFiltered.length === filteredEntries.length}
-                                                        indeterminate={selectedFiltered.length > 0 && selectedFiltered.length < filteredEntries.length}
-                                                        onChange={(event) => filteredEntries.forEach((entry) => toggleSelection(entry.location, event.currentTarget.checked))}
-                                                    />
-                                                )}
-                                            </Table.Th>
-                                            <Table.Th style={{width: "26%"}}>Name</Table.Th>
-                                            <Table.Th>Type</Table.Th>
-                                            <Table.Th>Added to Studio</Table.Th>
-                                            <Table.Th>Last opened</Table.Th>
-                                            <Table.Th style={{width: "26rem"}}>Actions</Table.Th>
-                                        </Table.Tr>
-                                    </Table.Thead>
-                                    <Table.Tbody>
-                                        {availablePageEntries.length > 0 && (
-                                            <Table.Tr className="project-registry-group">
-                                                <Table.Td colSpan={6}><Text fw={600} size="sm">Available projects</Text></Table.Td>
-                                            </Table.Tr>
-                                        )}
-                                        {availablePageEntries.map(renderEntryRow)}
-                                        {missingPageEntries.length > 0 && (
-                                            <Table.Tr className="project-registry-group">
-                                                <Table.Td colSpan={6}><Text fw={600} size="sm">Needs attention</Text></Table.Td>
-                                            </Table.Tr>
-                                        )}
-                                        {missingPageEntries.map(renderEntryRow)}
-                                        {unavailablePageEntries.length > 0 && (
-                                            <Table.Tr className="project-registry-group">
-                                                <Table.Td colSpan={6}><Text fw={600} size="sm">Unavailable projects</Text></Table.Td>
-                                            </Table.Tr>
-                                        )}
-                                        {unavailablePageEntries.map(renderEntryRow)}
-                                    </Table.Tbody>
-                                </Table>
-                            </Table.ScrollContainer>
-                        )}
-                        {filteredEntries.length > 0 && (
-                            <Group justify="space-between" mt="sm" wrap="wrap">
-                                <Text size="sm" c="dimmed">
-                                    Showing {(currentPage - 1) * PROJECTS_PER_PAGE + 1}–{Math.min(currentPage * PROJECTS_PER_PAGE, filteredEntries.length)} of {filteredEntries.length} projects
-                                </Text>
-                                {pageCount > 1 && (
-                                    <Group gap="xs">
-                                        <Button variant="default" size="xs" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous page</Button>
-                                        <Text size="sm">Page {currentPage} of {pageCount}</Text>
-                                        <Button variant="default" size="xs" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>Next page</Button>
-                                    </Group>
-                                )}
+                                <Text size="xs" c="dimmed">{currentPage} / {pageCount}</Text>
+                                <Button variant="subtle" size="compact-sm" aria-label="Next page" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>
+                                    <IconChevronRight size={16} stroke={1.8} />
+                                </Button>
                             </Group>
-                        )}
-                    </>
-                )}
-                {relocatingEntry && (
+                        </div>
+                    )}
+                </>
+            )}
+
+            <Modal
+                opened={relocatingEntry !== undefined}
+                onClose={() => {
+                    relocationLocationRef.current = "";
+                    setRelocatingEntry(undefined);
+                }}
+                title="Relocate project"
+                centered
+            >
                     <div>
                         <Text size="sm" mt="sm" mb="xs">
-                            Relocate &quot;{relocatingEntry.name}&quot; without changing files on disk.
+                            Relocate &quot;{relocatingEntry?.name ?? "project"}&quot; without changing files on disk.
                         </Text>
                         <QuickActions>
                             <PathInput
@@ -956,10 +990,9 @@ export function ProjectsPanel({
                         </QuickActions>
                         {relocationError && <ErrorState message={relocationError} />}
                     </div>
-                )}
-            </PageSection>
+            </Modal>
 
-            <PageSection legend="Add a game you already have" icon={<IconFileImport size={18} stroke={1.7} />}>
+            <Modal opened={importOpened} onClose={() => setImportOpened(false)} title="Add a game" size="lg" centered>
                 <Text size="sm" c="dimmed" mb="sm">
                     Choose a game folder, saved game design, or PAR spreadsheet (.xlsx). Studio checks it first, so nothing is added until you confirm.
                 </Text>
@@ -1113,7 +1146,9 @@ export function ProjectsPanel({
                         )}
                     </div>
                 )}
-            </PageSection>
+
+            </Modal>
         </div>
     );
 }
+
