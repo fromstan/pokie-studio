@@ -36,7 +36,6 @@ export function MathDefinitionDiffPreview({
     rightLabel = "Current draft",
     swapSides = false,
     headingLevel = 3,
-    onComparisonStateChange,
 }: {
     sourcePath?: string;
     projectRoot?: string;
@@ -44,8 +43,6 @@ export function MathDefinitionDiffPreview({
     revision?: number;
     /** The outline level this comparison belongs to (2 at page level, 3 inside a section). */
     headingLevel?: 2 | 3 | 4 | 5 | 6;
-    /** Reports only settled outcomes; loading keeps the caller's previous visibility decision. */
-    onComparisonStateChange?: (state: "unchanged" | "changed" | "error") => void;
     /** Run once when the source and draft (or a prefilled right path) are available. */
     autoCompare?: boolean;
     /** Prefills a saved-file comparison, e.g. the previous save `<blueprint>.bak`. */
@@ -114,10 +111,6 @@ export function MathDefinitionDiffPreview({
     if (!sourcePath) compareDisabledReason = "Load or save a source before comparing definitions.";
     else if (draft === undefined && !rightPath.trim()) compareDisabledReason = "Choose a saved source to compare with the current definition.";
     const comparisonNotice = state.status === "loaded" ? describeDefinitionComparison(state.diff) : undefined;
-    useEffect(() => {
-        if (state.status === "loaded") onComparisonStateChange?.(state.diff.changes.length === 0 ? "unchanged" : "changed");
-        else if (state.status === "error") onComparisonStateChange?.("error");
-    }, [onComparisonStateChange, state]);
     return (
         <section aria-label="Mathematical definition comparison">
             {createElement(`h${headingLevel}`, undefined, "Mathematical definition comparison")}
