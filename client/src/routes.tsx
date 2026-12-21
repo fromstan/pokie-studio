@@ -2,7 +2,6 @@ import {createHashRouter, Navigate, RouterProvider} from "react-router-dom";
 import {DocsPage} from "./components/docs/DocsPage";
 import {HomePage} from "./components/home/HomePage";
 import {LegacyProjectDashboardRoute, ProjectDashboardRoute} from "./components/project/ProjectDashboardPage";
-import {StudioLanding} from "./components/StudioLanding";
 
 // Hash routing, via the *data router* API (createHashRouter + RouterProvider) rather than the
 // declarative <HashRouter><Routes>, specifically so useDesignNavigationGuard's useBlocker works --
@@ -17,9 +16,9 @@ import {StudioLanding} from "./components/StudioLanding";
 // Created once at module scope (never inside the component) -- recreating the router on every render
 // would reset all navigation/blocker state, which react-router's own docs warn against.
 const router = createHashRouter([
-    // "/" asks the server which mode it was started in before landing (see StudioLanding) instead of
-    // hardcoding Home, which is what made `pokie .` start a project-mode server but open Home anyway.
-    {path: "/", element: <StudioLanding />},
+    // The root URL is the Studio home. A project launch opens its own /project/... URL instead of
+    // overloading "/" with the server's current mode, so typing the address always returns home.
+    {path: "/", element: <Navigate to="/home/design" replace />},
     {path: "/docs", element: <Navigate to="/docs/README" replace />},
     {path: "/docs/:doc", element: <DocsPage />},
     {path: "/home/:tab", element: <HomePage />},

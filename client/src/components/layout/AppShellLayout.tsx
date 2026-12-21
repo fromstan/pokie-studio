@@ -57,15 +57,11 @@ export function AppShellLayout({
     navbar: ReactNode;
     headerRight?: ReactNode;
     breadcrumbs?: StudioBreadcrumb[];
-    // A plain `href="#/"` anchor is only safe when there's nothing server-side to lose by re-deriving
-    // the route from the server's current mode (see StudioLanding) -- fine for Home, where "going home"
-    // is a no-op. From inside a project, though, "/" bounces straight back to the still-active project
-    // dashboard (the server's context hasn't changed), silently discarding any client-only unsaved state
-    // along the way (e.g. a Mechanics Editor draft) with no warning, since a raw anchor click is an
-    // untracked history transition useNavigationBlockerConfirm's useBlocker can't intercept -- the same
-    // gap useDesignNavigationGuard's own doc comment describes for Home. ProjectDashboardPage passes its
-    // own router navigation here so the dirty-edit blocker can guard the transition.
-    // Visiting Home preserves the project; explicit Close owns server cleanup.
+    // A plain `href="#/"` anchor is only safe where leaving the current screen has no unsaved state to
+    // lose. From inside a project, "/" now lands on Studio Home; a raw anchor would skip the dirty-edit
+    // blocker and silently discard client-only edits (for example a Mechanics Editor draft). Project
+    // pages therefore pass their own guarded router navigation to onHomeClick. Visiting Home preserves
+    // the open project; explicit Close owns server cleanup.
     onHomeClick?: () => void;
     children: ReactNode;
 }) {
