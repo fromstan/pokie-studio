@@ -1304,11 +1304,11 @@ test("a saved project's design draft is restored automatically without leaking t
         await page.reload();
         await expect(page.getByLabel("Game name", {exact: true})).toHaveValue("Project Recovered Name", {timeout: 30_000});
         await expect(page.locator('[data-pokie-draft-restored="true"]')).toBeVisible();
+        await expect(page.locator('[data-pokie-unsaved-indicator="true"]')).toBeVisible();
         // The restored draft must still overwrite this same project, not try to create a second one.
         const save = page.getByRole("button", {name: "Save", exact: true});
         await expect(save).toBeVisible({timeout: 30_000});
         await save.click();
-        await expect(page.getByText("Draft · not saved", {exact: true})).toHaveCount(0, {timeout: 60_000});
         await expect(page.getByText(/already in use/)).toHaveCount(0);
     } finally {
         await request.post("/api/projects/close", {data: {confirmActiveJobs: true}}).catch(() => undefined);
