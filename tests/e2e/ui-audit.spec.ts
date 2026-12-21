@@ -110,7 +110,7 @@ test("mobile project paths keep their differentiating tail and every control is 
     expect(heights.every((height) => height >= 44)).toBe(true);
 
     await page.goto("/#/home/projects");
-    await expect(page.getByRole("heading", {name: "Projects", exact: true})).toBeVisible();
+    await expect(page.locator(".studio-project-create-card")).toBeVisible();
     const row = page.locator(".project-registry-entry").first();
     await expect(row.locator(".project-registry-location")).toContainText(/[/\\]/);
     await expect(row.getByRole("button", {name: "Copy path"})).toBeVisible();
@@ -354,7 +354,7 @@ test("mobile project surfaces fill the column and use touch-sized targets", asyn
     expect(replay.every((control) => control.height >= 44)).toBe(true);
 
     await page.goto("/#/home/projects");
-    await expect(page.getByRole("heading", {name: "Projects", exact: true})).toBeVisible();
+    await expect(page.locator(".studio-project-create-card")).toBeVisible();
     const projects = await page.evaluate(() => {
         const fields = [...document.querySelectorAll(".studio-filter-field")].map((element) =>
             element.getBoundingClientRect().width,
@@ -868,7 +868,7 @@ test("the mobile editor, projects and docs keep one compact hierarchy", async ({
     expect(addButtons.every((button) => button.background !== "rgb(139, 50, 20)")).toBe(true);
 
     await page.goto("/#/home/projects");
-    await expect(page.getByRole("heading", {name: "Projects", exact: true})).toBeVisible({timeout: 60_000});
+    await expect(page.locator(".studio-project-create-card")).toBeVisible({timeout: 60_000});
     const firstProject = page.locator(".project-registry-entry").first();
     await expect(firstProject).toBeVisible({timeout: 60_000});
     await firstProject.getByRole("button", {name: "Open", exact: true}).click();
@@ -909,7 +909,7 @@ test("the mobile editor, projects and docs keep one compact hierarchy", async ({
     expect(projectBreadcrumbs.separators).toBe(1);
 
     await page.goto("/#/home/projects");
-    await expect(page.getByRole("heading", {name: "Projects", exact: true})).toBeVisible({timeout: 60_000});
+    await expect(page.locator(".studio-project-create-card")).toBeVisible({timeout: 60_000});
     const projectCard = page.locator(".project-registry-entry").first();
     await expect(projectCard).toBeVisible({timeout: 60_000});
     await expect(projectCard.locator(".project-registry-selection")).toHaveAttribute("data-label", "Select project");

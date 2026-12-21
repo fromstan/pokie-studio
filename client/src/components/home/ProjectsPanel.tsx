@@ -36,7 +36,7 @@ import {useOpenProject} from "../../hooks/useOpenProject";
 import {EmptyState} from "../common/EmptyState";
 import {ErrorState} from "../common/ErrorState";
 import {LoadingState} from "../common/LoadingState";
-import {IconAlertTriangle, IconBinary, IconBrandTypescript, IconCheck, IconCopy, IconDatabase, IconFileCode2, IconFileImport, IconFileSpreadsheet, IconFolder, IconFolderOpen, IconPencil, IconPlugConnected, IconRefresh, IconSearch, IconTrash, IconChevronLeft, IconChevronRight} from "@tabler/icons-react";
+import {IconAlertTriangle, IconBinary, IconBrandTypescript, IconCheck, IconCopy, IconDatabase, IconFileCode2, IconFileImport, IconFileSpreadsheet, IconFolder, IconFolderOpen, IconPencil, IconPlugConnected, IconPlus, IconRefresh, IconSearch, IconTrash, IconChevronLeft, IconChevronRight} from "@tabler/icons-react";
 import {PageSection} from "../common/PageSection";
 import {PathInput} from "../common/PathInput";
 import {QuickActions} from "../common/QuickActions";
@@ -742,6 +742,20 @@ export function ProjectsPanel({
         );
     };
 
+    const renderCreateCard = (): ReactNode => (
+        <article className="studio-project-card studio-project-create-card" role="listitem" key="create-new-game">
+            <button
+                type="button"
+                className="studio-project-create-button"
+                data-pokie-create-new-game="true"
+                onClick={() => navigate("/home/design", {state: {returnTo: "/home/projects", returnLabel: "Back to Projects"}})}
+            >
+                <span className="studio-project-create-icon" aria-hidden="true"><IconPlus size={24} stroke={1.9} /></span>
+                <span className="studio-project-create-title">Create new game</span>
+            </button>
+        </article>
+    );
+
     return (
         <div ref={controlsRegion} className="studio-projects">
             {listView.status === "loading" && (
@@ -758,14 +772,16 @@ export function ProjectsPanel({
                 </div>
             )}
             {listView.status === "empty" && (
-                <div className="studio-projects-empty">
-                    <span className="studio-projects-empty-icon" aria-hidden="true"><IconFolderOpen size={28} stroke={1.6} /></span>
-                    <Text fw={700} size="lg">No projects yet</Text>
-                    <Text size="sm" c="dimmed">No games yet. Create a new game or add one you already have.</Text>
-                    <Button variant="default" leftSection={<IconFileImport size={15} stroke={1.7} aria-hidden="true" />} onClick={openImport}>
-                        Add project
-                    </Button>
-                </div>
+                <>
+                    <div className="studio-project-grid" role="list">{renderCreateCard()}</div>
+                    <div className="studio-projects-empty studio-projects-empty--filtered">
+                        <span className="studio-projects-empty-icon" aria-hidden="true"><IconFolderOpen size={24} stroke={1.6} /></span>
+                        <Text size="sm" c="dimmed">No projects yet. Add a game you already have.</Text>
+                        <Button variant="default" size="xs" leftSection={<IconFileImport size={15} stroke={1.7} aria-hidden="true" />} onClick={openImport}>
+                            Add project
+                        </Button>
+                    </div>
+                </>
             )}
             {listView.status === "loaded" && (
                 <>
@@ -898,7 +914,12 @@ export function ProjectsPanel({
                     )}
 
                     {bulkRemovalError && <ErrorState message={bulkRemovalError} />}
-                    {filteredEntries.length === 0 ? (
+                    <div className="studio-project-grid" role="list">
+                        {renderCreateCard()}
+                        {pageEntries.map(renderProjectCard)}
+                    </div>
+
+                    {filteredEntries.length === 0 && (
                         <div className="studio-projects-empty studio-projects-empty--filtered">
                             <span className="studio-projects-empty-icon" aria-hidden="true"><IconSearch size={24} stroke={1.6} /></span>
                             <Text size="sm">No projects match these filters.</Text>
@@ -908,10 +929,6 @@ export function ProjectsPanel({
                             }}>
                                 Clear filters
                             </Button>
-                        </div>
-                    ) : (
-                        <div className="studio-project-grid" role="list">
-                            {pageEntries.map(renderProjectCard)}
                         </div>
                     )}
 

@@ -1,6 +1,6 @@
-import {Alert, Button, Group, Stack, Text, Title} from "@mantine/core";
+import {Alert, Button, Stack, Text, Title} from "@mantine/core";
 import {useDocumentTitle} from "@mantine/hooks";
-import {IconAlertTriangle, IconPlus} from "@tabler/icons-react";
+import {IconAlertTriangle} from "@tabler/icons-react";
 import {useEffect, useRef, useState, type ReactNode} from "react";
 import {useLocation, useNavigate, useParams} from "react-router-dom";
 import {BlueprintEditorPage} from "../blueprintEditor/BlueprintEditorPage";
@@ -300,21 +300,8 @@ function HomePageContent({onDirtyChange}: {onDirtyChange: (dirty: boolean) => vo
                     />
                 </div>
 
-                <div id="home-projects-panel" ref={projectsRef} role="region" aria-labelledby="projects-heading" tabIndex={-1} style={{display: activeTab === "projects" ? undefined : "none"}}>
+                <div id="home-projects-panel" ref={projectsRef} role="region" aria-label="Projects" tabIndex={-1} style={{display: activeTab === "projects" ? undefined : "none"}}>
                     <Stack gap="md">
-                        <Group justify="space-between" align="center" gap="md" wrap="wrap">
-                            <Title id="projects-heading" order={1}>Projects</Title>
-                            <Button
-                                leftSection={<IconPlus size={16} stroke={1.8} aria-hidden="true" />}
-                                onClick={() => navigate("/home/design", {state: {returnTo: "/home/projects", returnLabel: "Back to Projects"}})}
-                                data-pokie-create-new-game="true"
-                            >
-                                Create New Game
-                            </Button>
-                        </Group>
-                        <Text c="dimmed" size="sm">
-                            Open a project or create a new game.
-                        </Text>
                         {homeJobsPanel}
                         <ProjectsPanel
                             registryVersion={projectRegistryVersion}

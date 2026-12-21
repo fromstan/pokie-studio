@@ -1319,7 +1319,7 @@ test("a saved project's design draft is restored automatically without leaking t
 
 test("Projects Create New Game opens Design with a visible way back", async ({page}) => {
     await page.goto("/#/home/projects");
-    await page.getByRole("button", {name: "Create New Game", exact: true}).click();
+    await page.getByRole("button", {name: "Create new game", exact: true}).click();
     await expect(page).toHaveURL(/#\/home\/design$/, {timeout: 30_000});
     await expect(page.getByRole("button", {name: "Back to Projects", exact: true})).toBeVisible({timeout: 30_000});
     await expect(page.getByRole("button", {name: "Toggle navigation"})).toHaveCount(0);
@@ -1331,8 +1331,8 @@ test("the root URL lands on Studio Home even with a project open", async ({page,
     try {
         expect((await request.post("/api/home/projects/open", {data: {projectRoot: file}})).ok()).toBe(true);
         await page.goto("/");
-        await expect(page.getByRole("heading", {name: "Projects", exact: true})).toBeVisible({timeout: 60_000});
-        await expect(page.getByRole("button", {name: "Create New Game", exact: true})).toBeVisible();
+        await expect(page.locator(".studio-project-create-card")).toBeVisible({timeout: 60_000});
+        await expect(page.getByRole("button", {name: "Create new game", exact: true})).toBeVisible();
         expect(new URL(page.url()).hash).not.toContain("/home/design");
         await expect(page.getByRole("button", {name: "Design a game", exact: true})).toHaveCount(0);
         await expect(page.getByRole("button", {name: "Overview", exact: true})).toHaveCount(0);
@@ -2606,7 +2606,7 @@ test("selected available projects can be removed in bulk", async ({page}) => {
     await page.getByRole("checkbox", {name: "Select project Bulk Bravo"}).check();
     await page.getByRole("button", {name: "Remove selected (2)"}).click();
     await page.getByRole("dialog").getByRole("button", {name: "Confirm"}).click();
-    await expect(page.getByText("No games yet. Create a new game or add one you already have.")).toBeVisible({timeout: 15_000});
+    await expect(page.getByText("No projects yet. Add a game you already have.")).toBeVisible({timeout: 15_000});
     await expect(page.locator(".project-registry-entry")).toHaveCount(0);
 });
 
@@ -2633,7 +2633,7 @@ test("the Projects header selects every filtered project, not only the current p
     await page.getByRole("checkbox", {name: /Select all 12 projects matching the filters/}).check();
     await page.getByRole("button", {name: "Remove selected (12)"}).click();
     await page.getByRole("dialog").getByRole("button", {name: "Confirm"}).click();
-    await expect(page.getByText("No games yet. Create a new game or add one you already have.")).toBeVisible({timeout: 15_000});
+    await expect(page.getByText("No projects yet. Add a game you already have.")).toBeVisible({timeout: 15_000});
 });
 
 test("multiple historical failed openings collapse into one reviewable group", async ({page}) => {
