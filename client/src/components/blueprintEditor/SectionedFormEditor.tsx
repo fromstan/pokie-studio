@@ -468,7 +468,7 @@ export function SectionedFormEditor({
             <IssueList title="Warnings" issues={unclassified.filter((issue) => issue.severity !== "error")} />
 
             <Tabs
-                className="studio-design-tabs"
+                className={`studio-design-tabs${onlySection === undefined ? "" : " studio-design-tabs--single"}`}
                 value={activeSection}
                 orientation={usesVerticalSteps ? "vertical" : "horizontal"}
                 onChange={(value) => activateSection(value as BlueprintSectionId)}

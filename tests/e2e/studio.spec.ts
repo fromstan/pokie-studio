@@ -4287,6 +4287,7 @@ test("a saved game design can be duplicated from Projects with a fresh identity"
     await copyRow.getByRole("button", {name: "Open", exact: true}).click();
     await expect(page.getByRole("heading", {name: "Duplicate Source E2E copy"})).toBeVisible({timeout: 90_000});
     await expect(page).toHaveURL(/duplicate-source-e2e-copy/);
+    await expect(page).toHaveURL(/\/overview$/);
 
     // A saved design opens the full editor inside its project shell. The source path and PAR tools
     // stay available without bouncing back to Home.

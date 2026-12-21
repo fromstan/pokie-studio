@@ -1403,9 +1403,9 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     // describeUnsupportedTabMessage's diagnostic instead, below, rather than ever invoking that tab's
     // own hooks/fetches.
     const activeTabSupported = activeTabDescriptor === undefined || isTabSupported(activeTabDescriptor, header);
-    // Game design is the default landing tab for an opened project. A resolved outcome source has no
-    // editable/renderable game model at all, so it falls back to its own Overview instead of showing an
-    // unsupported-tab diagnostic on every open.
+    // Overview is the default landing tab for an opened project. A resolved outcome source has no
+    // editable/renderable game model at all, so a direct link to Game design falls back to that same
+    // Overview instead of showing an unsupported-tab diagnostic.
     useEffect(() => {
         if (activeTab === "gameModel" && header.status === "outcome-source") {
             navigate(`/project/${encodeURIComponent(header.projectRoot)}/overview`, {replace: true});

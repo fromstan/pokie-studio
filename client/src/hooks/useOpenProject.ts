@@ -77,7 +77,7 @@ export function useOpenProject(): (projectRoot: string) => Promise<void> {
                 // runtime package), so its returned context is the authoritative route identity.
                 // The server has switched identity. Commit the destination immediately so the new
                 // URL never exposes the old Home controls while React schedules its route render.
-                navigate(`/project/${encodeURIComponent(context.projectRoot)}/gameModel`, {flushSync: true});
+                navigate(`/project/${encodeURIComponent(context.projectRoot)}/overview`, {flushSync: true});
             }),
         [navigate, guardedAction, openWithConfirmation],
     );

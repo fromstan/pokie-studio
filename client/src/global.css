@@ -338,6 +338,17 @@ body,
         min-width: 0;
     }
 
+    /* Embedded Overview/Preview render one section without the step rail. Do not reserve its
+       empty column -- that made the content look off-centre with a phantom left sidebar. */
+    .studio-design-tabs--single {
+        display: block;
+    }
+
+    .studio-design-tabs--single > .mantine-Tabs-panel {
+        grid-column: auto;
+        grid-row: auto;
+    }
+
     .studio-page .studio-create-action-bar,
     .studio-page .studio-action-bar-footer {
         margin-left: calc(196px + var(--mantine-spacing-xl));
