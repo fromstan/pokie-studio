@@ -580,7 +580,7 @@ export function ProjectsPanel({
     const missingPageEntries = pageEntries.filter((entry) => entry.status === "missing");
     const unavailablePageEntries = pageEntries.filter((entry) => entry.status === "unavailable");
     const missingEntries = entries.filter((entry) => entry.status === "missing");
-    const selectedOnPage = pageEntries.filter((entry) => selectedLocations.has(entry.location));
+    const selectedFiltered = filteredEntries.filter((entry) => selectedLocations.has(entry.location));
     const toggleSelection = (location: string, checked: boolean): void => {
         setSelectedLocations((previous) => {
             const next = new Set(previous);
@@ -865,10 +865,11 @@ export function ProjectsPanel({
                                             <Table.Th style={{width: "2.5rem"}}>
                                                 {pageEntries.length > 0 && (
                                                     <Checkbox
-                                                        aria-label="Select projects on this page"
-                                                        checked={selectedOnPage.length === pageEntries.length}
-                                                        indeterminate={selectedOnPage.length > 0 && selectedOnPage.length < pageEntries.length}
-                                                        onChange={(event) => pageEntries.forEach((entry) => toggleSelection(entry.location, event.currentTarget.checked))}
+                                                        aria-label={`Select all ${filteredEntries.length} project${filteredEntries.length === 1 ? "" : "s"} matching the filters`}
+                                                        title="Selects every project matching the current filters, not only this page."
+                                                        checked={selectedFiltered.length === filteredEntries.length}
+                                                        indeterminate={selectedFiltered.length > 0 && selectedFiltered.length < filteredEntries.length}
+                                                        onChange={(event) => filteredEntries.forEach((entry) => toggleSelection(entry.location, event.currentTarget.checked))}
                                                     />
                                                 )}
                                             </Table.Th>

@@ -2609,6 +2609,32 @@ test("selected available projects can be removed in bulk", async ({page}) => {
     await expect(page.locator("tr.project-registry-entry")).toHaveCount(0);
 });
 
+test("the Projects header selects every filtered project, not only the current page", async ({page}) => {
+    const entries = Array.from({length: 12}, (_, index) => ({
+        location: `/tmp/bulk-page-${index}.blueprint.json`,
+        name: `Bulk Page ${index + 1}`,
+        type: "blueprint",
+        capabilities: ["blueprint.build"],
+        origin: "managed",
+        lastOpenedAt: new Date(Date.now() - index * 1000).toISOString(),
+        status: "ok",
+    }));
+    await page.route("**/api/home/projects/registry**", (route) => {
+        if (route.request().url().includes("/registry/remove")) {
+            return route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({removed: true})});
+        }
+        return route.request().method() === "GET"
+            ? route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify(entries)})
+            : route.continue();
+    });
+    await page.goto("/#/home/projects");
+    await expect(page.getByRole("checkbox", {name: "Select project Bulk Page 1", exact: true})).toBeVisible({timeout: 30_000});
+    await page.getByRole("checkbox", {name: /Select all 12 projects matching the filters/}).check();
+    await page.getByRole("button", {name: "Remove selected (12)"}).click();
+    await page.getByRole("dialog").getByRole("button", {name: "Confirm"}).click();
+    await expect(page.getByText("No games yet. Create a new game or add one you already have.")).toBeVisible({timeout: 15_000});
+});
+
 test("multiple historical failed openings collapse into one reviewable group", async ({page}) => {
     const jobs = [1, 2].map((index) => ({
         id: `recovery-group-${index}`,
