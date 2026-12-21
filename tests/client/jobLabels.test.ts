@@ -52,9 +52,13 @@ describe("job labels", () => {
     });
 
     it("turns raw project path errors into an actionable message", () => {
-        const notDirectory = "Could not read \"/tmp/game.blueprint.json/package.json\": ENOTDIR: not a directory, open '/tmp/game.blueprint.json/package.json'";
+        const notDirectory = "Could not read \"/tmp/game/package.json\": ENOTDIR: not a directory, open '/tmp/game/package.json'";
         expect(describeJobDiagnostic(notDirectory)).toContain("isn't a project folder");
         expect(describeJobDiagnostic(notDirectory)).not.toContain("ENOTDIR");
+
+        const legacyBlueprint = "Could not read \"/tmp/game.blueprint.json/package.json\": ENOTDIR: not a directory, open '/tmp/game.blueprint.json/package.json'";
+        expect(describeJobDiagnostic(legacyBlueprint)).toContain("older Studio version");
+        expect(describeJobDiagnostic(legacyBlueprint)).not.toContain("ENOTDIR");
 
         const missing = "ENOENT: no such file or directory, open '/tmp/game/package.json'";
         expect(describeJobDiagnostic(missing)).toContain("missing or has moved");

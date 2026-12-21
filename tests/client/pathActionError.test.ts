@@ -115,6 +115,16 @@ describe("describePathActionError", () => {
         );
     });
 
+    it("names an older blueprint that cannot be opened", () => {
+        const raw =
+            'Could not read "/home/user/POKIE Projects/starter-slot/blueprint.json/package.json": ENOTDIR: not a directory, open \'/home/user/POKIE Projects/starter-slot/blueprint.json/package.json\'';
+        expect(classifyPathActionErrorReason(raw)).toBe("legacy-project");
+        const message = describePathActionError("The game design", raw);
+        expect(message).toMatch(/older Studio version/i);
+        expect(message).toMatch(/can't be opened/i);
+        expect(message).not.toMatch(/ENOTDIR|package\.json/);
+    });
+
     it("turns a legacy project's ENOTDIR into recovery copy instead of raw filesystem text", () => {
         const raw =
             'Could not read "/home/user/POKIE Projects/starter-slot/blueprint.json/package.json": ENOTDIR: not a directory, open \'/home/user/POKIE Projects/starter-slot/blueprint.json/package.json\'';

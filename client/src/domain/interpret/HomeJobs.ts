@@ -9,7 +9,15 @@ export function isFinishedHomeJob(job: Pick<StudioJobView, "status">): boolean {
     return job.status === "completed" || job.status === "failed" || job.status === "cancelled" || job.status === "recovery-required";
 }
 
-export function homeJobNeedsAttention(job: Pick<StudioJobView, "status">): boolean {
+export function homeJobNeedsAttention(job: Pick<StudioJobView, "status" | "operation">): boolean {
+    // A failed or cancelled project opening has no durable result to investigate: the project list
+    // has already shown the error inline, and the card still owns the retry action. Keeping the
+    // terminal record in "Needs attention" only made an old, unsupported design reappear after every
+    // reload. Restart-interrupted (recovery-required) openings stay visible because they need a
+    // deliberate retry decision.
+    if (job.operation === "project-open-materialization" && (job.status === "failed" || job.status === "cancelled")) {
+        return false;
+    }
     return job.status === "failed" || job.status === "cancelled" || job.status === "recovery-required";
 }
 

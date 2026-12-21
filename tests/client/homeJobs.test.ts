@@ -1,11 +1,11 @@
 import type {StudioJobView} from "../../client/src/api/types.js";
 import {groupHomeJobs, homeJobNeedsAttention, isFinishedHomeJob} from "../../client/src/domain/interpret/HomeJobs.js";
 
-function job(id: string, status: StudioJobView["status"]): StudioJobView {
+function job(id: string, status: StudioJobView["status"], operation = "design-build"): StudioJobView {
     return {
         id,
         projectId: "project",
-        operation: "project-open-materialization",
+        operation,
         request: {},
         conflictKey: `project-open:${id}`,
         status,
@@ -15,7 +15,7 @@ function job(id: string, status: StudioJobView["status"]): StudioJobView {
 
 describe("Home job grouping", () => {
     it("treats recovery-required as terminal and needing attention, not as active work", () => {
-        const recovery = job("recovery", "recovery-required");
+        const recovery = job("recovery", "recovery-required", "project-open-materialization");
         expect(isFinishedHomeJob(recovery)).toBe(true);
         expect(homeJobNeedsAttention(recovery)).toBe(true);
         const groups = groupHomeJobs([recovery]);
@@ -33,11 +33,19 @@ describe("Home job grouping", () => {
         expect(groups.archived).toEqual([completed]);
     });
 
-    it("keeps failed and cancelled jobs visible for review", () => {
+    it("keeps failed and cancelled durable jobs visible for review", () => {
         const failed = job("failed", "failed");
         const cancelled = job("cancelled", "cancelled");
         const groups = groupHomeJobs([failed, cancelled]);
         expect(groups.needsAttention).toEqual([failed, cancelled]);
         expect(groups.archived).toEqual([]);
+    });
+
+    it("does not resurface terminal project openings after a reload", () => {
+        const failed = job("failed-open", "failed", "project-open-materialization");
+        const cancelled = job("cancelled-open", "cancelled", "project-open-materialization");
+        const groups = groupHomeJobs([failed, cancelled]);
+        expect(groups.needsAttention).toEqual([]);
+        expect(groups.archived).toEqual([failed, cancelled]);
     });
 });

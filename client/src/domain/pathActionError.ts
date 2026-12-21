@@ -5,7 +5,7 @@ import {isStudioOriginError, STUDIO_ORIGIN_ERROR_HELP} from "./studioOriginError
 // StudioFsBrowseService's own `StudioFsBrowseErrorReason` naming so a caller's remediation copy stays
 // consistent with PathInput's own resolved-path hint. `schema` covers the one category browse never
 // produces: a missing/malformed value rejected before any filesystem access is even attempted.
-export type PathActionErrorReason = "network" | "absent" | "permission" | "type" | "schema" | "json" | "destination" | "name" | "too-long" | "workbook" | "suffix" | "workbook-suffix" | "outside-project" | "overlap" | "occupied" | "other";
+export type PathActionErrorReason = "network" | "absent" | "permission" | "legacy-project" | "type" | "schema" | "json" | "destination" | "name" | "too-long" | "workbook" | "suffix" | "workbook-suffix" | "outside-project" | "overlap" | "occupied" | "other";
 
 type PathActionIssue = {status: string; remediation: string};
 
@@ -18,6 +18,9 @@ export function classifyPathActionErrorReason(message: string): PathActionErrorR
     }
     if ((/EACCES|EPERM|permission denied/i).test(message)) {
         return "permission";
+    }
+    if ((/ENOTDIR/i).test(message) && (/blueprint\.json[/\\]package\.json/i).test(message)) {
+        return "legacy-project";
     }
     if ((/is a directory, not a file|is a folder, not a file|is a file, not a folder|is not a directory\b|" is a directory\.?$/i).test(message)) {
         return "type";
@@ -62,6 +65,10 @@ const PATH_ACTION_ISSUE_COPY: Record<PathActionErrorReason, (subject: string) =>
     network: (subject) => ({status: `${subject} couldn't reach POKIE Studio.`, remediation: "Start or restart Studio, then try again."}),
     absent: (subject) => ({status: `${subject} could not be found.`, remediation: "Check the path and try again."}),
     permission: (subject) => ({status: `${subject} isn't readable.`, remediation: "Check its permissions and try again."}),
+    "legacy-project": (subject) => ({
+        status: `${subject} was saved by an older Studio version and can't be opened.`,
+        remediation: "Remove it from Projects or add a newer copy of the design.",
+    }),
     type: (subject) => ({
         status: `${subject} points to the wrong kind of item.`,
         remediation: "Check whether it should be a file or a folder, and try again.",

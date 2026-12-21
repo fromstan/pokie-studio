@@ -28,6 +28,9 @@ export function describeJobOperation(operation: string): string {
 // stack trace, so map the few shapes an author can actually act on and keep the raw text in a
 // technical-detail disclosure.
 export function describeJobDiagnostic(message: string): string {
+    if ((/ENOTDIR/i).test(message) && (/blueprint\.json[/\\]package\.json/i).test(message)) {
+        return "This game design was saved by an older Studio version and can't be opened by this one. Remove it from Projects or add a newer copy of the design.";
+    }
     if ((/ENOTDIR/i).test(message)) {
         return "The selected path isn't a project folder. Choose the folder that contains package.json, or a .blueprint.json game design.";
     }
