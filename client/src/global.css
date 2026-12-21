@@ -1449,19 +1449,6 @@ body,
     border-top: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
 }
 
-/* Readiness is a one-line status strip, not another content card. Its detail table opens only when
-   the author asks; the strip keeps a stable height while validation moves between states. */
-.studio-readiness {
-    padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
-    border: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
-    border-radius: var(--mantine-radius-md);
-    background: light-dark(#fffdf6, var(--mantine-color-dark-7));
-}
-
-.studio-readiness > .mantine-Group-root {
-    min-height: 44px;
-}
-
 /* Undo after a start replacement is a quiet utility bar, not a yellow warning block. */
 .studio-undo-bar {
     display: flex;
@@ -1474,10 +1461,6 @@ body,
     border: 1px solid light-dark(#d5d6cf, var(--mantine-color-dark-4));
     border-radius: var(--mantine-radius-md);
     background: light-dark(#f7f5ee, var(--mantine-color-dark-7));
-}
-
-.studio-readiness-details {
-    margin-top: var(--mantine-spacing-xs);
 }
 
 /* The save panel is the end of the page, not a sticky bar over the form. The editor is a flex
@@ -2630,8 +2613,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     border-radius: 0;
 }
 
-/* The status, undo and save areas are quiet rules, not cards. */
-.studio-page .studio-readiness,
+/* The undo and save areas are quiet rules, not cards. */
 .studio-page .studio-undo-bar,
 .studio-page .studio-create-action-bar {
     padding: var(--mantine-spacing-sm) 0;

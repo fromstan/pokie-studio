@@ -405,8 +405,6 @@ test("a free-games design can be scaled to a whole-round target and saved as a s
     await expect(result).toBeVisible({timeout: 240_000});
     await expect(result).toContainText(/Target Whole paid round .*96\.0000%/);
     await expect(result).toContainText("Hit frequency (paid spins)");
-    await page.getByRole("button", {name: "Show readiness checklist details"}).click();
-    await expect(page.locator("[data-pokie-readiness-checklist]")).toContainText(/Math snapshot/i);
     await result.getByRole("button", {name: "Save as new project"}).click();
     const saveDialog = page.getByRole("dialog");
     await expect(saveDialog).toBeVisible();
@@ -456,7 +454,7 @@ test("a non-numeric bet draft stays visible, explains itself, and blocks saving 
     await bet.blur();
     await expect(bet).toHaveValue("1");
     await expect(page.locator("[data-pokie-field-issues]")).toHaveCount(0);
-    await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 60_000});
+    await expect(page.locator("#blueprint-create-game")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 60_000});
 });
 
 test("adding a duplicate available bet explains itself instead of creating a second level", async ({page}) => {
@@ -497,7 +495,7 @@ test("a negative max-win cap stays visible, explains itself, and blocks saving",
     await maxWin.blur();
     await expect(maxWin).toHaveValue("10");
     await expect(page.locator("[data-pokie-field-issues]")).toHaveCount(0);
-    await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 60_000});
+    await expect(page.locator("#blueprint-create-game")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 60_000});
 });
 
 test("a non-numeric payout draft stays visible, explains itself, and blocks saving", async ({page}) => {
@@ -519,7 +517,7 @@ test("a non-numeric payout draft stays visible, explains itself, and blocks savi
     await payout.blur();
     await expect(payout).toHaveValue("4.8");
     await expect(page.locator("[data-pokie-field-issues]")).toHaveCount(0);
-    await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 60_000});
+    await expect(page.locator("#blueprint-create-game")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 60_000});
 });
 
 test("Symbols page shows visual cards with payouts, reel placement and role choices", async ({page}) => {

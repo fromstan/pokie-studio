@@ -376,27 +376,18 @@ test("dark theme keeps status and primary actions readable", async ({page}) => {
     await page.emulateMedia({colorScheme: "dark"});
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
-    await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 120_000});
+    await expect(page.locator("#blueprint-create-game")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 120_000});
 
     const dark = await page.evaluate(() => {
-        const strip = document.querySelector(".studio-readiness");
-        const badge = document.querySelector('[data-pokie-readiness-state="ready"] .mantine-Badge-root');
         const save = document.getElementById("blueprint-create-game");
         const nav = document.querySelector("#studio-navigation-panel [data-active]");
         const background = (element: Element | null | undefined): string => element === null || element === undefined ? "" : getComputedStyle(element).backgroundColor;
         return {
-            stripBackground: background(strip),
-            stripBorder: strip === null ? "" : getComputedStyle(strip).borderTopColor,
-            badgeBackground: background(badge),
-            badgeColor: badge === null ? "" : getComputedStyle(badge).color,
             saveBackground: background(save),
             saveColor: save === null ? "" : getComputedStyle(save).color,
             navBackground: background(nav),
         };
     });
-    expect(dark.stripBackground).toBe("rgba(0, 0, 0, 0)");
-    expect(dark.stripBorder).not.toBe("rgba(0, 0, 0, 0)");
-    expect(contrastRatio(dark.badgeColor, dark.badgeBackground)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(dark.saveColor, dark.saveBackground)).toBeGreaterThanOrEqual(4.5);
     expect(dark.navBackground).not.toBe("rgb(220, 118, 83)");
 });
@@ -427,7 +418,7 @@ test("played rounds read as selectable cards instead of copper prose", async ({p
     await expect(page.getByRole("button", {name: "Refresh", exact: true})).toHaveCount(0);
 });
 
-test("field errors own their tab and never leave a green readiness claim", async ({page}) => {
+test("field errors own their tab and explain themselves", async ({page}) => {
     test.setTimeout(120_000);
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
@@ -444,8 +435,6 @@ test("field errors own their tab and never leave a green readiness claim", async
     await expect(banner).toContainText("Bets:");
     await expect(banner).toContainText("Enter a number.");
     await expect(page.getByRole("tab", {name: "Bets 1 error"})).toBeVisible();
-    await expect(page.getByText("Draft is ready to save", {exact: true})).toHaveCount(0);
-    await expect(page.locator("[data-pokie-readiness-checklist]")).toContainText(/Blocked by .*Bets/);
     const create = page.getByRole("button", {name: "Create", exact: true});
     await expect(create).toBeEnabled();
     await create.click();
@@ -795,7 +784,7 @@ test("the mobile editor, projects and docs keep one compact hierarchy", async ({
     expect(savePanel.height).toBeLessThan(200);
     expect(savePanel.sourceOpen).toBe(false);
     expect(savePanel.moreDisplay).not.toBe("none");
-    await expect(page.getByText("Saved design is ready to update", {exact: true})).toBeVisible({timeout: 60_000});
+    await expect(page.locator("#blueprint-create-game")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 60_000});
     const more = page.locator(".studio-save-more");
     await more.scrollIntoViewIfNeeded();
     await more.click();

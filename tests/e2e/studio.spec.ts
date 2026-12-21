@@ -207,8 +207,7 @@ test("a blank design starts empty and only Pick for me invents basics", async ({
     await expect(gameName).toHaveValue("");
     await expect(gameId).toHaveValue("");
     await expect(page.locator("#design-game-heading")).toHaveText("Untitled game");
-    await expect(page.locator("[data-pokie-readiness-checklist]")).toHaveCount(0);
-    await expect(page.getByText(/must be a non-empty string/)).toHaveCount(0);
+        await expect(page.getByText(/must be a non-empty string/)).toHaveCount(0);
 
     await gameName.fill("Lucky Star");
     await expect(gameId).toHaveValue("lucky-star");
@@ -519,7 +518,7 @@ test("Fix missing fills every empty section from the save action bar", async ({p
         await expect(page.getByRole("tab", {name: /Layout 1 error/})).toHaveCount(0);
         await expect(page.getByRole("tab", {name: /Paytable 1 error/})).toHaveCount(0);
         await expect(page.getByRole("tab", {name: /Bets 1 error/})).toHaveCount(0);
-        await expect(page.locator("[data-pokie-readiness-checklist]")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 45_000});
+        await expect(page.locator("#blueprint-create-game")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 45_000});
     } finally {
         fs.rmSync(dir, {recursive: true, force: true});
     }
@@ -561,7 +560,7 @@ test("Overview Fix actions fill an empty paytable and missing paylines", async (
         await review.locator("[data-pokie-review-fix-all]").click();
         await expect(page.locator("#blueprint-paylines-required")).toHaveCount(0);
         await expect(page.getByRole("tab", {name: /Layout 1 error/})).toHaveCount(0);
-        await expect(page.locator("[data-pokie-readiness-checklist]")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 45_000});
+        await expect(page.locator("#blueprint-create-game")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 45_000});
     } finally {
         fs.rmSync(dir, {recursive: true, force: true});
     }
@@ -571,6 +570,8 @@ test("Section Fix buttons fill empty Symbols, Paytable and paylines, then Create
     test.setTimeout(240_000);
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select start from scratch"}).click();
+    await page.getByRole("tab", {name: /Game basics/}).click();
+    await page.getByLabel("Game name").fill("Section Fix E2E");
     const create = page.getByRole("button", {name: "Create", exact: true});
     await create.click();
     await expect(page.locator("[data-pokie-fix-missing]")).toBeVisible();
@@ -596,8 +597,13 @@ test("Section Fix buttons fill empty Symbols, Paytable and paylines, then Create
     await paylinesFix.click();
     await expect(page.getByText("No paylines yet", {exact: true})).toHaveCount(0);
     await expect(page.getByRole("tab", {name: /Layout 1 error/})).toHaveCount(0);
+
+    // A blank design intentionally has no bets; add the first level explicitly.
+    await page.getByRole("tab", {name: /^Bets/}).click();
+    await page.getByLabel("New bet amount").fill("1");
+    await page.getByRole("button", {name: "Add bet", exact: true}).click();
     await expect(page.locator("[data-pokie-fix-missing]")).toHaveCount(0);
-    await expect(page.locator("[data-pokie-readiness-checklist]")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 45_000});
+    await expect(page.locator("#blueprint-create-game")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 45_000});
 
     await create.click();
     await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
@@ -672,7 +678,7 @@ test("switching to symbol weights fills a valid table from the current reels", a
     await expect(page.getByRole("textbox", {name: "Q weight"})).toBeVisible();
     await expect(page.getByRole("textbox", {name: "J weight"})).toBeVisible();
     await expect(page.getByText(/never appears in "symbolWeights"/)).toHaveCount(0);
-    await expect(page.locator('[data-pokie-readiness-checklist]')).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 45_000});
+    await expect(page.locator("#blueprint-create-game")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 45_000});
 });
 
 test("mechanic presets start the other mechanics with explicit values", async ({page}) => {
@@ -865,7 +871,7 @@ test("importing an invalid game design warns before registration and offers the 
         await expect(page.getByRole("button", {name: "Add to projects"})).toBeEnabled();
         await page.getByRole("button", {name: "Fix in design editor"}).click();
         await expect(page.getByRole("heading", {name: "Invalid Import"})).toBeVisible({timeout: 30_000});
-        await expect(page.locator("[data-pokie-readiness-checklist]")).toContainText(/Blocked by /, {timeout: 30_000});
+        await expect(page.locator("#blueprint-create-game")).toHaveAttribute("data-pokie-validation-state", "invalid", {timeout: 30_000});
     } finally {
         fs.rmSync(dir, {recursive: true, force: true});
     }
@@ -914,7 +920,7 @@ test("a transient validation failure retries once instead of disabling Create pe
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     // The primary action is enabled even while the first automatic check is still running, so waiting
     // for it alone would race the retry assertion below. Wait for the retried check's visible result.
-    await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible({timeout: 45_000});
+    await expect(page.locator("#blueprint-create-game")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 45_000});
     expect(failedOnce).toBe(true);
 });
 
@@ -2110,35 +2116,6 @@ test("a transient build-preview failure retries instead of permanently disabling
     expect(failedOnce).toBe(true);
 });
 
-test("Design readiness checklist tracks every section and the remaining math steps", async ({page}) => {
-    await page.goto("/#/home/design");
-    await page.getByRole("button", {name: "Select Classic Slot"}).click();
-    await expect(page.locator("[data-pokie-readiness-checklist]")).toBeVisible();
-    await expect(page.locator("[data-pokie-readiness-checklist]")).toHaveAttribute(
-        "data-pokie-validation-state",
-        "ok",
-        {timeout: 45_000},
-    );
-    await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible();
-    await page.getByRole("button", {name: "Show readiness checklist details"}).click();
-    await expect(page.getByText(/Math snapshot optional\./)).toBeVisible();
-
-    for (const section of ["basics", "layout", "symbols", "reels", "paytable", "bets", "mechanics"]) {
-        await expect(page.locator(`[data-checklist-item="${section}"]`)).toContainText("Ready");
-    }
-    const exactMath = page.locator('[data-checklist-item="exact-math"]');
-    const simulation = page.locator('[data-checklist-item="simulation"]');
-    const par = page.locator('[data-checklist-item="par"]');
-    await expect(exactMath).toContainText("Optional");
-    await expect(exactMath).toContainText("Not calculated yet");
-    await expect(simulation).toContainText("After creating the game design");
-    await expect(par).toContainText("After creating the game design");
-
-    await openMathTools(page);
-    await expect(exactMath).toContainText("Ready", {timeout: 60_000});
-    await expect(page.getByText("Draft is ready to save", {exact: true})).toBeVisible();
-});
-
 test("free games asks for a scatter symbol before adding the mechanic", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
@@ -2152,7 +2129,7 @@ test("free games explains invalid or duplicate awards before changing the table"
     await openDeveloperTools(page);
     await page.getByLabel("Load from path").fill(path.join(process.cwd(), "tests/e2e/fixtures/free-games-scope.json"));
     await page.getByRole("button", {name: "Load", exact: true}).click();
-    await expect(page.getByText(/Saved design is ready to update/)).toBeVisible({timeout: 60_000});
+    await expect(page.locator("#blueprint-create-game")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 60_000});
     await page.getByRole("tab", {name: /Mechanics/}).click();
     const awards = page.getByLabel(/scatters free games awarded/);
     const newMatchCount = page.getByLabel("New match count");
@@ -4320,7 +4297,7 @@ test("a saved game design can be duplicated from Projects with a fresh identity"
     await expect(sourceFile).toContainText(/This design is open from/);
     await expect(page.getByText("Saved design", {exact: true}).first()).toBeVisible();
     await expect(page.getByText(/This is a new design draft, not the last saved project/)).toHaveCount(0);
-    await expect(page.getByText("Saved design is ready to update", {exact: true})).toBeVisible({timeout: 60_000});
+    await expect(page.locator("#blueprint-create-game")).toHaveAttribute("data-pokie-validation-state", "ok", {timeout: 60_000});
     await openDeveloperTools(page);
     await page.getByRole("tab", {name: "PAR", exact: true}).click();
     await expect(page.getByText("PAR Sheet Import", {exact: true})).toBeVisible({timeout: 30_000});

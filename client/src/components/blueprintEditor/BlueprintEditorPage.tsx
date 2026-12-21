@@ -60,7 +60,6 @@ import {BlueprintValidationPanel} from "./BlueprintValidationPanel";
 import {MathSnapshotPanel, type BlueprintMathPreviewStatus} from "./MathSnapshotPanel";
 import {DraftPreviewPanel} from "./DraftPreviewPanel";
 import {GameModelPreviewPanel} from "./GameModelPreviewPanel";
-import {ReadinessChecklist} from "./ReadinessChecklist";
 import {StartingPointPanel} from "./StartingPointPanel";
 import {LayoutFieldset} from "./LayoutFieldset";
 import {MetadataFieldset} from "./MetadataFieldset";
@@ -2789,17 +2788,6 @@ export function BlueprintEditorPage({
                                 </Anchor>
                             </Group>
                         </div>
-                    )}
-                    {!showStartingPoint && !isFreshBlank && (validationRevealed || hasFieldIssues || (displayValidationView.status === "ok" && displayValidationView.warnings.length === 0 && !lineModelWithoutPaylines)) && (
-                        <ReadinessChecklist
-                            validationView={displayValidationView}
-                            mathPreviewStatus={mathPreviewStatus}
-                            savedDesign={savingBackToSource}
-                            fieldIssues={fieldIssues}
-                            paylinesRequired={validationRevealed && lineModelWithoutPaylines}
-                            localIssues={requiredIssues}
-                            onRetryValidation={handleValidate}
-                        />
                     )}
                 </>
             )}
