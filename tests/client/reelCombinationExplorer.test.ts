@@ -135,6 +135,12 @@ describe("reel combination filters and scanning", () => {
         expect(matchesReelCombinationFilter(winningWindow, winning, {outcome: "any", minWin: 0, minSymbolCount: 3, symbol: "A"})).toBe(true);
         expect(matchesReelCombinationFilter(winningWindow, winning, {outcome: "any", minWin: 0, minSymbolCount: 1, winSymbol: "K"})).toBe(false);
         expect(matchesReelCombinationFilter(winningWindow, winning, {outcome: "any", minWin: 0, minSymbolCount: 1, payline: 2})).toBe(false);
+        expect(matchesReelCombinationFilter(winningWindow, winning, {outcome: "win", minWin: 0, minSymbolCount: 1, maxWin: 9})).toBe(false);
+        expect(matchesReelCombinationFilter(winningWindow, winning, {outcome: "win", minWin: 0, minSymbolCount: 1, maxWin: 10})).toBe(true);
+        expect(matchesReelCombinationFilter(winningWindow, winning, {outcome: "win", minWin: 0, minSymbolCount: 1, winSymbol: "A", winSymbolCountMin: 3})).toBe(true);
+        expect(matchesReelCombinationFilter(winningWindow, winning, {outcome: "win", minWin: 0, minSymbolCount: 1, winSymbol: "A", winSymbolCountMax: 2})).toBe(false);
+        expect(matchesReelCombinationFilter(winningWindow, winning, {outcome: "win", minWin: 0, minSymbolCount: 1, winLineCountMin: 1})).toBe(true);
+        expect(matchesReelCombinationFilter(winningWindow, winning, {outcome: "win", minWin: 0, minSymbolCount: 1, winLineCountMin: 2})).toBe(false);
     });
 
     it("scans the whole small space and finds the single winning stop", () => {

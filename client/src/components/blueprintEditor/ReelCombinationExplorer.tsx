@@ -544,8 +544,13 @@ export function ReelCombinationExplorer({
     const activeFilterCount = [
         filter.outcome !== "any",
         filter.minWin > 0,
+        (filter.maxWin ?? 0) > 0,
         filter.symbol !== undefined,
         filter.winSymbol !== undefined,
+        (filter.winSymbolCountMin ?? 0) > 0,
+        (filter.winSymbolCountMax ?? 0) > 0,
+        (filter.winLineCountMin ?? 0) > 0,
+        (filter.winLineCountMax ?? 0) > 0,
         filter.payline !== undefined,
     ].filter(Boolean).length;
     const safeTotal = total > BigInt(Number.MAX_SAFE_INTEGER) ? BigInt(Number.MAX_SAFE_INTEGER) : total;
@@ -900,6 +905,20 @@ export function ReelCombinationExplorer({
                                 />
                             </div>
                             <div className="studio-combination-filter">
+                                <Text size="xs" fw={600} mb={4}>Max win (× bet)</Text>
+                                <NumberInput
+                                    aria-label="Maximum win multiplier"
+                                    size="xs"
+                                    min={0}
+                                    step={0.5}
+                                    allowDecimal
+                                    placeholder="No max"
+                                    value={filter.maxWin ?? ""}
+                                    onChange={(value) => patchFilter({maxWin: typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined})}
+                                    disabled={filter.outcome === "no-win"}
+                                />
+                            </div>
+                            <div className="studio-combination-filter">
                                 <Text size="xs" fw={600} mb={4}>Winning symbol</Text>
                                 <Select
                                     aria-label="Winning symbol"
@@ -909,8 +928,34 @@ export function ReelCombinationExplorer({
                                     placeholder="Any winner"
                                     data={symbolOptions}
                                     value={filter.winSymbol ?? null}
-                                    onChange={(value) => patchFilter({winSymbol: value ?? undefined})}
+                                    onChange={(value) => patchFilter({winSymbol: value ?? undefined, ...(value === null ? {winSymbolCountMin: undefined, winSymbolCountMax: undefined} : {})})}
                                 />
+                                {filter.winSymbol !== undefined && (
+                                    <Group gap={4} mt={4} wrap="nowrap">
+                                        <NumberInput
+                                            aria-label="Minimum winning symbol count"
+                                            placeholder="Min count"
+                                            size="xs"
+                                            min={1}
+                                            max={strips.length * rows}
+                                            allowDecimal={false}
+                                            value={filter.winSymbolCountMin ?? ""}
+                                            onChange={(value) => patchFilter({winSymbolCountMin: typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.min(strips.length * rows, Math.trunc(value)) : undefined})}
+                                            style={{flex: 1}}
+                                        />
+                                        <NumberInput
+                                            aria-label="Maximum winning symbol count"
+                                            placeholder="Max count"
+                                            size="xs"
+                                            min={1}
+                                            max={strips.length * rows}
+                                            allowDecimal={false}
+                                            value={filter.winSymbolCountMax ?? ""}
+                                            onChange={(value) => patchFilter({winSymbolCountMax: typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.min(strips.length * rows, Math.trunc(value)) : undefined})}
+                                            style={{flex: 1}}
+                                        />
+                                    </Group>
+                                )}
                             </div>
                             {config.model === "lines" && config.paylines.length > 0 && (
                                 <div className="studio-combination-filter">
@@ -924,6 +969,30 @@ export function ReelCombinationExplorer({
                                         value={filter.payline === undefined ? null : String(filter.payline)}
                                         onChange={(value) => patchFilter({payline: value === null ? undefined : Number(value)})}
                                     />
+                                    <Group gap={4} mt={4} wrap="nowrap">
+                                        <NumberInput
+                                            aria-label="Minimum winning lines"
+                                            placeholder="Min lines"
+                                            size="xs"
+                                            min={1}
+                                            max={config.paylines.length}
+                                            allowDecimal={false}
+                                            value={filter.winLineCountMin ?? ""}
+                                            onChange={(value) => patchFilter({winLineCountMin: typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.min(config.paylines.length, Math.trunc(value)) : undefined})}
+                                            style={{flex: 1}}
+                                        />
+                                        <NumberInput
+                                            aria-label="Maximum winning lines"
+                                            placeholder="Max lines"
+                                            size="xs"
+                                            min={1}
+                                            max={config.paylines.length}
+                                            allowDecimal={false}
+                                            value={filter.winLineCountMax ?? ""}
+                                            onChange={(value) => patchFilter({winLineCountMax: typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.min(config.paylines.length, Math.trunc(value)) : undefined})}
+                                            style={{flex: 1}}
+                                        />
+                                    </Group>
                                 </div>
                             )}
                         </div>

@@ -71,6 +71,14 @@ export type ReelCombinationFilter = {
     symbol?: string;
     minSymbolCount: number;
     winSymbol?: string;
+    /** Optional upper bound for the total win multiplier. */
+    maxWin?: number;
+    /** Count of the selected winning symbol in its best matching win. */
+    winSymbolCountMin?: number;
+    winSymbolCountMax?: number;
+    /** Number of distinct winning lines (line model only). */
+    winLineCountMin?: number;
+    winLineCountMax?: number;
     /** 1-based authored payline number. */
     payline?: number;
 };
@@ -345,8 +353,13 @@ export function countReelSymbol(window: readonly (readonly string[])[], symbol: 
 export function isReelCombinationFilterActive(filter: ReelCombinationFilter): boolean {
     return filter.outcome !== "any"
         || (Number.isFinite(filter.minWin) && filter.minWin > 0)
+        || (Number.isFinite(filter.maxWin) && (filter.maxWin ?? 0) > 0)
         || filter.symbol !== undefined
         || filter.winSymbol !== undefined
+        || (filter.winSymbolCountMin ?? 0) > 0
+        || (filter.winSymbolCountMax ?? 0) > 0
+        || (filter.winLineCountMin ?? 0) > 0
+        || (filter.winLineCountMax ?? 0) > 0
         || filter.payline !== undefined;
 }
 
@@ -359,7 +372,17 @@ export function matchesReelCombinationFilter(
     if (filter.outcome === "win" && evaluation.totalMultiplier <= 0) return false;
     if (filter.outcome === "no-win" && evaluation.totalMultiplier > 0) return false;
     if (Number.isFinite(filter.minWin) && filter.minWin > 0 && evaluation.totalMultiplier + 1e-9 < filter.minWin) return false;
-    if (filter.winSymbol !== undefined && !evaluation.wins.some((win) => win.symbol === filter.winSymbol)) return false;
+    if ((filter.maxWin ?? 0) > 0 && evaluation.totalMultiplier - 1e-9 > (filter.maxWin ?? 0)) return false;
+    if (filter.winSymbol !== undefined) {
+        const selectedWins = evaluation.wins.filter((win) => win.symbol === filter.winSymbol);
+        if (selectedWins.length === 0) return false;
+        const bestCount = Math.max(...selectedWins.map((win) => win.count));
+        if ((filter.winSymbolCountMin ?? 0) > 0 && bestCount < (filter.winSymbolCountMin ?? 0)) return false;
+        if ((filter.winSymbolCountMax ?? 0) > 0 && bestCount > (filter.winSymbolCountMax ?? 0)) return false;
+    }
+    const lineCount = evaluation.wins.filter((win) => win.kind === "line").length;
+    if ((filter.winLineCountMin ?? 0) > 0 && lineCount < (filter.winLineCountMin ?? 0)) return false;
+    if ((filter.winLineCountMax ?? 0) > 0 && lineCount > (filter.winLineCountMax ?? 0)) return false;
     if (filter.payline !== undefined && !evaluation.wins.some((win) => win.kind === "line" && win.lineIndex === filter.payline! - 1)) return false;
     return true;
 }
