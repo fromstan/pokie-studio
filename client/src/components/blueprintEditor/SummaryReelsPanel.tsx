@@ -137,7 +137,7 @@ export function SummaryReelsPanel({
                                                     className={`studio-summary-window-cell${cell.isWild ? " is-wild" : cell.isScatter ? " is-scatter" : ""}`}
                                                     title={cell.isWild ? "Wild" : cell.isScatter ? "Scatter" : cell.symbolId}
                                                 >
-                                                    <SymbolPresentation symbolId={cell.symbolId} artwork={artwork} size={24} />
+                                                    <SymbolPresentation symbolId={cell.symbolId} artwork={artwork} size={24} label="none" fill />
                                                 </span>
                                             );
                                         }))}

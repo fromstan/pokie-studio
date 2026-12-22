@@ -71,7 +71,7 @@ export function StopWindowPreview({
                                     title={role === undefined ? symbolId : `${symbolId} · ${role}`}
                                 >
                                     <span className="studio-stop-window-symbol">
-                                        <SymbolPresentation symbolId={symbolId} artwork={artwork} size={54} label="none" />
+                                        <SymbolPresentation symbolId={symbolId} artwork={artwork} size={54} label="none" fill />
                                     </span>
                                 </div>
                             );

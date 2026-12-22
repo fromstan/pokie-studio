@@ -1820,10 +1820,65 @@ test("a built-in symbol artwork pack applies to matching symbols", async ({page}
     await page.getByRole("tab", {name: /Symbols/}).click();
     await page.getByRole("button", {name: "Artwork pack", exact: true}).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.locator(".studio-symbol-pack-item img")).toHaveCount(8, {timeout: 30_000});
+    await expect(dialog.locator(".studio-symbol-pack-item img")).toHaveCount(21, {timeout: 30_000});
     await dialog.getByRole("button", {name: /Apply 4 matched/}).click();
     await expect(page.locator(".studio-symbol-card img")).toHaveCount(4, {timeout: 30_000});
     await expect(page.locator(".studio-symbol-card img").first()).toHaveAttribute("src", /\/api\/project\/symbol-artwork\?path=/);
+});
+
+test("any built-in pack asset can be attached to a single symbol", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /Symbols/}).click();
+    const firstCard = page.locator(".studio-symbol-card").first();
+    const symbolId = await firstCard.getAttribute("data-symbol-id");
+    await firstCard.locator("[data-pokie-symbol-pack-picker]").click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.locator(".studio-symbol-pack-item img")).toHaveCount(21, {timeout: 30_000});
+    await dialog.locator('[data-pokie-symbol-pack-pick="glossy-slot-set:DIAMOND"]').click();
+    await expect(dialog).toBeHidden();
+    const artwork = page.locator(`.studio-symbol-card[data-symbol-id="${symbolId}"] img`);
+    await expect(artwork).toHaveCount(1);
+    await expect(artwork).toHaveAttribute("src", /\/api\/project\/symbol-artwork\?path=/);
+});
+
+test("reel artwork fills its cell and does not swallow drag-to-spin", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /Symbols/}).click();
+    await page.getByRole("button", {name: "Artwork pack", exact: true}).click();
+    const packDialog = page.getByRole("dialog");
+    await expect(packDialog.locator(".studio-symbol-pack-item img")).toHaveCount(21, {timeout: 30_000});
+    await packDialog.getByRole("button", {name: /Apply 4 matched/}).click();
+    await expect(page.locator(".studio-symbol-card img")).toHaveCount(4, {timeout: 30_000});
+
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    const explorer = page.locator('[data-pokie-combination-explorer="true"]');
+    await expect(explorer).toHaveAttribute("data-pokie-combination-total", "3125", {timeout: 30_000});
+    const cell = page.locator('[data-pokie-combination-cell="0:0"]');
+    const artwork = cell.locator("img.studio-symbol-artwork-fill");
+    await expect(artwork).toBeVisible();
+    const cellBox = await cell.boundingBox();
+    const artworkBox = await artwork.boundingBox();
+    expect(cellBox).not.toBeNull();
+    expect(artworkBox).not.toBeNull();
+    expect(Math.abs(artworkBox!.width - cellBox!.width)).toBeLessThan(2);
+    expect(Math.abs(artworkBox!.height - cellBox!.height)).toBeLessThan(2);
+
+    // A drag that starts on an artwork image must still spin the reel instead of dragging the image.
+    await explorer.scrollIntoViewIfNeeded();
+    const reel = page.locator('[data-pokie-combination-drag-reel="0"]');
+    const box = await reel.boundingBox();
+    expect(box).not.toBeNull();
+    const before = await explorer.getAttribute("data-pokie-combination-index");
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height - 24);
+    await page.mouse.down();
+    for (let step = 1; step <= 5; step += 1) {
+        await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height - 24 - step * 14);
+        await page.waitForTimeout(25);
+    }
+    await page.mouse.up();
+    await expect.poll(() => explorer.getAttribute("data-pokie-combination-index")).not.toBe(before);
 });
 
 test("adding a managed project folder uses its authored game name", async ({page}) => {

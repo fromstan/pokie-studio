@@ -7684,3 +7684,56 @@ button.studio-preview-issue-section { cursor: pointer; }
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+/* Built-in or uploaded symbol artwork fills its reel cell edge to edge: the picture is the symbol,
+   so the cell's card, padding and inner border disappear around it and only the artwork shows. */
+.studio-symbol-artwork-fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    object-fit: cover;
+    border-radius: inherit;
+    pointer-events: none;
+    -webkit-user-drag: none;
+    user-select: none;
+}
+
+.studio-combination-reel-window img,
+.studio-stop-window-frame img,
+.studio-summary-window-grid img,
+.studio-summary-window-cell img {
+    -webkit-user-drag: none;
+    user-select: none;
+}
+
+.studio-combination-cell:has(.studio-symbol-artwork-fill) {
+    padding: 0;
+}
+
+.studio-combination-cell .studio-combination-cell-inner:has(.studio-symbol-artwork-fill) {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: hidden;
+}
+
+.studio-stop-window-cell:has(.studio-symbol-artwork-fill) {
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.studio-stop-window-symbol img.studio-symbol-artwork-fill {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.studio-summary-window-cell:has(.studio-symbol-artwork-fill) {
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: hidden;
+}

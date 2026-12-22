@@ -270,7 +270,7 @@ function ReelSpinner({
                             title={symbol === "" ? undefined : `${symbol} · reel ${reel + 1}${row === undefined ? "" : `, row ${row + 1}`}`}
                         >
                             <span className="studio-combination-cell-inner">
-                                <SymbolPresentation symbolId={symbol} artwork={artwork} size={34} label="none" />
+                                <SymbolPresentation symbolId={symbol} artwork={artwork} size={34} label="none" fill />
                             </span>
                         </div>
                     );

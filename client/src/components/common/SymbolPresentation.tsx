@@ -45,7 +45,7 @@ export function symbolArtworkFromBlueprint(blueprint: Record<string, unknown>): 
     return asArtwork(blueprint.symbolArtwork);
 }
 
-export function SymbolPresentation({symbolId, artwork, size = 28, label = "beside"}: {symbolId: string; artwork?: SymbolArtwork; size?: number; label?: "beside" | "none"}) {
+export function SymbolPresentation({symbolId, artwork, size = 28, label = "beside", fill = false}: {symbolId: string; artwork?: SymbolArtwork; size?: number; label?: "beside" | "none"; fill?: boolean}) {
     // Blueprint-editor callers provide their in-memory artwork map, which is authoritative for that
     // unsaved draft. Do not also request project artwork: it can be stale and turns a local preview
     // into an unrelated network request.
@@ -59,9 +59,12 @@ export function SymbolPresentation({symbolId, artwork, size = 28, label = "besid
         <img
             src={`/api/project/symbol-artwork?path=${encodeURIComponent(reference)}`}
             alt={symbolId}
-            width={size}
-            height={size}
-            style={{objectFit: "contain", verticalAlign: "middle", maxWidth: "100%"}}
+            // Artwork inside a reel cell is a picture of the symbol, not a draggable object: native
+            // image drag would otherwise steal drag-to-spin gestures.
+            draggable={false}
+            {...(fill
+                ? {className: "studio-symbol-artwork-fill"}
+                : {width: size, height: size, style: {objectFit: "contain" as const, verticalAlign: "middle", maxWidth: "100%"}})}
             onError={() => setFailedReference(reference)}
         />
     );

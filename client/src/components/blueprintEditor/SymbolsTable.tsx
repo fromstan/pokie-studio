@@ -132,6 +132,7 @@ function SymbolArtworkTile({symbolId, artwork}: {symbolId: string; artwork: Reco
     return (
         <img
             src={`/api/project/symbol-artwork?path=${encodeURIComponent(reference)}`}
+            draggable={false}
             alt={symbolId}
             onError={() => setFailedReference(reference)}
         />
@@ -150,6 +151,8 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
     const artwork = symbolArtworkFromBlueprint(blueprint);
     const artworkCount = symbols.filter((symbolId) => typeof artwork[symbolId] === "string").length;
     const [packModalOpened, setPackModalOpened] = useState(false);
+    // Target symbol while browsing the built-in library for one specific symbol card.
+    const [packPickerTarget, setPackPickerTarget] = useState<string>();
     const [packs, setPacks] = useState<StudioSymbolPackView[]>([]);
     const [packsLoading, setPacksLoading] = useState(false);
     const [packError, setPackError] = useState<string>();
@@ -279,8 +282,7 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
         });
     };
 
-    const openArtworkPacks = (): void => {
-        setPackModalOpened(true);
+    const loadPacks = (): void => {
         if (packs.length > 0 || packsLoading) return;
         setPacksLoading(true);
         setPackError(undefined);
@@ -290,19 +292,32 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
             .finally(() => setPacksLoading(false));
     };
 
+    const openArtworkPacks = (): void => {
+        setPackModalOpened(true);
+        loadPacks();
+    };
+
+    // Opens the shared built-in library for one symbol card, so any asset can be attached to any
+    // symbol id -- not only the ones whose id or alias already matches.
+    const openPackPicker = (symbolId: string): void => {
+        setPackPickerTarget(symbolId);
+        setPackError(undefined);
+        loadPacks();
+    };
+
     const targetForPackSymbol = (pack: StudioSymbolPackView, packSymbolId: string): string | undefined => {
         const candidates = [packSymbolId, ...(pack.aliases[packSymbolId] ?? [])];
         return symbols.find((symbolId) => candidates.includes(symbolId));
     };
 
-    const applyPackArtwork = async (pack: StudioSymbolPackView, packSymbolId: string, targetSymbol: string): Promise<void> => {
+    const applyPackArtwork = async (pack: StudioSymbolPackView, packSymbolId: string, targetSymbol: string): Promise<boolean> => {
         setApplyingPack(`${pack.id}:${packSymbolId}`);
         setPackError(undefined);
         try {
             const imported = await importSymbolPackArtwork(fetchImpl, pack.id, packSymbolId);
             if (imported.status === "error") {
                 setPackError(imported.error);
-                return;
+                return false;
             }
             mutate((draft) => {
                 const current = typeof draft.symbolArtwork === "object" && draft.symbolArtwork !== null && !Array.isArray(draft.symbolArtwork)
@@ -310,11 +325,26 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                     : {};
                 draft.symbolArtwork = {...current, [targetSymbol]: imported.reference};
             });
+            return true;
         } catch (error) {
             setPackError(error instanceof Error ? error.message : String(error));
+            return false;
         } finally {
             setApplyingPack(undefined);
         }
+    };
+
+    const applyPackArtworkToPickerTarget = async (pack: StudioSymbolPackView, packSymbolId: string): Promise<void> => {
+        const target = packPickerTarget;
+        if (target === undefined) return;
+        const applied = await applyPackArtwork(pack, packSymbolId, target);
+        if (!applied) return;
+        setPackPickerTarget(undefined);
+        notifications.show({
+            color: "teal",
+            title: "Artwork attached",
+            message: `${packSymbolId} from ${pack.name} is now the artwork for ${target}.`,
+        });
     };
 
     const applyWholePack = async (pack: StudioSymbolPackView): Promise<void> => {
@@ -544,7 +574,16 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                                             {hasArtwork ? "PNG attached." : "Optional PNG."}
                                         </Text>
                                     </div>
-                                    <Group gap="xs" wrap="nowrap">
+                                    <Group gap="xs" wrap="wrap">
+                                        <Button
+                                            size="xs"
+                                            variant="light"
+                                            leftSection={<IconPalette size={14} />}
+                                            onClick={() => openPackPicker(symbolId)}
+                                            data-pokie-symbol-pack-picker={symbolId}
+                                        >
+                                            From pack
+                                        </Button>
                                         {hasArtwork ? (
                                             <>
                                                 <Button size="xs" variant="default" onClick={() => {
@@ -601,6 +640,7 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                 title="Built-in symbol artwork"
                 size="lg"
                 centered
+                styles={{body: {maxHeight: "70vh", overflowY: "auto"}}}
             >
                 <Text size="sm" c="dimmed" mb="sm">
                     Apply a complete pack to matching symbol ids, or pick one image at a time.
@@ -650,6 +690,52 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                         </section>
                     );
                 })}
+            </Modal>
+
+            <Modal
+                opened={packPickerTarget !== undefined}
+                onClose={() => setPackPickerTarget(undefined)}
+                title={packPickerTarget === undefined ? "Choose artwork" : `Choose artwork for ${packPickerTarget}`}
+                size="lg"
+                centered
+                styles={{body: {maxHeight: "70vh", overflowY: "auto"}}}
+                data-pokie-symbol-pack-picker-modal="true"
+            >
+                <Text size="sm" c="dimmed" mb="sm">
+                    Pick any built-in image for this symbol, or use Change / Select PNG to upload your own from disk.
+                </Text>
+                {packsLoading && <Loader size="sm" />}
+                {packError !== undefined && <Alert color="red" variant="light" mb="sm">{packError}</Alert>}
+                {packs.map((pack) => (
+                    <section key={pack.id} className="studio-symbol-pack">
+                        <Group justify="space-between" align="center" wrap="wrap" gap="xs" mb="xs">
+                            <div>
+                                <Text fw={700} size="sm">{pack.name}</Text>
+                                {pack.description !== undefined && <Text size="xs" c="dimmed">{pack.description}</Text>}
+                            </div>
+                            <Text size="xs" c="dimmed">{pack.symbols.length} images</Text>
+                        </Group>
+                        <div className="studio-symbol-pack-grid">
+                            {pack.symbols.map((item) => {
+                                const key = `${pack.id}:${item.symbolId}`;
+                                return (
+                                    <button
+                                        key={key}
+                                        type="button"
+                                        className="studio-symbol-pack-item"
+                                        disabled={packPickerTarget === undefined || applyingPack !== undefined}
+                                        onClick={() => void applyPackArtworkToPickerTarget(pack, item.symbolId)}
+                                        title={`Use ${item.symbolId} for ${packPickerTarget ?? "this symbol"}`}
+                                        data-pokie-symbol-pack-pick={key}
+                                    >
+                                        <img src={item.previewPath} alt={item.symbolId} />
+                                        <strong>{item.symbolId}</strong>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </section>
+                ))}
             </Modal>
         </PageSection>
     );

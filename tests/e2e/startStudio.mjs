@@ -24,6 +24,9 @@ const studioRoot = path.resolve(import.meta.dirname, "../..");
 const version = JSON.parse(fs.readFileSync(path.join(studioRoot, "package.json"), "utf8")).version;
 const clientRoot = path.join(studioRoot, "dist", "client");
 const coreRoot = path.dirname(require.resolve("@fromstan/pokie-core/package.json"));
+// The built-in symbol artwork packs ship inside the CLI package, so the harness points the server at
+// that installed copy instead of relying on the working directory.
+const cliRoot = path.dirname(require.resolve("@fromstan/pokie-cli/package.json"));
 const port = Number(process.env.POKIE_E2E_PORT ?? 4487);
 
 const runtimeCache = new StudioGameRuntimeCache(createStudioEntryModuleLoader(coreRoot));
@@ -46,6 +49,7 @@ const server = new StudioServer({
     pokieVersion: version,
     pokiePackageRoot: coreRoot,
     studioRoot: clientRoot,
+    symbolPackRoot: path.join(cliRoot, "assets", "symbol-packs"),
     homeService,
     blueprintService,
     loadGame: runtimeCache.load,
