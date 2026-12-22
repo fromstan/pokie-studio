@@ -112,6 +112,33 @@ function CombinationBoard({
         return positions;
     }, [wins]);
     const lineWins = wins.filter((win): win is Extract<ReelCombinationWin, {kind: "line"}> => win.kind === "line");
+    const drag = useRef<{reel: number; pointerId: number; lastY: number; distance: number} | undefined>(undefined);
+    const dragStep = 28;
+    const finishDrag = (event: React.PointerEvent<HTMLDivElement>): void => {
+        if (drag.current?.pointerId !== event.pointerId) return;
+        drag.current = undefined;
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+            event.currentTarget.releasePointerCapture(event.pointerId);
+        }
+    };
+    const startDrag = (reel: number, event: React.PointerEvent<HTMLDivElement>): void => {
+        if (strips[reel] === undefined || strips[reel]!.length <= 1) return;
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        drag.current = {reel, pointerId: event.pointerId, lastY: event.clientY, distance: 0};
+    };
+    const moveDrag = (event: React.PointerEvent<HTMLDivElement>): void => {
+        const current = drag.current;
+        if (current === undefined || current.pointerId !== event.pointerId) return;
+        current.distance += event.clientY - current.lastY;
+        current.lastY = event.clientY;
+        const steps = Math.trunc(current.distance / dragStep);
+        if (steps === 0) return;
+        current.distance -= steps * dragStep;
+        // Dragging upward advances the reel; downward goes back, like an iOS picker.
+        event.preventDefault();
+        onStepReel(current.reel, steps > 0 ? -1 : 1);
+    };
     const columns = Math.max(1, board.length);
     const gridStyle = {
         gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
@@ -148,7 +175,16 @@ function CombinationBoard({
                     data-pokie-combination-board="true"
                 >
                     {strips.map((strip, reel) => (
-                        <div key={reel} className="studio-combination-reel-window">
+                        <div
+                            key={reel}
+                            className="studio-combination-reel-window"
+                            data-pokie-combination-drag-reel={reel}
+                            onPointerDown={(event) => startDrag(reel, event)}
+                            onPointerMove={moveDrag}
+                            onPointerUp={finishDrag}
+                            onPointerCancel={finishDrag}
+                            onLostPointerCapture={finishDrag}
+                        >
                             <div
                                 className="studio-reel-roll"
                                 key={`${reel}-${spin[reel]?.key ?? 0}`}
@@ -684,7 +720,7 @@ export function ReelCombinationExplorer({
                 </Group>
                 <Text size="xs" c="dimmed">
                     {mode === "default" ? "Sample default reels; the build seeds its own order. " : ""}
-                    Browse stops. Wins follow the authored paytable and{" "}
+                    Drag a reel (or use the arrows) to spin it. Wins follow the authored paytable and{" "}
                     {config.model === "lines" ? "paylines" : config.model === "ways" ? "ways rules" : "cluster rules"}.
                 </Text>
             </Group>

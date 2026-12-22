@@ -7017,6 +7017,13 @@ button.studio-preview-issue-section { cursor: pointer; }
     min-width: 0;
     overflow: hidden;
     background: light-dark(#fffdf8, var(--mantine-color-dark-6));
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.studio-combination-reel-window:active {
+    cursor: grabbing;
 }
 
 .studio-combination-reel-window .studio-reel-roll {
