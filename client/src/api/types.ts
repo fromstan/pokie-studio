@@ -630,6 +630,20 @@ export type StudioBlueprintSaveManagedView =
 
 // A selected PNG is staged by Studio until the Blueprint is saved. The Blueprint itself receives only
 // `reference` (for example `assets/symbols/wild-a1b2.png`), never the absolute picker path.
+export type StudioSymbolPackSymbolView = {
+    symbolId: string;
+    fileName: string;
+    previewPath: string;
+};
+
+export type StudioSymbolPackView = {
+    id: string;
+    name: string;
+    description?: string;
+    symbols: StudioSymbolPackSymbolView[];
+    aliases: Record<string, string[]>;
+};
+
 export type StudioSymbolArtworkImportView = {status: "ok"; reference: string} | {status: "error"; error: string};
 
 // Read from (or written to) a PAR sheet's own "Meta" sheet — never fed back into GameBlueprint fields,

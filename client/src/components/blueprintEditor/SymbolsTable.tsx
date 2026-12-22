@@ -1,7 +1,8 @@
-import {Alert, Badge, Button, Checkbox, Group, Text, TextInput} from "@mantine/core";
+import {Alert, Badge, Button, Checkbox, Group, Loader, Modal, Text, TextInput} from "@mantine/core";
+import {IconPalette} from "@tabler/icons-react";
 import {notifications} from "@mantine/notifications";
 import {useEffect, useState} from "react";
-import {importSymbolArtwork, pickNativePath} from "../../api/apiClient";
+import {importSymbolArtwork, importSymbolPackArtwork, listSymbolPacks, pickNativePath} from "../../api/apiClient";
 import {useStudioApi} from "../../context/StudioApiProvider";
 import {asStringList} from "../../domain/asStringList";
 import {
@@ -19,6 +20,7 @@ import {randomSymbolConfiguration} from "../../domain/gameRandomizer";
 import {setRememberedBrowseLocation} from "../../domain/rememberedBrowseLocation";
 import {resolveBrowseStartLocation} from "../../domain/resolveBrowseStartLocation";
 import {pickBrowserFiles, uploadBrowserFiles} from "../../domain/browserFileUpload";
+import type {StudioSymbolPackView} from "../../api/types";
 import type {BlueprintMutate} from "../../hooks/useBlueprintEditor";
 import {BufferedTextInput} from "../common/BufferedTextInput";
 import {EmptyState} from "../common/EmptyState";
@@ -147,6 +149,11 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
     const [renameRevision, setRenameRevision] = useState(0);
     const artwork = symbolArtworkFromBlueprint(blueprint);
     const artworkCount = symbols.filter((symbolId) => typeof artwork[symbolId] === "string").length;
+    const [packModalOpened, setPackModalOpened] = useState(false);
+    const [packs, setPacks] = useState<StudioSymbolPackView[]>([]);
+    const [packsLoading, setPacksLoading] = useState(false);
+    const [packError, setPackError] = useState<string>();
+    const [applyingPack, setApplyingPack] = useState<string>();
 
     const rememberArtworkDirectory = (sourcePath: string): void => {
         const directory = sourcePath.replace(/[\\/][^\\/]*$/, "");
@@ -272,6 +279,84 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
         });
     };
 
+    const openArtworkPacks = (): void => {
+        setPackModalOpened(true);
+        if (packs.length > 0 || packsLoading) return;
+        setPacksLoading(true);
+        setPackError(undefined);
+        listSymbolPacks(fetchImpl)
+            .then((next) => setPacks(next))
+            .catch((error: unknown) => setPackError(error instanceof Error ? error.message : String(error)))
+            .finally(() => setPacksLoading(false));
+    };
+
+    const targetForPackSymbol = (pack: StudioSymbolPackView, packSymbolId: string): string | undefined => {
+        const candidates = [packSymbolId, ...(pack.aliases[packSymbolId] ?? [])];
+        return symbols.find((symbolId) => candidates.includes(symbolId));
+    };
+
+    const applyPackArtwork = async (pack: StudioSymbolPackView, packSymbolId: string, targetSymbol: string): Promise<void> => {
+        setApplyingPack(`${pack.id}:${packSymbolId}`);
+        setPackError(undefined);
+        try {
+            const imported = await importSymbolPackArtwork(fetchImpl, pack.id, packSymbolId);
+            if (imported.status === "error") {
+                setPackError(imported.error);
+                return;
+            }
+            mutate((draft) => {
+                const current = typeof draft.symbolArtwork === "object" && draft.symbolArtwork !== null && !Array.isArray(draft.symbolArtwork)
+                    ? draft.symbolArtwork as Record<string, unknown>
+                    : {};
+                draft.symbolArtwork = {...current, [targetSymbol]: imported.reference};
+            });
+        } catch (error) {
+            setPackError(error instanceof Error ? error.message : String(error));
+        } finally {
+            setApplyingPack(undefined);
+        }
+    };
+
+    const applyWholePack = async (pack: StudioSymbolPackView): Promise<void> => {
+        const matches = pack.symbols.flatMap((item) => {
+            const target = targetForPackSymbol(pack, item.symbolId);
+            return target === undefined ? [] : [{symbolId: item.symbolId, target}];
+        });
+        if (matches.length === 0) {
+            setPackError(`No symbols in this design match the ${pack.name} pack.`);
+            return;
+        }
+        setApplyingPack(pack.id);
+        setPackError(undefined);
+        try {
+            const imported = await Promise.all(matches.map(async (match) => ({
+                target: match.target,
+                result: await importSymbolPackArtwork(fetchImpl, pack.id, match.symbolId),
+            })));
+            const references = Object.fromEntries(imported.flatMap((entry) => entry.result.status === "ok" ? [[entry.target, entry.result.reference]] : []));
+            if (Object.keys(references).length === 0) {
+                setPackError("None of the selected built-in artwork could be imported.");
+                return;
+            }
+            mutate((draft) => {
+                const current = typeof draft.symbolArtwork === "object" && draft.symbolArtwork !== null && !Array.isArray(draft.symbolArtwork)
+                    ? draft.symbolArtwork as Record<string, unknown>
+                    : {};
+                draft.symbolArtwork = {...current, ...references};
+            });
+            notifications.show({
+                color: "teal",
+                title: "Built-in artwork applied",
+                message: `${Object.keys(references).length} symbol${Object.keys(references).length === 1 ? "" : "s"} from ${pack.name}.`,
+            });
+            setPackModalOpened(false);
+        } catch (error) {
+            setPackError(error instanceof Error ? error.message : String(error));
+        } finally {
+            setApplyingPack(undefined);
+        }
+    };
+
     return (
         <PageSection legend="Symbols">
             <div className="studio-symbols-toolbar" data-pokie-symbols-toolbar="true">
@@ -284,6 +369,15 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                     <Text size="xs" c="dimmed">
                         Demo set: 4–6 royals, one wild and one scatter.
                     </Text>
+                    <Button
+                        variant="default"
+                        size="compact-sm"
+                        leftSection={<IconPalette size={15} stroke={1.7} aria-hidden="true" />}
+                        onClick={openArtworkPacks}
+                        data-pokie-symbol-artwork-packs="true"
+                    >
+                        Artwork pack
+                    </Button>
                 </Group>
                 <div className="studio-symbols-counts">
                     <Badge variant="light">{symbols.length} symbols</Badge>
@@ -501,6 +595,62 @@ export function SymbolsTable({blueprint, mutate}: {blueprint: Record<string, unk
                 </Group>
             </div>
 
+            <Modal
+                opened={packModalOpened}
+                onClose={() => setPackModalOpened(false)}
+                title="Built-in symbol artwork"
+                size="lg"
+                centered
+            >
+                <Text size="sm" c="dimmed" mb="sm">
+                    Apply a complete pack to matching symbol ids, or pick one image at a time.
+                </Text>
+                {packsLoading && <Loader size="sm" />}
+                {packError !== undefined && <Alert color="red" variant="light" mb="sm">{packError}</Alert>}
+                {packs.map((pack) => {
+                    const matched = pack.symbols.filter((item) => targetForPackSymbol(pack, item.symbolId) !== undefined);
+                    return (
+                        <section key={pack.id} className="studio-symbol-pack">
+                            <Group justify="space-between" align="center" wrap="wrap" gap="xs" mb="xs">
+                                <div>
+                                    <Text fw={700} size="sm">{pack.name}</Text>
+                                    {pack.description !== undefined && <Text size="xs" c="dimmed">{pack.description}</Text>}
+                                </div>
+                                <Button
+                                    size="compact-sm"
+                                    onClick={() => void applyWholePack(pack)}
+                                    loading={applyingPack === pack.id}
+                                    disabled={matched.length === 0 || applyingPack !== undefined}
+                                    data-pokie-symbol-pack-apply={pack.id}
+                                >
+                                    Apply {matched.length} matched
+                                </Button>
+                            </Group>
+                            <div className="studio-symbol-pack-grid">
+                                {pack.symbols.map((item) => {
+                                    const target = targetForPackSymbol(pack, item.symbolId);
+                                    const key = `${pack.id}:${item.symbolId}`;
+                                    return (
+                                        <button
+                                            key={key}
+                                            type="button"
+                                            className="studio-symbol-pack-item"
+                                            disabled={target === undefined || applyingPack !== undefined}
+                                            onClick={() => target === undefined ? undefined : void applyPackArtwork(pack, item.symbolId, target)}
+                                            title={target === undefined ? `No matching symbol for ${item.symbolId}` : `Apply to ${target}`}
+                                            data-pokie-symbol-pack-item={key}
+                                        >
+                                            <img src={item.previewPath} alt={item.symbolId} />
+                                            <strong>{item.symbolId}</strong>
+                                            <span>{target ?? "no match"}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </section>
+                    );
+                })}
+            </Modal>
         </PageSection>
     );
 }

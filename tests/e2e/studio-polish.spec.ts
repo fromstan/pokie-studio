@@ -1814,6 +1814,18 @@ test("unsaved changes are visible next to the design title", async ({page}) => {
     await expect(page.locator('[data-pokie-unsaved-indicator="true"]')).toContainText("Unsaved");
 });
 
+test("a built-in symbol artwork pack applies to matching symbols", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /Symbols/}).click();
+    await page.getByRole("button", {name: "Artwork pack", exact: true}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.locator(".studio-symbol-pack-item img")).toHaveCount(8, {timeout: 30_000});
+    await dialog.getByRole("button", {name: /Apply 4 matched/}).click();
+    await expect(page.locator(".studio-symbol-card img")).toHaveCount(4, {timeout: 30_000});
+    await expect(page.locator(".studio-symbol-card img").first()).toHaveAttribute("src", /\/api\/project\/symbol-artwork\?path=/);
+});
+
 test("adding a managed project folder uses its authored game name", async ({page}) => {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pokie-folder-import-"));
     fs.copyFileSync(

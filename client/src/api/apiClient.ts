@@ -23,6 +23,7 @@ import type {
     StudioBlueprintSaveManagedView,
     StudioBlueprintSaveView,
     StudioSymbolArtworkImportView,
+    StudioSymbolPackView,
     StudioBlueprintValidationView,
     StudioBuildResult,
     StudioCertificationBuildView,
@@ -311,6 +312,27 @@ export async function uploadFilesystemBatch(fetchImpl: FetchLike, request: Studi
         throw new Error(await extractErrorMessage(response, "Failed to upload the selected file"));
     }
     return (await response.json()) as StudioUploadResultView;
+}
+
+export async function listSymbolPacks(fetchImpl: FetchLike): Promise<StudioSymbolPackView[]> {
+    const response = await fetchImpl("/api/home/symbol-packs", {cache: "no-store"});
+    if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to list built-in symbol artwork"));
+    const body = await response.json() as {packs?: unknown};
+    return Array.isArray(body.packs) ? body.packs as StudioSymbolPackView[] : [];
+}
+
+export async function importSymbolPackArtwork(
+    fetchImpl: FetchLike,
+    packId: string,
+    symbolId: string,
+): Promise<StudioSymbolArtworkImportView> {
+    const response = await fetchImpl("/api/home/blueprints/symbol-artwork/from-pack", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({packId, symbolId}),
+    });
+    if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to import built-in symbol artwork"));
+    return (await response.json()) as StudioSymbolArtworkImportView;
 }
 
 export async function importSymbolArtwork(fetchImpl: FetchLike, sourcePath: string): Promise<StudioSymbolArtworkImportView> {
