@@ -851,10 +851,21 @@ export function ReelCombinationExplorer({
                                     size="xs"
                                     aria-label="Outcome"
                                     value={filter.outcome}
-                                    onChange={(value) => patchFilter({
-                                        outcome: value === "win" || value === "no-win" ? value : "any",
-                                        ...(value === "no-win" ? {minWin: 0} : {}),
-                                    })}
+                                    onChange={(value) => {
+                                        const outcome = value === "win" || value === "no-win" ? value : "any";
+                                        patchFilter({
+                                            outcome,
+                                            ...(outcome === "win" ? {} : {
+                                                winSymbol: undefined,
+                                                winSymbolCountMin: undefined,
+                                                winSymbolCountMax: undefined,
+                                                payline: undefined,
+                                                winLineCountMin: undefined,
+                                                winLineCountMax: undefined,
+                                            }),
+                                            ...(value === "no-win" ? {minWin: 0} : {}),
+                                        });
+                                    }}
                                     data={[
                                         {value: "any", label: "Any"},
                                         {value: "win", label: "Winning"},
@@ -918,6 +929,7 @@ export function ReelCombinationExplorer({
                                     disabled={filter.outcome === "no-win"}
                                 />
                             </div>
+                            {filter.outcome === "win" && (
                             <div className="studio-combination-filter">
                                 <Text size="xs" fw={600} mb={4}>Winning symbol</Text>
                                 <Select
@@ -957,7 +969,8 @@ export function ReelCombinationExplorer({
                                     </Group>
                                 )}
                             </div>
-                            {config.model === "lines" && config.paylines.length > 0 && (
+                            )}
+                            {filter.outcome === "win" && config.model === "lines" && config.paylines.length > 0 && (
                                 <div className="studio-combination-filter">
                                     <Text size="xs" fw={600} mb={4}>Winning line</Text>
                                     <Select
