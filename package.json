@@ -40,7 +40,7 @@
         "copy-core-docs": "node scripts/copy-core-docs.mjs"
     },
     "dependencies": {
-        "@fromstan/pokie-cli": "^2.0.12",
+        "@fromstan/pokie-cli": "^2.0.13",
         "@fromstan/pokie-core": "^2.0.10"
     },
     "devDependencies": {
