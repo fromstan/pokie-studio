@@ -7026,6 +7026,11 @@ button.studio-preview-issue-section { cursor: pointer; }
     cursor: grabbing;
 }
 
+.studio-combination-reel-track {
+    position: absolute;
+    inset: 0;
+}
+
 .studio-combination-reel-window .studio-reel-roll {
     gap: 0;
     width: 100%;

@@ -1435,24 +1435,20 @@ test("Combination explorer browses every stop, filters wins and draws the winnin
     const firstCell = page.locator('[data-pokie-combination-cell="0:0"]');
     await expect(firstCell).toHaveAttribute("data-symbol", "K");
 
-    const firstRoll = page.locator(".studio-combination-reel-window .studio-reel-roll").first();
+    const firstReelWindow = page.locator('[data-pokie-combination-drag-reel="0"]');
     await page.locator('[data-pokie-combination-step="down"][data-pokie-combination-step-reel="0"]').click();
+    await expect(firstReelWindow).toHaveAttribute("data-pokie-combination-moving", "true");
     await expect(firstCell).toHaveAttribute("data-symbol", "Q");
-    await expect(firstRoll).toHaveAttribute("data-spin", "up");
-    await expect(firstRoll).toHaveCSS("animation-name", "studio-reel-step-up");
+    await expect(firstReelWindow).not.toHaveAttribute("data-pokie-combination-moving", "true");
     await page.locator('[data-pokie-combination-step="up"][data-pokie-combination-step-reel="0"]').click();
     await expect(firstCell).toHaveAttribute("data-symbol", "K");
-    await expect(firstRoll).toHaveAttribute("data-spin", "down");
-    await expect(firstRoll).toHaveCSS("animation-name", "studio-reel-step-down");
 
-    const lastRoll = page.locator(".studio-combination-reel-window .studio-reel-roll").last();
-    const firstSpinKey = await firstRoll.getAttribute("data-pokie-combination-spin-key");
-    const lastSpinKey = await lastRoll.getAttribute("data-pokie-combination-spin-key");
+    const lastReelWindow = page.locator('[data-pokie-combination-drag-reel="4"]');
     await page.getByRole("button", {name: "Next combination"}).click();
-    await expect(lastRoll).toHaveAttribute("data-spin", "up");
-    // Next changes only the last stop in this odometer, so only that reel may restart its animation.
-    await expect(firstRoll).toHaveAttribute("data-pokie-combination-spin-key", firstSpinKey ?? "");
-    await expect.poll(() => lastRoll.getAttribute("data-pokie-combination-spin-key")).not.toBe(lastSpinKey);
+    await expect(lastReelWindow).toHaveAttribute("data-pokie-combination-moving", "true");
+    // Next changes only the last stop in this odometer, so the first reel stays still.
+    await expect(firstReelWindow).not.toHaveAttribute("data-pokie-combination-moving", "true");
+    await expect(lastReelWindow).not.toHaveAttribute("data-pokie-combination-moving", "true");
 
     await expect(page.getByText("Find combinations", {exact: true})).toHaveCount(0);
     await page.getByRole("button", {name: "Advanced", exact: true}).click();
