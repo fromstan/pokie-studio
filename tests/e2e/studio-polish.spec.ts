@@ -974,6 +974,28 @@ test("Overview cards open the editor for their own section", async ({page}) => {
     await expect(page.getByRole("tab", {name: /^Mechanics/})).toHaveAttribute("aria-selected", "true");
 });
 
+test("a saved project's Overview cards open their own design section", async ({page}) => {
+    test.setTimeout(180_000);
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByLabel("Game id").fill(`overview-edit-${Date.now()}`);
+    await page.getByRole("button", {name: "Create", exact: true}).click();
+    await expect(page.getByRole("button", {name: "Overview", exact: true})).toBeVisible({timeout: 90_000});
+    await page.getByRole("button", {name: "Overview", exact: true}).click();
+
+    const symbolsCard = page.locator('.studio-summary-card[aria-label="Symbols"]');
+    await expect(symbolsCard.getByRole("button", {name: "Edit Symbols"})).toBeVisible({timeout: 60_000});
+    await symbolsCard.getByRole("button", {name: "Edit Symbols"}).click();
+    // The shell leaves its single-section Overview, so the request must survive that switch.
+    await expect(page.getByRole("tab", {name: /^Symbols/})).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator('[data-pokie-symbols-toolbar="true"]')).toBeVisible();
+    await expect(page).toHaveURL(/\/gameModel$/);
+
+    await page.getByRole("button", {name: "Overview", exact: true}).click();
+    await page.locator('.studio-summary-card[aria-label="Paytable"]').getByRole("button", {name: "Edit Paytable"}).click();
+    await expect(page.getByRole("tab", {name: /^Paytable/})).toHaveAttribute("aria-selected", "true");
+});
+
 test("Create a random game works on a blank draft and asks before replacing a filled one", async ({page}) => {
     test.setTimeout(60_000);
     await page.goto("/#/home/design");

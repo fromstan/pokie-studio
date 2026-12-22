@@ -189,6 +189,8 @@ export function BlueprintEditorPage({
     titleAction,
     onProjectSaved,
     visibleDesignSections,
+    onRequestSection,
+    sectionRequest,
     onlyDesignSection,
 }: {
     guided?: boolean;
@@ -218,6 +220,14 @@ export function BlueprintEditorPage({
     onProjectSaved?: (path: string) => void;
     /** Restrict the section rail when the project shell owns Overview and Preview as top-level tabs. */
     visibleDesignSections?: readonly BlueprintSectionId[];
+    /**
+     * Project-shell hosts own which sections exist (Overview and Preview render the embedded editor
+     * with a single `onlyDesignSection`), so an Overview card's Edit must ask the shell to switch to
+     * the design tab instead of flipping local state the embedded editor would bounce back.
+     */
+    onRequestSection?: (section: BlueprintSectionId) => void;
+    /** A section request from that shell, applied once per nonce. */
+    sectionRequest?: {section: BlueprintSectionId; nonce: number};
     /** Render one section only (project-shell Overview or Preview). */
     onlyDesignSection?: BlueprintSectionId;
 } = {}) {
@@ -239,16 +249,29 @@ export function BlueprintEditorPage({
     // Overview instead, so the author lands on the complete picture before editing fields. An embedded
     // saved-project editor also opens on its Overview.
     const nextDesignSectionRef = useRef<BlueprintSectionId | undefined>(undefined);
+    // Set by a shell section request (Overview card Edit): a wholesale reload that follows must land
+    // on the requested section instead of falling back to the embedded Overview default.
+    const pendingSectionRef = useRef<BlueprintSectionId | undefined>(undefined);
     useEffect(() => {
         if (onlyDesignSection !== undefined) {
             setActiveDesignSection(onlyDesignSection);
         }
     }, [onlyDesignSection]);
+    // A shell-level Overview card's Edit arrives as a new request: open exactly that section once,
+    // after the shell has switched away from its single-section Overview/Preview view.
+    const lastSectionRequest = useRef(0);
+    useEffect(() => {
+        if (sectionRequest === undefined || sectionRequest.nonce === lastSectionRequest.current) return;
+        lastSectionRequest.current = sectionRequest.nonce;
+        pendingSectionRef.current = sectionRequest.section;
+        setActiveDesignSection(sectionRequest.section);
+    }, [sectionRequest]);
     useEffect(() => {
         // A wholesale replacement starts a fresh editing lifetime: return to the requested section
         // (Overview for a new blank/random game or an embedded saved project, Basics otherwise) and
         // discard every local numeric draft.
-        const nextSection = nextDesignSectionRef.current ?? (embedded ? "review" : "basics");
+        const nextSection = pendingSectionRef.current ?? nextDesignSectionRef.current ?? (embedded ? "review" : "basics");
+        pendingSectionRef.current = undefined;
         nextDesignSectionRef.current = undefined;
         setActiveDesignSection(nextSection);
         fieldIssuesRef.current = {};
@@ -2165,7 +2188,7 @@ export function BlueprintEditorPage({
                     blueprint={blueprint}
                     sourcePath={blueprintPath}
                     revision={editor.state.revision}
-                    onEditSection={setActiveDesignSection}
+                    onEditSection={onRequestSection ?? setActiveDesignSection}
                 />
                 <MathSnapshotPanel
                     key={`mathpreview-${editor.formGeneration}`}

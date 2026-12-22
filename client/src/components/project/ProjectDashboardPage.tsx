@@ -1251,6 +1251,15 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
     // project" gate below, the same way an active simulation/replay/deployment already is, rather than
     // letting a Close silently discard an unsaved Game Model edit.
     const [gameModelDirty, setGameModelDirty] = useState(false);
+    // Overview cards live inside the design editor, so "Edit Symbols" has to move this shell to the
+    // Game design tab and only then open the requested section.
+    const designSectionRequestNonce = useRef(0);
+    const [designSectionRequest, setDesignSectionRequest] = useState<{section: BlueprintSectionId; nonce: number}>();
+    const requestDesignSection = useCallback((section: BlueprintSectionId): void => {
+        designSectionRequestNonce.current += 1;
+        setDesignSectionRequest({section, nonce: designSectionRequestNonce.current});
+        setActiveTab("gameModel");
+    }, []);
 
     const [optimizerSourceChange, setOptimizerSourceChange] = useState<{projectRoot: string; sourceRevision?: string}>();
     // Optimization apply/undo does not currently report a new optimizer revision (its response is
@@ -1863,6 +1872,8 @@ export function ProjectDashboardPage({requestedProjectRoot}: {requestedProjectRo
                                         onProjectSaved={() => handleBlueprintSaved()}
                                         visibleDesignSections={activeTab === "overview" || activeTab === "preview" ? undefined : DESIGN_EDITABLE_SECTIONS}
                                         onlyDesignSection={activeTab === "overview" ? "review" : activeTab === "preview" ? "preview" : undefined}
+                                        onRequestSection={requestDesignSection}
+                                        sectionRequest={designSectionRequest}
                                     />
                                 </div>
                             )}

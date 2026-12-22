@@ -252,11 +252,17 @@ export function SectionedFormEditor({
     const [visitedSections, setVisitedSections] = useState<ReadonlySet<BlueprintSectionId>>(
         () => new Set([onlySection ?? initialSection ?? "basics"]),
     );
-    const activateSection = useCallback((section: BlueprintSectionId): void => {
+    // Show a section without reporting it upward. Prop-driven sync and the "this section is not in
+    // the visible rail" fallback are corrections of our own state, not user navigation; reporting
+    // them would overwrite a section the page itself just asked for.
+    const showSection = useCallback((section: BlueprintSectionId): void => {
         setActiveSection(section);
-        onSectionChange?.(section);
         setVisitedSections((visited) => visited.has(section) ? visited : new Set([...visited, section]));
-    }, [onSectionChange]);
+    }, []);
+    const activateSection = useCallback((section: BlueprintSectionId): void => {
+        showSection(section);
+        onSectionChange?.(section);
+    }, [onSectionChange, showSection]);
 
     // The page-level save-error banner can name a section and open it directly. Only react to an
     // external change of this prop: a normal tab click already updates the local state and lifts the
@@ -264,24 +270,27 @@ export function SectionedFormEditor({
     const lastExternalSection = useRef(initialSection);
     useEffect(() => {
         if (onlySection !== undefined) {
-            activateSection(onlySection);
+            showSection(onlySection);
             return;
         }
         if (initialSection !== undefined && initialSection !== lastExternalSection.current) {
             lastExternalSection.current = initialSection;
-            activateSection(initialSection);
+            showSection(initialSection);
         }
-    }, [activateSection, initialSection, onlySection]);
+    }, [initialSection, onlySection, showSection]);
 
     // Moving between project-shell Overview, Design and Preview can leave the previous section out of
-    // the visible set. Fall back to the first section instead of rendering an empty tab.
+    // the visible set. Fall back to the section the page asked for when it is available (an Overview
+    // card's Edit does exactly that), otherwise to the first section instead of an empty tab.
     useEffect(() => {
         if (onlySection !== undefined) return;
         if (!availableSections.some((section) => section.id === activeSection)) {
-            const first = availableSections[0]?.id;
-            if (first !== undefined) activateSection(first);
+            const preferred = initialSection !== undefined && availableSections.some((section) => section.id === initialSection)
+                ? initialSection
+                : availableSections[0]?.id;
+            if (preferred !== undefined) showSection(preferred);
         }
-    }, [activateSection, activeSection, availableSections, onlySection]);
+    }, [activeSection, availableSections, initialSection, onlySection, showSection]);
 
     // A Game-id collision is a field-level problem in Game basics, not a page-level dead end. Bring that
     // section into view as soon as the server offers a replacement id, so the author can fix it here.
