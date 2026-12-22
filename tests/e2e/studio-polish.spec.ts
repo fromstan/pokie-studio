@@ -1454,12 +1454,16 @@ test("Combination explorer browses every stop, filters wins and draws the winnin
     await expect(firstRoll).toHaveAttribute("data-pokie-combination-spin-key", firstSpinKey ?? "");
     await expect.poll(() => lastRoll.getAttribute("data-pokie-combination-spin-key")).not.toBe(lastSpinKey);
 
-    await page.getByRole("radiogroup", {name: "Outcome"}).getByText("Winning", {exact: true}).click();
-    const find = page.getByRole("button", {name: "Find matches"});
+    await expect(page.getByText("Find combinations", {exact: true})).toHaveCount(0);
+    await page.getByRole("button", {name: "Advanced", exact: true}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("radiogroup", {name: "Outcome"}).getByText("Winning", {exact: true}).click();
+    const find = dialog.getByRole("button", {name: "Find matches"});
     await expect(find).toBeEnabled();
     await find.click();
-    await expect(page.locator("[data-pokie-combination-scan]")).toContainText(/matches/);
-    await expect(page.locator('[data-pokie-combination-wins="true"]')).toBeVisible();
+    await expect(dialog.locator("[data-pokie-combination-scan]")).toContainText(/matches/);
+    await expect(dialog.locator('[data-pokie-combination-wins="true"]')).toBeVisible();
 });
 
 test("a winning line stays hidden while the reel columns roll", async ({page}) => {

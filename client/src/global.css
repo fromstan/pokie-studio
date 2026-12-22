@@ -7595,3 +7595,24 @@ button.studio-preview-issue-section { cursor: pointer; }
     flex-direction: column;
     gap: 8px;
 }
+
+/* Full-screen advanced search opened from the compact Overview/Reels explorer. */
+.studio-combination-advanced-body {
+    width: 100%;
+    max-width: 96rem;
+    margin-inline: auto;
+    padding: 0 var(--mantine-spacing-md) var(--mantine-spacing-xl);
+}
+
+.studio-combination-advanced-page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-sm);
+    min-width: 0;
+}
+
+@media (max-width: 40em) {
+    .studio-combination-advanced-body {
+        padding-inline: var(--mantine-spacing-sm);
+    }
+}

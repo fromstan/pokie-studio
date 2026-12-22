@@ -1,4 +1,4 @@
-import {Alert, Badge, Button, Group, NumberInput, Progress, SegmentedControl, Select, Text} from "@mantine/core";
+import {Alert, Badge, Button, Group, Modal, NumberInput, Progress, SegmentedControl, Select, Text} from "@mantine/core";
 import {
     IconArrowLeft,
     IconArrowRight,
@@ -374,11 +374,14 @@ export function ReelCombinationExplorer({
     blueprint,
     mode,
     embedded = false,
+    advanced = false,
 }: {
     blueprint: Record<string, unknown>;
     mode: "default" | "reelStrips" | "reelStripGeneration";
     /** Render as a full-width Overview summary card instead of a Reels PageSection. */
     embedded?: boolean;
+    /** The dedicated full-screen view: include the search/filter workspace. */
+    advanced?: boolean;
 }) {
     const fetchImpl = useStudioApi();
     const config = useMemo(() => readReelExplorerConfig(blueprint), [blueprint]);
@@ -402,6 +405,7 @@ export function ReelCombinationExplorer({
     const [scanning, setScanning] = useState(false);
     const [matchCursor, setMatchCursor] = useState(0);
     const [scanScope, setScanScope] = useState<"around" | "whole">("whole");
+    const [advancedOpened, setAdvancedOpened] = useState(false);
     const resolveRequest = useRef(0);
     const searchRequest = useRef(0);
     const reelSourceIdentity = useMemo(
@@ -796,6 +800,7 @@ export function ReelCombinationExplorer({
                         </aside>
                     </div>
 
+                    {advanced && (
                     <div className="studio-combination-search">
                         <div className="studio-combination-search-head">
                             <Group gap="xs" align="center" wrap="wrap">
@@ -1044,12 +1049,34 @@ export function ReelCombinationExplorer({
                             </div>
                         )}
                     </div>
+                    )}
+
                 </>
             )}
         </>
     );
 
-    return (
+    const advancedButton = advanced ? undefined : (
+        <Button
+            size="compact-xs"
+            variant="light"
+            onClick={() => setAdvancedOpened(true)}
+            data-pokie-combination-advanced="true"
+        >
+            Advanced
+        </Button>
+    );
+    const explorer = advanced ? (
+        <div
+            className="studio-combination-advanced-page"
+            data-pokie-combination-explorer="true"
+            data-pokie-combination-advanced="true"
+            data-pokie-combination-total={total.toString()}
+            data-pokie-combination-index={currentIndex.toString()}
+        >
+            {content}
+        </div>
+    ) : (
         <div
             className={embedded ? "studio-summary-combination-explorer-slot" : undefined}
             data-pokie-combination-explorer="true"
@@ -1060,6 +1087,7 @@ export function ReelCombinationExplorer({
                 <SummaryCard
                     title="Combination explorer"
                     icon={<IconSearch size={17} stroke={1.7} aria-hidden="true" />}
+                    badges={advancedButton}
                     span="full"
                     className="studio-summary-combination-explorer"
                 >
@@ -1069,11 +1097,29 @@ export function ReelCombinationExplorer({
                 <PageSection
                     legend="Combination explorer"
                     icon={<IconSearch size={17} stroke={1.7} aria-hidden="true" />}
+                    action={advancedButton}
                     className="studio-combination-explorer"
                 >
                     {content}
                 </PageSection>
             )}
         </div>
+    );
+
+    return (
+        <>
+            {explorer}
+            {!advanced && (
+                <Modal
+                    opened={advancedOpened}
+                    onClose={() => setAdvancedOpened(false)}
+                    fullScreen
+                    title="Combination explorer"
+                    classNames={{body: "studio-combination-advanced-body"}}
+                >
+                    <ReelCombinationExplorer blueprint={blueprint} mode={mode} advanced />
+                </Modal>
+            )}
+        </>
     );
 }
