@@ -151,6 +151,20 @@ describe("reel combination filters and scanning", () => {
         expect(result.matches.map((match) => match.evaluation.totalMultiplier)).toEqual([10, 5]);
     });
 
+    it("stops after the first win for an interactive find", () => {
+        const result = scanReelCombinations({
+            strips,
+            rows: 1,
+            config,
+            filter: {outcome: "win", minWin: 0, minSymbolCount: 1},
+            stopAfterFirstMatch: true,
+        });
+        expect(result.full).toBe(false);
+        expect(result.scanned).toBe(1);
+        expect(result.matchCount).toBe(1);
+        expect(result.matches[0]?.stops).toEqual([0, 0, 0]);
+    });
+
     it("samples a large space evenly when the whole-space scope is chosen", () => {
         const largeStrips = [
             Array.from({length: 20}, (_, index) => index % 2 === 0 ? "A" : "K"),

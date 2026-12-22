@@ -264,6 +264,7 @@ function CombinationWins({
     onShowAll,
     onHideAll,
     onFindWin,
+    onFindAnotherWin,
 }: {
     evaluation: ReelCombinationEvaluation;
     hiddenWinIds: ReadonlySet<string>;
@@ -272,6 +273,7 @@ function CombinationWins({
     onShowAll: () => void;
     onHideAll: () => void;
     onFindWin: () => void;
+    onFindAnotherWin: () => void;
 }) {
     if (evaluation.wins.length === 0) {
         return (
@@ -303,6 +305,9 @@ function CombinationWins({
                     <Badge variant="light" tt="none">{formatMultiplier(evaluation.totalMultiplier)}</Badge>
                 </Group>
                 <Group gap={4}>
+                    <Button size="compact-xs" variant="light" leftSection={<IconSearch size={13} stroke={1.8} />} onClick={onFindAnotherWin}>
+                        Find another win
+                    </Button>
                     <Button size="compact-xs" variant="subtle" onClick={onShowAll}>Show all</Button>
                     <Button size="compact-xs" variant="subtle" onClick={onHideAll}>Hide all</Button>
                 </Group>
@@ -576,22 +581,27 @@ export function ReelCombinationExplorer({
         setMatchCursor(nextCursor);
     }
 
-    function runSearch(override?: Partial<ReelCombinationFilter>): void {
+    function runSearch(
+        override?: Partial<ReelCombinationFilter>,
+        options?: {startIndex?: bigint; stopAfterFirstMatch?: boolean},
+    ): void {
         const effectiveFilter = override === undefined ? filter : {...filter, ...override};
         if (!isReelCombinationFilterActive(effectiveFilter) || strips.length === 0) return;
         const requestId = ++searchRequest.current;
         setScanning(true);
         setTimeout(() => {
             if (requestId !== searchRequest.current) return;
+            const oneMatch = options?.stopAfterFirstMatch === true;
             const result = scanReelCombinations({
                 strips,
                 rows,
                 config,
                 filter: effectiveFilter,
-                startIndex: currentIndex,
-                budget: config.model === "clusters" ? 50_000 : SEARCH_BUDGET,
-                maxMatches: STORED_MATCHES,
+                startIndex: options?.startIndex ?? currentIndex,
+                budget: config.model === "clusters" ? 50_000 : oneMatch ? 50_000 : SEARCH_BUDGET,
+                maxMatches: oneMatch ? 1 : STORED_MATCHES,
                 scope: scanScope,
+                stopAfterFirstMatch: oneMatch,
             });
             setScan(result);
             setScanning(false);
@@ -600,6 +610,14 @@ export function ReelCombinationExplorer({
                 goTo(result.matches[0].index);
             }
         }, 20);
+    }
+
+    function findAnotherWin(): void {
+        setFilter((current) => ({...current, outcome: "win"}));
+        setTimeout(() => runSearch({outcome: "win"}, {
+            startIndex: currentIndex + 1n,
+            stopAfterFirstMatch: true,
+        }), 0);
     }
 
     function toggleWin(id: string): void {
@@ -760,8 +778,9 @@ export function ReelCombinationExplorer({
                                     setFilter((current) => ({...current, outcome: "win"}));
                                     // The filter-change effect clears stale scan state; run after that effect
                                     // so this one-click action is not cancelled by its own UI update.
-                                    setTimeout(() => runSearch({outcome: "win"}), 0);
+                                    setTimeout(() => runSearch({outcome: "win"}, {stopAfterFirstMatch: true}), 0);
                                 }}
+                                onFindAnotherWin={findAnotherWin}
                             />
                         </aside>
                     </div>

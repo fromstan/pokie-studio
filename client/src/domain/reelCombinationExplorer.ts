@@ -391,6 +391,7 @@ export function scanReelCombinations({
     budget = 200_000,
     maxMatches = 2_000,
     scope = "around",
+    stopAfterFirstMatch = false,
 }: {
     strips: readonly (readonly string[])[];
     rows: number;
@@ -400,6 +401,8 @@ export function scanReelCombinations({
     budget?: number;
     maxMatches?: number;
     scope?: "around" | "whole";
+    /** Interactive "find a win" only needs one nearby result; stop instead of scanning the full budget. */
+    stopAfterFirstMatch?: boolean;
 }): ReelCombinationScanResult {
     const total = countReelCombinations(strips);
     if (total === 0n) return {matches: [], matchCount: 0, scanned: 0, total, full: true, sampledEvenly: false, startIndex: 0n};
@@ -413,7 +416,9 @@ export function scanReelCombinations({
         || filter.payline !== undefined;
     const matches: ReelCombinationMatch[] = [];
     let matchCount = 0;
+    let scanned = 0;
     for (let offset = 0; offset < limit; offset += 1) {
+        scanned = offset + 1;
         const index = sampledEvenly
             ? (BigInt(offset) * step) % total
             : (start + BigInt(offset)) % total;
@@ -425,13 +430,14 @@ export function scanReelCombinations({
         if (!matchesReelCombinationFilter(window, evaluation, filter)) continue;
         matchCount += 1;
         if (matches.length < maxMatches) matches.push({index, stops, window, evaluation});
+        if (stopAfterFirstMatch) break;
     }
     return {
         matches,
         matchCount,
-        scanned: limit,
+        scanned,
         total,
-        full: BigInt(limit) === total,
+        full: BigInt(scanned) === total,
         sampledEvenly,
         startIndex: sampledEvenly ? 0n : start,
     };
