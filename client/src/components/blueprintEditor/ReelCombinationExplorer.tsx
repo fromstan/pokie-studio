@@ -583,7 +583,7 @@ export function ReelCombinationExplorer({
 
     function runSearch(
         override?: Partial<ReelCombinationFilter>,
-        options?: {startIndex?: bigint; stopAfterFirstMatch?: boolean},
+        options?: {startIndex?: bigint; stopAfterFirstMatch?: boolean; scope?: "around" | "whole"},
     ): void {
         const effectiveFilter = override === undefined ? filter : {...filter, ...override};
         if (!isReelCombinationFilterActive(effectiveFilter) || strips.length === 0) return;
@@ -600,7 +600,7 @@ export function ReelCombinationExplorer({
                 startIndex: options?.startIndex ?? currentIndex,
                 budget: config.model === "clusters" ? 50_000 : oneMatch ? 50_000 : SEARCH_BUDGET,
                 maxMatches: oneMatch ? 1 : STORED_MATCHES,
-                scope: scanScope,
+                scope: options?.scope ?? scanScope,
                 stopAfterFirstMatch: oneMatch,
             });
             setScan(result);
@@ -613,10 +613,16 @@ export function ReelCombinationExplorer({
     }
 
     function findAnotherWin(): void {
+        if (total === 0n) return;
+        // Jump somewhere else first. Searching from the adjacent stop only nudged the last reel and
+        // usually found the same winning line again.
+        let randomStart = randomCombinationIndex(total);
+        if (total > 1n && randomStart === currentIndex) randomStart = (randomStart + 1n) % total;
         setFilter((current) => ({...current, outcome: "win"}));
         setTimeout(() => runSearch({outcome: "win"}, {
-            startIndex: currentIndex + 1n,
+            startIndex: randomStart,
             stopAfterFirstMatch: true,
+            scope: "whole",
         }), 0);
     }
 
