@@ -863,7 +863,7 @@ export function ReelCombinationExplorer({
                                                 winLineCountMin: undefined,
                                                 winLineCountMax: undefined,
                                             }),
-                                            ...(value === "no-win" ? {minWin: 0} : {}),
+                                            ...(value === "no-win" ? {minWin: 0, maxWin: undefined} : {}),
                                         });
                                     }}
                                     data={[
@@ -902,33 +902,35 @@ export function ReelCombinationExplorer({
                                     />
                                 </Group>
                             </div>
-                            <div className="studio-combination-filter">
-                                <Text size="xs" fw={600} mb={4}>Min win (× bet)</Text>
-                                <NumberInput
-                                    aria-label="Minimum win multiplier"
-                                    size="xs"
-                                    min={0}
-                                    step={0.5}
-                                    allowDecimal
-                                    value={filter.minWin}
-                                    onChange={(value) => patchFilter({minWin: typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : 0})}
-                                    disabled={filter.outcome === "no-win"}
-                                />
-                            </div>
-                            <div className="studio-combination-filter">
-                                <Text size="xs" fw={600} mb={4}>Max win (× bet)</Text>
-                                <NumberInput
-                                    aria-label="Maximum win multiplier"
-                                    size="xs"
-                                    min={0}
-                                    step={0.5}
-                                    allowDecimal
-                                    placeholder="No max"
-                                    value={filter.maxWin ?? ""}
-                                    onChange={(value) => patchFilter({maxWin: typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined})}
-                                    disabled={filter.outcome === "no-win"}
-                                />
-                            </div>
+                            {filter.outcome !== "no-win" && (
+                                <>
+                                    <div className="studio-combination-filter">
+                                        <Text size="xs" fw={600} mb={4}>Min win (× bet)</Text>
+                                        <NumberInput
+                                            aria-label="Minimum win multiplier"
+                                            size="xs"
+                                            min={0}
+                                            step={0.5}
+                                            allowDecimal
+                                            value={filter.minWin}
+                                            onChange={(value) => patchFilter({minWin: typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : 0})}
+                                        />
+                                    </div>
+                                    <div className="studio-combination-filter">
+                                        <Text size="xs" fw={600} mb={4}>Max win (× bet)</Text>
+                                        <NumberInput
+                                            aria-label="Maximum win multiplier"
+                                            size="xs"
+                                            min={0}
+                                            step={0.5}
+                                            allowDecimal
+                                            placeholder="No max"
+                                            value={filter.maxWin ?? ""}
+                                            onChange={(value) => patchFilter({maxWin: typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined})}
+                                        />
+                                    </div>
+                                </>
+                            )}
                             {filter.outcome === "win" && (
                             <div className="studio-combination-filter">
                                 <Text size="xs" fw={600} mb={4}>Winning symbol</Text>
