@@ -183,6 +183,25 @@ describe("reel combination filters and scanning", () => {
         expect(result.matches.map((match) => match.index)).toEqual([0n, 2000n, 4000n, 6000n]);
     });
 
+    it("starts an evenly sampled whole-space scan from the requested combination", () => {
+        const largeStrips = [
+            Array.from({length: 20}, (_, index) => index % 2 === 0 ? "A" : "K"),
+            Array.from({length: 20}, (_, index) => index % 2 === 0 ? "A" : "K"),
+            Array.from({length: 20}, (_, index) => index % 2 === 0 ? "A" : "K"),
+        ];
+        const result = scanReelCombinations({
+            strips: largeStrips,
+            rows: 1,
+            config,
+            filter: allAny,
+            budget: 4,
+            startIndex: 1n,
+            scope: "whole",
+        });
+        expect(result.sampledEvenly).toBe(true);
+        expect(result.matches.map((match) => match.index)).toEqual([1n, 2001n, 4001n, 6001n]);
+    });
+
     it("scans a bounded window for a large space and wraps at the end", () => {
         const largeStrips = [
             Array.from({length: 20}, (_, index) => index % 2 === 0 ? "A" : "K"),

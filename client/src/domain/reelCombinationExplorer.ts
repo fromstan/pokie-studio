@@ -419,9 +419,9 @@ export function scanReelCombinations({
     let scanned = 0;
     for (let offset = 0; offset < limit; offset += 1) {
         scanned = offset + 1;
-        const index = sampledEvenly
-            ? (BigInt(offset) * step) % total
-            : (start + BigInt(offset)) % total;
+        // Even whole-space sampling starts from the requested combination, so "find another"
+        // cannot keep returning the first sampled win after wrapping around the same sequence.
+        const index = (start + BigInt(offset) * step) % total;
         const stops = stopsForCombinationIndex(strips, index);
         const window = buildReelWindow(strips, rows, stops);
         const evaluation = needsEvaluation
@@ -439,6 +439,6 @@ export function scanReelCombinations({
         total,
         full: BigInt(scanned) === total,
         sampledEvenly,
-        startIndex: sampledEvenly ? 0n : start,
+        startIndex: start,
     };
 }
