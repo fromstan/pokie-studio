@@ -1483,6 +1483,24 @@ test("dragging a reel spins it like a picker", async ({page}) => {
     await expect.poll(() => explorer.getAttribute("data-pokie-combination-index")).not.toBe(before);
 });
 
+test("holding a reel arrow keeps spinning until release", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    const explorer = page.locator('[data-pokie-combination-explorer="true"]');
+    await expect(explorer).toHaveAttribute("data-pokie-combination-total", "3125", {timeout: 30_000});
+    await explorer.scrollIntoViewIfNeeded();
+    const before = await explorer.getAttribute("data-pokie-combination-index");
+    const button = page.locator('[data-pokie-combination-step="down"][data-pokie-combination-step-reel="0"]');
+    const box = await button.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(900);
+    await page.mouse.up();
+    await expect.poll(() => explorer.getAttribute("data-pokie-combination-index")).not.toBe(before);
+});
+
 test("a winning line stays hidden while the reel columns roll", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();

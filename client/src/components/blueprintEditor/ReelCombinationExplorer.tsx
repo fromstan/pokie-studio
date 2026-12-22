@@ -329,6 +329,66 @@ function CombinationBoard({
             return next;
         });
     };
+    const hold = useRef<{
+        pointerId: number;
+        timeout: ReturnType<typeof setTimeout>;
+        interval?: ReturnType<typeof setInterval>;
+        stop: number;
+        delta: -1 | 1;
+        length: number;
+    } | undefined>(undefined);
+    const suppressPointerClick = useRef(false);
+    const mod = (value: number, length: number): number => ((value % length) + length) % length;
+    const stopHold = (): void => {
+        const current = hold.current;
+        if (current === undefined) return;
+        clearTimeout(current.timeout);
+        if (current.interval !== undefined) clearInterval(current.interval);
+        hold.current = undefined;
+    };
+    const beginHold = (reel: number, delta: -1 | 1, event: React.PointerEvent<HTMLButtonElement>): void => {
+        const strip = strips[reel];
+        if (strip === undefined || strip.length <= 1) return;
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        stopHold();
+        suppressPointerClick.current = true;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        const length = strip.length;
+        let next = mod((stops[reel] ?? 0) + delta, length);
+        onSetReelStop(reel, next);
+        const state = {
+            pointerId: event.pointerId,
+            timeout: setTimeout(() => {
+                const current = hold.current;
+                if (current === undefined) return;
+                current.interval = setInterval(() => {
+                    const active = hold.current;
+                    if (active === undefined) return;
+                    active.stop = mod(active.stop + active.delta, active.length);
+                    onSetReelStop(reel, active.stop);
+                }, 90);
+            }, 320),
+            stop: next,
+            delta,
+            length,
+        };
+        hold.current = state;
+    };
+    const endHold = (event?: React.PointerEvent<HTMLButtonElement>): void => {
+        if (event !== undefined && hold.current !== undefined && event.currentTarget.hasPointerCapture(event.pointerId)) {
+            event.currentTarget.releasePointerCapture(event.pointerId);
+        }
+        stopHold();
+    };
+    const clickStep = (reel: number, delta: -1 | 1, event: React.MouseEvent<HTMLButtonElement>): void => {
+        // A mouse/touch click already stepped on pointerdown. Keyboard activation has detail === 0.
+        if (event.detail > 0 && suppressPointerClick.current) {
+            suppressPointerClick.current = false;
+            return;
+        }
+        suppressPointerClick.current = false;
+        onStepReel(reel, delta);
+    };
     const columns = Math.max(1, board.length);
     const gridStyle = {
         gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
@@ -349,7 +409,11 @@ function CombinationBoard({
                             title={`Previous stop on reel ${reel + 1} (now ${stops[reel] ?? 0} of ${Math.max(0, strip.length - 1)})`}
                             className="studio-combination-step-button"
                             disabled={strip.length <= 1}
-                            onClick={() => onStepReel(reel, -1)}
+                            onClick={(event) => clickStep(reel, -1, event)}
+                            onPointerDown={(event) => beginHold(reel, -1, event)}
+                            onPointerUp={endHold}
+                            onPointerCancel={endHold}
+                            onLostPointerCapture={() => stopHold()}
                             data-pokie-combination-step="up"
                             data-pokie-combination-step-reel={reel}
                         >
@@ -428,7 +492,11 @@ function CombinationBoard({
                             title={`Next stop on reel ${reel + 1}`}
                             className="studio-combination-step-button"
                             disabled={strip.length <= 1}
-                            onClick={() => onStepReel(reel, 1)}
+                            onClick={(event) => clickStep(reel, 1, event)}
+                            onPointerDown={(event) => beginHold(reel, 1, event)}
+                            onPointerUp={endHold}
+                            onPointerCancel={endHold}
+                            onLostPointerCapture={() => stopHold()}
                             data-pokie-combination-step="down"
                             data-pokie-combination-step-reel={reel}
                         >
