@@ -5508,103 +5508,13 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 }
 
 
-/* Strip explorer's own window: arrows above and below the reel, caption underneath. */
-.studio-strip-stage {
-    display: grid;
-    grid-template-columns: 196px minmax(0, 1fr);
-    gap: 16px;
-    align-items: stretch;
-}
-
-.studio-strip-window {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
-    width: 100%;
-    min-width: 0;
-}
-
-.studio-strip-window-arrow {
-    width: 100%;
-    min-height: 26px;
-    padding: 0;
-}
-
-.studio-strip-window-frame {
-    width: 100%;
-    padding: 6px;
-    border-radius: 14px;
-    background: light-dark(#f7f3e9, var(--mantine-color-dark-6));
-    box-shadow: inset 0 0 0 1px light-dark(#e4e3da, var(--mantine-color-dark-4));
-    overflow: hidden;
-}
-
-.studio-strip-window-frame .studio-strip-window-reel {
-    width: 100%;
-    border-radius: 0;
-    background: transparent;
-}
-
-.studio-strip-window-caption {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    width: 100%;
-    text-align: center;
-}
-
-.studio-strip-window-caption .mantine-Badge-root {
-    justify-content: center;
-    max-width: 100%;
-    height: auto;
-    padding: 2px 8px;
-}
-
-.studio-strip-window-caption .mantine-Badge-label,
-.studio-strip-window-wrap {
-    font-variant-numeric: tabular-nums;
-}
-
-.studio-strip-window-caption .mantine-Badge-label {
-    line-height: 1.25;
-    text-align: center;
-    white-space: normal;
-}
-
-/* Reserve one line for the wrap hint so the controls below never move. */
-.studio-strip-window-wrap {
-    min-height: 1.45em;
-    line-height: 1.45;
-    white-space: nowrap;
-}
-
-.studio-strip-controls {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    min-width: 0;
-}
-
-.studio-strip-controls-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    align-items: end;
-}
-
+/* Strip explorer: flat inside its page section, one row with the live window on the left and all
+   reels side by side on the right. */
 .studio-strip-panel {
     display: flex;
     flex-direction: column;
     gap: 12px;
     min-width: 0;
-    padding: 16px 18px 14px;
-    border-radius: 16px;
-    background: light-dark(#fffdf8, var(--mantine-color-dark-6));
-    box-shadow:
-        0 1px 2px light-dark(rgba(37, 28, 18, 0.05), rgba(0, 0, 0, 0.22)),
-        0 8px 24px light-dark(rgba(37, 28, 18, 0.05), rgba(0, 0, 0, 0.16));
 }
 
 .studio-strip-head {
@@ -5631,9 +5541,101 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     text-transform: uppercase;
 }
 
+.studio-strip-toolbar {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-bottom: 10px;
+    border-bottom: 1px solid light-dark(#ece5d8, var(--mantine-color-dark-5));
+}
+
+.studio-strip-toolbar .mantine-NumberInput-root {
+    width: 96px;
+}
+
+.studio-strip-stage {
+    display: grid;
+    grid-template-columns: 116px minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+}
+
+/* Left: the explorer's own window with arrows above and below it. */
+.studio-strip-window {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    width: 116px;
+    min-width: 0;
+}
+
+.studio-strip-window-arrow {
+    width: 100%;
+    min-height: 24px;
+    padding: 0;
+}
+
+.studio-strip-window-frame {
+    width: 100%;
+    padding: 4px;
+    border-radius: 12px;
+    background: light-dark(#f7f3e9, var(--mantine-color-dark-6));
+    box-shadow: inset 0 0 0 1px light-dark(#e4e3da, var(--mantine-color-dark-4));
+    overflow: hidden;
+}
+
+.studio-strip-window-frame .studio-strip-window-reel {
+    width: 100%;
+    border-radius: 0;
+    background: transparent;
+}
+
+.studio-strip-window-caption {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+    text-align: center;
+}
+
+.studio-strip-window-caption .mantine-Badge-root {
+    justify-content: center;
+    max-width: 100%;
+    height: auto;
+    padding: 2px 7px;
+}
+
+.studio-strip-window-caption .mantine-Badge-label,
+.studio-strip-window-wrap {
+    font-variant-numeric: tabular-nums;
+}
+
+.studio-strip-window-caption .mantine-Badge-label {
+    line-height: 1.25;
+    text-align: center;
+    white-space: normal;
+}
+
+/* Reserve one line for the wrap hint so the caption never jumps. */
+.studio-strip-window-wrap {
+    min-height: 1.4em;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+/* Right: every reel as its own vertical strip. */
+.studio-strip-columns-wrap {
+    min-width: 0;
+}
+
 .studio-strip-columns {
     display: flex;
-    gap: 10px;
+    gap: 8px;
+    align-items: flex-start;
     overflow-x: auto;
     padding: 2px 2px 6px;
     scrollbar-width: thin;
@@ -5644,7 +5646,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     flex: 0 0 auto;
     flex-direction: column;
     gap: 4px;
-    width: 78px;
+    width: 72px;
     padding: 6px 4px 4px;
     border-radius: 12px;
     background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
@@ -5661,7 +5663,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     align-items: baseline;
     justify-content: space-between;
     gap: 4px;
-    padding: 0 3px 2px;
+    padding: 0 3px 1px;
 }
 
 .studio-strip-column-name {
@@ -5686,7 +5688,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     display: flex;
     flex-direction: column;
     gap: 3px;
-    max-height: 300px;
+    max-height: 292px;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 2px;
@@ -5695,14 +5697,14 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 
 .studio-strip-row {
     display: grid;
-    grid-template-columns: 18px minmax(0, 1fr);
+    grid-template-columns: 16px minmax(0, 1fr);
     align-items: center;
     gap: 4px;
     flex: 0 0 auto;
     width: 100%;
-    padding: 2px 3px;
+    padding: 2px;
     border: 0;
-    border-radius: 8px;
+    border-radius: 9px;
     background: transparent;
     color: inherit;
     font: inherit;
@@ -5714,27 +5716,24 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     background: light-dark(#efeadf, var(--mantine-color-dark-5));
 }
 
-.studio-strip-row.is-wild .studio-strip-row-tile {
-    background: light-dark(var(--mantine-color-grape-0), #241d2f);
-    box-shadow: inset 0 0 0 1px light-dark(var(--mantine-color-grape-3), var(--mantine-color-grape-6));
-}
-
-.studio-strip-row.is-scatter .studio-strip-row-tile {
-    background: light-dark(var(--mantine-color-orange-0), #2d2218);
-    box-shadow: inset 0 0 0 1px light-dark(var(--mantine-color-orange-3), var(--mantine-color-orange-6));
-}
-
 .studio-strip-row.is-window {
-    box-shadow: inset 2px 0 0 light-dark(var(--mantine-color-copper-4), var(--mantine-color-copper-5));
+    background: light-dark(var(--mantine-color-copper-0), #2e2318);
+}
+
+.studio-strip-row.is-window:hover {
+    background: light-dark(var(--mantine-color-copper-0), #2e2318);
 }
 
 .studio-strip-row.is-start {
-    background: light-dark(var(--mantine-color-copper-0), #3a291f);
     box-shadow: inset 0 0 0 1.5px light-dark(var(--mantine-color-copper-4), var(--mantine-color-copper-4));
 }
 
-.studio-strip-row.is-start:hover {
-    background: light-dark(var(--mantine-color-copper-0), #3a291f);
+.studio-strip-row.is-wild .studio-strip-row-tile {
+    box-shadow: inset 0 0 0 1.5px light-dark(var(--mantine-color-grape-4), var(--mantine-color-grape-5));
+}
+
+.studio-strip-row.is-scatter .studio-strip-row-tile {
+    box-shadow: inset 0 0 0 1.5px light-dark(var(--mantine-color-orange-4), var(--mantine-color-orange-5));
 }
 
 .studio-strip-row[data-dimmed="true"] {
@@ -5748,7 +5747,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 
 .studio-strip-row-index {
     color: var(--mantine-color-dimmed);
-    font-size: 0.625rem;
+    font-size: 0.5625rem;
     font-variant-numeric: tabular-nums;
     font-weight: 600;
     text-align: right;
@@ -5758,10 +5757,9 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     display: flex;
     align-items: center;
     justify-content: center;
-    justify-self: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 9px;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
     background: light-dark(#fffdf8, var(--mantine-color-dark-6));
     box-shadow: inset 0 0 0 1px light-dark(#e9e2d5, var(--mantine-color-dark-4));
     overflow: hidden;
@@ -5775,7 +5773,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     object-fit: cover;
 }
 
-/* Full-screen explorer: live window beside all strips. */
+/* Full-screen explorer: the same two columns, larger and filling the screen. */
 .studio-strip-modal {
     display: flex;
     flex-direction: column;
@@ -5793,7 +5791,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 
 .studio-strip-modal-body {
     display: grid;
-    grid-template-columns: 196px minmax(0, 1fr);
+    grid-template-columns: 184px minmax(0, 1fr);
     gap: 16px;
     align-items: stretch;
     flex: 1 1 auto;
@@ -5812,10 +5810,6 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     box-shadow: inset 0 0 0 1px light-dark(#ece5d8, var(--mantine-color-dark-5));
 }
 
-.studio-strip-pane--window .studio-strip-window {
-    width: 100%;
-}
-
 .studio-strip-pane-title {
     color: light-dark(var(--mantine-color-copper-7), var(--mantine-color-copper-3));
     font-size: 0.625rem;
@@ -5824,8 +5818,8 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     text-transform: uppercase;
 }
 
-.studio-strip-stage .studio-strip-pane--strips {
-    min-width: 0;
+.studio-strip-pane--window .studio-strip-window {
+    width: 100%;
 }
 
 .studio-strip-modal-columns {
@@ -5835,10 +5829,6 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     overflow-y: hidden;
 }
 
-.studio-strip-stage .studio-strip-modal-columns {
-    overflow-y: visible;
-}
-
 .studio-strip-modal-columns .studio-strip-columns {
     height: 100%;
     align-items: flex-start;
@@ -5846,7 +5836,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 }
 
 .studio-strip-columns--large .studio-strip-column {
-    width: 100px;
+    width: 92px;
     max-height: 100%;
 }
 
@@ -5857,23 +5847,23 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 }
 
 .studio-strip-columns--large .studio-strip-row {
-    grid-template-columns: 22px minmax(0, 1fr);
-    gap: 6px;
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 5px;
 }
 
 .studio-strip-columns--large .studio-strip-row-tile {
     width: 56px;
     height: 56px;
-    border-radius: 11px;
+    border-radius: 10px;
 }
 
 @media (max-width: 48em) {
-    .studio-stop-preview-top {
+    .studio-strip-stage {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .studio-strip-stage {
-        grid-template-columns: minmax(0, 1fr);
+    .studio-strip-window {
+        margin: 0 auto;
     }
 
     .studio-strip-modal {

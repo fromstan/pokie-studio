@@ -153,9 +153,9 @@ export function StripExplorer({
                 <IconChevronDown size={16} />
             </Button>
             <div className="studio-strip-window-caption">
-                <Badge variant="light" radius="sm">Reel {reel + 1} · Stop {effectiveStop}</Badge>
+                <Badge variant="light" radius="sm">Stop {effectiveStop}</Badge>
                 <Text size="xs" c="dimmed">
-                    {displayRows} visible row{displayRows === 1 ? "" : "s"}
+                    Reel {reel + 1} · {displayRows} row{displayRows === 1 ? "" : "s"}
                 </Text>
                 <Text size="xs" c="dimmed" className="studio-strip-window-wrap">
                     {wraps ? "Wraps to stop 0" : "\u00a0"}
@@ -216,7 +216,7 @@ export function StripExplorer({
                                     >
                                         <span className="studio-strip-row-index">{stop}</span>
                                         <span className="studio-strip-row-tile">
-                                            <SymbolPresentation symbolId={symbol} artwork={artwork} size={large ? 44 : 30} label="none" />
+                                            <SymbolPresentation symbolId={symbol} artwork={artwork} size={large ? 44 : 30} label="none" fill />
                                         </span>
                                     </button>
                                 );
@@ -252,53 +252,46 @@ export function StripExplorer({
                 </Group>
             </header>
 
+            <div className="studio-strip-toolbar">
+                <Group gap="xs" align="flex-end" wrap="wrap">
+                    <NumberInput
+                        size="xs"
+                        radius="md"
+                        label="Stop position"
+                        min={0}
+                        max={length - 1}
+                        step={1}
+                        value={effectiveStop}
+                        onChange={(value) => {
+                            if (typeof value === "number" && Number.isFinite(value)) moveTo(value);
+                        }}
+                    />
+                    <NumberInput
+                        size="xs"
+                        radius="md"
+                        label="Visible rows"
+                        min={1}
+                        step={1}
+                        value={rows}
+                        onChange={(value) => setRows(typeof value === "number" && Number.isFinite(value) && value >= 1 ? Math.floor(value) : defaultRows)}
+                    />
+                    <Button size="xs" variant="default" radius="md" aria-label="Random stop" onClick={pickRandomStop}>
+                        Random stop
+                    </Button>
+                    <Button size="xs" variant="subtle" color="gray" onClick={() => moveTo(0)}>
+                        Back to stop 0
+                    </Button>
+                </Group>
+                <Text size="xs" c="dimmed">
+                    Drag the reel or hold the arrows around it; click any stop on any reel to select it.
+                </Text>
+            </div>
+
             <div className="studio-strip-stage">
-                <aside className="studio-strip-pane studio-strip-pane--window">
-                    <Text className="studio-strip-pane-title">Live window · reel {reel + 1}</Text>
-                    <div className="studio-strip-window">{liveWindow}</div>
-                    <div className="studio-strip-controls">
-                        <div className="studio-strip-controls-grid">
-                            <NumberInput
-                                size="xs"
-                                radius="md"
-                                label="Stop position"
-                                min={0}
-                                max={length - 1}
-                                step={1}
-                                value={effectiveStop}
-                                onChange={(value) => {
-                                    if (typeof value === "number" && Number.isFinite(value)) moveTo(value);
-                                }}
-                            />
-                            <NumberInput
-                                size="xs"
-                                radius="md"
-                                label="Visible rows"
-                                min={1}
-                                step={1}
-                                value={rows}
-                                onChange={(value) => setRows(typeof value === "number" && Number.isFinite(value) && value >= 1 ? Math.floor(value) : defaultRows)}
-                            />
-                        </div>
-                        <Group gap="xs" wrap="wrap">
-                            <Button size="xs" variant="default" radius="md" aria-label="Random stop" onClick={pickRandomStop}>
-                                Random stop
-                            </Button>
-                            <Button size="xs" variant="subtle" color="gray" onClick={() => moveTo(0)}>
-                                Back to stop 0
-                            </Button>
-                        </Group>
-                        <Text size="xs" c="dimmed">
-                            Drag the reel or hold the arrows around it. Click any stop on any reel to select it.
-                        </Text>
-                    </div>
-                </aside>
-                <section className="studio-strip-pane studio-strip-pane--strips">
-                    <Text className="studio-strip-pane-title">All reels</Text>
-                    <div className="studio-strip-modal-columns">
-                        {renderColumns(false, columnRefs)}
-                    </div>
-                </section>
+                <div className="studio-strip-window">{liveWindow}</div>
+                <div className="studio-strip-columns-wrap">
+                    {renderColumns(false, columnRefs)}
+                </div>
             </div>
 
             <Modal

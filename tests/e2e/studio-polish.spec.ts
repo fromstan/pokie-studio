@@ -1234,7 +1234,7 @@ test("Stop window preview works as a visual reel window for Manual and Generated
     await expect(page.locator(".studio-stop-preview .studio-stop-window-caption")).toContainText("Stop 1");
 });
 
-test("strip explorer shows every reel, peeks a stop and opens full screen", async ({page}) => {
+test("strip explorer shows every reel, selects on click and opens full screen", async ({page}) => {
     await page.goto("/#/home/design");
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /^Reels/}).click();
@@ -1244,9 +1244,10 @@ test("strip explorer shows every reel, peeks a stop and opens full screen", asyn
 
     // Hovering never changes the window; only a click selects a stop.
     await explorer.locator('[data-pokie-strip-reel="0"] [data-pokie-strip-row="3"]').hover();
-    await expect(explorer.locator(".studio-strip-window-caption")).toContainText("Reel 1 · Stop 0");
+    await expect(explorer.locator(".studio-strip-window-caption")).toContainText("Reel 1 · 3 rows");
+    await expect(explorer.locator(".studio-strip-window-caption")).toContainText("Stop 0");
     await explorer.locator('[data-pokie-strip-reel="0"] [data-pokie-strip-row="3"]').click();
-    await expect(explorer.locator(".studio-strip-window-caption")).toContainText("Reel 1 · Stop 3");
+    await expect(explorer.locator(".studio-strip-window-caption")).toContainText("Stop 3");
     await explorer.locator('[data-pokie-strip-reel="0"] [data-pokie-strip-row="0"]').click();
 
     await explorer.getByRole("button", {name: "Open full screen"}).click();
@@ -1262,12 +1263,14 @@ test("strip explorer shows every reel, peeks a stop and opens full screen", asyn
 
     // Picking a stop on another reel selects that reel and jumps to that stop.
     await dialog.locator('[data-pokie-strip-reel="1"] [data-pokie-strip-row="2"]').click();
-    await expect(dialog.locator(".studio-strip-window-caption")).toContainText("Reel 2 · Stop 2");
+    await expect(dialog.locator(".studio-strip-window-caption")).toContainText("Reel 2");
+    await expect(dialog.locator(".studio-strip-window-caption")).toContainText("Stop 2");
     await expect(dialog.locator('[data-pokie-strip-reel="1"]')).toHaveAttribute("data-selected", "true");
 
     await dialog.getByRole("textbox", {name: "Filter strip symbols"}).fill("");
     await dialog.getByRole("button", {name: "Close", exact: true}).click();
-    await expect(explorer.locator(".studio-strip-window-caption")).toContainText("Reel 2 · Stop 2");
+    await expect(explorer.locator(".studio-strip-window-caption")).toContainText("Reel 2");
+    await expect(explorer.locator(".studio-strip-window-caption")).toContainText("Stop 2");
     await expect(explorer.locator('[data-pokie-strip-reel="1"] .studio-strip-row.is-start .studio-strip-row-index')).toHaveText("2");
 });
 
