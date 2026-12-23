@@ -1181,6 +1181,17 @@ test("every Reels source shows a visual guide or live strip preview", async ({pa
     await expect(viewer.getByRole("button", {name: /Reel 2/})).toHaveAttribute("aria-pressed", "true");
     await expect(viewer.locator(".studio-stop-window-caption")).toContainText("Stop 0");
     await expect(viewer.locator('[data-pokie-strip-reel="0"] [data-pokie-strip-row]').first()).toContainText("Q");
+
+    // A manual wheel scroll must not snap back to the selected stop.
+    const scroller = viewer.locator('[data-pokie-strip-reel="0"] .studio-strip-column-scroll');
+    await scroller.scrollIntoViewIfNeeded();
+    const scrollBox = await scroller.boundingBox();
+    expect(scrollBox).not.toBeNull();
+    await page.mouse.move(scrollBox!.x + scrollBox!.width / 2, scrollBox!.y + scrollBox!.height / 2);
+    await page.mouse.wheel(0, 600);
+    await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await page.waitForTimeout(400);
+    expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 });
 
 test("Stop window preview works as a visual reel window for Manual and Generated reels", async ({page}) => {

@@ -110,12 +110,25 @@ export function StripExplorer({
         container.scrollTo({top: Math.max(0, top - container.clientHeight / 2 + row.clientHeight / 2), behavior: "smooth"});
     };
 
+    // Re-center only when the selection itself changes (or the strip grows/shrinks), never on a
+    // parent re-render: otherwise a manual wheel scroll would keep snapping back to the selected stop.
+    const lastInlineScrollKey = useRef("");
     useEffect(() => {
+        const key = `${reel}:${effectiveStop}:${length}`;
+        if (lastInlineScrollKey.current === key) return;
+        lastInlineScrollKey.current = key;
         scrollColumnToStop(columnRefs, reel, effectiveStop);
-    }, [reel, effectiveStop, strips]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [reel, effectiveStop, length]);
+    const lastModalScrollKey = useRef("");
     useEffect(() => {
-        if (expanded) scrollColumnToStop(modalColumnRefs, reel, effectiveStop);
-    }, [expanded, reel, effectiveStop, strips]);
+        if (!expanded) return;
+        const key = `${reel}:${effectiveStop}:${length}`;
+        if (lastModalScrollKey.current === key) return;
+        lastModalScrollKey.current = key;
+        scrollColumnToStop(modalColumnRefs, reel, effectiveStop);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [expanded, reel, effectiveStop, length]);
 
     if (strips.length === 0 || length === 0) {
         return <EmptyState message="Add at least one stop to explore this reel strip." />;
