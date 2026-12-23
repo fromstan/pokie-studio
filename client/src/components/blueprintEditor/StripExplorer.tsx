@@ -325,7 +325,15 @@ export function StripExplorer({
 
     const liveWindow = (
         <>
-            <Button size="xs" variant="default" radius="md" aria-label="Previous stop" className="studio-strip-window-arrow" {...previousHold}>
+            <Button
+                size="xs"
+                variant="default"
+                radius="md"
+                aria-label="Previous stop"
+                className="studio-strip-window-arrow"
+                style={{height: 18, minHeight: 18, padding: 0}}
+                {...previousHold}
+            >
                 <IconChevronUp size={16} />
             </Button>
             <div className="studio-strip-window-frame" aria-label={`Visible window at stop ${effectiveStop}`}>
@@ -341,7 +349,15 @@ export function StripExplorer({
                     variant="strip-explorer"
                 />
             </div>
-            <Button size="xs" variant="default" radius="md" aria-label="Next stop" className="studio-strip-window-arrow" {...nextHold}>
+            <Button
+                size="xs"
+                variant="default"
+                radius="md"
+                aria-label="Next stop"
+                className="studio-strip-window-arrow"
+                style={{height: 18, minHeight: 18, padding: 0}}
+                {...nextHold}
+            >
                 <IconChevronDown size={16} />
             </Button>
             <div className="studio-strip-window-caption">
@@ -447,7 +463,7 @@ export function StripExplorer({
             <header className="studio-strip-head">
                 <div className="studio-strip-head-text">
                     <Text size="xs" c="dimmed">
-                        {strips.length} reel{strips.length === 1 ? "" : "s"} · {totalStops} stop{totalStops === 1 ? "" : "s"} · click a stop to select it
+                        {strips.length} reel{strips.length === 1 ? "" : "s"} · {totalStops} stop{totalStops === 1 ? "" : "s"} · drag the reel or hold the arrows · click any stop to select it
                     </Text>
                 </div>
                 <Group gap="xs" wrap="nowrap">
@@ -495,21 +511,17 @@ export function StripExplorer({
                         Back to stop 0
                     </Button>
                 </Group>
-                <Text size="xs" c="dimmed">
-                    Drag the reel or hold the arrows around it; click any stop on any reel to select it.
-                </Text>
+            </div>
+
+            <div className="studio-strip-columns-head">
+                <Text className="studio-strip-pane-title">All reels</Text>
+                {displayToggles}
             </div>
 
             <div className="studio-strip-stage">
                 <div className="studio-strip-window">{liveWindow}</div>
-                <div className="studio-strip-columns-wrap">
-                    <div className="studio-strip-columns-head">
-                        <Text className="studio-strip-pane-title">All reels</Text>
-                        {displayToggles}
-                    </div>
-                    <div className="studio-strip-columns-body">
-                        {renderColumns(false, columnRefs)}
-                    </div>
+                <div className="studio-strip-columns-body">
+                    {renderColumns(false, columnRefs)}
                 </div>
             </div>
 

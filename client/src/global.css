@@ -5519,7 +5519,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 
 .studio-strip-head {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
@@ -5544,8 +5544,8 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 .studio-strip-toolbar {
     display: flex;
     align-items: flex-end;
-    justify-content: space-between;
-    gap: 12px;
+    justify-content: flex-start;
+    gap: 8px;
     flex-wrap: wrap;
     padding-bottom: 10px;
     border-bottom: 1px solid light-dark(#ece5d8, var(--mantine-color-dark-5));
@@ -5567,14 +5567,17 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 5px;
+    gap: 2px;
     width: 116px;
     min-width: 0;
 }
 
+/* Arrow (18px) + gap (2px) = 20px, the same top offset as a reel column's head, so the window
+   frame and the reel viewports start on the same pixel row. */
 .studio-strip-window-arrow {
     width: 100%;
-    min-height: 24px;
+    height: 18px;
+    min-height: 18px;
     padding: 0;
 }
 
@@ -5628,24 +5631,18 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 }
 
 /* Right: every reel as one bare vertical tile strip, stacked side by side. */
-.studio-strip-columns-wrap {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-}
-
 .studio-strip-columns-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 0 0 6px;
+    margin: 0;
+    padding: 0;
 }
 
 .studio-strip-columns-body {
     position: relative;
-    flex: 1 1 auto;
+    min-width: 0;
     min-height: 0;
 }
 
@@ -5674,7 +5671,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     display: flex;
     flex: 0 0 auto;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
     width: var(--strip-col-w);
     padding: 0;
     background: transparent;
@@ -5682,18 +5679,21 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 
 .studio-strip-column-head {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: 4px;
-    height: 16px;
+    height: 18px;
 }
 
 .studio-strip-column-name {
+    overflow: hidden;
     color: var(--mantine-color-dimmed);
     font-size: 0.625rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
+    text-overflow: clip;
+    white-space: nowrap;
 }
 
 .studio-strip-column.is-selected .studio-strip-column-name {
@@ -5844,6 +5844,23 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     --strip-col-w: var(--strip-row-h);
 }
 
+.studio-strip-columns[data-positions="false"] .studio-strip-row-tile {
+    justify-self: center;
+}
+
+.studio-strip-columns[data-positions="false"] .studio-strip-column-head {
+    justify-content: center;
+}
+
+.studio-strip-columns[data-positions="false"] .studio-strip-column-name {
+    font-size: 0.5625rem;
+    letter-spacing: 0;
+}
+
+.studio-strip-columns[data-positions="false"] .studio-strip-column-count {
+    display: none;
+}
+
 .studio-strip-columns[data-positions="false"] .studio-strip-row {
     grid-template-columns: minmax(0, 1fr);
 }
@@ -5866,6 +5883,11 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     align-items: center;
     gap: 12px;
     flex-wrap: wrap;
+}
+
+.studio-strip-modal-bar .mantine-Button-root,
+.studio-strip-panel > .studio-strip-head .mantine-Button-root {
+    text-transform: none;
 }
 
 .studio-strip-modal-body {
