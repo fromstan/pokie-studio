@@ -5509,7 +5509,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 
 
 /* Strip explorer: flat inside its page section, one row with the live window on the left and all
-   reels side by side on the right. */
+   reels side by side on the right. Strips are drawn as bare tile columns (no nested frames). */
 .studio-strip-panel {
     display: flex;
     flex-direction: column;
@@ -5627,9 +5627,12 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     white-space: nowrap;
 }
 
-/* Right: every reel as its own vertical strip. */
+/* Right: every reel as one bare vertical tile strip, stacked side by side. */
 .studio-strip-columns-wrap {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
+    min-height: 0;
 }
 
 .studio-strip-columns-head {
@@ -5637,15 +5640,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 0 2px 6px;
-}
-
-/* Inline columns fill exactly the row height set by the live window and its caption; they are
-   taken out of flow so a 90-stop reel scrolls inside that height instead of stretching the row. */
-.studio-strip-stage .studio-strip-columns-wrap {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
+    padding: 0 0 6px;
 }
 
 .studio-strip-columns-body {
@@ -5654,32 +5649,25 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     min-height: 0;
 }
 
-.studio-strip-stage .studio-strip-columns {
-    position: absolute;
-    inset: 0;
-    align-items: stretch;
-    padding-bottom: 0;
-}
-
-.studio-strip-stage .studio-strip-column {
-    height: auto;
-}
-
-.studio-strip-stage .studio-strip-column-viewport {
-    flex: 1 1 auto;
-    min-height: 0;
-}
-
 .studio-strip-columns {
     --strip-row-h: 42px;
     --strip-row-gap: 0px;
     --strip-row-block: calc(var(--strip-row-h) + var(--strip-row-gap));
+    --strip-index-w: 14px;
+    --strip-tile-gap: 4px;
+    --strip-col-w: calc(var(--strip-index-w) + var(--strip-tile-gap) + var(--strip-row-h));
     display: flex;
-    gap: 8px;
+    gap: 10px;
     align-items: flex-start;
     overflow-x: auto;
-    padding: 2px 2px 6px;
+    padding: 0 0 2px;
     scrollbar-width: thin;
+}
+
+.studio-strip-columns--large {
+    --strip-row-h: 56px;
+    --strip-index-w: 18px;
+    --strip-tile-gap: 6px;
 }
 
 .studio-strip-column {
@@ -5687,16 +5675,9 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     flex: 0 0 auto;
     flex-direction: column;
     gap: 4px;
-    width: 76px;
-    padding: 6px 4px 4px;
-    border-radius: 0;
-    background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
-    transition: background 120ms ease, box-shadow 120ms ease;
-}
-
-.studio-strip-column.is-selected {
-    background: light-dark(#fbf1e8, #2b2118);
-    box-shadow: inset 0 0 0 1.5px light-dark(var(--mantine-color-copper-4), var(--mantine-color-copper-5));
+    width: var(--strip-col-w);
+    padding: 0;
+    background: transparent;
 }
 
 .studio-strip-column-head {
@@ -5704,7 +5685,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     align-items: baseline;
     justify-content: space-between;
     gap: 4px;
-    padding: 0 3px 1px;
+    height: 16px;
 }
 
 .studio-strip-column-name {
@@ -5725,6 +5706,10 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     font-variant-numeric: tabular-nums;
 }
 
+.studio-strip-column.is-selected .studio-strip-column-count {
+    color: light-dark(var(--mantine-color-copper-7), var(--mantine-color-copper-3));
+}
+
 .studio-strip-column-viewport {
     position: relative;
     flex: 1 1 auto;
@@ -5738,10 +5723,11 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     inset: 0;
     display: flex;
     flex-direction: column;
-    gap: 0;
+    gap: var(--strip-row-gap);
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 2px;
+    padding: 0;
+    border-radius: 0;
     cursor: grab;
     touch-action: pan-y;
     user-select: none;
@@ -5758,29 +5744,43 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     display: none;
 }
 
-/* The window band is pinned to the viewport, so scrolling the strip moves symbols through it
-   instead of scrolling the highlight out of sight. Everything outside the band dims. */
+/* Inline columns fill exactly the row height set by the live window and its caption; they are
+   taken out of flow so a 90-stop reel scrolls inside that height instead of stretching the row. */
+.studio-strip-stage .studio-strip-columns {
+    position: absolute;
+    inset: 0;
+    align-items: stretch;
+    padding-bottom: 0;
+}
+
+.studio-strip-stage .studio-strip-column {
+    height: auto;
+}
+
+.studio-strip-stage .studio-strip-column-viewport {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+/* The window band is pinned to the top of the viewport, so scrolling the strip moves symbols
+   through it instead of scrolling the highlight out of sight. Everything outside the band dims. */
 .studio-strip-window-band {
     position: absolute;
-    top: 2px;
+    top: 0;
     left: 0;
     right: 0;
     height: calc(var(--strip-rows, 3) * var(--strip-row-block) - var(--strip-row-gap));
-    border: 1.5px solid light-dark(var(--mantine-color-copper-4), var(--mantine-color-copper-5));
+    border: 2px solid light-dark(var(--mantine-color-copper-4), var(--mantine-color-copper-5));
     border-radius: 0;
-    box-shadow: 0 0 0 2000px light-dark(rgba(247, 243, 233, 0.82), rgba(20, 18, 16, 0.8));
+    box-shadow: 0 0 0 2000px light-dark(rgba(247, 243, 233, 0.84), rgba(20, 18, 16, 0.82));
     pointer-events: none;
-}
-
-.studio-strip-columns--large .studio-strip-window-band {
-    border-radius: 0;
 }
 
 .studio-strip-row {
     display: grid;
-    grid-template-columns: 16px minmax(0, 1fr);
+    grid-template-columns: var(--strip-index-w) minmax(0, 1fr);
     align-items: center;
-    gap: 4px;
+    gap: var(--strip-tile-gap);
     flex: 0 0 auto;
     width: 100%;
     height: var(--strip-row-h);
@@ -5791,52 +5791,16 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     color: inherit;
     font: inherit;
     cursor: pointer;
-    transition: background 120ms ease, box-shadow 120ms ease, opacity 120ms ease;
-}
-
-.studio-strip-row:hover {
-    background: light-dark(#efeadf, var(--mantine-color-dark-5));
-}
-
-.studio-strip-row.is-window {
-    background: light-dark(var(--mantine-color-copper-0), #2e2318);
-}
-
-.studio-strip-row.is-window:hover {
-    background: light-dark(var(--mantine-color-copper-0), #2e2318);
-}
-
-.studio-strip-row.is-start {
-    box-shadow: inset 0 0 0 1.5px light-dark(var(--mantine-color-copper-4), var(--mantine-color-copper-4));
-}
-
-.studio-strip-row.is-wild .studio-strip-row-tile {
-    box-shadow: inset 0 0 0 1.5px light-dark(var(--mantine-color-grape-4), var(--mantine-color-grape-5));
-}
-
-.studio-strip-row.is-scatter .studio-strip-row-tile {
-    box-shadow: inset 0 0 0 1.5px light-dark(var(--mantine-color-orange-4), var(--mantine-color-orange-5));
-}
-
-.studio-strip-row[data-dimmed="true"] {
-    opacity: 0.22;
+    transition: opacity 120ms ease;
 }
 
 .studio-strip-row:focus-visible {
     outline: 2px solid var(--mantine-primary-color-filled);
-    outline-offset: 1px;
+    outline-offset: -2px;
 }
 
-.studio-strip-columns[data-positions="false"] .studio-strip-row {
-    grid-template-columns: minmax(0, 1fr);
-}
-
-.studio-strip-columns[data-positions="false"] .studio-strip-row-index {
-    display: none;
-}
-
-.studio-strip-columns[data-positions="false"] .studio-strip-row-tile {
-    justify-self: center;
+.studio-strip-row[data-dimmed="true"] {
+    opacity: 0.22;
 }
 
 .studio-strip-row-index {
@@ -5864,6 +5828,28 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     max-width: 100%;
     max-height: 100%;
     object-fit: cover;
+}
+
+.studio-strip-row.is-wild .studio-strip-row-tile {
+    background: light-dark(var(--mantine-color-grape-0), #241d2f);
+}
+
+.studio-strip-row.is-scatter .studio-strip-row-tile {
+    background: light-dark(var(--mantine-color-orange-0), #2d2218);
+}
+
+.studio-strip-columns[data-positions="false"] {
+    --strip-index-w: 0px;
+    --strip-tile-gap: 0px;
+    --strip-col-w: var(--strip-row-h);
+}
+
+.studio-strip-columns[data-positions="false"] .studio-strip-row {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.studio-strip-columns[data-positions="false"] .studio-strip-row-index {
+    display: none;
 }
 
 /* Full-screen explorer: the same two columns, larger and filling the screen. */
@@ -5929,29 +5915,18 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 }
 
 .studio-strip-columns--large .studio-strip-column {
-    width: 96px;
     height: 100%;
-    max-height: 100%;
 }
 
 .studio-strip-columns--large .studio-strip-column-viewport {
     min-height: 0;
 }
 
-.studio-strip-columns--large .studio-strip-row {
-    grid-template-columns: 20px minmax(0, 1fr);
-    gap: 5px;
-}
-
-.studio-strip-columns--large {
-    --strip-row-h: 56px;
-}
-
-.studio-strip-columns--large .studio-strip-row-tile {
-    border-radius: 0;
-}
-
 @media (max-width: 48em) {
+    .studio-stop-preview-top {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
     .studio-strip-stage {
         grid-template-columns: minmax(0, 1fr);
     }

@@ -208,7 +208,7 @@ export function StripExplorer({
         return Number.isFinite(value) ? value : undefined;
     };
     const rowsInColumn = (container: HTMLDivElement): HTMLElement[] => Array.from(container.querySelectorAll<HTMLElement>(".studio-strip-row"));
-    const topEdgeOf = (container: HTMLDivElement): number => container.getBoundingClientRect().top + 2;
+    const topEdgeOf = (container: HTMLDivElement): number => container.getBoundingClientRect().top;
 
     const scrollColumnToStop = (refs: RefObject<Record<number, HTMLDivElement | null>>, targetReel: number, stop: number): void => {
         const container = refs.current[targetReel];
