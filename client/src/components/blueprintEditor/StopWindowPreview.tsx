@@ -155,7 +155,7 @@ export function StopWindowPreview({
                         </Button>
                     </Group>
                     <Text size="xs" c="dimmed">
-                        Rows wrap around the strip. Drag the reel to spin it, or click the track to jump to a stop.
+                        Rows wrap around the strip. Drag the reel to spin it, or pick any stop from the list below.
                     </Text>
                 </div>
             </div>
