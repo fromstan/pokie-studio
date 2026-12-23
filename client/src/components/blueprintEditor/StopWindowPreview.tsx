@@ -1,10 +1,17 @@
 import {Badge, Button, Group, NumberInput, Text} from "@mantine/core";
+import {IconChevronDown, IconChevronUp} from "@tabler/icons-react";
 import {useEffect, useMemo, useRef, useState} from "react";
 import {useHoldRepeat} from "../../hooks/useHoldRepeat";
 import {EmptyState} from "../common/EmptyState";
 import {type SymbolArtwork} from "../common/SymbolPresentation";
 import {ReelSpinner} from "./ReelSpinner";
-import {StripPositionsPanel} from "./StripPositionsPanel";
+import {StripsExplorer, type StripPeek} from "./StripsExplorer";
+
+function normalizeStop(value: number, length: number): number {
+    if (length <= 0) return 0;
+    const raw = Math.trunc(value);
+    return ((raw % length) + length) % length;
+}
 
 export function StopWindowPreview({
     strip,
@@ -12,42 +19,57 @@ export function StopWindowPreview({
     wilds = [],
     scatters = [],
     artwork,
+    strips,
+    selectedReel = 0,
+    onSelectReel,
 }: {
+    /** The selected reel's strip. */
     strip: readonly string[];
     defaultRows: number;
     wilds?: readonly string[];
     scatters?: readonly string[];
     artwork?: SymbolArtwork;
+    /** Every reel's strip, for the explorer; when omitted the explorer shows the selected strip. */
+    strips?: readonly (readonly string[])[];
+    selectedReel?: number;
+    onSelectReel?: (reel: number) => void;
 }) {
-    const [stop, setStop] = useState<number>(0);
-    const [rows, setRows] = useState<number>(defaultRows);
+    const allStrips = useMemo(() => strips ?? [strip], [strips, strip]);
+    const reel = strips === undefined ? 0 : Math.max(0, Math.min(allStrips.length - 1, selectedReel));
+    const activeStrip = allStrips[reel] ?? strip;
+    const length = activeStrip.length;
 
+    const [rows, setRows] = useState<number>(defaultRows);
     useEffect(() => {
         setRows(Math.max(1, Math.floor(defaultRows)));
     }, [defaultRows]);
-
-    const length = strip.length;
     const visibleCount = Math.max(1, Math.floor(rows));
-    const effectiveStop = length === 0 ? 0 : ((Math.trunc(stop) % length) + length) % length;
-    // The hold-repeat ticks advance from this ref, so a tick never relies on a stale render's stop.
-    const stopRef = useRef(effectiveStop);
-    useEffect(() => {
-        stopRef.current = effectiveStop;
-    }, [effectiveStop]);
 
-    const moveTo = (rawTarget: number): void => {
-        if (length === 0) return;
-        const target = ((Math.trunc(rawTarget) % length) + length) % length;
-        stopRef.current = target;
-        setStop(target);
+    // Each reel keeps its own window start, so switching between reels never loses the inspected stop.
+    const [stopsByReel, setStopsByReel] = useState<Record<number, number>>({});
+    const [peek, setPeek] = useState<StripPeek>();
+    const effectiveStop = normalizeStop(stopsByReel[reel] ?? 0, length);
+    const stopsRef = useRef(stopsByReel);
+    stopsRef.current = stopsByReel;
+    const moveReelTo = (targetReel: number, rawStop: number): void => {
+        const targetLength = allStrips[targetReel]?.length ?? 0;
+        if (targetLength <= 0) return;
+        const next = normalizeStop(rawStop, targetLength);
+        setStopsByReel((current) => ({...current, [targetReel]: next}));
     };
+    const moveTo = (rawTarget: number): void => moveReelTo(reel, rawTarget);
+
+    const stepRef = useRef(effectiveStop);
+    useEffect(() => {
+        stepRef.current = effectiveStop;
+    }, [effectiveStop]);
     const previousStopHold = useHoldRepeat<HTMLButtonElement>({
-        onPress: () => moveTo(stopRef.current - 1),
+        onPress: () => moveReelTo(reel, stepRef.current - 1),
         delayMs: 320,
         intervalMs: 110,
     });
     const nextStopHold = useHoldRepeat<HTMLButtonElement>({
-        onPress: () => moveTo(stopRef.current + 1),
+        onPress: () => moveReelTo(reel, stepRef.current + 1),
         delayMs: 320,
         intervalMs: 110,
     });
@@ -59,12 +81,13 @@ export function StopWindowPreview({
         return <EmptyState message="Add at least one stop to preview this reel window." />;
     }
 
-    const visibleIndices = Array.from({length: visibleCount}, (_, index) => (effectiveStop + index) % length);
-    const visibleSet = new Set(visibleIndices);
     const wraps = effectiveStop + visibleCount > length;
+    const peekActive = peek !== undefined;
+    const displayReel = peek?.reel ?? reel;
+    const displayStrip = allStrips[displayReel] ?? activeStrip;
+    const displayStop = peek === undefined ? effectiveStop : normalizeStop(peek.stop, displayStrip.length);
+    const displayRows = Math.min(visibleCount, Math.max(1, displayStrip.length));
 
-    const roleFor = (symbolId: string): "wild" | "scatter" | undefined =>
-        wilds.includes(symbolId) ? "wild" : scatters.includes(symbolId) ? "scatter" : undefined;
     const pickRandomStop = (): void => {
         if (length <= 1) return;
         let target = effectiveStop;
@@ -72,47 +95,68 @@ export function StopWindowPreview({
         moveTo(target);
     };
 
+    const liveWindow = (
+        <>
+            <Button
+                size="xs"
+                variant="default"
+                radius="md"
+                aria-label="Previous stop"
+                className="studio-stop-window-arrow"
+                {...previousStopHold}
+            >
+                <IconChevronUp size={16} />
+            </Button>
+            <div
+                className="studio-stop-window-frame"
+                aria-label={`Visible window at stop ${effectiveStop}`}
+                data-pokie-stop-window-peek={peek === undefined ? undefined : `${peek.reel}:${peek.stop}`}
+            >
+                <ReelSpinner
+                    strip={displayStrip}
+                    stop={displayStop}
+                    rows={displayRows}
+                    reel={0}
+                    artwork={artwork}
+                    wildSet={wildSet}
+                    scatterSet={scatterSet}
+                    onSetStop={(_reel, nextStop) => moveReelTo(displayReel, nextStop)}
+                    variant="stop-window"
+                />
+            </div>
+            <Button
+                size="xs"
+                variant="default"
+                radius="md"
+                aria-label="Next stop"
+                className="studio-stop-window-arrow"
+                {...nextStopHold}
+            >
+                <IconChevronDown size={16} />
+            </Button>
+            <div className="studio-stop-window-caption">
+                <Badge variant="light" radius="sm">
+                    {peekActive ? `Peek · Reel ${displayReel + 1} · Stop ${displayStop}` : `Stop ${effectiveStop}`}
+                </Badge>
+                <Text size="xs" c="dimmed" className="studio-stop-window-meta">
+                    {displayRows} visible row{displayRows === 1 ? "" : "s"}
+                </Text>
+                <Text size="xs" c="dimmed" className="studio-stop-window-wrap">
+                    {wraps && !peekActive ? "Wraps to stop 0" : "\u00a0"}
+                </Text>
+            </div>
+        </>
+    );
+
     return (
         <div className="studio-stop-preview">
-            <div className="studio-stop-preview-top">
-                <div className="studio-stop-window-panel">
-                    <div className="studio-stop-window-frame" aria-label={`Visible window at stop ${effectiveStop}`}>
-                        <ReelSpinner
-                            strip={strip}
-                            stop={effectiveStop}
-                            rows={visibleCount}
-                            reel={0}
-                            artwork={artwork}
-                            wildSet={wildSet}
-                            scatterSet={scatterSet}
-                            onSetStop={(_reel, nextStop) => moveTo(nextStop)}
-                            variant="stop-window"
-                        />
-                    </div>
-                    <div className="studio-stop-window-caption">
-                        <Badge variant="light">Stop {effectiveStop}</Badge>
-                        <Text size="xs" c="dimmed" className="studio-stop-window-meta">
-                            {visibleCount} visible row{visibleCount === 1 ? "" : "s"}
-                        </Text>
-                        <Text size="xs" c="dimmed" className="studio-stop-window-wrap">
-                            {wraps ? "Wraps to stop 0" : "\u00a0"}
-                        </Text>
-                    </div>
-                </div>
-
+            <div className="studio-stop-stage">
+                <div className="studio-stop-window-panel">{liveWindow}</div>
                 <div className="studio-stop-controls">
-                    <Text fw={600} size="sm">Window controls</Text>
-                    <Group gap="xs" align="flex-end" wrap="wrap">
-                        <Button
-                            size="xs"
-                            variant="default"
-                            aria-label="Previous stop"
-                            {...previousStopHold}
-                        >
-                            ‹ Previous stop
-                        </Button>
+                    <div className="studio-stop-controls-grid">
                         <NumberInput
                             size="xs"
+                            radius="md"
                             label="Stop position"
                             min={0}
                             max={length - 1}
@@ -121,67 +165,49 @@ export function StopWindowPreview({
                             onChange={(value) => {
                                 if (typeof value === "number" && Number.isFinite(value)) moveTo(value);
                             }}
-                            w={124}
                         />
-                        <Button
-                            size="xs"
-                            variant="default"
-                            aria-label="Next stop"
-                            {...nextStopHold}
-                        >
-                            Next stop ›
-                        </Button>
-                        <Button
-                            size="xs"
-                            variant="default"
-                            aria-label="Random stop"
-                            onClick={pickRandomStop}
-                        >
-                            Random stop
-                        </Button>
-                    </Group>
-                    <Group gap="xs" align="flex-end" wrap="wrap">
                         <NumberInput
                             size="xs"
+                            radius="md"
                             label="Visible rows"
                             min={1}
                             step={1}
                             value={rows}
                             onChange={(value) => setRows(typeof value === "number" && Number.isFinite(value) && value >= 1 ? Math.floor(value) : defaultRows)}
-                            w={124}
                         />
-                        <Button size="xs" variant="subtle" onClick={() => moveTo(0)}>
-                            Back to stop 0
-                        </Button>
-                    </Group>
+                        <Group gap="xs" align="flex-end" wrap="nowrap">
+                            <Button size="xs" variant="default" radius="md" aria-label="Random stop" onClick={pickRandomStop}>
+                                Random stop
+                            </Button>
+                            <Button size="xs" variant="subtle" color="gray" onClick={() => moveTo(0)}>
+                                Back to stop 0
+                            </Button>
+                        </Group>
+                    </div>
                     <Text size="xs" c="dimmed">
-                        Rows wrap around the strip. Drag the reel to spin it, or pick any stop from the list below.
+                        Drag the reel or hold the arrows above and below it. Pick any stop in the strip explorer to jump there;
+                        hovering a stop peeks at its window.
                     </Text>
                 </div>
             </div>
 
-            <StripPositionsPanel
-                strip={strip}
-                stop={effectiveStop}
+            <StripsExplorer
+                strips={allStrips}
+                stops={stopsByReel}
+                selectedReel={reel}
                 rows={visibleCount}
                 wilds={wilds}
                 scatters={scatters}
                 artwork={artwork}
-                onSelectStop={moveTo}
-                previousHold={previousStopHold}
-                nextHold={nextStopHold}
+                onSelectStop={(targetReel, targetStop) => {
+                    if (targetReel !== reel) onSelectReel?.(targetReel);
+                    moveReelTo(targetReel, targetStop);
+                }}
+                onPeek={setPeek}
                 windowSlot={(
-                    <ReelSpinner
-                        strip={strip}
-                        stop={effectiveStop}
-                        rows={visibleCount}
-                        reel={0}
-                        artwork={artwork}
-                        wildSet={wildSet}
-                        scatterSet={scatterSet}
-                        onSetStop={(_reel, nextStop) => moveTo(nextStop)}
-                        variant="stop-window"
-                    />
+                    <div className="studio-stop-window-panel studio-stop-window-panel--modal">
+                        {liveWindow}
+                    </div>
                 )}
             />
         </div>

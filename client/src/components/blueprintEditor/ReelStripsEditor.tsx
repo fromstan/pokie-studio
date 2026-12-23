@@ -510,12 +510,14 @@ export function ReelStripsEditor({blueprint, mutate}: {blueprint: Record<string,
                     />
                     <PageSection legend="Stop window preview" variant="plain">
                         <StopWindowPreview
-                            key={selectedReel}
                             strip={strips[selectedReel] ?? []}
                             defaultRows={defaultRows}
                             wilds={wilds}
                             scatters={scatters}
                             artwork={artwork}
+                            strips={strips}
+                            selectedReel={selectedReel}
+                            onSelectReel={setSelectedReel}
                         />
                     </PageSection>
                 </>

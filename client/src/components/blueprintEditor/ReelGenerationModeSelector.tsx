@@ -141,12 +141,14 @@ function DefaultReelsGuide({blueprint, onSwitchMode}: {blueprint: Record<string,
                         ))}
                     </div>
                     <StopWindowPreview
-                        key={`${selectedReel}-${selectedStrip.length}`}
                         strip={selectedStrip}
                         defaultRows={rows}
                         wilds={wilds}
                         scatters={scatters}
                         artwork={artwork}
+                        strips={sampleStrips}
+                        selectedReel={selectedReel}
+                        onSelectReel={setSelectedReel}
                     />
                 </PageSection>
             )}
