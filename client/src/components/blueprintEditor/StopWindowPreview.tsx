@@ -2,8 +2,9 @@ import {Badge, Button, Group, NumberInput, Text} from "@mantine/core";
 import {useEffect, useMemo, useRef, useState} from "react";
 import {useHoldRepeat} from "../../hooks/useHoldRepeat";
 import {EmptyState} from "../common/EmptyState";
-import {SymbolPresentation, type SymbolArtwork} from "../common/SymbolPresentation";
+import {type SymbolArtwork} from "../common/SymbolPresentation";
 import {ReelSpinner} from "./ReelSpinner";
+import {StripPositionsPanel} from "./StripPositionsPanel";
 
 export function StopWindowPreview({
     strip,
@@ -159,35 +160,30 @@ export function StopWindowPreview({
                 </div>
             </div>
 
-            <div className="studio-stop-track-section">
-                <Group justify="space-between" align="baseline" gap="xs" wrap="wrap" mb="xs">
-                    <Text fw={600} size="sm">Strip positions</Text>
-                    <Text size="xs" c="dimmed">
-                        {length} stop{length === 1 ? "" : "s"} · highlighted = visible at {effectiveStop}
-                    </Text>
-                </Group>
-                <div className="studio-stop-track" role="group" aria-label="Strip stop positions">
-                    {strip.map((symbolId, index) => {
-                        const role = roleFor(symbolId);
-                        const inWindow = visibleSet.has(index);
-                        return (
-                            <button
-                                key={index}
-                                type="button"
-                                className={`studio-stop-track-cell${inWindow ? " is-visible" : ""}${index === effectiveStop ? " is-start" : ""}${role === undefined ? "" : ` is-${role}`}`}
-                                aria-label={`Set stop to ${index}: ${symbolId}`}
-                                aria-pressed={index === effectiveStop}
-                                onClick={() => moveTo(index)}
-                            >
-                                <span className="studio-stop-track-index">{index}</span>
-                                <span className="studio-stop-track-symbol">
-                                    <SymbolPresentation symbolId={symbolId} artwork={artwork} size={18} label="none" />
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
-            </div>
+            <StripPositionsPanel
+                strip={strip}
+                stop={effectiveStop}
+                rows={visibleCount}
+                wilds={wilds}
+                scatters={scatters}
+                artwork={artwork}
+                onSelectStop={moveTo}
+                previousHold={previousStopHold}
+                nextHold={nextStopHold}
+                windowSlot={(
+                    <ReelSpinner
+                        strip={strip}
+                        stop={effectiveStop}
+                        rows={visibleCount}
+                        reel={0}
+                        artwork={artwork}
+                        wildSet={wildSet}
+                        scatterSet={scatterSet}
+                        onSetStop={(_reel, nextStop) => moveTo(nextStop)}
+                        variant="stop-window"
+                    />
+                )}
+            />
         </div>
     );
 }

@@ -1172,14 +1172,14 @@ test("every Reels source shows a visual guide or live strip preview", async ({pa
 
     const viewer = page.locator(".studio-reel-default-viewer");
     await expect(viewer.locator(".studio-stop-preview [data-pokie-stop-window-cell]")).toHaveCount(3);
-    await expect(viewer.locator(".studio-stop-track-cell")).toHaveCount(60);
+    await expect(viewer.locator("[data-pokie-strip-row]")).toHaveCount(60);
     await expect(viewer.getByRole("button", {name: /Reel 1/})).toHaveAttribute("aria-pressed", "true");
     await viewer.getByRole("button", {name: "Next stop"}).click();
     await expect(viewer.locator(".studio-stop-window-caption")).toContainText("Stop 1");
     await viewer.getByRole("button", {name: /Reel 2/}).click();
     await expect(viewer.getByRole("button", {name: /Reel 2/})).toHaveAttribute("aria-pressed", "true");
     await expect(viewer.locator(".studio-stop-window-caption")).toContainText("Stop 0");
-    await expect(viewer.locator(".studio-stop-track-cell").first()).toContainText("Q");
+    await expect(viewer.locator("[data-pokie-strip-row]").first()).toContainText("Q");
 });
 
 test("Stop window preview works as a visual reel window for Manual and Generated reels", async ({page}) => {
@@ -1190,14 +1190,14 @@ test("Stop window preview works as a visual reel window for Manual and Generated
     const windowCells = page.locator(".studio-stop-preview [data-pokie-stop-window-cell]");
     await expect(windowCells).toHaveCount(3);
     await expect(windowCells.first()).toHaveText("A");
-    await expect(page.locator(".studio-stop-track-cell")).toHaveCount(5);
+    await expect(page.locator(".studio-stop-preview [data-pokie-strip-row]")).toHaveCount(5);
     // The stop window spins the same drag-and-momentum reel as the combination explorer.
     const stopReel = page.locator(".studio-stop-preview .studio-stop-window-reel");
     await expect(stopReel).toBeVisible();
     await page.locator(".studio-stop-preview").getByRole("button", {name: "Next stop"}).click();
     await expect(windowCells.first()).toContainText("K");
     await page.getByRole("button", {name: "Set stop to 4: J"}).first().click();
-    await expect(page.locator(".studio-stop-track-cell.is-start")).toContainText("J");
+    await expect(page.locator(".studio-stop-preview .studio-strip-row.is-start")).toContainText("J");
     const stopBadge = page.locator(".studio-stop-preview .studio-stop-window-caption .mantine-Badge-root");
     const beforeRandom = (await stopBadge.textContent()) ?? "";
     await page.locator(".studio-stop-preview").getByRole("button", {name: "Random stop"}).click();
@@ -1228,9 +1228,40 @@ test("Stop window preview works as a visual reel window for Manual and Generated
     await page.getByRole("button", {name: "Check & preview"}).click();
     await expect(page.locator(".studio-reel-resolved-preview")).toBeVisible({timeout: 30_000});
     await expect(windowCells).toHaveCount(3);
-    await expect(page.locator(".studio-stop-track-cell")).toHaveCount(4);
+    await expect(page.locator(".studio-stop-preview [data-pokie-strip-row]")).toHaveCount(4);
     await page.locator(".studio-stop-preview").getByRole("button", {name: "Next stop"}).click();
-    await expect(page.locator(".studio-stop-track-cell.is-start .studio-stop-track-index")).toHaveText("1");
+    await expect(page.locator(".studio-stop-preview .studio-strip-row.is-start .studio-strip-row-index")).toHaveText("1");
+});
+
+test("strip positions peeks a window and opens a full-screen strip view", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+    const preview = page.locator(".studio-stop-preview").first();
+    const inlineRows = preview.locator("[data-pokie-strip-row]");
+    await expect(inlineRows).toHaveCount(5, {timeout: 30_000});
+
+    // Hovering a stop peeks its window without moving the selected stop.
+    await preview.locator('[data-pokie-strip-row="3"]').hover();
+    await expect(preview.locator("[data-pokie-strip-peek]")).toHaveAttribute("data-pokie-strip-peek", "3");
+    await expect(preview.locator(".studio-stop-window-caption")).toContainText("Stop 0");
+
+    await preview.getByRole("button", {name: "Open full screen"}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const modalRows = dialog.locator("[data-pokie-strip-row]");
+    await expect(modalRows).toHaveCount(5);
+    await expect(dialog.locator(".studio-stop-window-reel")).toBeVisible();
+
+    await dialog.getByRole("textbox", {name: "Filter strip symbols"}).fill("Q");
+    await expect(modalRows).toHaveCount(1);
+    await modalRows.first().click();
+    await expect(dialog.getByText("Stop 2 of 5")).toBeVisible();
+    await dialog.getByRole("textbox", {name: "Filter strip symbols"}).fill("");
+    await expect(modalRows).toHaveCount(5);
+    await dialog.getByRole("button", {name: "Close", exact: true}).click();
+    await expect(preview.locator(".studio-stop-window-caption")).toContainText("Stop 2");
+    await expect(preview.locator(".studio-strip-row.is-start .studio-strip-row-index")).toHaveText("2");
 });
 
 test("holding Next stop and Next combination keeps stepping without interruption", async ({page}) => {
