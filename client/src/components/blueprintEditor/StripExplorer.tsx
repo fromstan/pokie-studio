@@ -1,5 +1,5 @@
 import {Badge, Button, Group, Modal, NumberInput, Text, TextInput} from "@mantine/core";
-import {IconArrowsMaximize, IconChevronDown, IconChevronUp, IconCrosshair, IconSearch} from "@tabler/icons-react";
+import {IconArrowsMaximize, IconChevronDown, IconChevronUp, IconCrosshair, IconSearch, IconViewfinder} from "@tabler/icons-react";
 import {type RefObject, useEffect, useMemo, useRef, useState} from "react";
 import {useHoldRepeat} from "../../hooks/useHoldRepeat";
 import {EmptyState} from "../common/EmptyState";
@@ -20,8 +20,8 @@ function roleOf(symbol: string, wilds: readonly string[], scatters: readonly str
 
 /**
  * Independent strip explorer: its own spinning window with arrows above and below the reel, and
- * every reel's strip side by side with per-reel window highlights. Clicking a stop selects it on
- * its reel; the full-screen view enlarges everything and dims stops that do not match the filter.
+ * every reel's strip side by side with per-reel window highlights. A window mask keeps the visible
+ * rows bright and dims everything else, so the 5x3 screen reads at a glance.
  */
 export function StripExplorer({
     strips,
@@ -46,9 +46,6 @@ export function StripExplorer({
     // Stop window preview.
     const [reelState, setReelState] = useState(0);
     const reel = strips.length === 0 ? 0 : Math.max(0, Math.min(strips.length - 1, reelState));
-    const selectReel = (next: number): void => {
-        setReelState(next);
-    };
 
     const activeStrip = strips[reel] ?? [];
     const length = activeStrip.length;
@@ -79,6 +76,7 @@ export function StripExplorer({
 
     const [expanded, setExpanded] = useState(false);
     const [query, setQuery] = useState("");
+    const [showWindow, setShowWindow] = useState(true);
     const columnRefs = useRef<Record<number, HTMLDivElement | null>>({});
     const modalColumnRefs = useRef<Record<number, HTMLDivElement | null>>({});
 
@@ -102,6 +100,11 @@ export function StripExplorer({
         if (row === null) return;
         const top = row.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
         container.scrollTo({top: Math.max(0, top - container.clientHeight / 2 + row.clientHeight / 2), behavior: "smooth"});
+    };
+    const centerAllColumns = (refs: RefObject<Record<number, HTMLDivElement | null>>): void => {
+        strips.forEach((strip, index) => {
+            scrollColumnToStop(refs, index, normalizeStop(stopsByReel[index], strip.length));
+        });
     };
 
     // Re-center only when the selection itself changes (or the strip grows/shrinks), never on a
@@ -137,6 +140,21 @@ export function StripExplorer({
         while (target === effectiveStop) target = Math.floor(Math.random() * length);
         moveTo(target);
     };
+
+    const windowToggle = (
+        <Button
+            size="xs"
+            radius="md"
+            variant={showWindow ? "light" : "subtle"}
+            color={showWindow ? "copper" : "gray"}
+            leftSection={<IconViewfinder size={14} />}
+            aria-pressed={showWindow}
+            data-pokie-strip-window-toggle="true"
+            onClick={() => setShowWindow((current) => !current)}
+        >
+            Window
+        </Button>
+    );
 
     const liveWindow = (
         <>
@@ -205,6 +223,7 @@ export function StripExplorer({
                                 const windowRow = windowRows.get(stop);
                                 const current = stop === start;
                                 const dimmed = dimmedSymbols !== null && !dimmedSymbols.has(symbol);
+                                const masked = showWindow && windowRow === undefined;
                                 return (
                                     <button
                                         key={stop}
@@ -216,8 +235,9 @@ export function StripExplorer({
                                         data-current={current ? "true" : "false"}
                                         data-window-row={windowRow === undefined ? undefined : windowRow}
                                         data-dimmed={dimmed ? "true" : undefined}
+                                        data-masked={masked ? "true" : undefined}
                                         onClick={() => {
-                                            if (targetReel !== reel) selectReel(targetReel);
+                                            if (targetReel !== reel) setReelState(targetReel);
                                             moveReelTo(targetReel, stop);
                                         }}
                                     >
@@ -296,7 +316,13 @@ export function StripExplorer({
             <div className="studio-strip-stage">
                 <div className="studio-strip-window">{liveWindow}</div>
                 <div className="studio-strip-columns-wrap">
-                    {renderColumns(false, columnRefs)}
+                    <div className="studio-strip-columns-head">
+                        <Text className="studio-strip-pane-title">All reels</Text>
+                        {windowToggle}
+                    </div>
+                    <div className="studio-strip-columns-body">
+                        {renderColumns(false, columnRefs)}
+                    </div>
                 </div>
             </div>
 
@@ -337,7 +363,7 @@ export function StripExplorer({
                                 variant="subtle"
                                 color="gray"
                                 leftSection={<IconCrosshair size={14} />}
-                                onClick={() => scrollColumnToStop(modalColumnRefs, reel, effectiveStop)}
+                                onClick={() => centerAllColumns(modalColumnRefs)}
                             >
                                 Center
                             </Button>
@@ -350,7 +376,10 @@ export function StripExplorer({
                             <div className="studio-strip-window">{liveWindow}</div>
                         </aside>
                         <section className="studio-strip-pane studio-strip-pane--strips">
-                            <Text className="studio-strip-pane-title">All reels</Text>
+                            <div className="studio-strip-columns-head">
+                                <Text className="studio-strip-pane-title">All reels</Text>
+                                {windowToggle}
+                            </div>
                             <div className="studio-strip-modal-columns">
                                 {renderColumns(true, modalColumnRefs)}
                             </div>
