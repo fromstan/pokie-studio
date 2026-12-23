@@ -1224,7 +1224,21 @@ test("every Reels source shows a visual guide or live strip preview", async ({pa
     await page.mouse.wheel(0, 700);
     await expect.poll(() => secondColumn.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     await modal.getByRole("button", {name: "Center"}).click();
-    await expect.poll(() => secondColumn.evaluate((element) => element.scrollTop)).toBeLessThan(20);
+    // Center snaps every reel so a row sits exactly on the frame edge and becomes its window start.
+    await expect.poll(async () => secondColumn.evaluate((element) => {
+        const column = element.closest(".studio-strip-column");
+        const band = column?.querySelector("[data-pokie-strip-window-band]")?.getBoundingClientRect();
+        if (column === null || column === undefined || band === undefined) return Number.POSITIVE_INFINITY;
+        let best = Number.POSITIVE_INFINITY;
+        for (const row of column.querySelectorAll(".studio-strip-row")) {
+            const rect = row.getBoundingClientRect();
+            if (rect.top >= band.top - 1 && rect.top < band.bottom) best = Math.min(best, Math.abs(rect.top - band.top));
+        }
+        return best;
+    })).toBeLessThan(2);
+    const adoptedStop = await secondColumn.evaluate((element) =>
+        element.closest(".studio-strip-column")?.querySelector(".studio-strip-row.is-start .studio-strip-row-index")?.textContent ?? "0");
+    expect(adoptedStop).not.toBe("0");
     await modal.getByRole("button", {name: "Close", exact: true}).click();
 });
 

@@ -199,19 +199,69 @@ export function StripExplorer({
         return matching;
     }, [strips, trimmedQuery]);
 
+    // Every rendered row carries its stop number: original rows via data-pokie-strip-row, the
+    // cyclic repeats below via data-pokie-strip-cycle-row.
+    const rowStopOf = (row: Element): number | undefined => {
+        const raw = row.getAttribute("data-pokie-strip-row") ?? row.getAttribute("data-pokie-strip-cycle-row");
+        if (raw === null) return undefined;
+        const value = Number(raw);
+        return Number.isFinite(value) ? value : undefined;
+    };
+    const rowsInColumn = (container: HTMLDivElement): HTMLElement[] => Array.from(container.querySelectorAll<HTMLElement>(".studio-strip-row"));
+    const topEdgeOf = (container: HTMLDivElement): number => container.getBoundingClientRect().top + 2;
+
     const scrollColumnToStop = (refs: RefObject<Record<number, HTMLDivElement | null>>, targetReel: number, stop: number): void => {
         const container = refs.current[targetReel];
         if (container === null || container === undefined) return;
-        // The window band is pinned to the top of the viewport, so the start stop aligns with it.
-        const row = container.querySelector<HTMLElement>(`[data-pokie-strip-row="${stop}"]`);
-        if (row === null) return;
-        const top = row.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
-        container.scrollTo({top: Math.max(0, top - 2), behavior: "smooth"});
+        const topEdge = topEdgeOf(container);
+        // Pick the occurrence of that stop closest to what is already on screen, so clicks on a cyclic
+        // repeat never jump back to the first copy.
+        const candidates = rowsInColumn(container).filter((row) => rowStopOf(row) === stop);
+        if (candidates.length === 0) return;
+        let best = candidates[0] as HTMLElement;
+        let bestDistance = Infinity;
+        for (const candidate of candidates) {
+            const distance = Math.abs(candidate.getBoundingClientRect().top - topEdge);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = candidate;
+            }
+        }
+        const delta = best.getBoundingClientRect().top - topEdge;
+        container.scrollTo({top: Math.max(0, container.scrollTop + delta), behavior: "smooth"});
     };
-    const centerAllColumns = (refs: RefObject<Record<number, HTMLDivElement | null>>): void => {
+
+    // Center = snap the whole grid to the frame: each column's nearest row aligns exactly with the
+    // window band's top edge and becomes that reel's window start, whatever partial offset the
+    // manual or momentum scroll left behind.
+    const alignAllToFrame = (refs: RefObject<Record<number, HTMLDivElement | null>>): void => {
+        const nextStops: Record<number, number> = {...stopsByReel};
+        let touched = false;
         strips.forEach((strip, index) => {
-            scrollColumnToStop(refs, index, normalizeStop(stopsByReel[index], strip.length));
+            const container = refs.current[index];
+            if (container === null || container === undefined || strip.length === 0) return;
+            const topEdge = topEdgeOf(container);
+            let bestRow: HTMLElement | undefined;
+            let bestStop: number | undefined;
+            let bestDistance = Infinity;
+            for (const row of rowsInColumn(container)) {
+                const stop = rowStopOf(row);
+                if (stop === undefined) continue;
+                const rect = row.getBoundingClientRect();
+                const distance = Math.abs(rect.top - topEdge);
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    bestRow = row;
+                    bestStop = stop;
+                }
+            }
+            if (bestRow === undefined || bestStop === undefined) return;
+            const delta = bestRow.getBoundingClientRect().top - topEdge;
+            container.scrollTo({top: Math.max(0, container.scrollTop + delta), behavior: "smooth"});
+            nextStops[index] = bestStop;
+            touched = true;
         });
+        if (touched) setStopsByReel(nextStops);
     };
 
     // Re-center only when the selection itself changes (or the strip grows/shrinks), never on a
@@ -500,7 +550,7 @@ export function StripExplorer({
                                 variant="subtle"
                                 color="gray"
                                 leftSection={<IconCrosshair size={14} />}
-                                onClick={() => centerAllColumns(modalColumnRefs)}
+                                onClick={() => alignAllToFrame(modalColumnRefs)}
                             >
                                 Center
                             </Button>
