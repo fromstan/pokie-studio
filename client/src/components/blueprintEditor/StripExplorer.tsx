@@ -96,14 +96,11 @@ export function StripExplorer({
     const scrollColumnToStop = (refs: RefObject<Record<number, HTMLDivElement | null>>, targetReel: number, stop: number): void => {
         const container = refs.current[targetReel];
         if (container === null || container === undefined) return;
-        // Center the middle row of the window so the fixed window band frames the window rows.
-        const stripLength = strips[targetReel]?.length ?? 0;
-        const windowRows = Math.max(1, Math.min(visibleRows, stripLength));
-        const centerStop = normalizeStop(stop + Math.floor((windowRows - 1) / 2), stripLength);
-        const row = container.querySelector<HTMLElement>(`[data-pokie-strip-row="${centerStop}"]`);
+        // The window band is pinned to the top of the viewport, so the start stop aligns with it.
+        const row = container.querySelector<HTMLElement>(`[data-pokie-strip-row="${stop}"]`);
         if (row === null) return;
         const top = row.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
-        container.scrollTo({top: Math.max(0, top - container.clientHeight / 2 + row.clientHeight / 2), behavior: "smooth"});
+        container.scrollTo({top: Math.max(0, top - 2), behavior: "smooth"});
     };
     const centerAllColumns = (refs: RefObject<Record<number, HTMLDivElement | null>>): void => {
         strips.forEach((strip, index) => {
