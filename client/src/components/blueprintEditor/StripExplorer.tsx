@@ -6,8 +6,6 @@ import {EmptyState} from "../common/EmptyState";
 import {SymbolPresentation, type SymbolArtwork} from "../common/SymbolPresentation";
 import {ReelSpinner} from "./ReelSpinner";
 
-type StripPeek = {reel: number; stop: number};
-
 function normalizeStop(value: number | undefined, length: number): number {
     if (length <= 0) return 0;
     const raw = Math.trunc(value ?? 0);
@@ -22,8 +20,8 @@ function roleOf(symbol: string, wilds: readonly string[], scatters: readonly str
 
 /**
  * Independent strip explorer: its own spinning window with arrows above and below the reel, and
- * every reel's strip side by side with per-reel window highlights. Hovering a stop peeks at its
- * window; the full-screen view enlarges everything and dims stops that do not match the filter.
+ * every reel's strip side by side with per-reel window highlights. Clicking a stop selects it on
+ * its reel; the full-screen view enlarges everything and dims stops that do not match the filter.
  */
 export function StripExplorer({
     strips,
@@ -85,7 +83,6 @@ export function StripExplorer({
         intervalMs: 110,
     });
 
-    const [peek, setPeek] = useState<StripPeek>();
     const [expanded, setExpanded] = useState(false);
     const [query, setQuery] = useState("");
     const columnRefs = useRef<Record<number, HTMLDivElement | null>>({});
@@ -125,12 +122,7 @@ export function StripExplorer({
     }
 
     const wraps = effectiveStop + visibleRows > length;
-    const displayReel = peek?.reel ?? reel;
-    const displayStrip = strips[displayReel] ?? activeStrip;
-    const displayStop = peek === undefined ? effectiveStop : normalizeStop(peek.stop, displayStrip.length);
-    const displayRows = Math.min(visibleRows, Math.max(1, displayStrip.length));
-    const peeking = peek !== undefined;
-    const peekKey = peeking ? `${displayReel}:${displayStop}` : undefined;
+    const displayRows = Math.min(visibleRows, Math.max(1, length));
 
     const pickRandomStop = (): void => {
         if (length <= 1) return;
@@ -144,20 +136,16 @@ export function StripExplorer({
             <Button size="xs" variant="default" radius="md" aria-label="Previous stop" className="studio-strip-window-arrow" {...previousHold}>
                 <IconChevronUp size={16} />
             </Button>
-            <div
-                className="studio-strip-window-frame"
-                aria-label={`Visible window at stop ${effectiveStop}`}
-                data-pokie-strip-window-peek={peekKey}
-            >
+            <div className="studio-strip-window-frame" aria-label={`Visible window at stop ${effectiveStop}`}>
                 <ReelSpinner
-                    strip={displayStrip}
-                    stop={displayStop}
+                    strip={activeStrip}
+                    stop={effectiveStop}
                     rows={displayRows}
-                    reel={displayReel}
+                    reel={reel}
                     artwork={artwork}
                     wildSet={wildSet}
                     scatterSet={scatterSet}
-                    onSetStop={(_reel, nextStop) => moveReelTo(displayReel, nextStop)}
+                    onSetStop={(_reel, nextStop) => moveReelTo(reel, nextStop)}
                     variant="strip-explorer"
                 />
             </div>
@@ -165,14 +153,12 @@ export function StripExplorer({
                 <IconChevronDown size={16} />
             </Button>
             <div className="studio-strip-window-caption">
-                <Badge variant="light" radius="sm">
-                    {peeking ? `Peek · Reel ${displayReel + 1} · Stop ${displayStop}` : `Reel ${reel + 1} · Stop ${effectiveStop}`}
-                </Badge>
+                <Badge variant="light" radius="sm">Reel {reel + 1} · Stop {effectiveStop}</Badge>
                 <Text size="xs" c="dimmed">
-                    {peeking ? "" : `Reel ${displayReel + 1} · `}{displayRows} visible row{displayRows === 1 ? "" : "s"}
+                    {displayRows} visible row{displayRows === 1 ? "" : "s"}
                 </Text>
                 <Text size="xs" c="dimmed" className="studio-strip-window-wrap">
-                    {wraps && !peeking ? "Wraps to stop 0" : "\u00a0"}
+                    {wraps ? "Wraps to stop 0" : "\u00a0"}
                 </Text>
             </div>
         </>
@@ -224,14 +210,9 @@ export function StripExplorer({
                                         data-window-row={windowRow === undefined ? undefined : windowRow}
                                         data-dimmed={dimmed ? "true" : undefined}
                                         onClick={() => {
-                                            setPeek(undefined);
                                             if (targetReel !== reel) selectReel(targetReel);
                                             moveReelTo(targetReel, stop);
                                         }}
-                                        onMouseEnter={() => setPeek({reel: targetReel, stop})}
-                                        onFocus={() => setPeek({reel: targetReel, stop})}
-                                        onMouseLeave={() => setPeek(undefined)}
-                                        onBlur={() => setPeek(undefined)}
                                     >
                                         <span className="studio-strip-row-index">{stop}</span>
                                         <span className="studio-strip-row-tile">
@@ -253,7 +234,7 @@ export function StripExplorer({
                 <div className="studio-strip-head-text">
                     <Text className="studio-strip-eyebrow">Strip explorer</Text>
                     <Text size="xs" c="dimmed">
-                        {strips.length} reel{strips.length === 1 ? "" : "s"} · {totalStops} stop{totalStops === 1 ? "" : "s"} · click a stop to select it, hover to peek
+                        {strips.length} reel{strips.length === 1 ? "" : "s"} · {totalStops} stop{totalStops === 1 ? "" : "s"} · click a stop to select it
                     </Text>
                 </div>
                 <Group gap="xs" wrap="nowrap">
@@ -308,7 +289,7 @@ export function StripExplorer({
                             </Button>
                         </Group>
                         <Text size="xs" c="dimmed">
-                            Drag the reel or hold the arrows around it. Pick any stop on any reel; hover to peek.
+                            Drag the reel or hold the arrows around it. Click any stop on any reel to select it.
                         </Text>
                     </div>
                 </aside>
@@ -322,10 +303,7 @@ export function StripExplorer({
 
             <Modal
                 opened={expanded}
-                onClose={() => {
-                    setPeek(undefined);
-                    setExpanded(false);
-                }}
+                onClose={() => setExpanded(false)}
                 title={(
                     <div className="studio-strip-head-text">
                         <Text className="studio-strip-eyebrow">Strip explorer</Text>
