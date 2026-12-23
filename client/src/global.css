@@ -5511,9 +5511,9 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 /* Strip explorer's own window: arrows above and below the reel, caption underneath. */
 .studio-strip-stage {
     display: grid;
-    grid-template-columns: 132px minmax(0, 1fr);
-    gap: 20px;
-    align-items: start;
+    grid-template-columns: 196px minmax(0, 1fr);
+    gap: 16px;
+    align-items: stretch;
 }
 
 .studio-strip-window {
@@ -5521,6 +5521,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     flex-direction: column;
     align-items: stretch;
     gap: 6px;
+    width: 100%;
     min-width: 0;
 }
 
@@ -5588,8 +5589,8 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 
 .studio-strip-controls-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
     align-items: end;
 }
 
@@ -5823,11 +5824,19 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     text-transform: uppercase;
 }
 
+.studio-strip-stage .studio-strip-pane--strips {
+    min-width: 0;
+}
+
 .studio-strip-modal-columns {
     flex: 1 1 auto;
     min-height: 0;
     overflow-x: auto;
     overflow-y: hidden;
+}
+
+.studio-strip-stage .studio-strip-modal-columns {
+    overflow-y: visible;
 }
 
 .studio-strip-modal-columns .studio-strip-columns {
@@ -5865,10 +5874,6 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 
     .studio-strip-stage {
         grid-template-columns: minmax(0, 1fr);
-    }
-
-    .studio-strip-window {
-        width: 132px;
     }
 
     .studio-strip-modal {

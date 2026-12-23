@@ -272,31 +272,34 @@ export function StripExplorer({
             </header>
 
             <div className="studio-strip-stage">
-                <div className="studio-strip-window">{liveWindow}</div>
-                <div className="studio-strip-controls">
-                    <div className="studio-strip-controls-grid">
-                        <NumberInput
-                            size="xs"
-                            radius="md"
-                            label="Stop position"
-                            min={0}
-                            max={length - 1}
-                            step={1}
-                            value={effectiveStop}
-                            onChange={(value) => {
-                                if (typeof value === "number" && Number.isFinite(value)) moveTo(value);
-                            }}
-                        />
-                        <NumberInput
-                            size="xs"
-                            radius="md"
-                            label="Visible rows"
-                            min={1}
-                            step={1}
-                            value={rows}
-                            onChange={(value) => setRows(typeof value === "number" && Number.isFinite(value) && value >= 1 ? Math.floor(value) : defaultRows)}
-                        />
-                        <Group gap="xs" align="flex-end" wrap="nowrap">
+                <aside className="studio-strip-pane studio-strip-pane--window">
+                    <Text className="studio-strip-pane-title">Live window · reel {reel + 1}</Text>
+                    <div className="studio-strip-window">{liveWindow}</div>
+                    <div className="studio-strip-controls">
+                        <div className="studio-strip-controls-grid">
+                            <NumberInput
+                                size="xs"
+                                radius="md"
+                                label="Stop position"
+                                min={0}
+                                max={length - 1}
+                                step={1}
+                                value={effectiveStop}
+                                onChange={(value) => {
+                                    if (typeof value === "number" && Number.isFinite(value)) moveTo(value);
+                                }}
+                            />
+                            <NumberInput
+                                size="xs"
+                                radius="md"
+                                label="Visible rows"
+                                min={1}
+                                step={1}
+                                value={rows}
+                                onChange={(value) => setRows(typeof value === "number" && Number.isFinite(value) && value >= 1 ? Math.floor(value) : defaultRows)}
+                            />
+                        </div>
+                        <Group gap="xs" wrap="wrap">
                             <Button size="xs" variant="default" radius="md" aria-label="Random stop" onClick={pickRandomStop}>
                                 Random stop
                             </Button>
@@ -304,15 +307,18 @@ export function StripExplorer({
                                 Back to stop 0
                             </Button>
                         </Group>
+                        <Text size="xs" c="dimmed">
+                            Drag the reel or hold the arrows around it. Pick any stop on any reel; hover to peek.
+                        </Text>
                     </div>
-                    <Text size="xs" c="dimmed">
-                        Drag the reel or hold the arrows above and below it. Pick any stop on any reel below;
-                        hovering a stop peeks at its window.
-                    </Text>
-                </div>
+                </aside>
+                <section className="studio-strip-pane studio-strip-pane--strips">
+                    <Text className="studio-strip-pane-title">All reels</Text>
+                    <div className="studio-strip-modal-columns">
+                        {renderColumns(false, columnRefs)}
+                    </div>
+                </section>
             </div>
-
-            {renderColumns(false, columnRefs)}
 
             <Modal
                 opened={expanded}
