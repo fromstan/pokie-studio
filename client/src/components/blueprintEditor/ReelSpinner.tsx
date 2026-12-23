@@ -15,7 +15,7 @@ export type ReelSpinnerProps = {
     onSetStop: (reel: number, stop: number) => void;
     onMotionChange?: (reel: number, moving: boolean) => void;
     /** Which screen owns the reel: only the attribute names for tests/drag hooks differ. */
-    variant?: "combination" | "stop-window";
+    variant?: "combination" | "stop-window" | "strip-explorer";
 };
 
 const EMPTY_ROWS: ReadonlySet<number> = new Set<number>();
@@ -168,14 +168,19 @@ export function ReelSpinner({
     const offsets = Array.from({length: rows + 3}, (_, index) => index - 1);
 
     const stopWindow = variant === "stop-window";
+    const explorerWindow = variant === "strip-explorer";
+    const windowVariantClass = stopWindow ? " studio-stop-window-reel" : explorerWindow ? " studio-strip-window-reel" : "";
+    const windowVariantAttrs = stopWindow
+        ? {"data-pokie-stop-window-reel": reel, "data-pokie-stop-window-moving": moving ? "true" : undefined}
+        : explorerWindow
+            ? {"data-pokie-strip-window-reel": reel, "data-pokie-strip-window-moving": moving ? "true" : undefined}
+            : {"data-pokie-combination-drag-reel": reel, "data-pokie-combination-moving": moving ? "true" : undefined};
     return (
         <div
             ref={host}
-            className={`studio-combination-reel-window${stopWindow ? " studio-stop-window-reel" : ""}`}
+            className={`studio-combination-reel-window${windowVariantClass}`}
             style={{aspectRatio: `1 / ${rows}`}}
-            {...(stopWindow
-                ? {"data-pokie-stop-window-reel": reel, "data-pokie-stop-window-moving": moving ? "true" : undefined}
-                : {"data-pokie-combination-drag-reel": reel, "data-pokie-combination-moving": moving ? "true" : undefined})}
+            {...windowVariantAttrs}
             onPointerDown={beginDrag}
             onPointerMove={moveDrag}
             onPointerUp={(event) => endDrag(event, true)}
@@ -196,8 +201,10 @@ export function ReelSpinner({
                             style={{position: "absolute", top: (offset - progress) * cellHeight, height: cellHeight}}
                             {...(row === undefined ? {} : stopWindow
                                 ? {"data-pokie-stop-window-cell": `${reel}:${row}`, "data-symbol": symbol}
-                                : {"data-pokie-combination-cell": `${reel}:${row}`, "data-symbol": symbol})}
-                            title={symbol === "" ? undefined : stopWindow ? symbol : `${symbol} · reel ${reel + 1}${row === undefined ? "" : `, row ${row + 1}`}`}
+                                : explorerWindow
+                                    ? {"data-pokie-strip-window-cell": `${reel}:${row}`, "data-symbol": symbol}
+                                    : {"data-pokie-combination-cell": `${reel}:${row}`, "data-symbol": symbol})}
+                            title={symbol === "" ? undefined : stopWindow || explorerWindow ? symbol : `${symbol} · reel ${reel + 1}${row === undefined ? "" : `, row ${row + 1}`}`}
                         >
                             <span className="studio-combination-cell-inner">
                                 <SymbolPresentation symbolId={symbol} artwork={artwork} size={34} label="none" fill />

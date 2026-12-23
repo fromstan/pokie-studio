@@ -15,6 +15,7 @@ import {ReelStripGenerationEditor} from "./ReelStripGenerationEditor";
 import {ReelCombinationExplorer} from "./ReelCombinationExplorer";
 import {ReelStripsEditor} from "./ReelStripsEditor";
 import {StopWindowPreview} from "./StopWindowPreview";
+import {StripExplorer} from "./StripExplorer";
 import {SymbolWeightsEditor} from "./SymbolWeightsEditor";
 
 function hasWeights(value: unknown): boolean {
@@ -141,15 +142,24 @@ function DefaultReelsGuide({blueprint, onSwitchMode}: {blueprint: Record<string,
                         ))}
                     </div>
                     <StopWindowPreview
+                        key={`${selectedReel}-${selectedStrip.length}`}
                         strip={selectedStrip}
                         defaultRows={rows}
                         wilds={wilds}
                         scatters={scatters}
                         artwork={artwork}
-                        strips={sampleStrips}
-                        selectedReel={selectedReel}
-                        onSelectReel={setSelectedReel}
                     />
+                    <PageSection legend="Strip explorer" variant="plain">
+                        <StripExplorer
+                            strips={sampleStrips}
+                            defaultRows={rows}
+                            wilds={wilds}
+                            scatters={scatters}
+                            artwork={artwork}
+                            selectedReel={selectedReel}
+                            onSelectReel={setSelectedReel}
+                        />
+                    </PageSection>
                 </PageSection>
             )}
         </PageSection>

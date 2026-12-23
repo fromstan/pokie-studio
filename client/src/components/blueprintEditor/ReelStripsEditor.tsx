@@ -21,6 +21,7 @@ import {QuickActions} from "../common/QuickActions";
 import {RowActions} from "../common/RowActions";
 import {ReelSymbolTokens} from "./ReelSymbolTokens";
 import {StopWindowPreview} from "./StopWindowPreview";
+import {StripExplorer} from "./StripExplorer";
 import {symbolArtworkFromBlueprint} from "../common/SymbolPresentation";
 
 function asReelStrips(value: unknown): string[][] {
@@ -510,12 +511,21 @@ export function ReelStripsEditor({blueprint, mutate}: {blueprint: Record<string,
                     />
                     <PageSection legend="Stop window preview" variant="plain">
                         <StopWindowPreview
+                            key={selectedReel}
                             strip={strips[selectedReel] ?? []}
                             defaultRows={defaultRows}
                             wilds={wilds}
                             scatters={scatters}
                             artwork={artwork}
+                        />
+                    </PageSection>
+                    <PageSection legend="Strip explorer" variant="plain">
+                        <StripExplorer
                             strips={strips}
+                            defaultRows={defaultRows}
+                            wilds={wilds}
+                            scatters={scatters}
+                            artwork={artwork}
                             selectedReel={selectedReel}
                             onSelectReel={setSelectedReel}
                         />

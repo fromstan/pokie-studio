@@ -58,6 +58,7 @@ import {symbolArtworkFromBlueprint} from "../common/SymbolPresentation";
 import {ReelSymbolTokens} from "./ReelSymbolTokens";
 import {GeneratedReelTools} from "./GeneratedReelTools";
 import {StopWindowPreview} from "./StopWindowPreview";
+import {StripExplorer} from "./StripExplorer";
 
 function asRecord(value: unknown): Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -1602,6 +1603,15 @@ export function ReelStripGenerationEditor({
                                                     <StopWindowPreview
                                                         key={selectedReelIndex}
                                                         strip={strip}
+                                                        defaultRows={defaultRows}
+                                                        wilds={wilds}
+                                                        scatters={scatters}
+                                                        artwork={artwork}
+                                                    />
+                                                </PageSection>
+                                                <PageSection legend="Strip explorer" variant="plain">
+                                                    <StripExplorer
+                                                        strips={[strip]}
                                                         defaultRows={defaultRows}
                                                         wilds={wilds}
                                                         scatters={scatters}
