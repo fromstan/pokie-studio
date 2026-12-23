@@ -29,16 +29,12 @@ export function StripExplorer({
     wilds = [],
     scatters = [],
     artwork,
-    selectedReel: selectedReelProp,
-    onSelectReel,
 }: {
     strips: readonly (readonly string[])[];
     defaultRows: number;
     wilds?: readonly string[];
     scatters?: readonly string[];
     artwork?: SymbolArtwork;
-    selectedReel?: number;
-    onSelectReel?: (reel: number) => void;
 }) {
     const [rows, setRows] = useState<number>(defaultRows);
     useEffect(() => {
@@ -46,14 +42,12 @@ export function StripExplorer({
     }, [defaultRows]);
     const visibleRows = Math.max(1, Math.floor(rows));
 
-    const [reelState, setReelState] = useState(selectedReelProp ?? 0);
-    useEffect(() => {
-        if (selectedReelProp !== undefined) setReelState(selectedReelProp);
-    }, [selectedReelProp]);
+    // The explorer owns its reel selection: it never drives (and is never driven by) the sibling
+    // Stop window preview.
+    const [reelState, setReelState] = useState(0);
     const reel = strips.length === 0 ? 0 : Math.max(0, Math.min(strips.length - 1, reelState));
     const selectReel = (next: number): void => {
         setReelState(next);
-        onSelectReel?.(next);
     };
 
     const activeStrip = strips[reel] ?? [];

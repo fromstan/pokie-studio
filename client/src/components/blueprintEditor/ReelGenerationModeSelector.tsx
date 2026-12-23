@@ -156,8 +156,6 @@ function DefaultReelsGuide({blueprint, onSwitchMode}: {blueprint: Record<string,
                             wilds={wilds}
                             scatters={scatters}
                             artwork={artwork}
-                            selectedReel={selectedReel}
-                            onSelectReel={setSelectedReel}
                         />
                     </PageSection>
                 </PageSection>
