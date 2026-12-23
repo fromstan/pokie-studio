@@ -41,6 +41,8 @@ import {EmptyState} from "../common/EmptyState";
 import {LoadingState} from "../common/LoadingState";
 import {PageSection} from "../common/PageSection";
 import {SymbolPresentation, symbolArtworkFromBlueprint} from "../common/SymbolPresentation";
+import {ReelSpinner} from "./ReelSpinner";
+import {useHoldRepeat} from "../../hooks/useHoldRepeat";
 import {SummaryCard} from "./SummaryShared";
 
 const SEARCH_BUDGET = 200_000;
@@ -80,205 +82,6 @@ function cellKey(reel: number, row: number): string {
 }
 
 const EMPTY_EVALUATION: ReelCombinationEvaluation = {model: "lines", wins: [], totalMultiplier: 0};
-
-type ReelSpinnerProps = {
-    strip: readonly string[];
-    stop: number;
-    rows: number;
-    reel: number;
-    winRows: ReadonlySet<number>;
-    artwork?: Record<string, string>;
-    wildSet: ReadonlySet<string>;
-    scatterSet: ReadonlySet<string>;
-    onSetStop: (reel: number, stop: number) => void;
-    onMotionChange: (reel: number, moving: boolean) => void;
-};
-
-const modReelIndex = (value: number, length: number): number => ((value % length) + length) % length;
-
-/** A continuously moving reel strip with pointer drag and release momentum. */
-function ReelSpinner({
-    strip,
-    stop,
-    rows,
-    reel,
-    winRows,
-    artwork,
-    wildSet,
-    scatterSet,
-    onSetStop,
-    onMotionChange,
-}: ReelSpinnerProps) {
-    const host = useRef<HTMLDivElement>(null);
-    const [cellHeight, setCellHeight] = useState(56);
-    const [position, setPositionState] = useState(stop);
-    const positionRef = useRef(position);
-    const drag = useRef<{
-        pointerId: number;
-        lastY: number;
-        lastTime: number;
-        velocity: number;
-    } | undefined>(undefined);
-    const animation = useRef<number | undefined>(undefined);
-    const [moving, setMoving] = useState(false);
-
-    const setPosition = (value: number): void => {
-        positionRef.current = value;
-        setPositionState(value);
-    };
-    const stopAnimation = (): void => {
-        if (animation.current !== undefined) cancelAnimationFrame(animation.current);
-        animation.current = undefined;
-    };
-    const targetForStop = (nextStop: number): number => {
-        const length = strip.length;
-        if (length <= 1) return positionRef.current;
-        const anchor = Math.round(positionRef.current);
-        const currentMod = modReelIndex(anchor, length);
-        let delta = nextStop - currentMod;
-        if (delta > length / 2) delta -= length;
-        else if (delta < -length / 2) delta += length;
-        return anchor + delta;
-    };
-    const animateTo = (target: number, commit: boolean): void => {
-        stopAnimation();
-        const start = positionRef.current;
-        const distance = target - start;
-        if (Math.abs(distance) < 0.0001) {
-            setMoving(false);
-            onMotionChange(reel, false);
-            if (commit) onSetStop(reel, modReelIndex(Math.round(target), strip.length));
-            return;
-        }
-        onMotionChange(reel, true);
-        setMoving(true);
-        const duration = Math.min(520, Math.max(180, Math.abs(distance) * 70));
-        const startedAt = performance.now();
-        const tick = (now: number): void => {
-            const progress = Math.min(1, (now - startedAt) / duration);
-            const eased = 1 - Math.pow(1 - progress, 4);
-            setPosition(start + distance * eased);
-            if (progress < 1) {
-                animation.current = requestAnimationFrame(tick);
-                return;
-            }
-            animation.current = undefined;
-            setPosition(target);
-            setMoving(false);
-            onMotionChange(reel, false);
-            if (commit) onSetStop(reel, modReelIndex(Math.round(target), strip.length));
-        };
-        animation.current = requestAnimationFrame(tick);
-    };
-
-    useEffect(() => {
-        const element = host.current;
-        if (element === null) return undefined;
-        const resize = (): void => {
-            const height = element.getBoundingClientRect().height / Math.max(1, rows);
-            if (height > 0) setCellHeight(height);
-        };
-        resize();
-        const observer = new ResizeObserver(resize);
-        observer.observe(element);
-        return () => observer.disconnect();
-    }, [rows]);
-
-    useEffect(() => {
-        if (strip.length <= 1) return;
-        const target = targetForStop(stop);
-        if (Math.abs(target - positionRef.current) > 0.0001) animateTo(target, false);
-        // The spinner intentionally animates only when the external stop changes.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [stop, strip.length]);
-
-    useEffect(() => () => stopAnimation(), []);
-
-    const beginDrag = (event: React.PointerEvent<HTMLDivElement>): void => {
-        if (strip.length <= 1) return;
-        if (event.pointerType === "mouse" && event.button !== 0) return;
-        stopAnimation();
-        drag.current = {
-            pointerId: event.pointerId,
-            lastY: event.clientY,
-            lastTime: performance.now(),
-            velocity: 0,
-        };
-        event.currentTarget.setPointerCapture(event.pointerId);
-        setMoving(true);
-        onMotionChange(reel, true);
-    };
-    const moveDrag = (event: React.PointerEvent<HTMLDivElement>): void => {
-        const current = drag.current;
-        if (current === undefined || current.pointerId !== event.pointerId) return;
-        const now = performance.now();
-        const previous = positionRef.current;
-        const next = previous - (event.clientY - current.lastY) / cellHeight;
-        const elapsed = Math.max(1, now - current.lastTime);
-        const velocity = (next - previous) / elapsed;
-        current.velocity = current.velocity * 0.75 + velocity * 0.25;
-        current.lastY = event.clientY;
-        current.lastTime = now;
-        setPosition(next);
-        event.preventDefault();
-    };
-    const endDrag = (event: React.PointerEvent<HTMLDivElement>, momentum: boolean): void => {
-        const current = drag.current;
-        if (current === undefined || current.pointerId !== event.pointerId) return;
-        drag.current = undefined;
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-            event.currentTarget.releasePointerCapture(event.pointerId);
-        }
-        const target = Math.round(positionRef.current + (momentum ? current.velocity * 180 : 0));
-        animateTo(target, true);
-    };
-
-    const length = strip.length;
-    const base = Math.floor(position);
-    const progress = position - base;
-    const offsets = Array.from({length: rows + 3}, (_, index) => index - 1);
-
-    return (
-        <div
-            ref={host}
-            className="studio-combination-reel-window"
-            style={{aspectRatio: `1 / ${rows}`}}
-            data-pokie-combination-drag-reel={reel}
-            data-pokie-combination-moving={moving ? "true" : undefined}
-            onPointerDown={beginDrag}
-            onPointerMove={moveDrag}
-            onPointerUp={(event) => endDrag(event, true)}
-            onPointerCancel={(event) => endDrag(event, false)}
-            onLostPointerCapture={(event) => endDrag(event, false)}
-        >
-            <div className="studio-combination-reel-track" aria-hidden={length === 0 ? true : undefined}>
-                {length === 0 ? null : offsets.map((offset) => {
-                    const index = modReelIndex(base + offset, length);
-                    const symbol = strip[index] ?? "";
-                    const row = offset >= 0 && offset < rows ? offset : undefined;
-                    const isWin = !moving && row !== undefined && winRows.has(row);
-                    const role = wildSet.has(symbol) ? " is-wild" : scatterSet.has(symbol) ? " is-scatter" : "";
-                    return (
-                        <div
-                            key={offset}
-                            className={`studio-combination-cell${role}${isWin ? " is-win" : ""}`}
-                            style={{position: "absolute", top: (offset - progress) * cellHeight, height: cellHeight}}
-                            {...(row === undefined ? {} : {
-                                "data-pokie-combination-cell": `${reel}:${row}`,
-                                "data-symbol": symbol,
-                            })}
-                            title={symbol === "" ? undefined : `${symbol} · reel ${reel + 1}${row === undefined ? "" : `, row ${row + 1}`}`}
-                        >
-                            <span className="studio-combination-cell-inner">
-                                <SymbolPresentation symbolId={symbol} artwork={artwork} size={34} label="none" fill />
-                            </span>
-                        </div>
-                    );
-                })}
-            </div>
-        </div>
-    );
-}
 
 function CombinationBoard({
     board,
@@ -796,6 +599,22 @@ export function ReelCombinationExplorer({
         setCurrentIndex(nextIndex);
     }
 
+    // Holding Previous/Next combination keeps stepping through the space. The target index lives in
+    // a ref so repeat ticks never read a stale render's currentIndex.
+    const combinationHoldTarget = useRef<bigint>(0n);
+    const stepCombinationHeld = (delta: 1n | -1n) => ({
+        onPress: () => {
+            combinationHoldTarget.current = currentIndex + delta;
+            goTo(combinationHoldTarget.current);
+        },
+        onRepeat: () => {
+            combinationHoldTarget.current += delta;
+            goTo(combinationHoldTarget.current);
+        },
+    });
+    const previousCombinationHold = useHoldRepeat<HTMLButtonElement>(stepCombinationHeld(-1n));
+    const nextCombinationHold = useHoldRepeat<HTMLButtonElement>(stepCombinationHeld(1n));
+
     function stepReel(reel: number, delta: -1 | 1): void {
         const strip = strips[reel];
         if (strip === undefined || strip.length <= 1) return;
@@ -954,10 +773,10 @@ export function ReelCombinationExplorer({
                                             <IconChevronLeft size={16} stroke={1.8} />
                                             <IconChevronLeft size={16} stroke={1.8} style={{marginLeft: -8}} />
                                         </Button>
-                                        <Button size="compact-sm" variant="subtle" aria-label="Previous combination" title="Previous combination" onClick={() => goTo(currentIndex - 1n)}>
+                                        <Button size="compact-sm" variant="subtle" aria-label="Previous combination" title="Previous combination" {...previousCombinationHold}>
                                             <IconChevronLeft size={16} stroke={1.8} />
                                         </Button>
-                                        <Button size="compact-sm" variant="subtle" aria-label="Next combination" title="Next combination" onClick={() => goTo(currentIndex + 1n)}>
+                                        <Button size="compact-sm" variant="subtle" aria-label="Next combination" title="Next combination" {...nextCombinationHold}>
                                             <IconChevronRight size={16} stroke={1.8} />
                                         </Button>
                                         <Button size="compact-sm" variant="subtle" aria-label="Last combination" title="Last combination" onClick={() => goTo(total - 1n)}>

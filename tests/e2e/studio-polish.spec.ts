@@ -1171,7 +1171,7 @@ test("every Reels source shows a visual guide or live strip preview", async ({pa
     expect(new Set(sample.map((column) => column.join(""))).size).toBeGreaterThan(1);
 
     const viewer = page.locator(".studio-reel-default-viewer");
-    await expect(viewer.locator(".studio-stop-preview .studio-stop-window-cell")).toHaveCount(3);
+    await expect(viewer.locator(".studio-stop-preview [data-pokie-stop-window-cell]")).toHaveCount(3);
     await expect(viewer.locator(".studio-stop-track-cell")).toHaveCount(60);
     await expect(viewer.getByRole("button", {name: /Reel 1/})).toHaveAttribute("aria-pressed", "true");
     await viewer.getByRole("button", {name: "Next stop"}).click();
@@ -1187,19 +1187,20 @@ test("Stop window preview works as a visual reel window for Manual and Generated
     await page.getByRole("button", {name: "Select Classic Slot"}).click();
     await page.getByRole("tab", {name: /^Reels/}).click();
 
-    const windowCells = page.locator(".studio-stop-preview .studio-stop-window-cell");
+    const windowCells = page.locator(".studio-stop-preview [data-pokie-stop-window-cell]");
     await expect(windowCells).toHaveCount(3);
     await expect(windowCells.first()).toHaveText("A");
     await expect(page.locator(".studio-stop-track-cell")).toHaveCount(5);
+    // The stop window spins the same drag-and-momentum reel as the combination explorer.
+    const stopReel = page.locator(".studio-stop-preview .studio-stop-window-reel");
+    await expect(stopReel).toBeVisible();
     await page.locator(".studio-stop-preview").getByRole("button", {name: "Next stop"}).click();
-    await expect(page.locator(".studio-stop-preview .studio-reel-roll")).toHaveCSS("animation-name", "studio-reel-step-up");
     await expect(windowCells.first()).toContainText("K");
     await page.getByRole("button", {name: "Set stop to 4: J"}).first().click();
     await expect(page.locator(".studio-stop-track-cell.is-start")).toContainText("J");
     const stopBadge = page.locator(".studio-stop-preview .studio-stop-window-caption .mantine-Badge-root");
     const beforeRandom = (await stopBadge.textContent()) ?? "";
     await page.locator(".studio-stop-preview").getByRole("button", {name: "Random stop"}).click();
-    await expect(page.locator(".studio-stop-preview .studio-reel-roll")).toHaveAttribute("data-spin", "up");
     await expect(stopBadge).not.toHaveText(beforeRandom);
 
     // Changing between a normal window and one that wraps must not move the Prev/Next controls,
@@ -1230,6 +1231,45 @@ test("Stop window preview works as a visual reel window for Manual and Generated
     await expect(page.locator(".studio-stop-track-cell")).toHaveCount(4);
     await page.locator(".studio-stop-preview").getByRole("button", {name: "Next stop"}).click();
     await expect(page.locator(".studio-stop-track-cell.is-start .studio-stop-track-index")).toHaveText("1");
+});
+
+test("holding Next stop and Next combination keeps stepping without interruption", async ({page}) => {
+    await page.goto("/#/home/design");
+    await page.getByRole("button", {name: "Select Classic Slot"}).click();
+    await page.getByRole("tab", {name: /^Reels/}).click();
+
+    const stopBadge = page.locator(".studio-stop-preview .studio-stop-window-caption .mantine-Badge-root");
+    await expect(stopBadge).toContainText("Stop 0", {timeout: 30_000});
+    const nextStop = page.locator(".studio-stop-preview").getByRole("button", {name: "Next stop"});
+    await nextStop.scrollIntoViewIfNeeded();
+    const stopBox = await nextStop.boundingBox();
+    expect(stopBox).not.toBeNull();
+    await page.mouse.move(stopBox!.x + stopBox!.width / 2, stopBox!.y + stopBox!.height / 2);
+    await page.mouse.down();
+    const stopSamples = new Set<string>();
+    for (let tick = 0; tick < 12; tick += 1) {
+        stopSamples.add((await stopBadge.textContent()) ?? "");
+        await page.waitForTimeout(80);
+    }
+    await page.mouse.up();
+    expect(stopSamples.size).toBeGreaterThanOrEqual(3);
+
+    const explorer = page.locator('[data-pokie-combination-explorer="true"]');
+    await expect(explorer).toHaveAttribute("data-pokie-combination-total", "3125", {timeout: 30_000});
+    await explorer.scrollIntoViewIfNeeded();
+    const nextCombination = page.getByRole("button", {name: "Next combination"});
+    await nextCombination.scrollIntoViewIfNeeded();
+    const combinationBox = await nextCombination.boundingBox();
+    expect(combinationBox).not.toBeNull();
+    await page.mouse.move(combinationBox!.x + combinationBox!.width / 2, combinationBox!.y + combinationBox!.height / 2);
+    await page.mouse.down();
+    const indexSamples = new Set<string>();
+    for (let tick = 0; tick < 12; tick += 1) {
+        indexSamples.add((await explorer.getAttribute("data-pokie-combination-index")) ?? "");
+        await page.waitForTimeout(80);
+    }
+    await page.mouse.up();
+    expect(indexSamples.size).toBeGreaterThanOrEqual(3);
 });
 
 test("Manual reel strips offer bulk fill, shuffle, counts builder and copy tools", async ({page}) => {
@@ -1886,6 +1926,9 @@ test("reel artwork fills its cell and does not swallow drag-to-spin", async ({pa
     expect(artworkBox).not.toBeNull();
     expect(Math.abs(artworkBox!.width - cellBox!.width)).toBeLessThan(2);
     expect(Math.abs(artworkBox!.height - cellBox!.height)).toBeLessThan(2);
+    // Artwork has square corners: no rounded cell or picture edges.
+    await expect(artwork).toHaveCSS("border-top-left-radius", "0px");
+    await expect(cell.locator(".studio-combination-cell-inner")).toHaveCSS("border-top-left-radius", "0px");
 
     // A drag that starts on an artwork image must still spin the reel instead of dragging the image.
     await explorer.scrollIntoViewIfNeeded();

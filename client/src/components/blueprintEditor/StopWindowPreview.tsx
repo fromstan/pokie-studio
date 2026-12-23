@@ -1,7 +1,9 @@
 import {Badge, Button, Group, NumberInput, Text} from "@mantine/core";
-import {useEffect, useState} from "react";
+import {useEffect, useMemo, useRef, useState} from "react";
+import {useHoldRepeat} from "../../hooks/useHoldRepeat";
 import {EmptyState} from "../common/EmptyState";
 import {SymbolPresentation, type SymbolArtwork} from "../common/SymbolPresentation";
+import {ReelSpinner} from "./ReelSpinner";
 
 export function StopWindowPreview({
     strip,
@@ -16,40 +18,57 @@ export function StopWindowPreview({
     scatters?: readonly string[];
     artwork?: SymbolArtwork;
 }) {
-    const [stop, setStop] = useState<number | string>(0);
+    const [stop, setStop] = useState<number>(0);
     const [rows, setRows] = useState<number>(defaultRows);
-    const [spin, setSpin] = useState<{key: number; direction: "up" | "down"}>({key: 0, direction: "up"});
 
     useEffect(() => {
         setRows(Math.max(1, Math.floor(defaultRows)));
     }, [defaultRows]);
 
-    if (strip.length === 0) {
+    const length = strip.length;
+    const visibleCount = Math.max(1, Math.floor(rows));
+    const effectiveStop = length === 0 ? 0 : ((Math.trunc(stop) % length) + length) % length;
+    // The hold-repeat ticks advance from this ref, so a tick never relies on a stale render's stop.
+    const stopRef = useRef(effectiveStop);
+    useEffect(() => {
+        stopRef.current = effectiveStop;
+    }, [effectiveStop]);
+
+    const moveTo = (rawTarget: number): void => {
+        if (length === 0) return;
+        const target = ((Math.trunc(rawTarget) % length) + length) % length;
+        stopRef.current = target;
+        setStop(target);
+    };
+    const previousStopHold = useHoldRepeat<HTMLButtonElement>({
+        onPress: () => moveTo(stopRef.current - 1),
+        delayMs: 320,
+        intervalMs: 110,
+    });
+    const nextStopHold = useHoldRepeat<HTMLButtonElement>({
+        onPress: () => moveTo(stopRef.current + 1),
+        delayMs: 320,
+        intervalMs: 110,
+    });
+
+    const wildSet = useMemo(() => new Set(wilds), [wilds]);
+    const scatterSet = useMemo(() => new Set(scatters), [scatters]);
+
+    if (length === 0) {
         return <EmptyState message="Add at least one stop to preview this reel window." />;
     }
 
-    const rawStop = typeof stop === "number" && Number.isFinite(stop) ? Math.trunc(stop) : 0;
-    const effectiveStop = ((rawStop % strip.length) + strip.length) % strip.length;
-    const visibleCount = Math.max(1, Math.floor(rows));
-    const visibleIndices = Array.from({length: visibleCount}, (_, index) => (effectiveStop + index) % strip.length);
+    const visibleIndices = Array.from({length: visibleCount}, (_, index) => (effectiveStop + index) % length);
     const visibleSet = new Set(visibleIndices);
-    const visibleSymbols = visibleIndices.map((index) => strip[index] as string);
-    const wraps = effectiveStop + visibleCount > strip.length;
-    const moveTo = (rawTarget: number, forcedDirection?: "up" | "down"): void => {
-        const target = ((Math.trunc(rawTarget) % strip.length) + strip.length) % strip.length;
-        if (target === effectiveStop) return;
-        const forward = target > effectiveStop || (effectiveStop === strip.length - 1 && target === 0);
-        setSpin((current) => ({key: current.key + 1, direction: forcedDirection ?? (forward ? "up" : "down")}));
-        setStop(target);
-    };
+    const wraps = effectiveStop + visibleCount > length;
 
     const roleFor = (symbolId: string): "wild" | "scatter" | undefined =>
         wilds.includes(symbolId) ? "wild" : scatters.includes(symbolId) ? "scatter" : undefined;
     const pickRandomStop = (): void => {
-        if (strip.length <= 1) return;
+        if (length <= 1) return;
         let target = effectiveStop;
-        while (target === effectiveStop) target = Math.floor(Math.random() * strip.length);
-        moveTo(target, "up");
+        while (target === effectiveStop) target = Math.floor(Math.random() * length);
+        moveTo(target);
     };
 
     return (
@@ -57,26 +76,17 @@ export function StopWindowPreview({
             <div className="studio-stop-preview-top">
                 <div className="studio-stop-window-panel">
                     <div className="studio-stop-window-frame" aria-label={`Visible window at stop ${effectiveStop}`}>
-                        <div
-                            className="studio-reel-roll"
-                            key={spin.key}
-                            data-spin={spin.key === 0 ? "none" : spin.direction}
-                        >
-                        {visibleSymbols.map((symbolId, index) => {
-                            const role = roleFor(symbolId);
-                            return (
-                                <div
-                                    key={`${index}-${symbolId}`}
-                                    className={`studio-stop-window-cell${role === undefined ? "" : ` is-${role}`}`}
-                                    title={role === undefined ? symbolId : `${symbolId} · ${role}`}
-                                >
-                                    <span className="studio-stop-window-symbol">
-                                        <SymbolPresentation symbolId={symbolId} artwork={artwork} size={54} label="none" fill />
-                                    </span>
-                                </div>
-                            );
-                        })}
-                        </div>
+                        <ReelSpinner
+                            strip={strip}
+                            stop={effectiveStop}
+                            rows={visibleCount}
+                            reel={0}
+                            artwork={artwork}
+                            wildSet={wildSet}
+                            scatterSet={scatterSet}
+                            onSetStop={(_reel, nextStop) => moveTo(nextStop)}
+                            variant="stop-window"
+                        />
                     </div>
                     <div className="studio-stop-window-caption">
                         <Badge variant="light">Stop {effectiveStop}</Badge>
@@ -96,7 +106,7 @@ export function StopWindowPreview({
                             size="xs"
                             variant="default"
                             aria-label="Previous stop"
-                            onClick={() => moveTo(effectiveStop - 1)}
+                            {...previousStopHold}
                         >
                             ‹ Previous stop
                         </Button>
@@ -104,7 +114,7 @@ export function StopWindowPreview({
                             size="xs"
                             label="Stop position"
                             min={0}
-                            max={strip.length - 1}
+                            max={length - 1}
                             step={1}
                             value={effectiveStop}
                             onChange={(value) => {
@@ -116,7 +126,7 @@ export function StopWindowPreview({
                             size="xs"
                             variant="default"
                             aria-label="Next stop"
-                            onClick={() => moveTo(effectiveStop + 1)}
+                            {...nextStopHold}
                         >
                             Next stop ›
                         </Button>
@@ -144,7 +154,7 @@ export function StopWindowPreview({
                         </Button>
                     </Group>
                     <Text size="xs" c="dimmed">
-                        Rows wrap around the strip. Click the track to jump to a stop.
+                        Rows wrap around the strip. Drag the reel to spin it, or click the track to jump to a stop.
                     </Text>
                 </div>
             </div>
@@ -153,7 +163,7 @@ export function StopWindowPreview({
                 <Group justify="space-between" align="baseline" gap="xs" wrap="wrap" mb="xs">
                     <Text fw={600} size="sm">Strip positions</Text>
                     <Text size="xs" c="dimmed">
-                        {strip.length} stop{strip.length === 1 ? "" : "s"} · highlighted = visible at {effectiveStop}
+                        {length} stop{length === 1 ? "" : "s"} · highlighted = visible at {effectiveStop}
                     </Text>
                 </Group>
                 <div className="studio-stop-track" role="group" aria-label="Strip stop positions">
