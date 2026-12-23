@@ -1,4 +1,4 @@
-import {Badge, Button, Group, Modal, NumberInput, Text, TextInput} from "@mantine/core";
+import {Badge, Button, Checkbox, Group, Modal, NumberInput, Text, TextInput} from "@mantine/core";
 import {IconArrowsMaximize, IconChevronDown, IconChevronUp, IconCrosshair, IconSearch, IconViewfinder} from "@tabler/icons-react";
 import {type CSSProperties, type RefObject, useEffect, useMemo, useRef, useState} from "react";
 import {useHoldRepeat} from "../../hooks/useHoldRepeat";
@@ -16,6 +16,110 @@ function roleOf(symbol: string, wilds: readonly string[], scatters: readonly str
     if (wilds.includes(symbol)) return "wild";
     if (scatters.includes(symbol)) return "scatter";
     return undefined;
+}
+
+
+/** Mouse drag scrolling with release momentum, like spinning a reel with the pointer. */
+function useMomentumScroll() {
+    const gesture = useRef<{
+        element: HTMLDivElement;
+        pointerId: number;
+        startY: number;
+        startTop: number;
+        lastTop: number;
+        lastTime: number;
+        velocity: number;
+        moved: boolean;
+    } | undefined>(undefined);
+    const momentum = useRef<number | undefined>(undefined);
+    const suppressClick = useRef(false);
+
+    const stopMomentum = (): void => {
+        if (momentum.current !== undefined) cancelAnimationFrame(momentum.current);
+        momentum.current = undefined;
+    };
+    const clampTop = (element: HTMLDivElement, top: number): number => {
+        const max = Math.max(0, element.scrollHeight - element.clientHeight);
+        return Math.max(0, Math.min(max, top));
+    };
+    const onPointerDown = (event: React.PointerEvent<HTMLDivElement>): void => {
+        if (event.pointerType === "touch" || event.button !== 0) return;
+        const element = event.currentTarget;
+        stopMomentum();
+        // Capture only once the pointer really drags: capturing on pointerdown would retarget the
+        // trailing click away from the row button and break selecting a stop.
+        gesture.current = {
+            element,
+            pointerId: event.pointerId,
+            startY: event.clientY,
+            startTop: element.scrollTop,
+            lastTop: element.scrollTop,
+            lastTime: performance.now(),
+            velocity: 0,
+            moved: false,
+        };
+    };
+    const onPointerMove = (event: React.PointerEvent<HTMLDivElement>): void => {
+        const current = gesture.current;
+        if (current === undefined || current.pointerId !== event.pointerId) return;
+        const deltaY = event.clientY - current.startY;
+        if (!current.moved && Math.abs(deltaY) > 4) {
+            current.moved = true;
+            current.element.setPointerCapture(event.pointerId);
+        }
+        if (!current.moved) return;
+        const now = performance.now();
+        const next = clampTop(current.element, current.startTop - deltaY);
+        current.element.scrollTop = next;
+        const elapsed = Math.max(1, now - current.lastTime);
+        current.velocity = (next - current.lastTop) / elapsed;
+        current.lastTop = next;
+        current.lastTime = now;
+        suppressClick.current = true;
+        event.preventDefault();
+    };
+    const onPointerEnd = (event: React.PointerEvent<HTMLDivElement>): void => {
+        const current = gesture.current;
+        if (current === undefined || current.pointerId !== event.pointerId) return;
+        if (current.element.hasPointerCapture(event.pointerId)) current.element.releasePointerCapture(event.pointerId);
+        gesture.current = undefined;
+        if (!current.moved || Math.abs(current.velocity) < 0.03) {
+            suppressClick.current = false;
+            return;
+        }
+        const {element} = current;
+        let velocity = current.velocity;
+        let last = performance.now();
+        const tick = (now: number): void => {
+            const elapsed = Math.min(48, now - last);
+            last = now;
+            const before = element.scrollTop;
+            const after = clampTop(element, before + velocity * elapsed);
+            element.scrollTop = after;
+            velocity *= Math.pow(0.94, elapsed / 16);
+            if (after !== before && Math.abs(velocity) > 0.02) {
+                momentum.current = requestAnimationFrame(tick);
+                return;
+            }
+            momentum.current = undefined;
+        };
+        momentum.current = requestAnimationFrame(tick);
+    };
+    const consumeSuppressedClick = (): boolean => {
+        if (!suppressClick.current) return false;
+        suppressClick.current = false;
+        return true;
+    };
+
+    return {
+        handlers: {
+            onPointerDown,
+            onPointerMove,
+            onPointerUp: onPointerEnd,
+            onPointerCancel: onPointerEnd,
+        },
+        consumeSuppressedClick,
+    };
 }
 
 /**
@@ -76,7 +180,9 @@ export function StripExplorer({
 
     const [expanded, setExpanded] = useState(false);
     const [query, setQuery] = useState("");
+    const {handlers: dragScrollHandlers, consumeSuppressedClick} = useMomentumScroll();
     const [showWindow, setShowWindow] = useState(true);
+    const [showPositions, setShowPositions] = useState(true);
     const columnRefs = useRef<Record<number, HTMLDivElement | null>>({});
     const modalColumnRefs = useRef<Record<number, HTMLDivElement | null>>({});
 
@@ -142,19 +248,29 @@ export function StripExplorer({
         moveTo(target);
     };
 
-    const windowToggle = (
-        <Button
-            size="xs"
-            radius="md"
-            variant={showWindow ? "light" : "subtle"}
-            color={showWindow ? "copper" : "gray"}
-            leftSection={<IconViewfinder size={14} />}
-            aria-pressed={showWindow}
-            data-pokie-strip-window-toggle="true"
-            onClick={() => setShowWindow((current) => !current)}
-        >
-            Window
-        </Button>
+    const displayToggles = (
+        <Group gap="xs" align="center" wrap="nowrap">
+            <Checkbox
+                size="xs"
+                radius="sm"
+                label="Positions"
+                checked={showPositions}
+                onChange={(event) => setShowPositions(event.currentTarget.checked)}
+                data-pokie-strip-positions-toggle="true"
+            />
+            <Button
+                size="xs"
+                radius="md"
+                variant={showWindow ? "light" : "subtle"}
+                color={showWindow ? "copper" : "gray"}
+                leftSection={<IconViewfinder size={14} />}
+                aria-pressed={showWindow}
+                data-pokie-strip-window-toggle="true"
+                onClick={() => setShowWindow((current) => !current)}
+            >
+                Window
+            </Button>
+        </Group>
     );
 
     const liveWindow = (
@@ -194,6 +310,7 @@ export function StripExplorer({
         <div
             className={`studio-strip-columns${large ? " studio-strip-columns--large" : ""}`}
             style={{"--strip-rows": visibleRows} as CSSProperties}
+            data-positions={showPositions ? "true" : "false"}
         >
             {strips.map((strip, targetReel) => {
                 const stripLength = strip.length;
@@ -222,35 +339,50 @@ export function StripExplorer({
                             ref={(element) => {
                                 refs.current[targetReel] = element;
                             }}
+                            {...dragScrollHandlers}
                         >
-                            {strip.map((symbol, stop) => {
-                                const role = roleOf(symbol, wilds, scatters);
-                                const windowRow = windowRows.get(stop);
-                                const current = stop === start;
-                                const dimmed = dimmedSymbols !== null && !dimmedSymbols.has(symbol);
-                                return (
-                                    <button
-                                        key={stop}
-                                        type="button"
-                                        className={`studio-strip-row${role === undefined ? "" : ` is-${role}`}${windowRow === undefined ? "" : " is-window"}${current ? " is-start" : ""}`}
-                                        aria-pressed={current}
-                                        aria-label={`Set stop to ${stop}: ${symbol} (reel ${targetReel + 1})`}
-                                        data-pokie-strip-row={stop}
-                                        data-current={current ? "true" : "false"}
-                                        data-window-row={windowRow === undefined ? undefined : windowRow}
-                                        data-dimmed={dimmed ? "true" : undefined}
-                                        onClick={() => {
-                                            if (targetReel !== reel) setReelState(targetReel);
-                                            moveReelTo(targetReel, stop);
-                                        }}
-                                    >
-                                        <span className="studio-strip-row-index">{stop}</span>
-                                        <span className="studio-strip-row-tile">
-                                            <SymbolPresentation symbolId={symbol} artwork={artwork} size={large ? 44 : 30} label="none" fill />
-                                        </span>
-                                    </button>
-                                );
-                            })}
+                            {(() => {
+                                // The strip is cyclic: extra cycles below cycle 0 let any stop align under
+                                // the window band at the top and keep wrap-around windows contiguous.
+                                const extraCycles = Math.max(1, Math.ceil(24 / Math.max(1, stripLength)));
+                                const rows = [];
+                                for (let cycle = 0; cycle <= extraCycles; cycle += 1) {
+                                    for (let stop = 0; stop < stripLength; stop += 1) {
+                                        const symbol = strip[stop] ?? "";
+                                        const role = roleOf(symbol, wilds, scatters);
+                                        const windowRow = windowRows.get(stop);
+                                        const isOriginal = cycle === 0;
+                                        const current = isOriginal && stop === start;
+                                        const dimmed = dimmedSymbols !== null && !dimmedSymbols.has(symbol);
+                                        rows.push(
+                                            <button
+                                                key={`${cycle}-${stop}`}
+                                                type="button"
+                                                className={`studio-strip-row${role === undefined ? "" : ` is-${role}`}${windowRow === undefined ? "" : " is-window"}${current ? " is-start" : ""}`}
+                                                aria-pressed={current}
+                                                aria-label={`Set stop to ${stop}: ${symbol} (reel ${targetReel + 1})`}
+                                                tabIndex={isOriginal ? undefined : -1}
+                                                data-pokie-strip-row={isOriginal ? stop : undefined}
+                                                data-pokie-strip-cycle-row={isOriginal ? undefined : stop}
+                                                data-current={current ? "true" : "false"}
+                                                data-window-row={isOriginal && windowRow !== undefined ? windowRow : undefined}
+                                                data-dimmed={dimmed ? "true" : undefined}
+                                                onClick={() => {
+                                                    if (consumeSuppressedClick()) return;
+                                                    if (targetReel !== reel) setReelState(targetReel);
+                                                    moveReelTo(targetReel, stop);
+                                                }}
+                                            >
+                                                <span className="studio-strip-row-index">{stop}</span>
+                                                <span className="studio-strip-row-tile">
+                                                    <SymbolPresentation symbolId={symbol} artwork={artwork} size={large ? 44 : 30} label="none" fill />
+                                                </span>
+                                            </button>,
+                                        );
+                                    }
+                                }
+                                return rows;
+                            })()}
                         </div>
                         {showWindow && <div className="studio-strip-window-band" aria-hidden="true" data-pokie-strip-window-band="true" />}
                         </div>
@@ -323,7 +455,7 @@ export function StripExplorer({
                 <div className="studio-strip-columns-wrap">
                     <div className="studio-strip-columns-head">
                         <Text className="studio-strip-pane-title">All reels</Text>
-                        {windowToggle}
+                        {displayToggles}
                     </div>
                     <div className="studio-strip-columns-body">
                         {renderColumns(false, columnRefs)}
@@ -383,7 +515,7 @@ export function StripExplorer({
                         <section className="studio-strip-pane studio-strip-pane--strips">
                             <div className="studio-strip-columns-head">
                                 <Text className="studio-strip-pane-title">All reels</Text>
-                                {windowToggle}
+                                {displayToggles}
                             </div>
                             <div className="studio-strip-modal-columns">
                                 {renderColumns(true, modalColumnRefs)}

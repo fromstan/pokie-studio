@@ -1197,6 +1197,21 @@ test("every Reels source shows a visual guide or live strip preview", async ({pa
     // Scrolling moves the symbols through the window band; the band itself stays put.
     expect(Math.abs((await windowBand.boundingBox())?.y ?? 0 - bandTopBefore)).toBeLessThan(2);
 
+    // Drag scrolling spins the strip with momentum and never selects a stop by accident.
+    const beforeDrag = await scroller.evaluate((element) => element.scrollTop);
+    await page.mouse.move(scrollBox!.x + scrollBox!.width / 2, scrollBox!.y + scrollBox!.height * 0.75);
+    await page.mouse.down();
+    for (let step = 1; step <= 6; step += 1) {
+        await page.mouse.move(scrollBox!.x + scrollBox!.width / 2, scrollBox!.y + scrollBox!.height * 0.75 - step * 22);
+        await page.waitForTimeout(16);
+    }
+    await page.mouse.up();
+    await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(beforeDrag);
+    const afterRelease = await scroller.evaluate((element) => element.scrollTop);
+    await page.waitForTimeout(250);
+    expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(afterRelease);
+    await expect(viewer.locator(".studio-strip-window-caption")).toContainText("Stop 0");
+
     // Center in the full-screen view centers every reel, not only the selected one.
     await viewer.getByRole("button", {name: "Open full screen"}).click();
     const modal = page.getByRole("dialog");
@@ -1279,6 +1294,14 @@ test("strip explorer shows every reel, selects on click and opens full screen", 
     await expect(explorer.locator("[data-pokie-strip-window-band]")).toHaveCount(0);
     await windowToggle.click();
     await expect(explorer.locator("[data-pokie-strip-window-band]")).toHaveCount(5);
+
+    // Positions can be hidden: numbers disappear and the tiles stay readable on their own.
+    const positionsToggle = explorer.getByRole("checkbox", {name: "Positions"});
+    await positionsToggle.uncheck({force: true});
+    await expect(explorer.locator(".studio-strip-columns").first()).toHaveAttribute("data-positions", "false");
+    await expect(explorer.locator(".studio-strip-row-index").first()).toBeHidden();
+    await positionsToggle.check({force: true});
+    await expect(explorer.locator(".studio-strip-columns").first()).toHaveAttribute("data-positions", "true");
 
     // Hovering never changes the window; only a click selects a stop.
     await explorer.locator('[data-pokie-strip-reel="0"] [data-pokie-strip-row="3"]').hover();
