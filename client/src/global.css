@@ -5559,7 +5559,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     display: grid;
     grid-template-columns: 116px minmax(0, 1fr);
     gap: 18px;
-    align-items: start;
+    align-items: stretch;
 }
 
 /* Left: the explorer's own window with arrows above and below it. */
@@ -5630,6 +5630,30 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 /* Right: every reel as its own vertical strip. */
 .studio-strip-columns-wrap {
     min-width: 0;
+}
+
+/* Inline columns fill exactly the row height set by the live window and its caption; they are
+   taken out of flow so a 90-stop reel scrolls inside that height instead of stretching the row. */
+.studio-strip-stage .studio-strip-columns-wrap {
+    position: relative;
+    min-height: 0;
+}
+
+.studio-strip-stage .studio-strip-columns {
+    position: absolute;
+    inset: 0;
+    align-items: stretch;
+    padding-bottom: 0;
+}
+
+.studio-strip-stage .studio-strip-column {
+    height: auto;
+}
+
+.studio-strip-stage .studio-strip-column-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
 }
 
 .studio-strip-columns {
@@ -5871,6 +5895,16 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 
     .studio-strip-window {
         margin: 0 auto;
+    }
+
+    .studio-strip-stage .studio-strip-columns {
+        position: static;
+        height: auto;
+    }
+
+    .studio-strip-stage .studio-strip-column-scroll {
+        flex: 0 0 auto;
+        max-height: 300px;
     }
 
     .studio-strip-modal {
