@@ -1,6 +1,6 @@
 import {Badge, Button, Group, Modal, NumberInput, Text, TextInput} from "@mantine/core";
 import {IconArrowsMaximize, IconChevronDown, IconChevronUp, IconCrosshair, IconSearch, IconViewfinder} from "@tabler/icons-react";
-import {type RefObject, useEffect, useMemo, useRef, useState} from "react";
+import {type CSSProperties, type RefObject, useEffect, useMemo, useRef, useState} from "react";
 import {useHoldRepeat} from "../../hooks/useHoldRepeat";
 import {EmptyState} from "../common/EmptyState";
 import {SymbolPresentation, type SymbolArtwork} from "../common/SymbolPresentation";
@@ -96,7 +96,11 @@ export function StripExplorer({
     const scrollColumnToStop = (refs: RefObject<Record<number, HTMLDivElement | null>>, targetReel: number, stop: number): void => {
         const container = refs.current[targetReel];
         if (container === null || container === undefined) return;
-        const row = container.querySelector<HTMLElement>(`[data-pokie-strip-row="${stop}"]`);
+        // Center the middle row of the window so the fixed window band frames the window rows.
+        const stripLength = strips[targetReel]?.length ?? 0;
+        const windowRows = Math.max(1, Math.min(visibleRows, stripLength));
+        const centerStop = normalizeStop(stop + Math.floor((windowRows - 1) / 2), stripLength);
+        const row = container.querySelector<HTMLElement>(`[data-pokie-strip-row="${centerStop}"]`);
         if (row === null) return;
         const top = row.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
         container.scrollTo({top: Math.max(0, top - container.clientHeight / 2 + row.clientHeight / 2), behavior: "smooth"});
@@ -190,7 +194,10 @@ export function StripExplorer({
     );
 
     const renderColumns = (large: boolean, refs: RefObject<Record<number, HTMLDivElement | null>>) => (
-        <div className={`studio-strip-columns${large ? " studio-strip-columns--large" : ""}`}>
+        <div
+            className={`studio-strip-columns${large ? " studio-strip-columns--large" : ""}`}
+            style={{"--strip-rows": visibleRows} as CSSProperties}
+        >
             {strips.map((strip, targetReel) => {
                 const stripLength = strip.length;
                 const start = normalizeStop(stopsByReel[targetReel], stripLength);
@@ -210,6 +217,7 @@ export function StripExplorer({
                             <span className="studio-strip-column-name">Reel {targetReel + 1}</span>
                             <span className="studio-strip-column-count">{stripLength}</span>
                         </div>
+                        <div className="studio-strip-column-viewport">
                         <div
                             className="studio-strip-column-scroll"
                             role="group"
@@ -223,7 +231,6 @@ export function StripExplorer({
                                 const windowRow = windowRows.get(stop);
                                 const current = stop === start;
                                 const dimmed = dimmedSymbols !== null && !dimmedSymbols.has(symbol);
-                                const masked = showWindow && windowRow === undefined;
                                 return (
                                     <button
                                         key={stop}
@@ -235,7 +242,6 @@ export function StripExplorer({
                                         data-current={current ? "true" : "false"}
                                         data-window-row={windowRow === undefined ? undefined : windowRow}
                                         data-dimmed={dimmed ? "true" : undefined}
-                                        data-masked={masked ? "true" : undefined}
                                         onClick={() => {
                                             if (targetReel !== reel) setReelState(targetReel);
                                             moveReelTo(targetReel, stop);
@@ -248,6 +254,8 @@ export function StripExplorer({
                                     </button>
                                 );
                             })}
+                        </div>
+                        {showWindow && <div className="studio-strip-window-band" aria-hidden="true" data-pokie-strip-window-band="true" />}
                         </div>
                     </div>
                 );

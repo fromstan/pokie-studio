@@ -5665,10 +5665,9 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     height: auto;
 }
 
-.studio-strip-stage .studio-strip-column-scroll {
+.studio-strip-stage .studio-strip-column-viewport {
     flex: 1 1 auto;
     min-height: 0;
-    max-height: none;
 }
 
 .studio-strip-columns {
@@ -5723,22 +5722,50 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     font-variant-numeric: tabular-nums;
 }
 
+.studio-strip-column-viewport {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: 8px;
+}
+
 .studio-strip-column-scroll {
+    position: absolute;
+    inset: 0;
     display: flex;
     flex-direction: column;
     gap: 3px;
-    max-height: 296px;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 2px;
-    /* Reels are scrolled visually: no native scrollbar gutter, just a soft fade at both edges. */
+    /* Reels are scrolled visually: no native scrollbar gutter. */
     scrollbar-width: none;
     -ms-overflow-style: none;
-    mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
 }
 
 .studio-strip-column-scroll::-webkit-scrollbar {
     display: none;
+}
+
+/* The window band is pinned to the viewport, so scrolling the strip moves symbols through it
+   instead of scrolling the highlight out of sight. Everything outside the band dims. */
+.studio-strip-window-band {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: calc(var(--strip-rows, 3) * 49px - 3px);
+    transform: translateY(-50%);
+    border: 1.5px solid light-dark(var(--mantine-color-copper-4), var(--mantine-color-copper-5));
+    border-radius: 9px;
+    box-shadow: 0 0 0 2000px light-dark(rgba(247, 243, 233, 0.82), rgba(20, 18, 16, 0.8));
+    pointer-events: none;
+}
+
+.studio-strip-columns--large .studio-strip-window-band {
+    height: calc(var(--strip-rows, 3) * 63px - 3px);
+    border-radius: 12px;
 }
 
 .studio-strip-row {
@@ -5748,6 +5775,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     gap: 4px;
     flex: 0 0 auto;
     width: 100%;
+    height: 46px;
     padding: 2px;
     border: 0;
     border-radius: 9px;
@@ -5784,15 +5812,6 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 
 .studio-strip-row[data-dimmed="true"] {
     opacity: 0.22;
-}
-
-/* Window mask: everything outside the visible rows fades so the screen reads as one block. */
-.studio-strip-row[data-masked="true"] {
-    opacity: 0.28;
-}
-
-.studio-strip-row[data-masked="true"]:hover {
-    opacity: 0.7;
 }
 
 .studio-strip-row:focus-visible {
@@ -5886,24 +5905,27 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 
 .studio-strip-modal-columns .studio-strip-columns {
     height: 100%;
-    align-items: flex-start;
+    align-items: stretch;
     padding-bottom: 2px;
 }
 
 .studio-strip-columns--large .studio-strip-column {
     width: 96px;
+    height: 100%;
     max-height: 100%;
 }
 
-.studio-strip-columns--large .studio-strip-column-scroll {
-    flex: 1 1 auto;
+.studio-strip-columns--large .studio-strip-column-viewport {
     min-height: 0;
-    max-height: none;
 }
 
 .studio-strip-columns--large .studio-strip-row {
     grid-template-columns: 20px minmax(0, 1fr);
     gap: 5px;
+}
+
+.studio-strip-columns--large .studio-strip-row {
+    height: 60px;
 }
 
 .studio-strip-columns--large .studio-strip-row-tile {
@@ -5926,9 +5948,9 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
         height: auto;
     }
 
-    .studio-strip-stage .studio-strip-column-scroll {
+    .studio-strip-stage .studio-strip-column-viewport {
         flex: 0 0 auto;
-        max-height: 300px;
+        height: 296px;
     }
 
     .studio-strip-columns-body {
@@ -5944,8 +5966,8 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
         overflow-y: auto;
     }
 
-    .studio-strip-columns--large .studio-strip-column-scroll {
-        max-height: 55vh;
+    .studio-strip-columns--large .studio-strip-column-viewport {
+        height: 55vh;
     }
 }
 

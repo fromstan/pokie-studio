@@ -1184,14 +1184,18 @@ test("every Reels source shows a visual guide or live strip preview", async ({pa
 
     // A manual wheel scroll must not snap back to the selected stop.
     const scroller = viewer.locator('[data-pokie-strip-reel="0"] .studio-strip-column-scroll');
+    const windowBand = viewer.locator('[data-pokie-strip-reel="0"] [data-pokie-strip-window-band]');
     await scroller.scrollIntoViewIfNeeded();
     const scrollBox = await scroller.boundingBox();
     expect(scrollBox).not.toBeNull();
+    const bandTopBefore = (await windowBand.boundingBox())?.y ?? 0;
     await page.mouse.move(scrollBox!.x + scrollBox!.width / 2, scrollBox!.y + scrollBox!.height / 2);
     await page.mouse.wheel(0, 600);
     await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     await page.waitForTimeout(400);
     expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    // Scrolling moves the symbols through the window band; the band itself stays put.
+    expect(Math.abs((await windowBand.boundingBox())?.y ?? 0 - bandTopBefore)).toBeLessThan(2);
 
     // Center in the full-screen view centers every reel, not only the selected one.
     await viewer.getByRole("button", {name: "Open full screen"}).click();
@@ -1268,14 +1272,13 @@ test("strip explorer shows every reel, selects on click and opens full screen", 
     await expect(explorer.locator("[data-pokie-strip-reel]")).toHaveCount(5, {timeout: 30_000});
     await expect(explorer.locator('[data-pokie-strip-reel="0"] [data-pokie-strip-row]')).toHaveCount(5);
 
-    // The window mask keeps the visible rows bright and dims the rest until toggled off.
-    await expect(explorer.locator('[data-pokie-strip-reel="0"] [data-pokie-strip-row="0"]')).not.toHaveAttribute("data-masked", "true");
-    await expect(explorer.locator('[data-pokie-strip-reel="0"] [data-pokie-strip-row="3"]')).toHaveAttribute("data-masked", "true");
+    // The window band is pinned over each reel viewport until toggled off.
+    await expect(explorer.locator("[data-pokie-strip-window-band]")).toHaveCount(5);
     const windowToggle = explorer.getByRole("button", {name: "Window"});
     await windowToggle.click();
-    await expect(explorer.locator('[data-pokie-strip-reel="0"] [data-pokie-strip-row="3"]')).not.toHaveAttribute("data-masked", "true");
+    await expect(explorer.locator("[data-pokie-strip-window-band]")).toHaveCount(0);
     await windowToggle.click();
-    await expect(explorer.locator('[data-pokie-strip-reel="0"] [data-pokie-strip-row="3"]')).toHaveAttribute("data-masked", "true");
+    await expect(explorer.locator("[data-pokie-strip-window-band]")).toHaveCount(5);
 
     // Hovering never changes the window; only a click selects a stop.
     await explorer.locator('[data-pokie-strip-reel="0"] [data-pokie-strip-row="3"]').hover();
