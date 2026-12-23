@@ -5646,7 +5646,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     flex: 0 0 auto;
     flex-direction: column;
     gap: 4px;
-    width: 72px;
+    width: 76px;
     padding: 6px 4px 4px;
     border-radius: 12px;
     background: light-dark(#f7f3e9, var(--mantine-color-dark-7));
@@ -5688,11 +5688,18 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     display: flex;
     flex-direction: column;
     gap: 3px;
-    max-height: 292px;
+    max-height: 296px;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 2px;
-    scrollbar-width: thin;
+    /* Reels are scrolled visually: no native scrollbar gutter, just a soft fade at both edges. */
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+}
+
+.studio-strip-column-scroll::-webkit-scrollbar {
+    display: none;
 }
 
 .studio-strip-row {
@@ -5757,8 +5764,8 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 40px;
-    height: 40px;
+    width: 42px;
+    height: 42px;
     border-radius: 8px;
     background: light-dark(#fffdf8, var(--mantine-color-dark-6));
     box-shadow: inset 0 0 0 1px light-dark(#e9e2d5, var(--mantine-color-dark-4));
@@ -5836,7 +5843,7 @@ html[data-mantine-color-scheme="dark"] .studio-page .studio-disclosure.mantine-T
 }
 
 .studio-strip-columns--large .studio-strip-column {
-    width: 92px;
+    width: 96px;
     max-height: 100%;
 }
 

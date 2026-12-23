@@ -232,7 +232,6 @@ export function StripExplorer({
         <div className="studio-strip-panel" data-pokie-strip-positions="true">
             <header className="studio-strip-head">
                 <div className="studio-strip-head-text">
-                    <Text className="studio-strip-eyebrow">Strip explorer</Text>
                     <Text size="xs" c="dimmed">
                         {strips.length} reel{strips.length === 1 ? "" : "s"} · {totalStops} stop{totalStops === 1 ? "" : "s"} · click a stop to select it
                     </Text>
